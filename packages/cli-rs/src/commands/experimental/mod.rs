@@ -4,3 +4,4 @@
 pub mod icon;
 pub mod render;
 pub mod theme;
+pub mod theme_editor;

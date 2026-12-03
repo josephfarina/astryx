@@ -1,0 +1,671 @@
+//! Port of the change commands in `_edit.mjs` (`themeEditSet`,
+//! `themeEditUndo`, `themeEditShow`) and the checks every offered line
+//! passes (`followChangeLine`, `checkedChangeLine`, `checkedShowLines`,
+//! `_vet.mjs`, `_set-line.mjs`). The refusals before a theme loads are
+//! cloned; a theme that loads is not yet.
+
+use super::err::{not_cloned, refuse, sugg, Extra, Fail, R};
+use super::jsr;
+use super::names::*;
+use super::normal::normalize_entry;
+use super::project::require_project;
+use super::settings::{edited_themes, exists, load_theme, theme_files};
+use super::tables::{self, P};
+use crate::cli::command::Suggestion;
+use crate::discovery::package_manager::quote_command_argument;
+use crate::json::Value;
+use std::path::Path;
+
+/// The scope flags of a change (`ChangeOptions`).
+#[derive(Debug, Clone, Default)]
+pub struct Scope {
+    pub on: Option<String>,
+    pub when: Option<String>,
+    pub state: Option<String>,
+    pub mode: Option<String>,
+    pub only: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ChangeOptions {
+    pub scope: Scope,
+    pub png: bool,
+}
+
+fn flag_words(sc: &Scope) -> Vec<String> {
+    let mut v = Vec::new();
+    for (k, x) in [("on", &sc.on), ("when", &sc.when), ("state", &sc.state), ("mode", &sc.mode)] {
+        if let Some(x) = x {
+            v.push(format!("--{k}"));
+            v.push(x.clone());
+        }
+    }
+    v
+}
+
+/// `splitCommand(line)`: a printed command's arguments, as a POSIX shell
+/// reads them; None when a quote does not close.
+pub fn split_command(line: &str) -> Option<Vec<String>> {
+    let c: Vec<char> = line.chars().collect();
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut has = false;
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i];
+        if ch == '\'' {
+            let end = c[i + 1..].iter().position(|x| *x == '\'')? + i + 1;
+            cur.extend(&c[i + 1..end]);
+            has = true;
+            i = end;
+        } else if ch == '"' {
+            let mut j = i + 1;
+            while j < c.len() && c[j] != '"' {
+                if c[j] == '\\' && j + 1 < c.len() {
+                    j += 1;
+                }
+                cur.push(c[j]);
+                j += 1;
+            }
+            if j >= c.len() {
+                return None;
+            }
+            has = true;
+            i = j;
+        } else if ch == '\\' && i + 1 < c.len() {
+            cur.push(c[i + 1]);
+            has = true;
+            i += 1;
+        } else if jsr::is_ws(ch) {
+            if has {
+                out.push(std::mem::take(&mut cur));
+            }
+            cur.clear();
+            has = false;
+        } else {
+            cur.push(ch);
+            has = true;
+        }
+        i += 1;
+    }
+    if has {
+        out.push(cur);
+    }
+    Some(out)
+}
+
+/// A printed `set` line, read (`readSetLine`).
+#[derive(Debug, Clone)]
+pub struct SetLine {
+    pub thing: String,
+    pub value: String,
+    pub flags: Scope,
+}
+
+/// `readSetLine(name, slug)`.
+pub fn read_set_line(name: &str, slug: &str) -> Option<SetLine> {
+    let prefix = format!("{P} set {slug} ");
+    let rest = name.strip_prefix(&prefix)?;
+    if jsr::test(r"<[^>]*>|…", "", rest) {
+        return None;
+    }
+    let args = split_command(rest)?;
+    if args.is_empty() {
+        return None;
+    }
+    let mut pos: Vec<String> = Vec::new();
+    let mut flags = Scope::default();
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        let m = jsr::exec(r"^--([a-z]+)(?:=(.*))?$", "", a);
+        match m {
+            Some(m) if !pos.is_empty() && matches!(m[1].as_deref(), Some("on" | "when" | "state" | "mode" | "only")) => {
+                let k = m[1].clone().unwrap();
+                if k == "only" {
+                    flags.only = true;
+                    i += 1;
+                    continue;
+                }
+                let v = match &m[2] {
+                    Some(v) => v.clone(),
+                    None => {
+                        i += 1;
+                        args.get(i)?.clone()
+                    }
+                };
+                match k.as_str() {
+                    "on" => flags.on = Some(v),
+                    "when" => flags.when = Some(v),
+                    "state" => flags.state = Some(v),
+                    _ => flags.mode = Some(v),
+                }
+            }
+            Some(m) if !pos.is_empty() => {
+                if m[1].as_deref() != Some("png") {
+                    return None;
+                }
+            }
+            _ => pos.push(a.clone()),
+        }
+        i += 1;
+    }
+    if pos.len() > 2 || pos.is_empty() {
+        return None;
+    }
+    Some(SetLine { thing: pos[0].clone(), value: pos.get(1).cloned().unwrap_or_default(), flags })
+}
+
+/// What following a line found (`followLine`'s result).
+pub struct Followed {
+    pub line: String,
+    pub why: Option<String>,
+    pub next: Vec<Suggestion>,
+}
+
+/// `loadedForCheck(cwd, slug)`: None when the theme does not load (a
+/// refusal); a theme that loads is not cloned yet.
+fn loaded_for_check(cwd: &Path, slug: &str) -> R<Option<()>> {
+    match load_theme(cwd, slug) {
+        Ok(_) => not_cloned("experimental theme editor: checking a line against a theme that loads"),
+        Err(Fail::A(_)) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// `followChangeLine(sub, slug, line, cwd)`.
+pub fn follow_change_line(_sub: &str, slug: &str, line: &str, cwd: &Path) -> R<Followed> {
+    match loaded_for_check(cwd, slug)? {
+        None => Ok(Followed {
+            line: line.to_string(),
+            why: if slug_ok(slug) && exists(&theme_files(cwd, slug).settings) { None } else { Some(format!("there is no theme \"{slug}\" made by this command")) },
+            next: vec![],
+        }),
+        Some(()) => not_cloned("experimental theme editor: following a line"),
+    }
+}
+
+/// `readyLines(followed, reason)`.
+fn ready_lines(followed: &Followed, reason: &str) -> Vec<Suggestion> {
+    if followed.why.is_none() {
+        return vec![sugg(followed.line.clone(), reason)];
+    }
+    let at = followed.next.iter().position(|x| x.name == followed.line);
+    match at {
+        Some(at) if at > 0 => {
+            let mut v: Vec<Suggestion> = followed.next[..at].to_vec();
+            v.push(sugg(followed.line.clone(), format!("then {}", jsr::replace("^do this instead: ", "", reason, ""))));
+            v
+        }
+        _ => vec![],
+    }
+}
+
+/// `checkedChangeLine(sub, line, cwd)`.
+pub fn checked_change_line(sub: &str, line: &str, cwd: &Path) -> R<Option<String>> {
+    let head = format!("{P} {sub} ");
+    let Some(rest) = line.strip_prefix(&head) else { return Ok(None) };
+    let Some(slug) = split_command(rest).and_then(|w| w.into_iter().next()) else { return Ok(None) };
+    let followed = follow_change_line(sub, &slug, line, cwd)?;
+    if followed.why.is_none() {
+        return Ok(Some(followed.line));
+    }
+    let read = if sub == "set" { read_set_line(line, &slug) } else { None };
+    let Some(read) = read.filter(|r| !r.value.is_empty() && maybe_swapped(&r.thing, &r.value)) else { return Ok(None) };
+    let swapped = swapped_lines(&slug, &read.thing, &read.value, &read.flags, cwd)?;
+    Ok(match swapped {
+        Some(s) if s.len() == 1 => Some(s[0].name.clone()),
+        _ => None,
+    })
+}
+
+/// `maybeSwapped(thing, value)`.
+pub fn maybe_swapped(thing: &str, value: &str) -> bool {
+    let t = jsr::trim(thing).to_lowercase();
+    jsr::test(r"^(--)?[a-z][a-z0-9-]*(?: [a-z][a-z0-9-]*){0,2}$", "i", jsr::trim(value)) && !tables::is_dial(&t) && !t.starts_with("--")
+}
+
+/// `swappedLines(slug, thing, value, options)`.
+fn swapped_lines(slug: &str, thing: &str, value: &str, sc: &Scope, cwd: &Path) -> R<Option<Vec<Suggestion>>> {
+    if !slug_ok(slug) {
+        return Ok(None);
+    }
+    let mut words = vec![value.to_string(), thing.to_string()];
+    words.extend(flag_words(sc));
+    let line = format!("{P} set {slug} {}{}", words.iter().map(|w| quote_command_argument(w)).collect::<Vec<_>>().join(" "), if sc.only { " --only" } else { "" });
+    let followed = follow_change_line("set", slug, &line, cwd)?;
+    let read = read_set_line(&followed.line, slug);
+    let Some(read) = read else { return Ok(None) };
+    let lines = ready_lines(&followed, &format!("do this instead: {} is the setting and {thing} its value", read.thing));
+    // (The gate below only keeps or drops these lines: with none, there is
+    // nothing to gate.)
+    if lines.is_empty() {
+        return Ok(None);
+    }
+    not_cloned("experimental theme editor: the swapped setting and value line's gate")
+}
+
+/// `checkedShowLines(line)`.
+pub fn checked_show_lines(line: &str) -> Vec<Suggestion> {
+    let head = format!("{P} show ");
+    let Some(rest) = line.strip_prefix(&head) else { return vec![] };
+    let Some(words) = split_command(rest).filter(|w| !w.is_empty()) else { return vec![] };
+    let theme = &words[0];
+    let rest = &words[1..];
+    let at = rest.iter().position(|w| w == "--section");
+    let section = at.and_then(|a| rest.get(a + 1).cloned());
+    let others: Vec<String> = rest.iter().enumerate().filter(|(j, _)| at.map(|a| *j != a && *j != a + 1).unwrap_or(true)).map(|(_, w)| quote_command_argument(w)).collect();
+    let others = others.join(" ");
+    match check_section(section.as_deref(), theme, &if others.is_empty() { String::new() } else { format!(" {others}") }) {
+        Ok(_) => vec![sugg(line, "do this instead")],
+        Err(Fail::A(e)) => e.suggestions,
+        Err(_) => vec![],
+    }
+}
+
+/// `checkSection(section, theme, rest)`.
+pub fn check_section(section: Option<&str>, theme: &str, rest: &str) -> R<Option<String>> {
+    let groups = tables::showcase_groups();
+    let eaten = match section {
+        Some(sec) if jsr::test(r"^--[a-z][a-z-]*$", "", jsr::trim(sec)) => format!(" {}", jsr::trim(sec)),
+        _ => String::new(),
+    };
+    let show = format!("{P} show {theme}{rest}{}", if rest.contains(&eaten) { "" } else { &eaten });
+    if section == Some("") {
+        return Err(refuse(
+            "ERR_MISSING_ARGUMENT",
+            &format!("--section was given no value; it takes {}, and show with no --section makes the whole sheet.", groups.join(", ")),
+            Extra::run([show]),
+        ));
+    }
+    let s = section.map(|x| x.to_lowercase());
+    if let Some(sv) = &s {
+        if !groups.contains(sv) {
+            let near: Vec<String> = groups.iter().filter(|g| typo_near(sv, g)).cloned().collect();
+            let run = if near.len() == 1 { format!("{show} --section {}", near[0]) } else { show.clone() };
+            return Err(refuse(
+                "ERR_INVALID_ARGUMENT",
+                &format!("--section takes {}, not \"{}\"{}.", groups.join(", "), section.unwrap(), if near.is_empty() { "; show with no --section makes the whole sheet" } else { "" }),
+                Extra { did_you_mean: near, ..Extra::run([run]) },
+            ));
+        }
+    }
+    Ok(s)
+}
+
+/// `themeEditSet(theme, thing, value, options)` at the project root.
+pub fn theme_edit_set(cwd: &Path, theme: &str, thing: &str, value: &str, o: &ChangeOptions) -> R<Value> {
+    match change("set", theme, thing, Some(value), o, cwd) {
+        Ok(v) => Ok(v),
+        Err(Fail::A(e)) => {
+            let e = swapped_order(Fail::A(e), "set", &[theme, thing, value], &o.scope, cwd)?;
+            let e = swapped_thing_value(e, theme, thing, Some(value), &o.scope, cwd)?;
+            Err(theme_left_out(e, theme, thing, Some(value), &o.scope, cwd)?)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// `change(sub, slug, thing, value, options)`.
+fn change(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &ChangeOptions, cwd: &Path) -> R<Value> {
+    let blank = value.map(|v| v.is_empty()).unwrap_or(true);
+    let object_text = if blank {
+        if jsr::test(r"^\s*(\[\s*)?\{[\s\S]*\}(\s*\])?\s*$", "", thing) {
+            Some(thing.to_string())
+        } else if jsr::test(r#"^\s*(["'])[^"']+\1\s*:[\s\S]*,"#, "", thing) {
+            Some(format!("{{{}}}", jsr::replace(",$", "", jsr::trim(thing), "")))
+        } else {
+            None
+        }
+    } else if jsr::test(r#"^\s*(\[\s*)?\{?\s*["']"#, "", thing) && jsr::test(r#"["']\s*:"#, "", value.unwrap_or("")) {
+        Some(format!("{thing}:{}", value.unwrap_or("")))
+    } else {
+        None
+    };
+    let pasted_lines: Vec<String> = if object_text.is_none() && blank {
+        jsr::split(r"\r?\n", "", thing).iter().map(|l| jsr::trim(&jsr::replace(";$", "", jsr::trim(l), "")).to_string()).filter(|l| !l.is_empty()).collect()
+    } else {
+        vec![]
+    };
+    if pasted_lines.len() > 1
+        && pasted_lines.iter().all(|l| {
+            let r = normalize_entry(l, None);
+            r.pasted && !jsr::trim(r.value.as_deref().unwrap_or("")).is_empty()
+        })
+    {
+        return not_cloned("experimental theme editor: several settings pasted one a line");
+    }
+    if let Some(ot) = &object_text {
+        if jsr::test(r"^\s*[\[{][\s,;]*[\]}]\s*$", "", ot) {
+            return Err(refuse(
+                "ERR_MISSING_ARGUMENT",
+                &format!("The pasted {} holds no setting: name the thing to change.", if jsr::trim(ot).starts_with('[') { "list" } else { "object" }),
+                Extra::run([format!("{P} how --list dials"), format!("{P} {sub} --help")]),
+            ));
+        }
+        return not_cloned("experimental theme editor: a pasted object of settings");
+    }
+    let typed_thing = thing.to_string();
+    let typed_value: Option<String> = value.map(String::from);
+    let mut thing = thing.to_string();
+    let mut value: Option<String> = value.map(String::from);
+    if sub == "undo" && blank && !jsr::test(r",|\s(?:and|&)\s", "i", &thing) && !normalize_entry(&thing, None).pasted {
+        if let Some(pair) = jsr::exec(r"^\s*(\S+)\s+(\S.*?)\s*$", "", &thing) {
+            if exists(&theme_files(cwd, slug).settings) {
+                return not_cloned("experimental theme editor: an undo of a setting and its value in one word");
+            }
+            let first = pair[1].clone().unwrap_or_default().to_lowercase();
+            if tables::is_dial(&first) || first.starts_with("--") || tables::css_properties().contains(&first) {
+                thing = pair[1].clone().unwrap();
+                value = pair[2].clone();
+            }
+        }
+    }
+    if let Some(v) = &value {
+        if jsr::test(r"\s--(mode|state|on|when)\b", "", v) {
+            return not_cloned("experimental theme editor: a flag typed inside the value");
+        }
+    }
+    let entry = normalize_entry(&thing, value.as_deref());
+    let read_from_text = entry.pasted && !jsr::trim(entry.value.as_deref().unwrap_or("")).is_empty();
+    thing = entry.thing.clone();
+    value = entry.value.clone();
+    if entry.scope.is_some() {
+        return not_cloned("experimental theme editor: the scope of a pasted printed line");
+    }
+    match change_once(sub, slug, &thing, value.as_deref(), o, cwd, &typed_thing) {
+        Ok(v) => Ok(v),
+        Err(Fail::A(e)) => {
+            // noteRefused: only for a theme that exists.
+            if slug_ok(slug) && exists(&theme_files(cwd, slug).settings) {
+                return not_cloned("experimental theme editor: noting a refused change");
+            }
+            let named = e.code == "ERR_UNKNOWN_THEME"
+                || (e.code == "ERR_INVALID_ARGUMENT" && e.suggestions.iter().any(|x| x.reason.as_deref() == Some("did you mean") && slug_ok(&x.name) && x.name != slug && exists(&theme_files(cwd, &x.name).settings)));
+            if named {
+                let near = e.suggestions.iter().find(|x| x.reason.as_deref() == Some("did you mean"));
+                if near.map(|n| slug_ok(&n.name)).unwrap_or(false) {
+                    return not_cloned("experimental theme editor: the same change on a theme near the name typed");
+                }
+                return Err(Fail::A(e));
+            }
+            if exists(&theme_files(cwd, slug).settings) {
+                return not_cloned("experimental theme editor: a refused change of a theme whose settings are saved");
+            }
+            let e = saved_damage_refusal(Fail::A(e));
+            if read_from_text {
+                carry_typed(e, sub, &thing, value.as_deref())
+            } else {
+                carry_typed(e, sub, &typed_thing, typed_value.as_deref())
+            }
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// `carryTyped(e, sub, slug, thing, typed, data)`: every set line a
+/// refusal offers carries the value typed.
+fn carry_typed(e: Fail, sub: &str, thing: &str, typed: Option<&str>) -> R<Value> {
+    let Fail::A(mut a) = e else { return Err(e) };
+    let Some(typed) = typed else { return Err(Fail::A(a)) };
+    if sub != "set" || a.suggestions.is_empty() {
+        return Err(Fail::A(a));
+    }
+    let head = r"^.* set \S+ (?:'([^']+)'|(\S+)) (?:'((?:[^']|'\\'')*)'|(\S+))";
+    if a.suggestions.iter().any(|x| jsr::test(head, "", &x.name)) {
+        return not_cloned("experimental theme editor: the typed value carried into a refusal's set lines");
+    }
+    let _ = typed;
+    let runnable = a.suggestions.iter().any(|x| x.reason.as_deref() != Some("did you mean") && !jsr::test(r" --help$", "", &x.name));
+    if runnable {
+        return Err(Fail::A(a));
+    }
+    let mut kept: Vec<Suggestion> = a.suggestions.iter().filter(|x| !jsr::test(r" --help$", "", &x.name)).cloned().collect();
+    kept.push(if !jsr::trim(thing).is_empty() { sugg(format!("{P} how {}", quote_command_argument(thing)), "what it takes") } else { sugg(format!("{P} how --list dials"), "the settings it takes") });
+    a.suggestions = kept;
+    Err(Fail::A(a))
+}
+
+/// `changeOnce`, up to the theme's load.
+fn change_once(_sub: &str, slug: &str, _thing: &str, _value: Option<&str>, _o: &ChangeOptions, cwd: &Path, _typed_thing: &str) -> R<Value> {
+    require_project(cwd)?;
+    load_theme(cwd, slug)?;
+    not_cloned("experimental theme editor: a change to a theme that loads")
+}
+
+/// `swappedOrder(e, sub, words, options)`.
+fn swapped_order(e: Fail, sub: &str, words: &[&str], sc: &Scope, cwd: &Path) -> R<Fail> {
+    let Fail::A(a) = &e else { return Ok(e) };
+    if a.code != "ERR_INVALID_ARGUMENT" && a.code != "ERR_UNKNOWN_THEME" {
+        return Ok(e);
+    }
+    let first = words.first().copied().unwrap_or("");
+    if slug_ok(first) && exists(&theme_files(cwd, first).settings) {
+        return Ok(e);
+    }
+    let mut rest: Vec<String> = words.iter().skip(1).map(|w| w.to_string()).collect();
+    if let Some(m) = jsr::exec(r"^--?theme(?:=(.*))?$", "i", first) {
+        if let Some(t) = m[1].clone().filter(|t| !t.is_empty()) {
+            rest.insert(0, t);
+        }
+    }
+    if !rest.iter().any(|w| slug_ok(w) && exists(&theme_files(cwd, w).settings)) {
+        return Ok(e);
+    }
+    let _ = sub;
+    let _ = sc;
+    not_cloned("experimental theme editor: the theme typed after the setting")
+}
+
+/// `swappedThingValue(e, slug, thing, value, options)`.
+fn swapped_thing_value(e: Fail, slug: &str, thing: &str, value: Option<&str>, sc: &Scope, cwd: &Path) -> R<Fail> {
+    let mut thing = thing.to_string();
+    let mut value: Option<String> = value.map(String::from);
+    let mut sc = sc.clone();
+    if value.as_deref().map(|v| jsr::trim(v).is_empty()).unwrap_or(true) {
+        let entry = normalize_entry(&thing, value.as_deref());
+        if entry.pasted || entry.thing != jsr::trim(&thing) {
+            thing = entry.thing.clone();
+            value = entry.value.clone();
+            if let Some(s) = &entry.scope {
+                if s.on.is_some() && sc.on.is_none() {
+                    sc.on = s.on.clone();
+                }
+                if s.only && !sc.only {
+                    sc.only = true;
+                }
+                if s.when.is_some() && sc.when.is_none() {
+                    sc.when = s.when.clone();
+                }
+                if s.state.is_some() && sc.state.is_none() {
+                    sc.state = s.state.clone();
+                }
+                if s.mode.is_some() && sc.mode.is_none() {
+                    sc.mode = s.mode.clone();
+                }
+            }
+        }
+    }
+    let Fail::A(a) = &e else { return Ok(e) };
+    let Some(v) = value.as_deref().filter(|v| !v.is_empty()) else { return Ok(e) };
+    if !(a.code == "ERR_THEME_UNKNOWN_THING" || (tables::is_dial(&jsr::trim(v).to_lowercase()) && a.code == "ERR_THEME_BAD_VALUE") || maybe_swapped(&thing, v)) {
+        return Ok(e);
+    }
+    let swapped = swapped_lines(slug, &thing, v, &sc, cwd)?;
+    if swapped.is_none() {
+        return Ok(e);
+    }
+    not_cloned("experimental theme editor: a set with its setting and value in the other order")
+}
+
+/// `themeLeftOut(e, word, thing, value, options)`.
+fn theme_left_out(e: Fail, word: &str, _thing: &str, _value: Option<&str>, _sc: &Scope, cwd: &Path) -> R<Fail> {
+    let Fail::A(a) = &e else { return Ok(e) };
+    if !(names_setting(word) || a.code == "ERR_UNKNOWN_THEME") {
+        return Ok(e);
+    }
+    let themes = match edited_themes(cwd) {
+        Ok(t) => t,
+        Err(Fail::A(_)) => return Ok(e),
+        Err(x) => return Err(x),
+    };
+    if themes.len() != 1 || themes.iter().any(|t| t == word) {
+        return Ok(e);
+    }
+    not_cloned("experimental theme editor: the set on the one theme here")
+}
+
+/// `themeEditShow(theme, options)` at the project root (without --on).
+pub fn theme_edit_show(cwd: &Path, theme: &str, png: bool, section: Option<&str>) -> R<Value> {
+    require_project(cwd)?;
+    check_section(section, theme, if png { " --png" } else { "" })?;
+    match load_theme(cwd, theme) {
+        Ok(_) => not_cloned("experimental theme editor: show of a theme that loads"),
+        Err(e) => Err(saved_damage_refusal(e)),
+    }
+}
+
+/// `savedDamageRefusal(e, slug, cwd)` for a refusal before the theme
+/// loads: only a damaged saved entry gets more, which these refusals are not.
+fn saved_damage_refusal(e: Fail) -> Fail {
+    match &e {
+        Fail::A(a) if a.code == "ERR_THEME_INVALID" => Fail::NotCloned("experimental theme editor: a damaged settings file's repair".into()),
+        _ => e,
+    }
+}
+
+/// `themeEditShow` with `--on`: one part's resolved values.
+pub fn theme_edit_show_on(cwd: &Path, theme: &str, on: &str, png: bool, section: Option<&str>) -> R<Value> {
+    require_project(cwd)?;
+    if png || section.is_some() {
+        return Err(refuse(
+            "ERR_INVALID_ARGUMENT",
+            &format!(
+                "--on looks up what one part shows and writes nothing; --png and --section are for the pages show writes, so drop {}.",
+                if png && section.is_some() {
+                    "them"
+                } else if png {
+                    "--png"
+                } else {
+                    "--section"
+                }
+            ),
+            Extra::run([format!("{P} show {theme} --on {on}")]),
+        ));
+    }
+    not_cloned("experimental theme editor: a part's resolved values (show --on)")
+}
+
+/// The undo's options (`ThemeEditUndoOptions`).
+#[derive(Debug, Clone, Default)]
+pub struct UndoOptions {
+    pub change: ChangeOptions,
+    pub thing: Option<String>,
+    pub value: Option<String>,
+}
+
+/// `themeEditUndo(theme, options)` at the project root.
+pub fn theme_edit_undo(cwd: &Path, theme: &str, o: &UndoOptions) -> R<Value> {
+    match undo_theme(cwd, theme, o) {
+        Ok(v) => Ok(v),
+        Err(Fail::A(mut e)) => {
+            if e.code == "ERR_INVALID_ARGUMENT" || e.code == "ERR_UNKNOWN_THEME" {
+                let show_of = |x: &Suggestion| -> Option<String> { x.name.strip_prefix(&format!("{P} show ")).filter(|r| !jsr::test(r"\s", "", r)).map(String::from) };
+                let setting_name = names_setting_as_typed(theme);
+                let shows: Vec<&Suggestion> = e.suggestions.iter().filter(|x| show_of(x).is_some()).collect();
+                let listed = jsr::test(r"[,;|]", "", theme);
+                let near = if shows.len() == 1 && !setting_name && !listed { shows.into_iter().find(|x| show_of(x).map(|n| n != theme && slug_ok(&n) && exists(&theme_files(cwd, &n).settings)).unwrap_or(false)) } else { None };
+                if near.is_some() {
+                    return not_cloned("experimental theme editor: the same undo on a theme near the name typed");
+                }
+                let first_word = jsr::split(r#"[\s:=,;|"]+"#, "", &jsr::replace(r#"^\{\s*"?"#, "", jsr::trim(theme), ""))[0].clone();
+                let word = if first_word != jsr::trim(theme) && names_setting(&first_word) { first_word } else { theme.to_string() };
+                let mut held = held_setting_undos(cwd, &word)?;
+                let typed_all: String = [Some(theme.to_string()), o.thing.clone(), o.value.clone()].into_iter().flatten().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+                if held.is_empty() && typed_all != theme && jsr::test(",$", "", jsr::trim(theme)) {
+                    held = held_setting_undos(cwd, &typed_all)?;
+                }
+                let as_setting = !held.is_empty() || setting_name;
+                let mut next: Vec<Suggestion> = held.clone();
+                for x in &e.suggestions {
+                    let keep_new = !x.name.starts_with(&format!("{P} new ")) || (x.name == format!("{P} new {theme}") && slug_ok(theme) && theme_files(cwd, theme).dir.exists());
+                    if !keep_new || (as_setting && x.name == format!("{P} show {theme}")) {
+                        continue;
+                    }
+                    let mut x = x.clone();
+                    if let Some(n) = show_of(&x) {
+                        if setting_name && held.is_empty() {
+                            x.reason = Some(format!("do this instead: no theme here holds {theme}; see what {n} sets"));
+                        }
+                    }
+                    next.push(x);
+                }
+                e.suggestions = next;
+                if e.suggestions.is_empty() {
+                    if let Ok(themes) = edited_themes(cwd) {
+                        e.suggestions = themes.iter().take(3).map(|n| sugg(format!("{P} show {n}"), format!("do this instead: see what {n} sets"))).collect();
+                    }
+                }
+            }
+            let words: Vec<&str> = [Some(theme), o.thing.as_deref(), o.value.as_deref()].into_iter().map(|w| w.unwrap_or("")).collect();
+            Err(swapped_order(Fail::A(e), "undo", &words, &o.change.scope, cwd)?)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// `heldSettingUndos(cwd, word, options)`: none while no theme here loads.
+fn held_setting_undos(cwd: &Path, _word: &str) -> R<Vec<Suggestion>> {
+    let slugs = match edited_themes(cwd) {
+        Ok(s) => s,
+        Err(Fail::A(_)) => return Ok(vec![]),
+        Err(e) => return Err(e),
+    };
+    for slug in &slugs {
+        match load_theme(cwd, slug) {
+            Ok(_) => return not_cloned("experimental theme editor: the undo of a setting a theme here holds"),
+            Err(Fail::A(_)) => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(vec![])
+}
+
+/// `undoTheme(theme, options)`, up to the theme's load.
+fn undo_theme(cwd: &Path, theme: &str, o: &UndoOptions) -> R<Value> {
+    let sc = &o.change.scope;
+    let thing = o.thing.as_deref();
+    if thing == Some("base") || thing == Some("mode") {
+        let f = theme_files(cwd, theme);
+        if slug_ok(theme) && exists(&f.settings) {
+            return not_cloned("experimental theme editor: an undo of base or mode");
+        }
+        require_project(cwd)?;
+        load_theme(cwd, theme)?;
+        return not_cloned("experimental theme editor: an undo of base or mode");
+    }
+    if let Some(t) = thing {
+        return change("undo", theme, t, o.value.as_deref(), &o.change, cwd);
+    }
+    require_project(cwd)?;
+    let scoped = [("on", &sc.on), ("when", &sc.when), ("state", &sc.state), ("mode", &sc.mode)].into_iter().find(|(_, v)| v.is_some()).map(|(k, _)| k);
+    if (scoped.is_some() || sc.only) && !exists(&theme_files(cwd, theme).settings) {
+        load_theme(cwd, theme)?;
+    }
+    if scoped.is_some() || sc.only {
+        return not_cloned("experimental theme editor: an undo scope with no setting");
+    }
+    if slug_ok(theme) {
+        let f = theme_files(cwd, theme);
+        let src = cwd.join("src").join("themes").join(theme);
+        let root_link = std::fs::symlink_metadata(&f.root).map(|m| m.file_type().is_symlink()).unwrap_or(false);
+        if root_link || std::fs::symlink_metadata(&f.dir).is_ok() || std::fs::symlink_metadata(&src).is_ok() {
+            return not_cloned("experimental theme editor: checks of a theme's files before an undo");
+        }
+    }
+    match load_theme(cwd, theme) {
+        Ok(_) => not_cloned("experimental theme editor: an undo of a theme that loads"),
+        Err(Fail::A(a)) if a.code == "ERR_THEME_INVALID" => not_cloned("experimental theme editor: an undo of a damaged theme"),
+        Err(e) => Err(e),
+    }
+}

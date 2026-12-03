@@ -1,0 +1,86 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Compile the theme editor's own data tables (the dials, the part groups,
+ * the CSS property names its checks know, the editor CommandDocs' options
+ * and examples) into the JSON the Rust `experimental theme editor` embeds.
+ * Only data fixed by the CLI's own files goes here: what depends on the
+ * project or the installed packages (the built-in themes, the base dial's
+ * words) is read at run time.
+ *
+ * Usage: node scripts/gen-editor-tables.mjs [--check]
+ */
+
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const cliRoot = process.env.ASTRYX_CLI_ROOT ?? path.resolve(here, '../../cli');
+const out = path.resolve(
+  here,
+  '../src/commands/experimental/theme_editor/tables.json',
+);
+const imp = rel => import(path.join(cliRoot, rel));
+
+const tables = await imp('api/theme-edit/_tables.mjs');
+const css = await imp('api/theme-edit/_css.mjs');
+const {NAME_RULE} = await imp('api/theme-edit/_name-rule.mjs');
+
+const docNames = {
+  editor: 'experimental-theme-editor',
+  new: 'experimental-theme-editor-new',
+  set: 'experimental-theme-editor-set',
+  show: 'experimental-theme-editor-show',
+  undo: 'experimental-theme-editor-undo',
+  how: 'experimental-theme-editor-how',
+};
+const docs = {};
+for (const [key, file] of Object.entries(docNames)) {
+  const {doc} = await imp(`clients/cli/commands/${file}.doc.mjs`);
+  docs[key] = {
+    name: doc.name,
+    options: (doc.options ?? []).map(o => ({
+      flag: String(o.flag),
+      ...(o.param != null ? {param: o.param} : {}),
+    })),
+    examples: (doc.examples ?? []).map(e => ({label: e.label, cli: e.cli})),
+  };
+}
+
+// The base dial's words name the installed built-in themes: read at run time.
+const dials = {};
+for (const [name, d] of Object.entries(tables.DIALS)) {
+  if (name === 'base') {
+    dials[name] = {examples: d.examples, words: d.words};
+    continue;
+  }
+  dials[name] = {
+    help: d.help,
+    values: d.values,
+    ...(d.unit ? {unit: d.unit} : {}),
+    examples: d.examples,
+    words: d.words,
+  };
+}
+
+const data = {
+  nameRule: NAME_RULE,
+  dials,
+  families: tables.FAMILIES,
+  showcaseGroups: [...tables.SHOWCASE_GROUPS],
+  cssProperties: [...css.cssProperties()],
+  docs,
+};
+
+const text = `${JSON.stringify(data, null, 1)}\n`;
+if (process.argv.includes('--check')) {
+  const now = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
+  if (now !== text) {
+    console.error(`${path.relative(process.cwd(), out)} is stale: run node scripts/gen-editor-tables.mjs`);
+    process.exit(1);
+  }
+} else {
+  fs.writeFileSync(out, text);
+  console.log(`wrote ${path.relative(process.cwd(), out)}`);
+}

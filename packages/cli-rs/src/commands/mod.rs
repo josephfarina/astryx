@@ -52,6 +52,12 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("experimental theme targets", theme::targets_cmd),
     ("experimental theme template", theme::template_cmd),
     ("experimental theme use", theme::use_cmd),
+    ("experimental theme editor", experimental::theme_editor::group),
+    ("experimental theme editor how", experimental::theme_editor::how),
+    ("experimental theme editor new", experimental::theme_editor::new_cmd),
+    ("experimental theme editor set", experimental::theme_editor::set),
+    ("experimental theme editor show", experimental::theme_editor::show),
+    ("experimental theme editor undo", experimental::theme_editor::undo),
     ("build", build::run),
     ("doctor", doctor::run),
     ("doctor integration components", doctor::integration::run_components),
@@ -94,6 +100,7 @@ pub const EDITOR_HOOKS: Option<crate::cli::command::EditorHooks> = Some(crate::c
     free_argument: experimental::theme::hooks::free_argument,
     unknown_option_reader: experimental::theme::hooks::unknown_option_reader,
 });
+pub const EDITOR_HOOKS: Option<crate::cli::command::EditorHooks> = Some(experimental::theme_editor::HOOKS);
 
 /// The handler for a full command name, if one is registered.
 pub fn handler(name: &str) -> Option<Handler> {

@@ -1,0 +1,1179 @@
+{
+ "nameRule": "lowercase letters, digits and dashes, starting with a letter, a dash only between letters or digits (no two in a row, none at the end), 64 characters at most, and not a name Windows reserves (con, prn, aux, nul, com0-com9, lpt0-lpt9, and com¹-com³, lpt¹-lpt³)",
+ "dials": {
+  "corners": {
+   "help": "How round corners are. Rungs: square (0px), small (8px), medium (10px), large (12px), round (16px), 24px (the step between round and pill), pill (fully round), or a size like 6px. more and less step through them in that order, 24px included. Whole theme: sets the 4 corner tokens in the base theme's proportions (containers and pages at most as round as at pill; inner corners at most as round as at round), and gives the chat radius (--radius-chat: a composer, its drawer, message bubbles) from the container radius, at the base theme's ratio of the two and at most one and a half times the base's chat radius, so it follows it and moves the way the corners move. With --on <part or group>: that part's border-radius. Corners are a size, so they are the same in light and dark.",
+   "values": "square|small|medium|large|round|pill|more|less|<size like 6px>",
+   "examples": [
+    "set my corners pill",
+    "set my corners more",
+    "set my corners square --on button",
+    "set my corners large --on containers"
+   ],
+   "words": "round rounded radius corner corners curve curved circle circular pill sharp square border-radius bubbly soft"
+  },
+  "spacing": {
+   "help": "How much room there is: padding, gaps and control heights together. Rungs: tight (x0.75), compact (x0.875), medium (x1), roomy (x1.125), spacious (x1.25). Whole theme: scales every spacing token and control height (a denser theme has shorter controls; the small, medium and large sizes stay apart and in order, none under 24px). With --on <part or group>: only inside it.",
+   "values": "tight|compact|medium|roomy|spacious|more|less",
+   "examples": [
+    "set my spacing compact",
+    "set my spacing more",
+    "set my spacing roomy --on card"
+   ],
+   "words": "spacing space room density padding gap gaps margin breathing spread airy airier spacious roomy roomier loose looser relaxed comfortable sparse padded generous spread out dense denser compact tight tighter condensed cramped crowded packed"
+  },
+  "accent": {
+   "help": "The main brand color: primary buttons, links, selection and the focus ring. From the one color the editor generates its shades, light and dark, and points the accent tokens at them: --color-accent, --color-on-accent, --color-text-accent, --color-icon-accent, --color-accent-muted and --focus-outline-color. The fill keeps the exact color you gave in light, and in dark too when text on it reads at 4.5:1 and it stands out from the dark page at 3:1; otherwise dark mode uses shade 70, where the official themes put a dark fill, or the shade nearest it that passes both, and the result says so. Text on the fill is the neutral color's white or near-black (pure white or black without a neutral color), whichever reads on it. The fill never moves: when no text reads on it, or a pale fill does not stand out from the light page, the result says so. Other tokens move to a nearby shade when they must read: text at 4.5:1, the focus ring at 3:1. `how colors` explains it; the Colors preview page (`preview add`) shows every shade. For an exact color, set the token itself (set my --color-accent \"#7c3aed\"): an exact token always wins over the generated colors.",
+   "values": "<color>",
+   "examples": [
+    "set my accent \"#7c3aed\"",
+    "set my accent rebeccapurple"
+   ],
+   "words": "accent brand primary main color colour key highlight link selection seed"
+  },
+  "neutral": {
+   "help": "The gray of the theme: surfaces (cards, panels, popovers, muted fills), text, icons, borders, skeletons and hover tints. The page background follows it too, at the official theme's page shade of the gray; a colored gray's pale shades fade toward white as a gray scale's do, so the page and the cards on it carry only a faint tint of it. For a clearly tinted page (cream, a pale blue) or a white one, set --color-background-body to that color (with --mode light in a theme with both modes), which then keeps its color. From the one color the editor generates light and dark shades; your exact color sits at its own shade in both modes, and the shades around it follow it. The surface, text, icon, border, skeleton and overlay tokens point at those shades. Secondary text and icons move to a shade that reads on the surfaces. Give a gray with a little color (\"#64748b\") for a cool or warm neutral; a strong color makes colored surfaces. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my neutral \"#64748b\"",
+    "set my neutral \"#78716c\""
+   ],
+   "words": "neutral gray grey surface surfaces background text border tint warm cool slate stone"
+  },
+  "success": {
+   "help": "The success color (done, valid, positive). From it the editor generates light and dark shades, and --color-success, --color-on-success, --color-text-success, --color-icon-success, --color-success-muted, --color-on-success-muted and --color-border-success point at them. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my success \"#16a34a\""
+   ],
+   "words": "success green ok valid positive done status"
+  },
+  "warning": {
+   "help": "The warning color (caution). From it the editor generates light and dark shades, and the --color-warning tokens (fill, on, text, icon, muted, on-muted, border) point at them. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my warning \"#f59e0b\""
+   ],
+   "words": "warning caution yellow amber status"
+  },
+  "danger": {
+   "help": "The danger color (errors, destructive actions). From it the editor generates light and dark shades, and the --color-error tokens (fill, on, text, icon, muted, on-muted, border) point at them. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my danger \"#dc2626\""
+   ],
+   "words": "danger error destructive red invalid negative status"
+  },
+  "info": {
+   "help": "The info color (notices, help). From it the editor generates light and dark shades, and the --color-info tokens (fill, on, text, icon, muted, on-muted, border) point at them. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my info \"#0284c7\""
+   ],
+   "words": "info information notice help blue status"
+  },
+  "vibrancy": {
+   "help": "How saturated the generated colors are: 0 is gray, 100 the most vivid, 50 the default; more and less step by 10. Every color the theme sets (accent, neutral, success, warning, danger, info) is generated again; each exact color you gave stays as given at its own shade, and the shades around it get more or less color. more at 100 and less at 0 change nothing, so they are refused. The whole theme only, and only once the theme sets a color; undoing the last color removes vibrancy too.",
+   "values": "<0-100>|more|less",
+   "examples": [
+    "set my vibrancy 70",
+    "set my vibrancy less"
+   ],
+   "words": "vibrancy vibrant saturation saturated colorful colourful vivid muted dull washed pastel intense"
+  },
+  "font": {
+   "help": "The typeface. System presets (fonts systems ship, so no package loads them; a system with none of a stack shows its own font of that kind, and a picture says when this machine draws a serif, monospace or cursive stack in a font of another kind): system, tahoma, verdana, segoe, helvetica, georgia, serif, mono, courier, comic. Open fonts with a loading package: inter, roboto, poppins, figtree, dm-sans, manrope, space-grotesk, ibm-plex-sans, ibm-plex-mono, jetbrains-mono, nunito, source-serif, mona-sans, geist, geist-mono (previews show them when the package is installed; the result names the import line for the app). Also: rounded (Nunito, an open font: it loads once its package is installed, and until then shows Varela Round or the system font), any family name in quotes, or a whole stack with commas (\"Inter, Helvetica, sans-serif\"). Whole theme: body and headings. With --on heading|body|code: only that role. An open font loads only once its package is installed (the result of set names the install line for your package manager, and the closest font that needs no install); any other font must be loaded by the app.",
+   "values": "system|tahoma|verdana|segoe|helvetica|georgia|serif|mono|courier|rounded|comic|inter|roboto|poppins|figtree|dm-sans|manrope|space-grotesk|ibm-plex-sans|ibm-plex-mono|jetbrains-mono|nunito|source-serif|mona-sans|geist|geist-mono|\"<family or stack>\"",
+   "examples": [
+    "set my font mono",
+    "set my font serif --on heading",
+    "set my font \"Inter\""
+   ],
+   "words": "font typeface type family letters serif sans mono monospace typography"
+  },
+  "headings": {
+   "help": "How headings look, all levels and display sizes together. Weight: light (300), regular (400), medium (500), semibold (600), bold (700), heavy (800). Tracking (letter spacing): tight (-0.02em), tighter (-0.04em), normal (0), wide (0.02em). Set one word at a time: weight words and tracking words are separate settings. headings always wins over type for weight and tracking, whatever the order. Whole theme only; for one heading level use font-weight --on heading --when level:<1-6>.",
+   "values": "light|regular|medium|semibold|bold|heavy|tight|tighter|normal|wide",
+   "examples": [
+    "set my headings bold",
+    "set my headings tight"
+   ],
+   "words": "heading headings title titles display headline bold heavy weight tracking letter spacing tight"
+  },
+  "surfaces": {
+   "help": "How panels (cards, dialogs, popovers, menus, the banner) sit on the page. flat: no border, no shadow, a tinted fill (menus, popovers and dialogs, which float over the page, keep their own fill and a hairline border instead). outlined: a 1px border, no shadow. raised: no border, a soft shadow. glass: see-through fill with a blur and a faint light edge. Moves every container at once.",
+   "values": "flat|outlined|raised|glass",
+   "examples": [
+    "set my surfaces outlined",
+    "set my surfaces raised"
+   ],
+   "words": "surface surfaces panel panels flat outlined raised elevated glass frosted blur depth"
+  },
+  "buttons": {
+   "help": "The button style, all variants together. solid: filled primary (the default). outline: primary is an accent outline with accent text. soft: primary is a light accent tint with accent text. caps: solid with uppercase, bold, spaced labels that never shrink. Corners come from the corners dial (corners pill --on button).",
+   "values": "solid|outline|soft|caps",
+   "examples": [
+    "set my buttons outline",
+    "set my buttons caps"
+   ],
+   "words": "cta solid outline outlined soft tint caps uppercase filled"
+  },
+  "badges": {
+   "help": "The badge style, the status and category badges together, in the theme's own status and category colors; the neutral badge keeps its look. solid: each status badge filled with its status color, its text in that color's on-color; each category badge filled with a strong color of its hue, its text in the page color or the primary text color. soft: each status badge a light tint of its color with text in that tint's on-color; the category badges keep their look. outline: each status and category badge a thin line in its own text color, with that text, on the surface it sits on. Each badge takes the first of its colors that reads at 4.5:1. A badge none of whose own colors read on the base falls back to a pair that reads, where one exists, and the set result names it: in solid it keeps its tint; in outline it draws the primary text inside a line of its color. show names a badge that still does not read. A property the theme sets on the badge itself stays, in the modes it is set for. Corners come from the corners dial (corners <value> --on badge).",
+   "values": "solid|soft|outline",
+   "examples": [
+    "set my badges soft",
+    "set my badges outline"
+   ],
+   "words": "badge badges tag tags label labels chip chips status solid filled soft tint tinted outline outlined"
+  },
+  "type": {
+   "help": "The type personality: how far headings step up from body text and how they are set. compact: small steps (x1.15), semibold. standard: the default (x1.2). editorial: bigger steps (x1.3), tight tracking, semibold. display: big steps (x1.4), heavy weight, tighter tracking (a marketing feel). Text below the base size keeps its standard sizes, so small text stays readable. Works with text-size; a headings setting keeps its weight or tracking whatever the order. Phones (touch screens below 1024px wide) keep the base theme reading sizes.",
+   "values": "compact|standard|editorial|display",
+   "examples": [
+    "set my type display",
+    "set my type editorial"
+   ],
+   "words": "typography personality editorial display marketing scale hierarchy hero"
+  },
+  "text-size": {
+   "help": "Base text size; every heading size scales from it. Rungs: small (13px), medium (14px), large (15px), larger (16px), or a number of pixels from 10 to 32. Phones (touch screens below 1024px wide) keep the base theme reading sizes.",
+   "values": "small|medium|large|larger|more|less|<number>",
+   "unit": "px",
+   "examples": [
+    "set my text-size small",
+    "set my text-size more"
+   ],
+   "words": "text size font size small big large scale"
+  },
+  "base": {
+   "examples": [
+    "set my base neutral",
+    "set my base none"
+   ],
+   "words": "base start starting built-in extends foundation"
+  },
+  "mode": {
+   "help": "Which color modes the theme supports. light-only / dark-only: the colors the theme sets get one value, its mode's shade; settings saved for the other mode stay saved but do not apply (the result names them); the in-app preview starts in that mode with no switch. both (default): colors without --mode apply to both; --mode light|dark sets one side, and the other side keeps the base theme's value.",
+   "values": "both|light-only|dark-only",
+   "examples": [
+    "set my mode dark-only"
+   ],
+   "words": "mode light dark only night day scheme"
+  }
+ },
+ "families": {
+  "inputs": [
+   "text-input",
+   "text-area",
+   "number-input",
+   "date-input",
+   "time-input",
+   "date-time-input",
+   "date-range-input",
+   "selector",
+   "multi-selector",
+   "complex-selector",
+   "typeahead",
+   "tokenizer",
+   "file-input"
+  ],
+  "containers": [
+   "card",
+   "dialog",
+   "drawer",
+   "popover",
+   "hover-card",
+   "bottom-sheet",
+   "selectable-card",
+   "clickable-card"
+  ],
+  "checks": [
+   "checkbox-indicator",
+   "radio-indicator"
+  ],
+  "menus": [
+   "dropdown-menu",
+   "selector-popup",
+   "multi-selector-popup",
+   "typeahead-dropdown",
+   "context-menu"
+  ]
+ },
+ "showcaseGroups": [
+  "actions",
+  "inputs",
+  "selection",
+  "navigation",
+  "feedback",
+  "data",
+  "containers",
+  "overlays",
+  "pages"
+ ],
+ "cssProperties": [
+  "accent-color",
+  "align-content",
+  "align-items",
+  "align-self",
+  "align-tracks",
+  "alignment-baseline",
+  "all",
+  "anchor-name",
+  "anchor-scope",
+  "animation",
+  "animation-composition",
+  "animation-delay",
+  "animation-direction",
+  "animation-duration",
+  "animation-fill-mode",
+  "animation-iteration-count",
+  "animation-name",
+  "animation-play-state",
+  "animation-range",
+  "animation-range-end",
+  "animation-range-start",
+  "animation-timeline",
+  "animation-timing-function",
+  "animation-trigger",
+  "appearance",
+  "aspect-ratio",
+  "backdrop-filter",
+  "backface-visibility",
+  "background",
+  "background-attachment",
+  "background-blend-mode",
+  "background-clip",
+  "background-color",
+  "background-image",
+  "background-origin",
+  "background-position",
+  "background-position-x",
+  "background-position-y",
+  "background-repeat",
+  "background-size",
+  "baseline-shift",
+  "baseline-source",
+  "block-size",
+  "border",
+  "border-block",
+  "border-block-color",
+  "border-block-end",
+  "border-block-end-color",
+  "border-block-end-style",
+  "border-block-end-width",
+  "border-block-start",
+  "border-block-start-color",
+  "border-block-start-style",
+  "border-block-start-width",
+  "border-block-style",
+  "border-block-width",
+  "border-bottom",
+  "border-bottom-color",
+  "border-bottom-left-radius",
+  "border-bottom-right-radius",
+  "border-bottom-style",
+  "border-bottom-width",
+  "border-collapse",
+  "border-color",
+  "border-end-end-radius",
+  "border-end-start-radius",
+  "border-image",
+  "border-image-outset",
+  "border-image-repeat",
+  "border-image-slice",
+  "border-image-source",
+  "border-image-width",
+  "border-inline",
+  "border-inline-color",
+  "border-inline-end",
+  "border-inline-end-color",
+  "border-inline-end-style",
+  "border-inline-end-width",
+  "border-inline-start",
+  "border-inline-start-color",
+  "border-inline-start-style",
+  "border-inline-start-width",
+  "border-inline-style",
+  "border-inline-width",
+  "border-left",
+  "border-left-color",
+  "border-left-style",
+  "border-left-width",
+  "border-radius",
+  "border-right",
+  "border-right-color",
+  "border-right-style",
+  "border-right-width",
+  "border-spacing",
+  "border-start-end-radius",
+  "border-start-start-radius",
+  "border-style",
+  "border-top",
+  "border-top-color",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-top-style",
+  "border-top-width",
+  "border-width",
+  "bottom",
+  "box-align",
+  "box-decoration-break",
+  "box-direction",
+  "box-flex",
+  "box-flex-group",
+  "box-lines",
+  "box-ordinal-group",
+  "box-orient",
+  "box-pack",
+  "box-shadow",
+  "box-sizing",
+  "break-after",
+  "break-before",
+  "break-inside",
+  "caption-side",
+  "caret",
+  "caret-animation",
+  "caret-color",
+  "caret-shape",
+  "clear",
+  "clip",
+  "clip-path",
+  "clip-rule",
+  "color",
+  "color-interpolation-filters",
+  "color-scheme",
+  "column-count",
+  "column-fill",
+  "column-gap",
+  "column-height",
+  "column-rule",
+  "column-rule-color",
+  "column-rule-style",
+  "column-rule-width",
+  "column-span",
+  "column-width",
+  "column-wrap",
+  "columns",
+  "contain",
+  "contain-intrinsic-block-size",
+  "contain-intrinsic-height",
+  "contain-intrinsic-inline-size",
+  "contain-intrinsic-size",
+  "contain-intrinsic-width",
+  "container",
+  "container-name",
+  "container-type",
+  "content",
+  "content-visibility",
+  "corner-block-end-shape",
+  "corner-block-start-shape",
+  "corner-bottom-shape",
+  "corner-bottom-left-shape",
+  "corner-bottom-right-shape",
+  "corner-end-end-shape",
+  "corner-end-start-shape",
+  "corner-inline-end-shape",
+  "corner-inline-start-shape",
+  "corner-left-shape",
+  "corner-right-shape",
+  "corner-shape",
+  "corner-start-start-shape",
+  "corner-start-end-shape",
+  "corner-top-shape",
+  "corner-top-left-shape",
+  "corner-top-right-shape",
+  "counter-increment",
+  "counter-reset",
+  "counter-set",
+  "cursor",
+  "cx",
+  "cy",
+  "d",
+  "direction",
+  "display",
+  "dominant-baseline",
+  "dynamic-range-limit",
+  "empty-cells",
+  "field-sizing",
+  "fill",
+  "fill-opacity",
+  "fill-rule",
+  "filter",
+  "flex",
+  "flex-basis",
+  "flex-direction",
+  "flex-flow",
+  "flex-grow",
+  "flex-shrink",
+  "flex-wrap",
+  "float",
+  "flood-color",
+  "flood-opacity",
+  "font",
+  "font-family",
+  "font-feature-settings",
+  "font-kerning",
+  "font-language-override",
+  "font-optical-sizing",
+  "font-palette",
+  "font-size",
+  "font-size-adjust",
+  "font-smooth",
+  "font-stretch",
+  "font-style",
+  "font-synthesis",
+  "font-synthesis-position",
+  "font-synthesis-small-caps",
+  "font-synthesis-style",
+  "font-synthesis-weight",
+  "font-variant",
+  "font-variant-alternates",
+  "font-variant-caps",
+  "font-variant-east-asian",
+  "font-variant-emoji",
+  "font-variant-ligatures",
+  "font-variant-numeric",
+  "font-variant-position",
+  "font-variation-settings",
+  "font-weight",
+  "font-width",
+  "forced-color-adjust",
+  "gap",
+  "grid",
+  "grid-area",
+  "grid-auto-columns",
+  "grid-auto-flow",
+  "grid-auto-rows",
+  "grid-column",
+  "grid-column-end",
+  "grid-column-gap",
+  "grid-column-start",
+  "grid-gap",
+  "grid-row",
+  "grid-row-end",
+  "grid-row-gap",
+  "grid-row-start",
+  "grid-template",
+  "grid-template-areas",
+  "grid-template-columns",
+  "grid-template-rows",
+  "hanging-punctuation",
+  "height",
+  "hyphenate-character",
+  "hyphenate-limit-chars",
+  "hyphens",
+  "image-orientation",
+  "image-rendering",
+  "image-resolution",
+  "initial-letter",
+  "initial-letter-align",
+  "inline-size",
+  "inset",
+  "inset-block",
+  "inset-block-end",
+  "inset-block-start",
+  "inset-inline",
+  "inset-inline-end",
+  "inset-inline-start",
+  "interpolate-size",
+  "isolation",
+  "interactivity",
+  "interest-delay",
+  "interest-delay-end",
+  "interest-delay-start",
+  "justify-content",
+  "justify-items",
+  "justify-self",
+  "justify-tracks",
+  "left",
+  "letter-spacing",
+  "lighting-color",
+  "line-break",
+  "line-clamp",
+  "line-height",
+  "line-height-step",
+  "list-style",
+  "list-style-image",
+  "list-style-position",
+  "list-style-type",
+  "margin",
+  "margin-block",
+  "margin-block-end",
+  "margin-block-start",
+  "margin-bottom",
+  "margin-inline",
+  "margin-inline-end",
+  "margin-inline-start",
+  "margin-left",
+  "margin-right",
+  "margin-top",
+  "margin-trim",
+  "marker",
+  "marker-end",
+  "marker-mid",
+  "marker-start",
+  "mask",
+  "mask-border",
+  "mask-border-mode",
+  "mask-border-outset",
+  "mask-border-repeat",
+  "mask-border-slice",
+  "mask-border-source",
+  "mask-border-width",
+  "mask-clip",
+  "mask-composite",
+  "mask-image",
+  "mask-mode",
+  "mask-origin",
+  "mask-position",
+  "mask-repeat",
+  "mask-size",
+  "mask-type",
+  "masonry-auto-flow",
+  "math-depth",
+  "math-shift",
+  "math-style",
+  "max-block-size",
+  "max-height",
+  "max-inline-size",
+  "max-lines",
+  "max-width",
+  "min-block-size",
+  "min-height",
+  "min-inline-size",
+  "min-width",
+  "mix-blend-mode",
+  "object-fit",
+  "object-position",
+  "object-view-box",
+  "offset",
+  "offset-anchor",
+  "offset-distance",
+  "offset-path",
+  "offset-position",
+  "offset-rotate",
+  "opacity",
+  "order",
+  "orphans",
+  "outline",
+  "outline-color",
+  "outline-offset",
+  "outline-style",
+  "outline-width",
+  "overflow",
+  "overflow-anchor",
+  "overflow-block",
+  "overflow-clip-box",
+  "overflow-clip-margin",
+  "overflow-inline",
+  "overflow-wrap",
+  "overflow-x",
+  "overflow-y",
+  "overlay",
+  "overscroll-behavior",
+  "overscroll-behavior-block",
+  "overscroll-behavior-inline",
+  "overscroll-behavior-x",
+  "overscroll-behavior-y",
+  "padding",
+  "padding-block",
+  "padding-block-end",
+  "padding-block-start",
+  "padding-bottom",
+  "padding-inline",
+  "padding-inline-end",
+  "padding-inline-start",
+  "padding-left",
+  "padding-right",
+  "padding-top",
+  "page",
+  "paint-order",
+  "perspective",
+  "perspective-origin",
+  "place-content",
+  "place-items",
+  "place-self",
+  "pointer-events",
+  "position",
+  "position-anchor",
+  "position-area",
+  "position-try",
+  "position-try-fallbacks",
+  "position-try-order",
+  "position-visibility",
+  "print-color-adjust",
+  "quotes",
+  "r",
+  "reading-flow",
+  "reading-order",
+  "resize",
+  "right",
+  "rotate",
+  "row-gap",
+  "ruby-align",
+  "ruby-merge",
+  "ruby-overhang",
+  "ruby-position",
+  "rx",
+  "ry",
+  "scale",
+  "scroll-behavior",
+  "scroll-initial-target",
+  "scroll-margin",
+  "scroll-margin-block",
+  "scroll-margin-block-end",
+  "scroll-margin-block-start",
+  "scroll-margin-bottom",
+  "scroll-margin-inline",
+  "scroll-margin-inline-end",
+  "scroll-margin-inline-start",
+  "scroll-margin-left",
+  "scroll-margin-right",
+  "scroll-margin-top",
+  "scroll-marker-group",
+  "scroll-padding",
+  "scroll-padding-block",
+  "scroll-padding-block-end",
+  "scroll-padding-block-start",
+  "scroll-padding-bottom",
+  "scroll-padding-inline",
+  "scroll-padding-inline-end",
+  "scroll-padding-inline-start",
+  "scroll-padding-left",
+  "scroll-padding-right",
+  "scroll-padding-top",
+  "scroll-snap-align",
+  "scroll-snap-stop",
+  "scroll-snap-type",
+  "scroll-target-group",
+  "scroll-timeline",
+  "scroll-timeline-axis",
+  "scroll-timeline-name",
+  "scrollbar-color",
+  "scrollbar-gutter",
+  "scrollbar-width",
+  "shape-image-threshold",
+  "shape-margin",
+  "shape-outside",
+  "shape-rendering",
+  "speak-as",
+  "stop-color",
+  "stop-opacity",
+  "stroke",
+  "stroke-color",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "stroke-opacity",
+  "stroke-width",
+  "tab-size",
+  "table-layout",
+  "text-align",
+  "text-align-last",
+  "text-anchor",
+  "text-autospace",
+  "text-box",
+  "text-box-edge",
+  "text-box-trim",
+  "text-combine-upright",
+  "text-decoration",
+  "text-decoration-color",
+  "text-decoration-inset",
+  "text-decoration-line",
+  "text-decoration-skip",
+  "text-decoration-skip-ink",
+  "text-decoration-style",
+  "text-decoration-thickness",
+  "text-emphasis",
+  "text-emphasis-color",
+  "text-emphasis-position",
+  "text-emphasis-style",
+  "text-indent",
+  "text-justify",
+  "text-orientation",
+  "text-overflow",
+  "text-rendering",
+  "text-shadow",
+  "text-size-adjust",
+  "text-spacing-trim",
+  "text-transform",
+  "text-underline-offset",
+  "text-underline-position",
+  "text-wrap",
+  "text-wrap-mode",
+  "text-wrap-style",
+  "timeline-scope",
+  "timeline-trigger",
+  "timeline-trigger-name",
+  "timeline-trigger-exit-range",
+  "timeline-trigger-exit-range-end",
+  "timeline-trigger-exit-range-start",
+  "timeline-trigger-range",
+  "timeline-trigger-range-end",
+  "timeline-trigger-range-start",
+  "timeline-trigger-source",
+  "top",
+  "touch-action",
+  "transform",
+  "transform-box",
+  "transform-origin",
+  "transform-style",
+  "transition",
+  "transition-behavior",
+  "transition-delay",
+  "transition-duration",
+  "transition-property",
+  "transition-timing-function",
+  "translate",
+  "trigger-scope",
+  "unicode-bidi",
+  "user-select",
+  "vector-effect",
+  "vertical-align",
+  "view-timeline",
+  "view-timeline-axis",
+  "view-timeline-inset",
+  "view-timeline-name",
+  "view-transition-class",
+  "view-transition-name",
+  "visibility",
+  "white-space",
+  "white-space-collapse",
+  "widows",
+  "width",
+  "will-change",
+  "word-break",
+  "word-spacing",
+  "word-wrap",
+  "writing-mode",
+  "x",
+  "y",
+  "z-index",
+  "zoom",
+  "border-shape",
+  "flex-line-count",
+  "frame-sizing",
+  "link-parameters",
+  "path-length",
+  "scroll-axis-lock",
+  "text-fit",
+  "timeline-trigger-activation-range",
+  "timeline-trigger-activation-range-end",
+  "timeline-trigger-activation-range-start",
+  "timeline-trigger-active-range",
+  "timeline-trigger-active-range-end",
+  "timeline-trigger-active-range-start",
+  "view-transition-scope",
+  "window-drag"
+ ],
+ "docs": {
+  "editor": {
+   "name": "experimental theme editor",
+   "options": [],
+   "examples": [
+    {
+     "label": "Start a theme",
+     "cli": "astryx experimental theme editor new brand --like neutral"
+    },
+    {
+     "label": "Round everything",
+     "cli": "astryx experimental theme editor set brand corners pill"
+    },
+    {
+     "label": "Ask how",
+     "cli": "astryx experimental theme editor how \"white text in the banner\""
+    },
+    {
+     "label": "See it all",
+     "cli": "astryx experimental theme editor show brand"
+    }
+   ]
+  },
+  "new": {
+   "name": "experimental theme editor new",
+   "options": [
+    {
+     "flag": "--like <theme>",
+     "param": "options.like"
+    },
+    {
+     "flag": "--png",
+     "param": "options.png"
+    },
+    {
+     "flag": "--corners <rung>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--spacing <rung>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--accent <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--neutral <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--success <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--warning <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--danger <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--info <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--vibrancy <0-100>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--font <font>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--headings <style>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--surfaces <style>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--buttons <style>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--type <style>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--text-size <size>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--mode <modes>",
+     "param": "options.settings"
+    }
+   ],
+   "examples": [
+    {
+     "label": "Start on a built-in theme",
+     "cli": "astryx experimental theme editor new brand --like neutral"
+    },
+    {
+     "label": "Start from Astryx defaults",
+     "cli": "astryx experimental theme editor new brand"
+    },
+    {
+     "label": "Start with settings, in one build",
+     "cli": "astryx experimental theme editor new brand --like neutral --accent \"#7c3aed\" --font inter --corners round --vibrancy 60"
+    }
+   ]
+  },
+  "set": {
+   "name": "experimental theme editor set",
+   "options": [
+    {
+     "flag": "--on <where>",
+     "param": "options.on"
+    },
+    {
+     "flag": "--when <prop:value>",
+     "param": "options.when"
+    },
+    {
+     "flag": "--state <state>",
+     "param": "options.state"
+    },
+    {
+     "flag": "--mode <mode>",
+     "param": "options.mode"
+    },
+    {
+     "flag": "--only",
+     "param": "options.only"
+    },
+    {
+     "flag": "--png",
+     "param": "options.png"
+    }
+   ],
+   "examples": [
+    {
+     "label": "A big move with a dial",
+     "cli": "astryx experimental theme editor set brand corners pill"
+    },
+    {
+     "label": "Step a dial",
+     "cli": "astryx experimental theme editor set brand spacing more"
+    },
+    {
+     "label": "The brand color: its shades are generated, light and dark",
+     "cli": "astryx experimental theme editor set brand accent \"#7c3aed\""
+    },
+    {
+     "label": "The gray of surfaces and text",
+     "cli": "astryx experimental theme editor set brand neutral \"#64748b\""
+    },
+    {
+     "label": "How saturated the generated colors are",
+     "cli": "astryx experimental theme editor set brand vibrancy 70"
+    },
+    {
+     "label": "An exact accent that wins over the generated colors",
+     "cli": "astryx experimental theme editor set brand --color-accent \"#7c3aed\""
+    },
+    {
+     "label": "A token, dark mode only",
+     "cli": "astryx experimental theme editor set brand --color-text-primary \"#e5e7eb\" --mode dark"
+    },
+    {
+     "label": "A CSS property on a part",
+     "cli": "astryx experimental theme editor set brand background \"linear-gradient(#f6d365, #fda085)\" --on app-shell-header"
+    },
+    {
+     "label": "One variant in one state",
+     "cli": "astryx experimental theme editor set brand background-color \"#f3e8ff\" --on button --when variant:ghost --state hover"
+    },
+    {
+     "label": "Zebra rows: the odd rows of every data-driven table striped (in an isStriped table, also set the even rows transparent with --when parity:even --state striped to clear Core's own stripe)",
+     "cli": "astryx experimental theme editor set brand background-color \"#f9f9f9\" --on table-row --when parity:odd"
+    },
+    {
+     "label": "Every input",
+     "cli": "astryx experimental theme editor set brand border \"1px solid #9ca3af\" --on inputs"
+    }
+   ]
+  },
+  "show": {
+   "name": "experimental theme editor show",
+   "options": [
+    {
+     "flag": "--on <part>",
+     "param": "options.on"
+    },
+    {
+     "flag": "--section <name>",
+     "param": "options.section"
+    },
+    {
+     "flag": "--png",
+     "param": "options.png"
+    }
+   ],
+   "examples": [
+    {
+     "label": "Everything",
+     "cli": "astryx experimental theme editor show brand"
+    },
+    {
+     "label": "With pictures",
+     "cli": "astryx experimental theme editor show brand --png"
+    },
+    {
+     "label": "One part's resolved values, for any theme",
+     "cli": "astryx experimental theme editor show neutral --on card"
+    }
+   ]
+  },
+  "undo": {
+   "name": "experimental theme editor undo",
+   "options": [
+    {
+     "flag": "--on <where>",
+     "param": "options.on"
+    },
+    {
+     "flag": "--when <prop:value>",
+     "param": "options.when"
+    },
+    {
+     "flag": "--state <state>",
+     "param": "options.state"
+    },
+    {
+     "flag": "--mode <mode>",
+     "param": "options.mode"
+    },
+    {
+     "flag": "--only",
+     "param": "options.only"
+    },
+    {
+     "flag": "--png",
+     "param": "options.png"
+    }
+   ],
+   "examples": [
+    {
+     "label": "Step back",
+     "cli": "astryx experimental theme editor undo brand"
+    },
+    {
+     "label": "Remove a whole-theme dial",
+     "cli": "astryx experimental theme editor undo brand corners"
+    },
+    {
+     "label": "Remove a part setting",
+     "cli": "astryx experimental theme editor undo brand background --on app-shell-header"
+    }
+   ]
+  },
+  "how": {
+   "name": "experimental theme editor how",
+   "options": [
+    {
+     "flag": "--list",
+     "param": "options.list"
+    },
+    {
+     "flag": "--theme <name>",
+     "param": "options.theme"
+    },
+    {
+     "flag": "--at <points...>",
+     "param": "options.at"
+    }
+   ],
+   "examples": [
+    {
+     "label": "A part",
+     "cli": "astryx experimental theme editor how banner"
+    },
+    {
+     "label": "A question",
+     "cli": "astryx experimental theme editor how \"bold white text in the header\""
+    },
+    {
+     "label": "A question, with commands for one theme",
+     "cli": "astryx experimental theme editor how \"remove shadows from cards\" --theme brand"
+    },
+    {
+     "label": "A setting",
+     "cli": "astryx experimental theme editor how --color-accent"
+    },
+    {
+     "label": "Colors in a picture",
+     "cli": "astryx experimental theme editor how target.png --at \"40,20;300,180\""
+    },
+    {
+     "label": "How the colors are made",
+     "cli": "astryx experimental theme editor how colors"
+    },
+    {
+     "label": "A color question in plain words",
+     "cli": "astryx experimental theme editor how \"make it more colorful\""
+    },
+    {
+     "label": "Every dial",
+     "cli": "astryx experimental theme editor how --list dials"
+    },
+    {
+     "label": "Accent tokens",
+     "cli": "astryx experimental theme editor how accent --list tokens"
+    },
+    {
+     "label": "Asks how understands: change a dial",
+     "cli": "astryx experimental theme editor how \"make everything more compact\""
+    },
+    {
+     "label": "Asks how understands: change a dial",
+     "cli": "astryx experimental theme editor how \"make it more colorful\""
+    },
+    {
+     "label": "Asks how understands: a part's property, by an amount or a value",
+     "cli": "astryx experimental theme editor how \"card padding 2 steps more\""
+    },
+    {
+     "label": "Asks how understands: a part's property, by an amount or a value",
+     "cli": "astryx experimental theme editor how \"card padding 24x24px\""
+    },
+    {
+     "label": "Asks how understands: a direction, with or without a reference",
+     "cli": "astryx experimental theme editor how \"make the card background lighter\""
+    },
+    {
+     "label": "Asks how understands: a direction, with or without a reference",
+     "cli": "astryx experimental theme editor how \"make the card padding bigger than 24px\""
+    },
+    {
+     "label": "Asks how understands: comparisons with another part",
+     "cli": "astryx experimental theme editor how \"make primary buttons as round as cards\""
+    },
+    {
+     "label": "Asks how understands: comparisons with another part",
+     "cli": "astryx experimental theme editor how \"make cards 4px rounder than buttons\""
+    },
+    {
+     "label": "Asks how understands: everything except some parts, or keeping a part",
+     "cli": "astryx experimental theme editor how \"make everything rounder except buttons and cards\""
+    },
+    {
+     "label": "Asks how understands: everything except some parts, or keeping a part",
+     "cli": "astryx experimental theme editor how \"make everything rounder but keep cards as they are\""
+    },
+    {
+     "label": "Asks how understands: prohibitions",
+     "cli": "astryx experimental theme editor how \"make everything rounder; never round the inputs\""
+    },
+    {
+     "label": "Asks how understands: prohibitions",
+     "cli": "astryx experimental theme editor how \"never use pure black for text\""
+    },
+    {
+     "label": "Asks how understands: one mode",
+     "cli": "astryx experimental theme editor how \"make shadows darker in dark mode\""
+    },
+    {
+     "label": "Asks how understands: one mode",
+     "cli": "astryx experimental theme editor how \"in dark mode, cards should be #1c1c1e\""
+    },
+    {
+     "label": "Asks how understands: removals",
+     "cli": "astryx experimental theme editor how \"no shadow and no border on dialogs\""
+    },
+    {
+     "label": "Asks how understands: removals",
+     "cli": "astryx experimental theme editor how \"remove the card background\""
+    },
+    {
+     "label": "Asks how understands: a part's own piece taken away",
+     "cli": "astryx experimental theme editor how \"hide the code block copy button\""
+    },
+    {
+     "label": "Asks how understands: one variant made to look like another",
+     "cli": "astryx experimental theme editor how \"ghost buttons look like the default button\""
+    },
+    {
+     "label": "Asks how understands: several changes in one ask",
+     "cli": "astryx experimental theme editor how \"cards: 8px radius; buttons: 4px\""
+    },
+    {
+     "label": "Asks how understands: several changes in one ask",
+     "cli": "astryx experimental theme editor how \"rounder cards without shadows\""
+    },
+    {
+     "label": "Asks how understands: value questions",
+     "cli": "astryx experimental theme editor how \"what is the padding of buttons\""
+    },
+    {
+     "label": "Asks how understands: value questions",
+     "cli": "astryx experimental theme editor how \"how round are the cards now?\""
+    }
+   ]
+  }
+ }
+}
