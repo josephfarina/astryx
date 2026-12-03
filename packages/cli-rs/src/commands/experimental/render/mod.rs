@@ -6,6 +6,7 @@
 pub mod charts;
 pub mod css;
 pub mod dom;
+pub mod esbuild;
 pub mod page;
 pub mod rebuild;
 pub mod reverse;
