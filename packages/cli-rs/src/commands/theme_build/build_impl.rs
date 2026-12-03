@@ -227,23 +227,17 @@ pub fn to_identifier(name: &str) -> String {
 
 /// `importSpecifier(relDir, base)`.
 pub fn import_specifier(rel_dir: &str, base: &str) -> String {
-    let normalized = if rel_dir == "." { "" } else { rel_dir };
-    let within = if let Some(r) = normalized.strip_prefix("src") {
-        r.strip_prefix('/').map(|x| x.to_string()).unwrap_or_else(|| if r.is_empty() { String::new() } else { normalized.to_string() })
+    let normalized = if rel_dir == "." { ".".to_string() } else { rel_dir.replace('\\', "/") };
+    // `path.posix.relative('src', dir)`: both read from one folder.
+    let root = "/";
+    let from_src = nodepath::relative(root, &nodepath::resolve(root, &["src"]), &nodepath::resolve(root, &[normalized.trim_end_matches('/')]));
+    if from_src.is_empty() {
+        return format!("./{base}");
+    }
+    if from_src == ".." || from_src.starts_with("../") {
+        format!("{from_src}/{base}")
     } else {
-        normalized.to_string()
-    };
-    // `/^src\/?/` matches `src` followed by anything, so `srcx` drops `src`.
-    let within = if normalized.starts_with("src") && !normalized.starts_with("src/") && normalized != "src" {
-        normalized[3..].to_string()
-    } else {
-        within
-    };
-    let within = within.trim_end_matches('/').to_string();
-    if within.is_empty() {
-        format!("./{base}")
-    } else {
-        format!("./{within}/{base}")
+        format!("./{from_src}/{base}")
     }
 }
 
@@ -1052,6 +1046,7 @@ pub fn theme_build_internal(
     }
     let source = if compact { format!("{rel_source}: ") } else { String::new() };
 
+    let mut color_modes: Option<String> = None;
     let (core, theme_js, theme, export_name, before, has_adapt, local) = with_live(|s| -> Result<(Core, JsValue, Value, String, String, bool, Option<FamilyLoad>), ApiError> {
         let core = select_core(s, cwd, cli_root)?;
 
@@ -1119,6 +1114,7 @@ pub fn theme_build_internal(
         if before != after || before.is_empty() {
             return Err(failed(format!("{file_path} changed while it was loading. Build again once it is saved."), None, None));
         }
+        color_modes = loaded.color_modes.clone();
         let theme_js: JsValue = loaded.theme.clone().into();
         let theme = s.to_value(&theme_js).map_err(|m| err(m, "ERR_THEME_LOAD"))?;
         Ok((core, theme_js, theme, loaded.export_name, before, has_adapt, local))
@@ -1511,8 +1507,11 @@ pub fn theme_build_internal(
     let header = |lang: &str| generated_header(&header_source, lang, &build_command, &cli_version, &core_version);
     let css_content = header("css") + &css;
     let css_dts_content = header("ts") + "export {};\n";
-    let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, &nodepath::basename(&out_path), icon_info.as_ref(), opts.icons_specifier.as_deref(), component_icon_info.as_ref())? };
-    let dts_content = header("ts") + &super::module::built_types(&resolved, icon_info.as_ref(), variants_file.as_deref());
+    let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, &nodepath::basename(&out_path), icon_info.as_ref(), opts.icons_specifier.as_deref(), component_icon_info.as_ref())?
+        + &color_modes.as_ref().map(|m| format!("export const colorModes = [\"{m}\"];\n")).unwrap_or_default() };
+    let dts_content = header("ts")
+        + &super::module::built_types(&resolved, icon_info.as_ref(), variants_file.as_deref())
+        + &color_modes.as_ref().map(|m| format!("export declare const colorModes: readonly [\"{m}\"];\n")).unwrap_or_default();
 
     let mut unloaded = super::fonts::collect_unloaded_fonts(&resolved);
     for v in super::validate::adaptation_rule_values(&resolved) {
@@ -1576,10 +1575,14 @@ pub fn theme_build_internal(
             }
         }
         let up_to_date = stale.is_empty();
+        let checked: Vec<String> = writes.iter().map(|w| rel(&w.dest)).collect();
+        let checked_line = format!("  checked: {}", checked.join(", "));
         if up_to_date {
             log.log(&format!("\n[ok] Theme outputs are up to date with {rel_source}."));
+            log.log(&checked_line);
         } else {
             log.warn(&format!("\n[fail] {} theme output(s) are out of date with {rel_source}:", stale.len()));
+            log.warn(&checked_line);
             for st in &stale {
                 let reason = if st["reason"] == "missing" { "missing" } else { "stale" };
                 log.warn(&format!("  {reason}: {}", st["path"].as_str().unwrap_or_default()));
@@ -1593,18 +1596,40 @@ pub fn theme_build_internal(
             let dests: Vec<String> = writes.iter().map(|w| w.dest.clone()).collect();
             match outside_check_remedy(&dests, &[file_path.clone()], cwd, &args, &icons) {
                 Some(lines) => log.warn(&format!("\n  {}", lines.join("\n  "))),
-                None => log.warn(&format!("\n  Rebuild with: {build_command}")),
+                None => {
+                    let mut words = vec!["theme".to_string(), "build".to_string(), rel_source.clone()];
+                    if let Some(o) = &opts.out {
+                        words.push("--out".into());
+                        words.push(nodepath::relative(cwd, cwd, &nodepath::resolve(cwd, &[o])));
+                    }
+                    let rebuild = crate::discovery::package_manager::format_cli_command(
+                        &words.iter().map(|w| shell_word(w)).collect::<Vec<_>>().join(" "),
+                        Some(cwd),
+                    );
+                    log.warn(&format!("\n  Rebuild with: {rebuild}"));
+                }
             }
         }
-        let checked: Vec<Value> = writes
-            .iter()
-            .filter(|w| !w.allow_missing_in_check || Path::new(&w.dest).exists())
-            .map(|w| Value::String(rel(&w.dest)))
-            .collect();
-        return Ok(Some(serde_json::json!({
-            "type": "theme.build.check",
-            "data": {"name": name, "upToDate": up_to_date, "stale": stale, "checked": checked}
-        })));
+        let missing: Vec<String> = writes.iter().filter(|w| w.allow_missing_in_check && !Path::new(&w.dest).exists()).map(|w| rel(&w.dest)).collect();
+        if !missing.is_empty() {
+            let one = missing.len() == 1;
+            log.warn(&format!(
+                "  Warning: stylesheet type declaration file{} not found: {}. The check does not fail on {}; a build writes {}.",
+                if one { "" } else { "s" },
+                missing.join(", "),
+                if one { "it" } else { "them" },
+                if one { "it" } else { "them" }
+            ));
+        }
+        let mut data = Map::new();
+        data.insert("name".into(), Value::String(name.clone()));
+        data.insert("upToDate".into(), Value::Bool(up_to_date));
+        data.insert("stale".into(), Value::Array(stale));
+        data.insert("checked".into(), Value::Array(checked.into_iter().map(Value::String).collect()));
+        if !up_to_date {
+            data.insert("code".into(), Value::String("ERR_THEME_STALE".into()));
+        }
+        return Ok(Some(serde_json::json!({"type": "theme.build.check", "data": Value::Object(data)})));
     }
     write_outputs(&writes)?;
     if !compact {
@@ -1619,27 +1644,27 @@ pub fn theme_build_internal(
         }
     }
     let rel_out_dir = {
-        let r = rel(&out_dir);
+        let r = nodepath::relative(cwd, &crate::discovery::paths::find_package_root(&out_dir).unwrap_or_else(|| nodepath::resolve(cwd, &[])), &out_dir);
         if r.is_empty() {
             ".".to_string()
         } else {
             r
         }
     };
-    let css_base = {
-        let b = nodepath::basename(&out_path);
-        b.strip_suffix(".css").map(String::from).unwrap_or(b)
-    };
     let export_name = format!("{}Theme", to_identifier(&name));
-    let font_notices: Vec<String> = unloaded
-        .iter()
-        .map(|f| format!("Font \"{f}\" is named by this theme but not loaded; add a <link> or @font-face in your app (recipe: astryx docs typography)"))
-        .collect();
+    // TEMP: replace with the next/font port (foundation/fonts/next-font.mjs);
+    // until then every app reads as one without next/font.
+    let font_notice = |f: &str, recipe: &str| format!("Font \"{f}\" is named by this theme but not loaded; add a <link> or @font-face in your app (recipe: {recipe})");
+    // The result names the recipe bare; the printed note as this project
+    // runs the CLI.
+    let notice_messages: Vec<String> = unloaded.iter().map(|f| font_notice(f, "astryx docs typography")).collect();
+    let shown_recipe = crate::discovery::package_manager::format_cli_command("docs typography", Some(cwd));
+    let font_notices: Vec<String> = unloaded.iter().map(|f| font_notice(f, &shown_recipe)).collect();
     let trailer = Trailer {
         theme_name: name.clone(),
         export_name,
         js_import: import_specifier(&rel_out_dir, &name),
-        css_import: import_specifier(&rel_out_dir, &css_base) + ".css",
+        css_import: import_specifier(&rel_out_dir, &nodepath::basename(&out_path)),
         unloaded_fonts: unloaded.clone(),
         font_notices: font_notices.clone(),
     };
@@ -1662,7 +1687,8 @@ pub fn theme_build_internal(
     data.insert("sizeKB".into(), json::num(size.parse::<f64>().unwrap_or(0.0)));
     data.insert("outputs".into(), Value::Object(outputs));
     data.insert("warnings".into(), Value::Array(warnings.into_iter().map(Value::String).collect()));
-    data.insert("notices".into(), Value::Array(font_notices.into_iter().map(Value::String).collect()));
+    data.insert("notices".into(), Value::Array(notice_messages.into_iter().map(Value::String).collect()));
+    data.insert("settingIssues".into(), Value::Array(vec![]));
     let mut r = Map::new();
     r.insert("type".into(), Value::String("theme.build".into()));
     r.insert("data".into(), Value::Object(data));

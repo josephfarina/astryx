@@ -495,10 +495,14 @@ pub fn theme_build_family(
             }
         }
         let up = stale.is_empty();
+        let checked: Vec<String> = writes.iter().map(|w| rel(&w.0)).collect();
+        let checked_line = format!("  checked: {}", checked.join(", "));
         if up {
             log.log(&format!("\n[ok] Theme family outputs are up to date with {source_relative}."));
+            log.log(&checked_line);
         } else {
             log.warn(&format!("\n[fail] {} theme family output(s) are out of date:", stale.len()));
+            log.warn(&checked_line);
             for st in &stale {
                 log.warn(&format!("  {}: {}", if st["reason"] == "missing" { "missing" } else { "stale" }, st["path"].as_str().unwrap_or_default()));
             }
@@ -516,8 +520,26 @@ pub fn theme_build_family(
                 None => log.warn(&format!("\n  Rebuild with: {rebuild_command}")),
             }
         }
-        let checked: Vec<Value> = writes.iter().filter(|w| !w.2 || Path::new(&w.0).exists()).map(|w| Value::String(rel(&w.0))).collect();
-        return Ok(serde_json::json!({"type": "theme.build.check", "data": {"name": root.name, "upToDate": up, "stale": stale, "checked": checked}}));
+        let missing: Vec<String> = writes.iter().filter(|w| w.2 && !Path::new(&w.0).exists()).map(|w| rel(&w.0)).collect();
+        if !missing.is_empty() {
+            let one = missing.len() == 1;
+            log.warn(&format!(
+                "  Warning: stylesheet type declaration file{} not found: {}. The check does not fail on {}; a build writes {}.",
+                if one { "" } else { "s" },
+                missing.join(", "),
+                if one { "it" } else { "them" },
+                if one { "it" } else { "them" }
+            ));
+        }
+        let mut data = Map::new();
+        data.insert("name".into(), Value::String(root.name.clone()));
+        data.insert("upToDate".into(), Value::Bool(up));
+        data.insert("stale".into(), Value::Array(stale));
+        data.insert("checked".into(), Value::Array(checked.into_iter().map(Value::String).collect()));
+        if !up {
+            data.insert("code".into(), Value::String("ERR_THEME_STALE".into()));
+        }
+        return Ok(serde_json::json!({"type": "theme.build.check", "data": Value::Object(data)}));
     }
     for w in &writes {
         if let Some(parent) = Path::new(&w.0).parent() {
@@ -534,7 +556,7 @@ pub fn theme_build_family(
         log.log(&format!("[ok] {}", v.as_str().unwrap_or_default()));
     }
     let rel_out = {
-        let r = rel(&out_dir);
+        let r = nodepath::relative(cwd, &header_base, &out_dir);
         if r.is_empty() {
             ".".to_string()
         } else {
@@ -544,15 +566,16 @@ pub fn theme_build_family(
     let js_import = super::build_impl::import_specifier(&rel_out, family_key);
     let css_import = format!("{js_import}.css");
     log.log(&format!(
-        "\nLoad the family CSS once, then select any member by theme identity:\n  import {{ {} }} from '{js_import}';\n  import '{css_import}';\nOr load the same stylesheet natively:\n  <link rel=\"stylesheet\" href=\"{css_import}\" />\n",
+        "\nLoad the family CSS once, then select any member by theme identity (paths are relative to a file in src/; adjust if yours lives elsewhere):\n  import {{ {} }} from '{js_import}';\n  import '{css_import}';\nOr load the same stylesheet natively:\n  <link rel=\"stylesheet\" href=\"{css_import}\" />\n",
         bindings.join(", ")
     ));
     let mut warnings: Vec<String> = Vec::new();
     let mut fonts: Vec<String> = Vec::new();
     for m in &members {
         for w in &m.p.warnings {
-            if !warnings.contains(w) {
-                warnings.push(w.clone());
+            let w = format!("{}: {w}", nodepath::relative(cwd, cwd, &m.p.file_path));
+            if !warnings.contains(&w) {
+                warnings.push(w);
             }
         }
         for f in &m.p.unloaded_fonts {
@@ -561,12 +584,13 @@ pub fn theme_build_family(
             }
         }
     }
-    let notices: Vec<String> = fonts
-        .iter()
-        .map(|f| format!("Font \"{f}\" is named by this theme family but not loaded; add a <link> or @font-face in your app (recipe: astryx docs typography)"))
-        .collect();
-    for n in &notices {
-        log.log(&format!("  note: {n}"));
+    // TEMP: replace with the next/font port (foundation/fonts/next-font.mjs);
+    // until then every app reads as one without next/font.
+    let notice = |f: &str, recipe: &str| format!("Font \"{f}\" is named by this theme family but not loaded; add a <link> or @font-face in your app (recipe: {recipe})");
+    let notices: Vec<String> = fonts.iter().map(|f| notice(f, "astryx docs typography")).collect();
+    let shown_recipe = crate::discovery::package_manager::format_cli_command("docs typography", Some(cwd));
+    for f in &fonts {
+        log.log(&format!("  note: {}", notice(f, &shown_recipe)));
     }
     let size = super::fmt::to_fixed(css.len() as f64 / 1024.0, 1);
     Ok(serde_json::json!({
@@ -579,6 +603,7 @@ pub fn theme_build_family(
             "outputs": Value::Object(outputs),
             "warnings": warnings,
             "notices": notices,
+            "settingIssues": [],
         }
     }))
 }
