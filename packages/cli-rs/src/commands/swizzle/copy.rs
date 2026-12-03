@@ -27,11 +27,12 @@ pub fn api_err(message: impl Into<String>, suggestions: Vec<Suggestion>, code: &
 
 pub fn resolve_core(cwd: &str) -> Result<(String, Vec<String>), ApiError> {
     let Some(core) = ex::find_project_core_dir(cwd) else {
-        return Err(api_err(
-            "Could not find @astryxdesign/core package. Make sure you are inside the design system monorepo or have @astryxdesign/core installed.",
-            vec![],
-            "ERR_CORE_NOT_FOUND",
-        ));
+        let message = if crate::discovery::release::is_outside_project(cwd) {
+            "Could not find @astryxdesign/core. This folder is outside a project; swizzle copies a component's source into an app project that installs @astryxdesign/core."
+        } else {
+            "Could not find installed @astryxdesign/core. Install it in this project, then run swizzle again."
+        };
+        return Err(api_err(message, vec![], "ERR_CORE_NOT_FOUND"));
     };
     let comps = ex::list_components(&core);
     Ok((core, comps))
@@ -469,7 +470,7 @@ pub fn swizzle_copy(component: &str, opts: &CopyOptions) -> Result<Value, ApiErr
                 for d in created_dirs.iter().rev() {
                     js_rm_rf(d).map_err(|m| api_err(m, vec![], "ERR_UNKNOWN"))?;
                 }
-                if !output_dir_existed {
+                if !output_dir_existed && p::exists(&output_dir) {
                     js_rm_rf(&output_dir).map_err(|m| api_err(m, vec![], "ERR_UNKNOWN"))?;
                 }
                 return Err(write_failed(&o.dest, cwd, &e, &unrestored));
