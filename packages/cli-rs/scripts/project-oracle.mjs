@@ -1,10 +1,10 @@
 // Test oracle only: Project.load on each conformance fixture, dumped for the
-// Rust unit test. Usage: node scripts/project-oracle.mjs <js-cli-root> <out.json>
+// Rust unit test. Usage: node scripts/project-oracle.mjs [<js-cli-root>]
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record} from './_oracle.mjs';
 const {Project} = await import(pathToFileURL(path.join(cliRoot, 'foundation/config/project.mjs')).href);
 const {fixtureDirs} = await import(new URL('./_fixtures.mjs', import.meta.url).href);
 const FIXDIRS = await fixtureDirs();
@@ -33,5 +33,5 @@ for (const {name, dir} of FIXDIRS) {
     cases.push({dir, error: e.message});
   }
 }
-fs.writeFileSync(out, JSON.stringify(cases, null, 1));
+await record('project', cases);
 console.log(cases.length, 'fixtures');

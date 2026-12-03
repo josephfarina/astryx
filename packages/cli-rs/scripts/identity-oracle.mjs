@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record} from './_oracle.mjs';
 const {Project} = await import(pathToFileURL(path.join(cliRoot, 'foundation/config/project.mjs')).href);
 const inv = await import(pathToFileURL(path.join(cliRoot, 'foundation/integrations/contribution-inventory.mjs')).href);
 const {fixtureDirs} = await import(new URL('./_fixtures.mjs', import.meta.url).href);
@@ -16,5 +16,5 @@ for (const {name, dir} of FIXDIRS) {
     cases.push({dir, name: r.name, ...(await inv.collectIdentities(r)), required: r.__packageDir ? inv.computeRequiredFiles(r) : null});
   }
 }
-fs.writeFileSync(out, JSON.stringify(cases, null, 1));
+await record('identity', cases);
 console.log(cases.length);

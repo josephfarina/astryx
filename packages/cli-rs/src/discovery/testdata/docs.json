@@ -1,0 +1,1346 @@
+{
+ "inputs": {
+  "files": {
+   "app/astryx.config.mjs": "export default {\"experimental\":{\"iconSet\":\"glyphs\"}};\n",
+   "app/node_modules/@acme/glyphs/astryx.integration.mjs": "export default {experimental: {iconSets: './icon-sets'}};\n",
+   "app/node_modules/@acme/glyphs/icon-sets/glyphs/LICENSE": "MIT License\n",
+   "app/node_modules/@acme/glyphs/icon-sets/glyphs/definitions/rotate.doc.mjs": "/** @type {import('@astryxdesign/cli/authoring').IconDefinitionDoc} */\nexport default {\n  \"type\": \"icon-definition\",\n  \"name\": \"rotate\",\n  \"description\": \"The rotate icon.\",\n  \"words\": [\n    \"rotate\"\n  ]\n};\n",
+   "app/node_modules/@acme/glyphs/icon-sets/glyphs/glyphs.doc.mjs": "/** @type {import('@astryxdesign/cli/authoring').IconSetDoc} */\nexport default {\n  \"type\": \"icon-set\",\n  \"name\": \"glyphs\",\n  \"displayName\": \"Acme glyphs\",\n  \"description\": \"Hand-drawn test icons.\",\n  \"maintained\": true,\n  \"license\": \"MIT\"\n};\n",
+   "app/node_modules/@acme/glyphs/icon-sets/glyphs/glyphs.icons.json": "{\n  \"schemaVersion\": 1,\n  \"module\": \"@acme/glyphs\",\n  \"variants\": [\n    \"outline\",\n    \"solid\"\n  ],\n  \"default\": {\n    \"variant\": \"outline\"\n  },\n  \"themeMap\": \"themeIcons\",\n  \"map\": {\n    \"close\": \"x\",\n    \"search\": \"search\",\n    \"rotate\": \"x\"\n  },\n  \"icons\": [\n    {\n      \"id\": \"x\",\n      \"export\": \"XIcon\",\n      \"words\": [\n        \"close\",\n        \"cancel\",\n        \"dismiss\",\n        \"remove\",\n        \"times\"\n      ]\n    },\n    {\n      \"id\": \"search\",\n      \"export\": \"SearchIcon\",\n      \"words\": [\n        \"find\",\n        \"magnifier\",\n        \"lookup\",\n        \"search\"\n      ]\n    },\n    {\n      \"id\": \"trash\",\n      \"export\": \"TrashIcon\",\n      \"words\": [\n        \"delete\",\n        \"remove\",\n        \"bin\",\n        \"garbage\"\n      ],\n      \"variants\": [\n        {\n          \"variant\": \"solid\",\n          \"export\": \"TrashSolidIcon\"\n        }\n      ]\n    },\n    {\n      \"id\": \"home\",\n      \"export\": \"HomeIcon\",\n      \"words\": [\n        \"house\",\n        \"start\",\n        \"main\"\n      ]\n    }\n  ]\n}",
+   "app/node_modules/@acme/glyphs/icons/home.js": "export function HomeIcon(props) {\n  return {\n    type: 'svg',\n    props: {viewBox: '0 0 24 24', 'aria-hidden': true, ...props, children: [{type: 'path', props: {d: 'M3 11l9-8 9 8v10H3z'}}]},\n  };\n}\n",
+   "app/node_modules/@acme/glyphs/icons/search.js": "export function SearchIcon(props) {\n  return {\n    type: 'svg',\n    props: {viewBox: '0 0 24 24', 'aria-hidden': true, ...props, children: [{type: 'path', props: {d: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4'}}]},\n  };\n}\n",
+   "app/node_modules/@acme/glyphs/icons/trash.js": "export function TrashIcon(props) {\n  return {\n    type: 'svg',\n    props: {viewBox: '0 0 24 24', 'aria-hidden': true, ...props, children: [{type: 'path', props: {d: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13'}}]},\n  };\n}\nexport function TrashSolidIcon(props) {\n  return {\n    type: 'svg',\n    props: {viewBox: '0 0 24 24', 'aria-hidden': true, ...props, children: [{type: 'path', props: {d: 'M5 7h14v13H5z'}}]},\n  };\n}\n",
+   "app/node_modules/@acme/glyphs/icons/x.js": "export function XIcon(props) {\n  return {\n    type: 'svg',\n    props: {viewBox: '0 0 24 24', 'aria-hidden': true, ...props, children: [{type: 'path', props: {d: 'M6 6l12 12M6 18L18 6'}}]},\n  };\n}\n",
+   "app/node_modules/@acme/glyphs/index.js": "export {XIcon} from './icons/x.js';\nexport {SearchIcon} from './icons/search.js';\nexport * from './icons/trash.js';\nexport {HomeIcon} from './icons/home.js';\nexport {themeIcons} from './theme.js';\n",
+   "app/node_modules/@acme/glyphs/package.json": "{\n  \"name\": \"@acme/glyphs\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"sideEffects\": false,\n  \"exports\": {\n    \".\": \"./index.js\"\n  }\n}",
+   "app/node_modules/@acme/glyphs/theme.js": "import {XIcon} from './icons/x.js';\nimport {SearchIcon as Magnifier} from './icons/search.js';\n\nexport const themeIcons = {\n  close: XIcon,\n  search: Magnifier,\n};\n",
+   "app/package.json": "{\n  \"name\": \"app\",\n  \"private\": true,\n  \"dependencies\": {\n    \"@acme/glyphs\": \"1.0.0\"\n  }\n}"
+  },
+  "dirs": []
+ },
+ "fixtures": "fixtures-cf8b9eb795a2",
+ "value": [
+  {
+   "dir": "<fixtures>/app",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<fixtures>/author",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "widgets",
+     "package": "@acme/widgets",
+     "path": "<fixtures>/author/docs/widgets.doc.mjs",
+     "title": "Widgets",
+     "description": "Widget guide.",
+     "category": null,
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<fixtures>/brokencore",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<fixtures>/empty",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<fixtures>/inputs",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<fixtures>/integration",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "acme-guide",
+     "package": "@acme/kit",
+     "path": "<fixtures>/integration/node_modules/@acme/kit/docs/acme-guide.doc.mjs",
+     "title": "Acme guide",
+     "description": "How zorblax cards fit together.",
+     "category": null,
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<fixtures>/large",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<fixtures>/nocore",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<fixtures>/plain",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [],
+   "projectIssues": []
+  },
+  {
+   "dir": "<scratch>/app",
+   "entries": [
+    {
+     "name": "author-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/author-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "browser-support",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/browser-support.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "color",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/color.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "elevation",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/elevation.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "getting-started",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/getting-started.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "icons",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/icons.doc.mjs",
+     "extensions": [
+      {
+       "package": "@acme/glyphs",
+       "path": "<repo>/packages/cli/assets/icons/installed-icon-set.doc.mjs"
+      }
+     ],
+     "aliases": []
+    },
+    {
+     "name": "illustrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/illustrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "is-my-code-good",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/is-my-code-good.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "motion",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/motion.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "principles",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/principles.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "shape",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/shape.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "spacing",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/spacing.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "styling-overview",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/styling-overview.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-a-theme",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-a-theme.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "use-integrations",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/use-integrations.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    },
+    {
+     "name": "working-with-ai",
+     "package": "@astryxdesign/cli",
+     "path": "<repo>/packages/cli/assets/docs/working-with-ai.doc.mjs",
+     "extensions": [],
+     "aliases": []
+    }
+   ],
+   "issues": [],
+   "tree": [
+    {
+     "namespaces": [],
+     "guides": [
+      {
+       "provider": "@acme/glyphs",
+       "providerId": "@acme/glyphs",
+       "source": "@acme/glyphs/icon-sets/glyphs/definitions/rotate.doc.mjs",
+       "kind": "icon-definition",
+       "name": "rotate",
+       "title": "rotate",
+       "summary": "The rotate icon. (from @acme/glyphs, icon set \"glyphs\")",
+       "group": "icon-definitions",
+       "ref": {
+        "selfDoc": {
+         "type": "icon-definition",
+         "name": "rotate",
+         "description": "The rotate icon.",
+         "words": [
+          "rotate"
+         ]
+        }
+       },
+       "rank": 1
+      }
+     ]
+    }
+   ],
+   "projectIssues": []
+  }
+ ]
+}

@@ -1,17 +1,15 @@
 // Test oracle only: Project.docs() catalog per conformance fixture.
-// Usage: node scripts/docs-oracle.mjs <js-cli-root> <out.json>
+// Usage: node scripts/docs-oracle.mjs [<js-cli-root>]
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const {Project} = await import(pathToFileURL(path.join(cliRoot, 'foundation/config/project.mjs')).href);
 const {fixtureDirs} = await import(new URL('./_fixtures.mjs', import.meta.url).href);
 const FIXDIRS = await fixtureDirs();
 // An icon-set project with its own definitions, opted in.
 const fx = await import(pathToFileURL(path.join(cliRoot, 'test-utils/icon-set-fixture.mjs')).href);
-const ICONS = '/tmp/astryx-icon-docs-fixture';
-fs.rmSync(ICONS, {recursive: true, force: true});
-fs.mkdirSync(ICONS, {recursive: true});
+const ICONS = scratch('docs');
 const iconProject = fx.writeIconSetProject(ICONS, {
   config: {experimental: {iconSet: 'glyphs'}},
   packages: [{definitions: {rotate: fx.definitionSource('rotate')}, data: {...fx.glyphsData(), module: '@acme/glyphs', map: {...fx.glyphsData().map, rotate: 'x'}}}],
@@ -25,4 +23,4 @@ for (const dir of dirs) {
   cases.push({dir, entries: c.entries().map(e => ({...e, aliases: c.aliasesOf(e)})), issues: c.issues,
     tree: JSON.parse(JSON.stringify(c.treeInputs)), projectIssues: await p.issues()});
 }
-fs.writeFileSync(out, JSON.stringify(cases, null, 1));
+await record('docs', cases, {scratch: ICONS});

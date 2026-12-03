@@ -9,6 +9,7 @@
 // placeholders the test fills in: <scratch> (that folder), <fixtures> (the
 // conformance fixtures folder, by its hashed name under the harness data
 // folder) and <repo> (the checkout that holds packages/cli).
+import {createHash} from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -45,32 +46,56 @@ function walk(root) {
   return {files, dirs};
 }
 
+/** The first 16 hex digits of a text's SHA-256, as the Rust tests compute it. */
+export const sha256 = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
+
 /**
- * Write the recording for oracle `name`.
- * @param {string} name
- * @param {unknown} value
- * @param {{scratch?: string}} [where]
+ * A function that writes the machine paths in a text as placeholders.
+ * `escape` matches the paths as they appear inside a JSON string.
+ * @param {string} [scratchDir]
  */
-export async function record(name, value, where = {}) {
+export async function placeholders(scratchDir) {
   const {FIXTURES} = await import(pathToFileURL(path.join(crate, 'conformance', 'setup.mjs')).href);
-  const places = [[where.scratch, '<scratch>'], [FIXTURES, '<fixtures>'], [repo, '<repo>']].filter(([p]) => p);
-  const usedFixtures = [];
-  // Paths become placeholders in values (JSON-escaped) and in input files.
-  const hide = (text, escape) => {
+  const places = [[scratchDir, '<scratch>'], [FIXTURES, '<fixtures>'], [repo, '<repo>']].filter(([p]) => p);
+  const hide = (text, escape = true) => {
     for (const [from, to] of places) {
       const written = escape ? JSON.stringify(from).slice(1, -1) : from;
-      if (to === '<fixtures>' && text.includes(written)) usedFixtures.push(from);
+      if (to === '<fixtures>' && text.includes(written)) hide.usedFixtures = path.basename(FIXTURES);
       text = text.split(written).join(to);
     }
     return text;
   };
+  hide.usedFixtures = null;
+  return hide;
+}
+
+/**
+ * A large result as its hash, keeping the value itself for every
+ * `every`-th case when it is short, so a failure can show a diff.
+ * @param {(text: string) => string} hide
+ */
+export function digest(hide, value, index, every = 64) {
+  const text = hide(JSON.stringify(value));
+  return index % every === 0 && text.length <= 4096 ? {sha256: sha256(text), value: JSON.parse(text)} : {sha256: sha256(text)};
+}
+
+/**
+ * Write the recording for oracle `name`.
+ * @param {string} name
+ * @param {unknown} value
+ * @param {{scratch?: string, hide?: (text: string, escape?: boolean) => string}} [where]
+ */
+export async function record(name, value, where = {}) {
+  const hide = where.hide ?? (await placeholders(where.scratch));
   const inputs = where.scratch ? walk(where.scratch) : {files: {}, dirs: []};
   for (const rel of Object.keys(inputs.files)) inputs.files[rel] = hide(inputs.files[rel], false);
   const out = {inputs, fixtures: null, value: JSON.parse(hide(JSON.stringify(value), true))};
-  if (usedFixtures.length) out.fixtures = path.basename(FIXTURES);
+  out.fixtures = hide.usedFixtures;
   const file = path.join(crate, 'src', 'discovery', 'testdata', `${name}.json`);
   fs.mkdirSync(path.dirname(file), {recursive: true});
-  const text = JSON.stringify(out, null, 1) + '\n';
+  // One case a line keeps a long recording readable and its diffs small.
+  const lines = Array.isArray(out.value) ? `[\n${out.value.map(v => JSON.stringify(v)).join(',\n')}\n]` : JSON.stringify(out.value, null, 1);
+  const text = `{"inputs": ${JSON.stringify(out.inputs)},\n"fixtures": ${JSON.stringify(out.fixtures)},\n"value": ${lines}}\n`;
   for (const leak of [os.homedir(), fs.realpathSync(os.tmpdir()) + '/', os.userInfo().username]) {
     if (leak.length > 3 && text.includes(leak)) {
       throw new Error(`${name}: the recording names ${leak}; write such paths under a placeholder`);

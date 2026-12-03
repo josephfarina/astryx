@@ -11,6 +11,50 @@ use crate::json::Value;
 /// The recording of oracle `name`, with `<scratch>`, `<fixtures>` and
 /// `<repo>` filled in for this run.
 fn recorded(name: &str) -> Value {
+    recording(name).0
+}
+
+/// This run's folders for the placeholders of a recording.
+struct Places {
+    scratch: String,
+    fixtures: Option<String>,
+    repo: String,
+}
+
+impl Places {
+    /// `text` (JSON) with this run's folders written as placeholders, as
+    /// `placeholders` in scripts/_oracle.mjs writes them.
+    fn hide(&self, text: &str) -> String {
+        let esc = |p: &str| serde_json::to_string(p).unwrap().trim_matches('"').to_string();
+        let mut t = text.replace(&esc(&self.scratch), "<scratch>");
+        if let Some(f) = &self.fixtures {
+            t = t.replace(&esc(f), "<fixtures>");
+        }
+        t.replace(&esc(&self.repo), "<repo>")
+    }
+}
+
+/// The first 16 hex digits of a text's SHA-256 (`sha256` in scripts/_oracle.mjs).
+fn short_sha256(text: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(text.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect()
+}
+
+/// Whether `got` matches a `digest` from scripts/_oracle.mjs; on a mismatch,
+/// a note with the recorded sample when there is one.
+fn check_digest(places: &Places, got: &Value, want: &Value) -> Result<(), String> {
+    let text = places.hide(&crate::json::stringify(got, 0));
+    if short_sha256(&text) == want["sha256"].as_str().unwrap() {
+        return Ok(());
+    }
+    let shown = &text[..text.len().min(400)];
+    Err(match want.get("value") {
+        Some(v) => format!("rust {shown}\n  js   {}", &crate::json::stringify(v, 0)[..400.min(crate::json::stringify(v, 0).len())]),
+        None => format!("rust {shown}\n  js   (a hash; rerun the oracle script to see the value)"),
+    })
+}
+
+fn recording(name: &str) -> (Value, Places) {
     let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let file = crate_dir.join("src/discovery/testdata").join(format!("{name}.json"));
     let text = std::fs::read_to_string(&file)
@@ -47,7 +91,7 @@ fn recorded(name: &str) -> Value {
         std::fs::create_dir_all(std::path::Path::new(&scratch).join(rel.as_str().unwrap())).unwrap();
     }
     let value = fill(&serde_json::to_string(&rec["value"]).unwrap(), &json_escaped);
-    serde_json::from_str(&value).unwrap()
+    (serde_json::from_str(&value).unwrap(), Places { scratch, fixtures, repo })
 }
 
 /// The conformance harness's data folder (conformance/setup.mjs `DATA`).
@@ -239,14 +283,7 @@ fn strip_handles(v: &mut Value) {
 #[test]
 fn matches_js_project_load() {
     use_js_cli_root();
-    let file = std::env::var("PROJECT_ORACLE").unwrap_or_else(|_| "/tmp/project-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else {
-        eprintln!("project oracle {file} missing: skipped");
-        return;
-    };
-    if stale(&cases, "matches_js_project_load") {
-        return;
-    }
+    let Value::Array(cases) = recorded("project") else { panic!("project: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let dir = c["dir"].as_str().unwrap();
@@ -281,36 +318,35 @@ fn matches_js_project_load() {
 #[test]
 fn matches_js_read_doc_view() {
     use_js_cli_root();
-    let file = std::env::var("READ_ORACLE").unwrap_or_else(|_| "/tmp/read-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else {
-        eprintln!("read oracle {file} missing: skipped");
-        return;
-    };
-    if stale(&cases, "matches_js_read_doc_view") {
-        return;
-    }
+    let (Value::Array(cases), places) = recording("read") else { panic!("read: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let f = c["file"].as_str().unwrap();
         let root = c["root"].as_str();
-        let lang = c["lang"].as_str();
-        let got = if c["reader"] == "strict" {
-            super::doc_read::load_component_doc(f, lang, root)
-        } else {
-            super::doc_read::load_docs(f, lang, root)
-        };
-        let want: Result<Option<Value>, String> = match c.get("error") {
-            Some(e) => Err(e.as_str().unwrap().to_string()),
-            None if c["undef"] == true => Ok(None),
-            None => Ok(Some(c["ok"].clone())),
-        };
-        if got != want {
-            let g = format!("{got:?}");
-            let w = format!("{want:?}");
-            failures.push(format!("{f} {lang:?} {}:\n  rust {}\n  js   {}", c["reader"], &g[..g.len().min(400)], &w[..w.len().min(400)]));
+        let mut reads = Vec::new();
+        for lang in [None, Some("zh"), Some("dense")] {
+            for reader in ["strict", "native"] {
+                let got = if reader == "strict" {
+                    super::doc_read::load_component_doc(f, lang, root)
+                } else {
+                    super::doc_read::load_docs(f, lang, root)
+                };
+                let mut r = crate::json::Map::new();
+                r.insert("lang".into(), lang.map(|l| Value::String(l.into())).unwrap_or(Value::Null));
+                r.insert("reader".into(), Value::String(reader.into()));
+                match got {
+                    Ok(Some(v)) => r.insert("ok".into(), v),
+                    Ok(None) => r.insert("undef".into(), Value::Bool(true)),
+                    Err(e) => r.insert("error".into(), Value::String(e)),
+                };
+                reads.push(Value::Object(r));
+            }
+        }
+        if let Err(e) = check_digest(&places, &Value::Array(reads), &c["reads"]) {
+            failures.push(format!("{f}:\n  {e}"));
         }
     }
-    assert!(failures.is_empty(), "{} of {} mismatches:\n{}", failures.len(), cases.len(), failures.iter().take(15).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(failures.is_empty(), "{} of {} files differ:\n{}", failures.len(), cases.len(), failures.iter().take(15).cloned().collect::<Vec<_>>().join("\n"));
 }
 
 fn entry_json(c: &super::docs_discovery::DocsCatalog, e: &super::docs_discovery::TopicEntry) -> Value {
@@ -337,11 +373,7 @@ fn entry_json(c: &super::docs_discovery::DocsCatalog, e: &super::docs_discovery:
 #[test]
 fn matches_js_docs_catalog() {
     use_js_cli_root();
-    let file = std::env::var("DOCS_ORACLE").unwrap_or_else(|_| "/tmp/docs-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
-    if stale(&cases, "matches_js_docs_catalog") {
-        return;
-    }
+    let Value::Array(cases) = recorded("docs") else { panic!("docs: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let dir = c["dir"].as_str().unwrap();
@@ -375,11 +407,7 @@ fn matches_js_docs_catalog() {
 #[test]
 fn matches_js_collect_identities() {
     use_js_cli_root();
-    let file = std::env::var("IDENTITY_ORACLE").unwrap_or_else(|_| "/tmp/identity-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
-    if stale(&cases, "matches_js_collect_identities") {
-        return;
-    }
+    let Value::Array(cases) = recorded("identity") else { panic!("identity: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let dir = c["dir"].as_str().unwrap();
@@ -514,11 +542,7 @@ fn matches_js_doc_commands() {
 #[test]
 fn matches_js_integration_doc_files() {
     use_js_cli_root();
-    let file = std::env::var("DOCFILES_ORACLE").unwrap_or_else(|_| "/tmp/docfiles-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
-    if stale(&cases, "matches_js_integration_doc_files") {
-        return;
-    }
+    let Value::Array(cases) = recorded("docfiles") else { panic!("docfiles: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let p = super::project::Project::load(c["dir"].as_str().unwrap()).unwrap();
