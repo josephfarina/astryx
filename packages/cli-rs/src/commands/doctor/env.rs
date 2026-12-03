@@ -207,72 +207,7 @@ pub fn state_lock_holder() -> Option<(Option<i64>, Option<String>, f64)> {
     Some((pid, host, since))
 }
 
-pub struct InstallFolder {
-    pub dir: String,
-    pub moved: bool,
-}
-
-/// `installFolder(cwd)`.
-pub fn install_folder(cwd: &str) -> Option<InstallFolder> {
-    let project = paths::find_astryx_project(cwd)?;
-    match paths::find_package_root(cwd) {
-        Some(n) if n != project => Some(InstallFolder { dir: project, moved: true }),
-        _ => Some(InstallFolder { dir: cwd.to_string(), moved: false }),
-    }
-}
-
-fn add_word(dir: &str) -> &'static str {
-    match pm::detect_package_manager(Some(dir)).as_str() {
-        "pnpm" => "pnpm add",
-        "yarn" => "yarn add",
-        "bun" => "bun add",
-        _ => "npm install",
-    }
-}
-
-fn project_root(cwd: &str) -> String {
-    release::project_root_of(&release::read_release_facts(cwd)).unwrap_or_else(|| cwd.to_string())
-}
-
-pub const RUN_FROM_PROJECT: &str = "Run this from the Astryx project's folder, or declare an Astryx package in this folder's package.json to make it a project of its own.";
-
-/// `addCliCommandFor(cwd, version)` (via `cliInstallAdvice`).
-pub fn add_cli_command_for(cwd: &str, version: &str) -> Option<String> {
-    let target = install_folder(cwd)?;
-    if target.moved {
-        return None;
-    }
-    let root = project_root(cwd);
-    Some(format!("{} @astryxdesign/cli@{version}", add_word(&root)))
-}
-
-/// `alignCliAndCore({cwd, cli, core})`.
-pub fn align_command(cwd: &str, cli: &str, core: &str) -> Option<String> {
-    let target = install_folder(cwd)?;
-    if target.moved {
-        return None;
-    }
-    let root = project_root(cwd);
-    let add = add_word(&root);
-    if crate::discovery::semver::semver_compare(cli, core) > 0.0 {
-        let opts = pm::InvocationOptions { installed: true, ..Default::default() };
-        Some(format!(
-            "{add} @astryxdesign/core@{cli}, then {} upgrade --from {core} --apply",
-            pm::get_cli_invocation_with(Some(&root), &opts)
-        ))
-    } else {
-        Some(format!("{add} @astryxdesign/cli@{core}"))
-    }
-}
-
-/// `projectAddCommand(cwd)`: the add prefix, or None.
-pub fn project_add_prefix(cwd: &str) -> Option<&'static str> {
-    let target = install_folder(cwd)?;
-    if target.moved {
-        return None;
-    }
-    Some(add_word(cwd))
-}
+pub use super::notices::{install_folder, InstallFolder, RUN_FROM_PROJECT};
 
 pub fn inside_project_elsewhere(cwd: &str) -> bool {
     install_folder(cwd).map(|f| f.moved).unwrap_or(false)
@@ -312,8 +247,7 @@ pub fn project_lag(cwd: &str, given: &str) -> Option<ProjectLag> {
     if !is_behind(&current, &newest) {
         return None;
     }
-    let add = format!("{} @astryxdesign/core@{newest} @astryxdesign/cli@{newest}", add_word(&root));
-    let install = if target.moved { pm::command_in_folder(&root, &add) } else { add };
+    let install = super::notices::project_install(&target, &root, &newest);
     let opts = pm::InvocationOptions { installed: true, ..Default::default() };
     let stem = pm::get_cli_invocation_with(Some(&root), &opts);
     let up = format!("{stem} upgrade --from {current} --apply");

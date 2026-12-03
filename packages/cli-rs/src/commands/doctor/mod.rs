@@ -3,6 +3,13 @@
 //! `api/doctor/`.
 
 pub mod built;
+pub mod button_actions;
+pub mod button_scan;
+pub mod ts_paths;
+pub mod core_props;
+pub mod core_styles;
+pub mod notices;
+pub mod source_files;
 pub mod checks;
 pub mod docs_checks;
 pub mod env;
@@ -16,7 +23,7 @@ pub mod support;
 pub mod jsonerr;
 pub mod util;
 
-use crate::cli::format::{record, records, section, text, Block, Field, Fields};
+use crate::cli::format::{records_inline, section, text, Block, Field, Fields, InlineOpts};
 use crate::json::{Map, Value};
 
 /// One diagnostic result. Field order is the JSON key order.
@@ -25,6 +32,8 @@ pub struct Check {
     pub id: String,
     pub label: String,
     pub status: Status,
+    /// A short form text prints in place of the message; JSON keeps both.
+    pub brief: Option<String>,
     pub message: String,
     pub fix: Option<String>,
 }
@@ -50,7 +59,7 @@ impl Status {
 
 impl Check {
     pub fn new(id: &str, label: &str, status: Status, message: impl Into<String>) -> Check {
-        Check { id: id.into(), label: label.into(), status, message: message.into(), fix: None }
+        Check { id: id.into(), label: label.into(), status, brief: None, message: message.into(), fix: None }
     }
     pub fn fix(mut self, fix: impl Into<String>) -> Check {
         self.fix = Some(fix.into());
@@ -65,6 +74,9 @@ impl Check {
         m.insert("id".into(), Value::String(self.id.clone()));
         m.insert("label".into(), Value::String(self.label.clone()));
         m.insert("status".into(), Value::String(self.status.as_str().into()));
+        if let Some(b) = &self.brief {
+            m.insert("brief".into(), Value::String(b.clone()));
+        }
         m.insert("message".into(), Value::String(self.message.clone()));
         if let Some(f) = &self.fix {
             m.insert("fix".into(), Value::String(f.clone()));
@@ -114,9 +126,10 @@ impl Report {
         Value::Object(m)
     }
 
-    /// The blocks `printHuman` emits.
+    /// The blocks `printHuman` emits: one check per line, status first, the
+    /// legend naming each field by its JSON key.
     pub fn to_blocks(&self) -> Vec<Block> {
-        let Summary { warn, fail, .. } = self.summary;
+        let Summary { pass, warn, fail, info } = self.summary;
         let closing = if fail > 0 {
             "Some checks failed. Address the items marked [fail] above."
         } else if warn > 0 {
@@ -124,25 +137,28 @@ impl Report {
         } else {
             "All checks passed. Your Astryx setup looks healthy."
         };
+        let briefed = self.checks.iter().any(|c| c.brief.is_some());
+        let legend = format!(
+            "Each check: status, id, label, {}, fix",
+            if briefed { "message (or brief)" } else { "message" }
+        );
         let recs: Vec<Fields> = self
             .checks
             .iter()
             .map(|c| {
                 vec![
-                    ("id".to_string(), Field::from(c.id.clone())),
                     ("status".to_string(), Field::from(status_token(c.status.as_str()).to_string())),
+                    ("id".to_string(), Field::from(c.id.clone())),
                     ("label".to_string(), Field::from(c.label.clone())),
-                    ("message".to_string(), Field::from(c.message.clone())),
-                    ("fix".to_string(), Field::from(c.fix.clone())),
+                    ("message".to_string(), Field::from(c.brief.clone().unwrap_or_else(|| c.message.clone()))),
+                    ("fix".to_string(), Field::from(c.fix.as_ref().map(|f| format!("fix: {f}")))),
                 ]
             })
             .collect();
-        let n = |k: &str, v: usize| (k.to_string(), Field::from(v.to_string()));
         vec![
-            section("astryx doctor \u{2014} diagnosing your setup", None),
-            records(&recs),
-            section("summary", None),
-            record(&[n("pass", self.summary.pass), n("warn", warn), n("fail", fail), n("info", self.summary.info)]),
+            section("astryx doctor", Some(&legend)),
+            records_inline(&recs, &InlineOpts::default()),
+            section("summary", Some(&format!("pass: {pass}, warn: {warn}, fail: {fail}, info: {info}"))),
             text(closing),
         ]
     }

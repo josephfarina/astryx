@@ -69,6 +69,27 @@ fn project_root_of(ctx: &Ctx) -> String {
 
 /* ── individual checks ── */
 
+/// `stepText({line, note})`.
+fn step_text((line, note): (String, Option<String>)) -> String {
+    match note {
+        Some(n) if !n.is_empty() => format!("`{line}` ({n})"),
+        _ => format!("`{line}`"),
+    }
+}
+
+/// `peerInstallText(cwd, names, targets)`.
+fn peer_install_text(cwd: &str, names: &[String], targets: &[String]) -> String {
+    if let Some(guidance) = super::notices::install_command_for(names, cwd).guidance {
+        let versioned: Vec<&String> = targets.iter().filter(|t| !names.contains(t)).collect();
+        return if versioned.is_empty() {
+            format!("`{guidance}`")
+        } else {
+            format!("`{guidance}`, at these versions: {}", versioned.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "))
+        };
+    }
+    step_text(super::notices::install_step_for(targets, cwd))
+}
+
 pub fn check_node_version(node: &str) -> Check {
     let ok = env::is_node_version_supported(node);
     let min = env::MIN_NODE_VERSION;
@@ -88,8 +109,13 @@ fn check_core_installed(ctx: &Ctx) -> Check {
             let v = env::pkg_version(Some(d));
             Check::new(id, label, Status::Pass, format!("@astryxdesign/core resolved{}.", v.map(|v| format!(" (v{v})")).unwrap_or_default()))
         }
-        None => Check::new(id, label, Status::Fail, "@astryxdesign/core could not be resolved from this project.")
-            .fix("Install the design system: `npm install @astryxdesign/core` (or yarn/pnpm/bun)."),
+        None => {
+            let fix = match super::notices::listed_package_install(&ctx.cwd, "@astryxdesign/core") {
+                Some(install) => format!("Install the project's dependencies: `{install}`."),
+                None => format!("Install the design system: {}.", step_text(super::notices::install_step_for(&["@astryxdesign/core".to_string()], &ctx.cwd))),
+            };
+            Check::new(id, label, Status::Fail, "@astryxdesign/core could not be resolved from this project.").fix(fix)
+        }
     }
 }
 
@@ -110,10 +136,19 @@ fn check_version_alignment(ctx: &Ctx) -> Check {
         );
     }
     if !ctx.own_cli {
-        let add = env::add_cli_command_for(&ctx.cwd, &core);
+        let add = super::notices::add_cli_command_for(&ctx.cwd, &core);
         let matches = core == cli;
         let fix = match &add {
-            Some(a) => Some(format!("{}, run: {a}.", if matches { "To pin it for the team and CI" } else { "To match" })),
+            Some((command, declared)) => Some(format!(
+                "{}, run: {command}.",
+                if *declared {
+                    "To install the CLI this project declares"
+                } else if matches {
+                    "To pin it for the team and CI"
+                } else {
+                    "To match"
+                }
+            )),
             None if matches => None,
             None => Some(env::RUN_FROM_PROJECT.to_string()),
         };
@@ -130,7 +165,7 @@ fn check_version_alignment(ctx: &Ctx) -> Check {
         .fix_opt(fix);
     }
     if core != cli {
-        let fix = match env::align_command(&ctx.cwd, &cli, &core) {
+        let fix = match super::notices::align_cli_and_core(&ctx.cwd, &cli, &core) {
             Some(c) => format!("To align them, run: {c}."),
             None => env::RUN_FROM_PROJECT.to_string(),
         };
@@ -475,8 +510,17 @@ fn check_peer_deps(ctx: &Ctx) -> Check {
         }
         let quote = |t: &str| if t.contains(['<', '>', '|', '(', ')', ' ']) { format!("'{t}'") } else { t.to_string() };
         let targets: Vec<String> = missing.iter().cloned().chain(mismatched.iter().map(|(n, w, _)| format!("{n}@{w}"))).map(|t| quote(&t)).collect();
+        let bare = crate::doctor_re!(r"^(@?[^@]+)@.*$");
+        let names: Vec<String> = missing
+            .iter()
+            .map(|spec| match bare.find(spec) {
+                Some(m) => spec[m.group(1).unwrap()].to_string(),
+                None => spec.clone(),
+            })
+            .chain(mismatched.iter().map(|(n, _, _)| n.clone()))
+            .collect();
         return Check::new(id, label, Status::Warn, format!("Peer dependency issues \u{2014} {}.", problems.join("; ")))
-            .fix(format!("Install compatible peers: `npm install {}`.", targets.join(" ")));
+            .fix(format!("Install compatible peers: {}.", peer_install_text(&ctx.cwd, &names, &targets)));
     }
     Check::new(id, label, Status::Pass, format!("All peer dependencies satisfied ({}).", peers.keys().cloned().collect::<Vec<_>>().join(", ")))
 }
@@ -797,7 +841,7 @@ fn check_newest_release(f: &ReleaseFacts, outside: bool) -> Check {
             .fix(format!("{}.", env::upgrade_line(&format!("{}, then {}", lag.install, lag.upgrade), lag.node.as_deref())))
     } else {
         match &f.latest {
-            None => base("Update check: not run yet, so the newest release is not known here; it runs in the background once a day, after a command.".into()),
+            None => base("Newest release unknown: no update check recorded here. Only a copy installed for the computer checks, daily in the background after a command; a project's copy changes only when the project upgrades it; a tool running its own copy picks its release.".into()),
             Some(latest) if semver::is_valid_semver(latest) && semver::is_valid_semver(&f.cli) && semver::semver_compare(latest, &f.cli) > 0.0 => {
                 base(format!("Release {latest} is newer than {}, the release that answered.", f.cli))
             }
@@ -1016,10 +1060,11 @@ fn check_computer_integrations_available(cwd: &str, loaded: &[String], declared:
             available.iter().map(|c| c.name.clone()).collect::<Vec<_>>().join(", ")
         ),
     );
-    match env::project_add_prefix(cwd) {
-        Some(add) => c.fix(format!(
+    let adds: Option<Vec<String>> = available.iter().map(|x| super::notices::project_add_command(cwd, &x.name)).collect();
+    match adds {
+        Some(adds) => c.fix(format!(
             "To use one in this project, run {}.",
-            available.iter().map(|x| format!("`{add} {}`", x.name)).collect::<Vec<_>>().join(" or ")
+            adds.iter().map(|a| format!("`{a}`")).collect::<Vec<_>>().join(" or ")
         )),
         None if env::inside_project_elsewhere(cwd) => c.fix(env::RUN_FROM_PROJECT),
         None => c,
@@ -1069,7 +1114,17 @@ fn run_project_checks(cwd: &str) -> Report {
         config_error,
         p,
     };
-    let mut checks = vec![check_node_version(&ctx.node_version), check_core_installed(&ctx), check_version_alignment(&ctx)];
+    // The checks that read only files run first, though they print last.
+    let docs_checks = super::docs_checks::run(&ctx);
+    let project_dir = crate::discovery::paths::find_package_root(cwd).unwrap_or_else(|| cwd.to_string());
+    let core_props = super::core_props::find_unknown_core_props(&project_dir);
+    let button_actions = super::button_actions::find_buttons_without_action(&project_dir);
+
+    let mut checks: Vec<Check> = Vec::new();
+    checks.push(check_node_version(&ctx.node_version));
+    checks.push(check_core_installed(&ctx));
+    checks.extend(super::core_styles::check_core_stylesheets(ctx.core_dir.as_deref(), &project_root_of(&ctx)));
+    checks.push(check_version_alignment(&ctx));
     let app = themes::check_app_themes(cwd);
     checks.push(themes::check_themes(cwd, &app, &themes::theme_import_wiring(cwd)));
     checks.extend(app);
@@ -1078,13 +1133,16 @@ fn run_project_checks(cwd: &str) -> Report {
     checks.push(check_configured_integrations(&ctx));
     checks.push(check_provider_identity(&ctx));
     checks.push(check_integration_issues(&ctx));
-    if let Some(c) = check_icon_sets(&ctx) {
-        checks.push(c);
-    }
+    checks.extend(check_integration_core_range(&ctx));
+    checks.extend(check_icon_sets(&ctx));
+    checks.extend(button_actions.as_ref().map(super::button_actions::check_button_actions));
+    checks.extend(core_props.as_ref().map(super::core_props::check_core_props));
     checks.push(check_agent_docs(&ctx));
     checks.push(check_peer_deps(&ctx));
     checks.push(check_package_manager(&ctx));
     checks.push(check_cli_command(&ctx));
+    checks.extend(check_install_guidance(&ctx));
+    checks.extend(check_old_transpile_cache());
     let f = release_facts(cwd, true);
     checks.push(check_newest_release(&f, false));
     checks.push(check_cli_on_path(&f.search_path));
@@ -1097,6 +1155,161 @@ fn run_project_checks(cwd: &str) -> Report {
         .map(|i| i.get("name").map(crate::cli::format::js_string).unwrap_or_else(|| "undefined".into()))
         .collect();
     checks.push(check_computer_integrations_available(cwd, &loaded, &project::declared_package_names(cwd)));
-    checks.extend(super::docs_checks::run(&ctx));
+    checks.extend(docs_checks);
     Report::from_checks(checks)
+}
+
+/// `checkIntegrationCoreRange(ctx)`.
+fn check_integration_core_range(ctx: &Ctx) -> Option<Check> {
+    let core = env::pkg_version(ctx.core_dir.as_deref()).filter(|v| !v.is_empty())?;
+    let integrations = ctx.p.integrations.as_ref()?;
+    let added = added_theme_packages(&ctx.cwd);
+    let mut declared: Vec<(String, Option<String>, String, bool)> = Vec::new();
+    for i in integrations {
+        if has_load_error(i) {
+            continue;
+        }
+        let Some(dir) = s(i.get("__packageDir")).filter(|d| !d.is_empty()) else { continue };
+        let pkg = env::read_json(&np::join2(dir, "package.json"));
+        let name = match pkg.as_ref().and_then(|p| p.get("name")) {
+            Some(Value::String(n)) => n.clone(),
+            _ => i.get("name").map(crate::cli::format::js_string).unwrap_or_else(|| "undefined".into()),
+        };
+        if added.contains(&name) {
+            continue;
+        }
+        let (range, accepts) = core_peer_range(pkg.as_ref(), &core);
+        let Some(range) = range.filter(|r| !r.is_empty()) else { continue };
+        let version = match pkg.as_ref().and_then(|p| p.get("version")) {
+            Some(Value::String(v)) => Some(v.clone()),
+            _ => None,
+        };
+        declared.push((name, version, range, accepts));
+    }
+    if declared.is_empty() {
+        return None;
+    }
+    let label = "Integrations support the installed Core";
+    let excluded: Vec<&(String, Option<String>, String, bool)> = declared.iter().filter(|d| !d.3).collect();
+    if excluded.is_empty() {
+        let names: Vec<String> = declared.iter().map(|d| d.0.clone()).collect();
+        let named = if names.len() <= NAMED_INTEGRATIONS {
+            names.join(", ")
+        } else {
+            format!("{} and {} more", names[..NAMED_INTEGRATIONS].join(", "), names.len() - NAMED_INTEGRATIONS)
+        };
+        return Some(Check::new(
+            "integration-core-range",
+            label,
+            Status::Pass,
+            format!(
+                "{} loaded integration{} @astryxdesign/core {core} ({named}).",
+                declared.len(),
+                if declared.len() == 1 { " supports" } else { "s support" }
+            ),
+        ));
+    }
+    let one = excluded.len() == 1;
+    Some(
+        Check::new(
+            "integration-core-range",
+            label,
+            Status::Warn,
+            format!(
+                "{}, but the project has {core}. {} components, themes and docs were made for another Core and may not work.",
+                excluded
+                    .iter()
+                    .map(|d| format!("{}{} supports @astryxdesign/core {}", d.0, d.1.as_ref().map(|v| format!("@{v}")).unwrap_or_default(), d.2))
+                    .collect::<Vec<_>>()
+                    .join("; "),
+                if one { "Its" } else { "Their" }
+            ),
+        )
+        .fix(format!(
+            "Install a release of {} whose @astryxdesign/core range includes {core}, or move the project to a Core in that range. When no such release exists, ask the package's owner for one.",
+            if one { "that package" } else { "each package" }
+        )),
+    )
+}
+
+/// `corePeerRange(pkg, coreVersion)`: the declared range and whether it
+/// accepts the version.
+pub fn core_peer_range(pkg: Option<&Value>, core: &str) -> (Option<String>, bool) {
+    let range = match pkg.and_then(|p| p.get("peerDependencies")).and_then(|p| p.get("@astryxdesign/core")) {
+        Some(Value::String(r)) => Some(r.trim_matches(crate::discovery::paths::js_ws).to_string()),
+        _ => None,
+    };
+    let accepts = range.as_deref().map(|r| !core.is_empty() && semver::satisfies_range(core, r)).unwrap_or(false);
+    (range, accepts)
+}
+
+/// `addedThemePackages(cwd)`: packages of the project's added themes, local
+/// themes excluded.
+fn added_theme_packages(cwd: &str) -> Vec<String> {
+    match crate::commands::theme::state::read(cwd) {
+        Ok(state) => state.themes.values().filter(|o| !crate::commands::theme::state::is_local_owner(o)).cloned().collect(),
+        Err(_) => vec![],
+    }
+}
+
+/// `checkInstallGuidance(ctx)`.
+fn check_install_guidance(ctx: &Ctx) -> Option<Check> {
+    let mut declared: Vec<(String, String)> = Vec::new();
+    for i in ctx.p.integrations.as_deref().unwrap_or(&[]) {
+        if has_load_error(i) || !super::util::nullish(i.get("__providerConflict")) {
+            continue;
+        }
+        let Some(value) = s(i.get("installGuidance")) else { continue };
+        let pkg = s(i.get("name")).or(s(i.get("__spec"))).unwrap_or("(unnamed)").to_string();
+        declared.push((pkg, value.to_string()));
+    }
+    let mut values: Vec<&str> = Vec::new();
+    for (_, v) in &declared {
+        if !values.contains(&v.as_str()) {
+            values.push(v);
+        }
+    }
+    let id = "install-guidance";
+    let label = "Install guidance";
+    if values.len() > 1 {
+        let claims = declared.iter().map(|(p, v)| format!("{p} (`{v}`)")).collect::<Vec<_>>().join(", ");
+        return Some(
+            Check::new(
+                id,
+                label,
+                Status::Warn,
+                format!("Loaded integrations give different install guidance: {claims}. Neither is used, so install steps use the package manager's command."),
+            )
+            .fix("Remove the integration that does not belong here, or have every package give the same `installGuidance` in its astryx.integration manifest."),
+        );
+    }
+    if values.len() == 1 {
+        let packages = declared.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
+        return Some(Check::new(id, label, Status::Pass, format!("Install steps follow the installGuidance of {packages}: `{}`.", values[0])));
+    }
+    None
+}
+
+/// `checkOldTranspileCache()`: the folder where earlier CLIs left jiti's
+/// transpiled copies, found by one stat.
+fn check_old_transpile_cache() -> Option<Check> {
+    let cache = crate::discovery::release::user_cache_dir();
+    let dir = np::join2(&cache, "jiti");
+    match std::fs::symlink_metadata(&dir) {
+        Ok(m) if m.is_dir() => {}
+        _ => return None,
+    }
+    let remove = format!("rm -rf {}", crate::discovery::package_manager::quote_command_argument(&dir));
+    Some(
+        Check::new(
+            "old-transpile-cache",
+            "Old transpile cache",
+            Status::Info,
+            format!(
+                "An earlier Astryx CLI left transpiled copies in {dir}. This CLI keeps its copies in {} and never reads the old folder.",
+                np::join2(&cache, "transpiled")
+            ),
+        )
+        .fix(format!("To remove it, run: {remove}. An earlier CLI that still runs on this computer makes it again.")),
+    )
 }

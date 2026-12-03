@@ -131,3 +131,54 @@ pub fn nullish(v: Option<&crate::json::Value>) -> bool {
 pub fn truthy(v: Option<&crate::json::Value>) -> bool {
     !nullish(v) && crate::discovery::paths::js_truthy(v)
 }
+
+/// `text.replace(/re/g, with)` for a literal replacement.
+pub fn replace_all(re: &regress::Regex, text: &str, with: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for m in re.find_iter(text) {
+        out.push_str(&text[last..m.start()]);
+        out.push_str(with);
+        last = m.end();
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+/// `compareText(a, b)` (`foundation/text/compare-text.mjs`): case-blind,
+/// separators before punctuation, symbols, digits and letters.
+// TEMP: replace with src/text's port of compare-text when it lands.
+pub fn compare_text(a: &str, b: &str) -> std::cmp::Ordering {
+    fn class(c: char) -> usize {
+        let s = c.to_string();
+        let classes = [
+            crate::doctor_re!(r"\p{Z}", "u"),
+            crate::doctor_re!(r"\p{P}", "u"),
+            crate::doctor_re!(r"\p{S}", "u"),
+            crate::doctor_re!(r"\p{N}", "u"),
+            crate::doctor_re!(r"\p{L}", "u"),
+        ];
+        classes.iter().position(|re| re.find(&s).is_some()).unwrap_or(classes.len())
+    }
+    let x: Vec<char> = a.to_lowercase().chars().collect();
+    let y: Vec<char> = b.to_lowercase().chars().collect();
+    let (mut i, mut j) = (0, 0);
+    while i < x.len() && j < y.len() {
+        let (cx, cy) = (x[i], y[j]);
+        if cx != cy {
+            let d = class(cx) as i64 - class(cy) as i64;
+            if d != 0 {
+                return d.cmp(&0);
+            }
+            return (cx as u32).cmp(&(cy as u32));
+        }
+        i += 1;
+        j += 1;
+    }
+    let rest = |v: &[char], k: usize| v[k..].iter().map(|c| c.len_utf16()).sum::<usize>() as i64;
+    let d = rest(&x, i) - rest(&y, j);
+    if d != 0 {
+        return d.cmp(&0);
+    }
+    crate::discovery::jsort::cmp_utf16(b, a)
+}

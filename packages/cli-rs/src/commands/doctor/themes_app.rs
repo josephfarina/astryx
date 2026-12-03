@@ -126,8 +126,20 @@ fn read(file: &str) -> Option<String> {
 fn refresh_command(project_dir: &str, run: &str, available: &[Theme], slug: &str, owner: &str) -> String {
     let theme = available.iter().find(|c| c.slug == slug && c.import_package() == owner);
     if !crate::commands::theme::state::is_local_owner(owner) {
-        let selector = theme.map(|t| t.package.clone()).unwrap_or_else(|| owner.to_string());
-        return format!("npm install {owner}@latest; {run} theme add {slug} --package {selector}");
+        if crate::discovery::paths::find_installed_package(project_dir, owner, 6).is_none() {
+            if let Some(install) = super::notices::listed_package_install(project_dir, owner) {
+                return install;
+            }
+        }
+        let mut owners: Vec<String> = vec![owner.to_string()];
+        for c in available.iter().filter(|c| c.slug == slug) {
+            let o = c.import_package();
+            if !owners.iter().any(|x| *x == o) {
+                owners.push(o.to_string());
+            }
+        }
+        let add = if owners.len() > 1 { format!("{run} theme add {slug} --package {owner}") } else { format!("{run} theme add {slug}") };
+        return format!("{}; {add}", super::notices::add_matching_core(project_dir, owner));
     }
     let source = match theme {
         Some(t) => rel(project_dir, &np::join2(&t.source_dir, &t.entry)),

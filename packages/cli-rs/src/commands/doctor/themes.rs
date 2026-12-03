@@ -213,8 +213,10 @@ pub fn check_themes(cwd: &str, app: &[Check], wiring: &Wiring) -> Check {
         return Check::new("themes", label, Status::Pass, format!("Themes wired by import: {}.", wired_list(&wiring.wired)));
     }
     if packages.is_empty() {
+        let (line, note) = super::notices::install_step_for(&["@astryxdesign/theme-neutral".to_string()], cwd);
         return Check::new("themes", label, Status::Warn, "No @astryxdesign/theme-* packages are installed.").fix(format!(
-            "Install a theme, e.g. `npm install @astryxdesign/theme-neutral`, then add it to the app with `{run} theme add neutral`."
+            "Install a theme, e.g. `{line}`{}, then add it to the app with `{run} theme add neutral`.",
+            note.map(|n| format!(" ({n})")).unwrap_or_default()
         ));
     }
     let names = packages.join(", ");
