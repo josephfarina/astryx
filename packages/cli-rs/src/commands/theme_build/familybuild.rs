@@ -354,7 +354,6 @@ pub fn theme_build_family(
     }
     let rels: Vec<String> = members.iter().map(|m| m.p.source_relative.clone()).collect();
     let source_relative = rels.join(", ");
-    let inv = "astryx".to_string();
     let rebuild_command = format!("{} theme build --family {} --family-key {family_key}", crate::discovery::package_manager::get_cli_invocation(None), rels.join(" "));
     let header_base = crate::discovery::paths::find_package_root(&out_dir).unwrap_or_else(|| nodepath::resolve(cwd, &[]));
     let header_sources: Vec<String> = members.iter().map(|m| nodepath::relative(cwd, &header_base, &m.p.file_path)).collect();
@@ -420,7 +419,6 @@ pub fn theme_build_family(
         let component = family_component_icons(m, parent, binding, parent_binding.as_deref(), &out_dir, &mut registry_imports, &expression)?;
         let module = built_module_with(
             &m.p.theme,
-            &inv,
             icon_imports.as_ref(),
             icon_spec.as_deref(),
             component.as_ref(),
@@ -430,6 +428,7 @@ pub fn theme_build_family(
                 indicators_expression: expression(own_ind, inherited_ind),
                 artifact_base: Some(family_key.to_string()),
                 hide_icons_export: true,
+                css_file_name: None,
             },
         )?;
         js_parts.push(ind_import + &module);

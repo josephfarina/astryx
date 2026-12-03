@@ -416,13 +416,210 @@ fn select_core(s: &mut LiveSession, cwd: &str, cli_root: &str) -> Result<Core, A
 struct Loaded {
     theme: JsObject,
     export_name: String,
+    /// The one color mode the module exports beside the theme.
+    color_modes: Option<String>,
+}
+
+/// Why a theme module gave no theme (`ThemeShapeError`, `ThemeNameError`,
+/// `ThemeDocError`, or the module's own failure).
+pub enum LoadFailure {
+    Shape(String),
+    Name(String),
+    Doc { message: String, source: Option<String> },
+    Thrown(crate::js::JsError),
+}
+
+/// A theme load that failed, as the build refuses it: the file named from the
+/// working folder (a link with the file it points to), with the command that
+/// moves it forward (`themeLoadSuggestions`).
+fn theme_load_error(file_path: &str, cwd: &str, message: String, doc_source: Option<String>, missing: Option<String>, mode: &super::source::BuildMode) -> ApiError {
+    use crate::cli::command::Suggestion;
+    let rel = nodepath::relative(cwd, cwd, file_path);
+    let shown = if rel.is_empty() { file_path.to_string() } else { rel };
+    let link = std::fs::symlink_metadata(file_path).map(|m| m.file_type().is_symlink()).unwrap_or(false)
+        && regress::Regex::new(r"Cannot find (?:module|package) '\.\.?\/").expect("regex").find(&message).is_some();
+    let link = if link { std::fs::canonicalize(file_path).ok().map(|p| p.to_string_lossy().into_owned()) } else { None };
+    let stack = regress::Regex::new(r"\n+Require stack:(?:\n- [^\n]*)*").expect("regex");
+    let stripped = match stack.find(&message) {
+        Some(m) => format!("{}{}", &message[..m.start()], &message[m.end()..]),
+        None => message.clone(),
+    };
+    let text = stripped.split(file_path).collect::<Vec<_>>().join(&shown);
+    if let Some(link) = link {
+        let lrel = nodepath::relative(cwd, cwd, &link);
+        let lshown = if lrel.is_empty() { link.clone() } else { lrel.clone() };
+        let outside = lrel.starts_with("..") || lrel.starts_with('/');
+        let out = mode.out.clone().or_else(|| {
+            outside.then(|| {
+                let base = nodepath::basename(file_path);
+                let stem = match base.rfind('.') {
+                    Some(d) => &base[..d],
+                    None => base.as_str(),
+                };
+                nodepath::relative(cwd, cwd, &nodepath::join(&[&nodepath::dirname(file_path), &format!("{stem}.css")]))
+            })
+        });
+        let m2 = super::source::BuildMode { out, ..mode.clone() };
+        return err(
+            format!("{shown} is a link to {lshown}, and it could not be loaded (a relative import may be read from the link's folder or from the file's own, depending on the loader); build the file itself: {text}"),
+            "ERR_THEME_LOAD",
+        )
+        .with(vec![Suggestion::new(super::source::build_one(&lshown, &m2, cwd), "build the file itself")]);
+    }
+    let suggestions = if let Some(src) = doc_source {
+        let r = nodepath::relative(cwd, cwd, &src);
+        vec![Suggestion::new(super::source::build_one(if r.is_empty() { &src } else { &r }, mode, cwd), "build the theme source the doc describes")]
+    } else if let Some(cmd) = missing.as_ref().and_then(|_| {
+        // TEMP: replace with the template-needs `installCommandFor` port; until
+        // then a missing package falls through to the template suggestion.
+        None::<String>
+    }) {
+        vec![Suggestion::new(cmd, format!("install {}, which the theme imports", missing.unwrap_or_default()))]
+    } else if message.contains("changed while it was loading") {
+        vec![Suggestion::new(super::source::build_one(&shown, mode, cwd), "build again once the file is saved")]
+    } else {
+        vec![Suggestion::new(
+            crate::discovery::package_manager::format_cli_command("theme template theme.template.ts", Some(cwd)),
+            "an annotated theme source that loads, to compare with",
+        )]
+    };
+    err(text, "ERR_THEME_LOAD").with(suggestions)
+}
+
+/// `THEME_EXPORT_FIX`.
+const THEME_EXPORT_FIX: &str = "Export the theme object: `export default defineTheme({name: 'my-theme', tokens: {...}})`, or a plain `export default {name: 'my-theme', tokens: {...}}`.";
+
+fn doc_file_stem(file: &str) -> Option<String> {
+    let base = nodepath::basename(file);
+    let re = regress::Regex::new(r"\.doc\.[cm]?[jt]sx?$").expect("regex");
+    let m = re.find(&base.to_lowercase())?;
+    Some(base[..m.start()].to_string())
+}
+
+/// `themeDocError(filePath, by)`.
+fn theme_doc_error(file: &str, by_name: bool) -> LoadFailure {
+    let source = doc_file_stem(file).and_then(|stem| {
+        super::source::THEME_SOURCE_EXTENSIONS.iter().find_map(|ext| {
+            let f = nodepath::join(&[&nodepath::dirname(file), &format!("{stem}{ext}")]);
+            std::fs::metadata(&f).map(|m| m.is_file()).unwrap_or(false).then_some(f)
+        })
+    });
+    let what = if by_name {
+        format!("{} is a doc module (a *.doc.* file describes a theme, a component or a command for the docs)", nodepath::basename(file))
+    } else {
+        "its default export is a doc (it has a type field, which no theme has, and no tokens)".to_string()
+    };
+    let named = source.as_ref().map(|s| format!(", {}", nodepath::basename(s))).unwrap_or_default();
+    LoadFailure::Doc { message: format!("{what}, not a theme, so nothing is built from it. Build the theme source itself{named}."), source }
+}
+
+/// `packageNameOf(specifier)`.
+pub fn package_name_of(specifier: &str) -> Option<String> {
+    let re = regress::Regex::new(r"^((?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*)(?:\/|$)").expect("regex");
+    let lower = specifier.to_ascii_lowercase();
+    let m = re.find(&lower)?;
+    m.group(1).map(|g| specifier[g].to_string())
+}
+
+fn cannot_find_specifier(message: &str) -> Option<String> {
+    let re = regress::Regex::new(r"Cannot find (?:module|package) '([^']+)'").expect("regex");
+    let m = re.find(message)?;
+    m.group(1).map(|g| message[g].to_string())
+}
+
+/// `importerOf(message)`.
+fn importer_of(message: &str) -> Option<String> {
+    let a = regress::Regex::new(r"imported from (\S+)").expect("regex");
+    let b = regress::Regex::new(r"Require stack:\s*\n- (.+)").expect("regex");
+    let from = a
+        .find(message)
+        .and_then(|m| m.group(1).map(|g| message[g].to_string()))
+        .or_else(|| b.find(message).and_then(|m| m.group(1).map(|g| message[g].to_string())))?;
+    Some(match from.strip_prefix("file://") {
+        Some(p) => p.to_string(),
+        None => from.trim().to_string(),
+    })
+}
+
+/// `projectMapsImport(specifier, from)`: the project's tsconfig maps the name.
+fn project_maps_import(specifier: &str, from: Option<&str>) -> bool {
+    let Some(from) = from else { return false };
+    match crate::commands::experimental::render::ts_paths::read_paths_in(&nodepath::dirname(from)) {
+        Some(patterns) => crate::commands::experimental::render::ts_paths::names_alias(&patterns, specifier),
+        None => false,
+    }
+}
+
+/// `missingThemePackage(error)`.
+pub fn missing_theme_package(message: &str) -> Option<String> {
+    let specifier = cannot_find_specifier(message)?;
+    if project_maps_import(&specifier, importer_of(message).as_deref()) {
+        return None;
+    }
+    package_name_of(&specifier)
+}
+
+/// `unresolvedAlias(error)`.
+fn unresolved_alias(message: &str) -> Option<String> {
+    let specifier = cannot_find_specifier(message)?;
+    let relative = specifier.starts_with('/') || specifier.starts_with("./") || specifier.starts_with("../");
+    (!relative && (package_name_of(&specifier).is_none() || project_maps_import(&specifier, importer_of(message).as_deref()))).then_some(specifier)
+}
+
+/// `themeLoadReason(error)`: why a theme module did not load, with the step
+/// that fixes it.
+fn theme_load_reason(f: &LoadFailure) -> String {
+    match f {
+        LoadFailure::Shape(m) => format!("{m}\n{THEME_EXPORT_FIX}"),
+        LoadFailure::Name(m) => m.clone(),
+        LoadFailure::Doc { message, .. } => message.clone(),
+        LoadFailure::Thrown(e) => {
+            // A module may throw anything: what it threw is told as it is.
+            if e.name.is_empty() {
+                return format!("it threw {}", crate::json::stringify(&Value::String(e.message.clone()), 0));
+            }
+            let message = &e.message;
+            if let Some(missing) = missing_theme_package(message) {
+                return format!("Cannot find module '{missing}'.\nThe theme imports {missing}, which is not installed. Install it, then build again.");
+            }
+            if let Some(alias) = unresolved_alias(message) {
+                return format!("Cannot find module '{alias}'.\nThe theme imports {alias}, which names no package: a path alias (tsconfig paths, a bundler alias) or a # subpath import with no \"imports\" entry, which the theme loader does not map. Import it by a path relative to the theme file (such as '../lib/c'), then build again.");
+            }
+            let code = e.code.as_deref().unwrap_or("");
+            let unresolved = code == "ERR_MODULE_NOT_FOUND"
+                || code == "MODULE_NOT_FOUND"
+                || regress::Regex::new(r"Cannot (?:find|resolve) (?:module|package)").expect("regex").find(message).is_some();
+            if unresolved {
+                format!("{message}\nMake sure all imports in the theme file are resolvable.")
+            } else {
+                message.clone()
+            }
+        }
+    }
 }
 
 fn is_theme_object(s: &mut LiveSession, v: &JsValue) -> bool {
-    let Some(o) = v.as_object().filter(|o| !o.is_callable()) else { return false };
+    is_theme_object_seen(s, v, &mut Vec::new())
+}
+
+/// `isThemeObject(value, seen)`: a named object with tokens of its own, or
+/// over a base it extends.
+fn is_theme_object_seen(s: &mut LiveSession, v: &JsValue, seen: &mut Vec<JsObject>) -> bool {
+    let Some(o) = v.as_object().filter(|o| !o.is_callable()).map(|o| o.clone()) else { return false };
+    if seen.iter().any(|x| JsObject::equals(x, &o)) {
+        return false;
+    }
+    seen.push(o.clone());
     let name = s.get(&o, "name");
+    if !name.is_string() {
+        return false;
+    }
     let tokens = s.get(&o, "tokens");
-    name.is_string() && tokens.as_object().map(|t| !t.is_callable()).unwrap_or(false)
+    if tokens.as_object().is_some() {
+        return true;
+    }
+    let ext = s.get(&o, "extends");
+    is_theme_object_seen(s, &ext, seen)
 }
 
 fn is_plain_object(s: &mut LiveSession, v: &JsValue) -> bool {
@@ -447,7 +644,12 @@ fn own_keys(s: &mut LiveSession, o: &JsObject) -> Vec<String> {
     }
 }
 
-fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::PathBuf)>, virtual_id: Option<u64>) -> Result<Loaded, String> {
+/// `importThemeModule` + `extractThemeDefinition`: load the module and pick
+/// its theme export.
+fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::PathBuf)>, virtual_id: Option<u64>) -> Result<Loaded, LoadFailure> {
+    if doc_file_stem(file).is_some() {
+        return Err(theme_doc_error(file, true));
+    }
     let jiti = crate::js::JitiOptions {
         force: true,
         aliases,
@@ -457,12 +659,34 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
     };
     let ns = s
         .import_jiti(Path::new(file), &crate::js::ImportOptions { jsx: true, fresh: virtual_id.is_none() }, &jiti)
-        .map_err(|e| e.message.clone())?;
+        .map_err(LoadFailure::Thrown)?;
     let keys = own_keys(s, &ns);
-    let has_default = keys.iter().any(|k| k == "default");
+    let color_modes = if s.has_own(&ns, "colorModes") {
+        let v = s.get(&ns, "colorModes");
+        match s.to_value(&v) {
+            Ok(Value::Array(a)) if a.len() == 1 && (a[0] == "light" || a[0] == "dark") => a[0].as_str().map(String::from),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let has_default = s.has_own(&ns, "default");
     let default_export = if has_default { s.get(&ns, "default") } else { JsValue::undefined() };
+    let found = |theme: JsValue, name: &str, cm: &Option<String>| Loaded { theme: theme.as_object().unwrap().clone(), export_name: name.to_string(), color_modes: cm.clone() };
     if is_theme_object(s, &default_export) {
-        return Ok(Loaded { theme: default_export.as_object().unwrap().clone(), export_name: "default".into() });
+        return Ok(found(default_export, "default", &color_modes));
+    }
+    // A default export that holds themes is no theme.
+    let mut held: Vec<String> = Vec::new();
+    if let Some(d) = default_export.as_object().map(|o| o.clone()) {
+        if !s.get(&d, "name").is_string() {
+            for k in own_keys(s, &d) {
+                let v = s.get(&d, &k);
+                if is_theme_object(s, &v) {
+                    held.push(k);
+                }
+            }
+        }
     }
     for k in &keys {
         if k == "default" || k == "module.exports" {
@@ -470,15 +694,71 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
         }
         let v = s.get(&ns, k);
         if is_theme_object(s, &v) {
-            return Ok(Loaded { theme: v.as_object().unwrap().clone(), export_name: k.clone() });
+            return Ok(found(v, k, &color_modes));
+        }
+    }
+    if !held.is_empty() {
+        return Err(LoadFailure::Shape(format!(
+            "The default export is an object holding themes ({}), not a theme: export default the theme to build, or give each theme its own file.",
+            held.join(", ")
+        )));
+    }
+    if has_default && (default_export.is_null() || !default_export.is_object()) {
+        let what = if default_export.is_null() { "null".to_string() } else { format!("a {}", default_export.type_of()) };
+        return Err(LoadFailure::Shape(format!("The default export is {what}, not a theme object.")));
+    }
+    if let Some(d) = default_export.as_object().map(|o| o.clone()) {
+        if s.get(&d, "then").as_object().map(|t| t.is_callable()).unwrap_or(false) {
+            return Err(LoadFailure::Shape("The default export is a Promise, not a theme object: the build reads the export as it is and does not await it. Export the theme itself, such as export default await …, or the defineTheme() result.".into()));
         }
     }
     if is_plain_object(s, &default_export) {
-        return Ok(Loaded { theme: default_export.as_object().unwrap().clone(), export_name: "default".into() });
+        let d = default_export.as_object().unwrap().clone();
+        if s.get(&d, "type").is_string() && s.get(&d, "tokens").is_undefined() {
+            return Err(theme_doc_error(file, false));
+        }
+        return Ok(found(default_export, "default", &color_modes));
     }
-    Err(format!(
-        "Could not find a defineTheme() result in {file}.\nExpected an export like: export const myTheme = defineTheme({{ name: '...', tokens: {{...}} }})"
-    ))
+    // A theme object whose name is missing or no text.
+    let mut candidates: Vec<(String, JsValue)> = Vec::new();
+    if has_default {
+        candidates.push(("default".into(), default_export.clone()));
+    }
+    for k in &keys {
+        if k != "default" && k != "module.exports" {
+            candidates.push((k.clone(), s.get(&ns, k)));
+        }
+    }
+    for (export_name, v) in candidates {
+        let Some(o) = v.as_object().map(|o| o.clone()) else { continue };
+        let tokens = s.get(&o, "tokens");
+        let name = s.get(&o, "name");
+        if tokens.as_object().is_some() && !name.is_string() {
+            let text = std::fs::read_to_string(file).unwrap_or_default();
+            // TEMP: replace with the null-values keyPathLine port; the line of
+            // a written `name` key is not read yet, only the defineTheme call.
+            let line = regress::Regex::new(r"\bdefineTheme\s*\(").expect("regex").find(&text).map(|m| text[..m.start()].split('\n').count());
+            let stem = regress::Regex::new(r"(?:\.theme)?\.[cm]?[jt]sx?$").expect("regex");
+            let base = nodepath::basename(file);
+            let stem = match stem.find(&base) {
+                Some(m) => base[..m.start()].to_string(),
+                None => base.clone(),
+            };
+            let which = if export_name == "default" { "The default export".to_string() } else { format!("The export {export_name}") };
+            let why = if name.is_undefined() {
+                String::new()
+            } else if name.is_null() {
+                " (its name is null, not text)".to_string()
+            } else {
+                format!(" (its name is a {}, not text)", name.type_of())
+            };
+            let at = line.map(|l| format!(" (line {l})")).unwrap_or_default();
+            return Err(LoadFailure::Name(format!(
+                "{which} is a theme with no name{why}{at}, and the build names the theme's files after it. Give defineTheme a name, such as name: '{stem}'."
+            )));
+        }
+    }
+    Err(LoadFailure::Shape(format!("Could not find a defineTheme() result in {file}.")))
 }
 
 // ---------------------------------------------------------------------------
@@ -818,15 +1098,26 @@ pub fn theme_build_internal(
         }
     }
     let virtual_id = family.as_ref().map(|f| f.virtual_id).or(local.as_ref().map(|l| l.virtual_id));
-    let loaded = load_theme(s, &file_path, aliases, virtual_id).map_err(|m| {
-            err(
-                format!("Failed to load theme from {file_path}: {m}\nMake sure all imports in the theme file are resolvable."),
-                "ERR_THEME_LOAD",
-            )
-        })?;
+    let failed = |message: String, doc_source: Option<String>, missing: Option<String>| -> ApiError {
+        theme_load_error(&file_path, cwd, message, doc_source, missing, &mode)
+    };
+    let loaded = match load_theme(s, &file_path, aliases, virtual_id) {
+        Ok(l) => l,
+        Err(f) => {
+            let doc_source = match &f {
+                LoadFailure::Doc { source, .. } => source.clone(),
+                _ => None,
+            };
+            let missing = match &f {
+                LoadFailure::Thrown(e) if !e.name.is_empty() => missing_theme_package(&e.message),
+                _ => None,
+            };
+            return Err(failed(format!("Failed to load theme from {file_path}: {}", theme_load_reason(&f)), doc_source, missing));
+        }
+    };
         let after = std::fs::read_to_string(&file_path).unwrap_or_default();
         if before != after || before.is_empty() {
-            return Err(err(format!("{file_path} changed while it was loading. Build again once it is saved."), "ERR_THEME_LOAD"));
+            return Err(failed(format!("{file_path} changed while it was loading. Build again once it is saved."), None, None));
         }
         let theme_js: JsValue = loaded.theme.clone().into();
         let theme = s.to_value(&theme_js).map_err(|m| err(m, "ERR_THEME_LOAD"))?;
@@ -1220,7 +1511,7 @@ pub fn theme_build_internal(
     let header = |lang: &str| generated_header(&header_source, lang, &build_command, &cli_version, &core_version);
     let css_content = header("css") + &css;
     let css_dts_content = header("ts") + "export {};\n";
-    let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, "astryx", icon_info.as_ref(), opts.icons_specifier.as_deref(), component_icon_info.as_ref())? };
+    let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, &nodepath::basename(&out_path), icon_info.as_ref(), opts.icons_specifier.as_deref(), component_icon_info.as_ref())? };
     let dts_content = header("ts") + &super::module::built_types(&resolved, icon_info.as_ref(), variants_file.as_deref());
 
     let mut unloaded = super::fonts::collect_unloaded_fonts(&resolved);
@@ -1626,7 +1917,7 @@ pub fn validate_private_inputs(entry: &str, cwd: &str, cli_root: &str) -> Result
         let wrapper = s.spread_with(&ns, "defineTheme", recorder.into());
         let id = s.register_virtual(wrapper)?;
         let rec = FamilyLoad { virtual_id: id, log: log_obj, prepared: None };
-        let loaded = load_theme(s, &file_path, vec![], Some(id)).map_err(|m| format!("Failed to load theme from {file_path}: {m}\nMake sure all imports in the theme file are resolvable."))?;
+        let loaded = load_theme(s, &file_path, vec![], Some(id)).map_err(|f| format!("Failed to load theme from {file_path}: {}", theme_load_reason(&f)))?;
         let theme_js: JsValue = loaded.theme.clone().into();
         let mut errors: Vec<String> = Vec::new();
         for input in super::interception::lineage_of(s, &rec, &theme_js) {

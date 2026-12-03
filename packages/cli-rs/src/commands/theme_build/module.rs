@@ -112,22 +112,23 @@ pub struct ModuleOpts {
     pub indicators_expression: Option<String>,
     pub artifact_base: Option<String>,
     pub hide_icons_export: bool,
+    /// The stylesheet the usage comment names (`cssFileName`).
+    pub css_file_name: Option<String>,
 }
 
 /// `generateBuiltModule` for a standalone build.
 pub fn built_module(
     theme: &Value,
-    cli_invocation: &str,
+    css_file_name: &str,
     icon_info: Option<&IconImports>,
     icons_specifier: Option<&str>,
     component_icon_info: Option<&IconImports>,
 ) -> Result<String, ApiError> {
-    built_module_with(theme, cli_invocation, icon_info, icons_specifier, component_icon_info, &ModuleOpts::default())
+    built_module_with(theme, icon_info, icons_specifier, component_icon_info, &ModuleOpts { css_file_name: Some(css_file_name.to_string()), ..Default::default() })
 }
 
 pub fn built_module_with(
     theme: &Value,
-    cli_invocation: &str,
     icon_info: Option<&IconImports>,
     icons_specifier: Option<&str>,
     component_icon_info: Option<&IconImports>,
@@ -140,6 +141,7 @@ pub fn built_module_with(
     };
     let binding = mo.theme_binding.clone().unwrap_or_else(|| format!("{}Theme", to_identifier(&name)));
     let artifact = mo.artifact_base.clone().unwrap_or_else(|| name.clone());
+    let css_file = mo.css_file_name.clone().unwrap_or_else(|| format!("{artifact}.css"));
     let mut icon_import = String::new();
     if let Some(info) = icon_info {
         for (path, imported, local) in &info.imports {
@@ -244,7 +246,7 @@ pub fn built_module_with(
         fields.push_str(&serialize_field("componentIcons", slot_values, true));
     }
     Ok(format!(
-        "{icon_import}{prelude}{icon_decl}{icon_nodes_decl}/**\n * {name} theme \u{2014} built by `{cli_invocation} theme build`\n * Import the CSS file alongside this module:\n *\n *   import {{ {binding} }} from './{artifact}';\n *   import './{artifact}.css';\n */\nexport const {binding} = {{\n  name: '{name}',\n  __built: true,\n  tokens: {tokens_str},\n{fields}{icons_field}{indicators_field}\n}};\n{re_export}"
+        "{icon_import}{prelude}{icon_decl}{icon_nodes_decl}/**\n * {name} theme \u{2014} built by `astryx theme build`\n * Import the CSS file alongside this module:\n *\n *   import {{ {binding} }} from './{artifact}';\n *   import './{css_file}';\n */\nexport const {binding} = {{\n  name: '{name}',\n  __built: true,\n  tokens: {tokens_str},\n{fields}{icons_field}{indicators_field}\n}};\n{re_export}"
     ))
 }
 
