@@ -4,7 +4,7 @@
 
 use super::add::{patch_integration_root, AddOptions, RootError};
 use super::add_helpers::*;
-use super::cli_requirement;
+use crate::discovery::cli_requirement;
 use super::jsjson;
 use super::manifest_load::load_manifest_value;
 use crate::json::{Map, Value};

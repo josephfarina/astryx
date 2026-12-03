@@ -6,13 +6,11 @@ pub mod add_helpers;
 pub mod add_theme;
 pub mod agent_docs;
 pub mod check;
-pub mod cli_requirement;
 pub mod jsjson;
 pub mod lines;
 pub mod manifest_load;
 pub mod manifest_writer;
 pub mod pack;
-pub mod semver;
 pub mod theme_fresh;
 pub mod verify;
 

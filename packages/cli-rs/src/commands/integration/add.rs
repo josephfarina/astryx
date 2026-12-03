@@ -3,7 +3,7 @@
 //! package.
 
 use super::add_helpers::*;
-use super::cli_requirement;
+use crate::discovery::cli_requirement;
 use super::jsjson;
 use super::manifest_load::load_manifest_value;
 use super::manifest_writer::{add_agent_doc_source, patch_root_source};
@@ -503,16 +503,10 @@ fn add_template(name: &str, o: &AddOptions) -> R<Value> {
     finish("template", name, &pkg, plans, "templates", &root_path, declared.is_none(), dry, None)
 }
 
-/// `isValidSemver`: an exact MAJOR.MINOR.PATCH with optional prerelease and
-/// build metadata.
-pub fn is_valid_semver(v: &str) -> bool {
-    crate::commands::integration::semver::is_valid(v)
-}
-
 fn add_codemod(name: &str, o: &AddOptions) -> R<Value> {
     let dry = o.dry_run.unwrap_or(false);
     let to = o.to.clone().unwrap_or_default();
-    if to.is_empty() || !is_valid_semver(&to) {
+    if to.is_empty() || !crate::discovery::semver::is_valid_semver(&to) {
         return Err(AddError::new(
             format!("--to is required and must be an exact semver version (e.g. 1.0.0). Received: \"{to}\""),
             "ERR_INVALID_ARGUMENT",

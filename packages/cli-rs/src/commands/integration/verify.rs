@@ -202,7 +202,7 @@ fn full_check(dir: &Path, pkg: &Value, name: String, mut issues: Vec<Value>, loa
     }
     if loaded.get("docs").map(|v| v.is_string()).unwrap_or(false) {
         let docs = crate::discovery::docs_discovery::discover_integration_docs(loaded);
-        let problem = if !docs.namespaces.is_empty() || !docs.guides.is_empty() { super::cli_requirement::docs_tree_cli_problem(pkg) } else { None };
+        let problem = if !docs.namespaces.is_empty() || !docs.guides.is_empty() { crate::discovery::cli_requirement::docs_tree_cli_problem(pkg) } else { None };
         let mut files: Vec<String> = docs.records.iter().map(|r| r.path.clone()).collect();
         for g in &docs.guides {
             if let Some(f) = g.get("ref").and_then(|r| r.get("topicFile")).and_then(|f| f.as_str()) {
@@ -235,7 +235,7 @@ fn full_check(dir: &Path, pkg: &Value, name: String, mut issues: Vec<Value>, loa
         }
     }
     if !local.themes.is_empty() {
-        if let Some(p) = super::cli_requirement::themes_cli_problem(pkg) {
+        if let Some(p) = crate::discovery::cli_requirement::themes_cli_problem(pkg) {
             issues.push(issue("themes_need_cli", "error", p));
         }
     }
