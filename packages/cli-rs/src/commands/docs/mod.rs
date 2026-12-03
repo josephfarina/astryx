@@ -18,10 +18,15 @@ pub fn doc_package_manager(cwd: &Path) -> String {
     crate::discovery::package_manager::doc_package_manager(Some(&cwd.to_string_lossy()))
 }
 
+/// The longest whole topic a bare text read prints, in bytes of the topic's
+/// own text at the read's detail.
+pub const WHOLE_READ_MAX_BYTES: usize = 16 * 1024;
+
 /// The parsed command line.
 struct Parsed {
     topic: Option<String>,
     section: Option<String>,
+    list: bool,
     index: bool,
     full: bool,
     depth: Option<String>,
@@ -34,6 +39,7 @@ fn parse(inv: &Invocation) -> (Parsed, crate::cli::command::Globals) {
         Parsed {
             topic: inv.arg(0).map(String::from),
             section: inv.arg(1).map(String::from),
+            list: inv.flag("list"),
             index: inv.flag("index"),
             full: inv.flag("full"),
             depth: inv.opt_str("depth").map(String::from),
@@ -68,22 +74,28 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
         }
     };
     let child_detail = if p.detail_given { detail.clone() } else { "brief".to_string() };
-    let list_sections = p.index || (!g.json && !p.full && !g.dense && lang.as_deref() != Some("dense") && p.section.is_none());
+    // A text read prints a topic whole; only a topic whose whole text is over
+    // WHOLE_READ_MAX_BYTES lists its sections instead.
+    let may_list = !g.json && !p.full && !g.dense && lang.as_deref() != Some("dense") && p.section.is_none();
     let pm = doc_package_manager(&inv.cwd);
     crate::discovery::doc_compiler::links::set_doc_pm(&pm);
     let mut docs = api::Docs::load_project(&pm, &inv.cwd.to_string_lossy());
-    let base = api::DocsOptions { lang: lang.clone(), zh: g.zh, dense: g.dense, ..Default::default() };
     let opts = api::DocsOptions {
-        index: list_sections,
+        lang: lang.clone(),
+        zh: g.zh,
+        dense: g.dense,
+        list: p.list,
+        index: p.index,
         depth,
         detail: if depth.is_some() { Some(child_detail.clone()) } else { None },
-        ..base.clone()
     };
+    let index_opts = api::DocsOptions { lang: lang.clone(), zh: g.zh, index: true, ..Default::default() };
     let fmt = |c: &str| ctx.format_cli_command(c);
     docs.set_command_format(&fmt);
     let result = docs.docs(p.topic.as_deref(), p.section.as_deref(), &opts, &fmt).and_then(|r| {
-        if !p.index && r["type"] == "docs.index" && r["data"]["sections"].as_array().map(|a| a.len()).unwrap_or(0) <= 1 {
-            docs.docs(p.topic.as_deref(), p.section.as_deref(), &base, &fmt)
+        let too_long = || r["data"]["sections"].as_array().map(|a| a.len()).unwrap_or(0) > 1 && text::format_reference_full(&ctx, &r["data"], None, &detail).len() > WHOLE_READ_MAX_BYTES;
+        if may_list && !p.index && r["type"] == "docs.detail" && too_long() {
+            docs.docs(p.topic.as_deref(), p.section.as_deref(), &index_opts, &fmt)
         } else {
             Ok(r)
         }

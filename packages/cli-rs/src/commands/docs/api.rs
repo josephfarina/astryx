@@ -29,6 +29,8 @@ pub struct DocsOptions {
     pub lang: Option<String>,
     pub zh: bool,
     pub dense: bool,
+    /// The topic list, asked for by flag: refuses a topic or section beside it.
+    pub list: bool,
     pub index: bool,
     /// `None`, `Some(None)` for `'all'`, `Some(Some(n))` for n levels.
     pub depth: Option<Option<u64>>,
@@ -439,6 +441,9 @@ impl Docs {
     /// `docs(topic, section, options)`.
     pub fn docs(&self, topic: Option<&str>, section: Option<&str>, options: &DocsOptions, format_cmd: &dyn Fn(&str) -> String) -> Result<Value, DocsError> {
         let read = self.depth_read(options)?;
+        if options.list && (topic.is_some_and(|t| !t.is_empty()) || section.is_some_and(|s| !s.is_empty())) {
+            return Err(err("Ask for the topic list or one topic, not both: --list takes no topic or section.".into(), vec![], "ERR_INVALID_ARGUMENT"));
+        }
         if let Some(e) = &self.failed {
             return Err(DocsError { message: e.clone(), suggestions: vec![], code: "ERR_UNKNOWN" });
         }

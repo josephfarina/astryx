@@ -325,13 +325,17 @@ fn titled_with_package(title: &str, pkg: &str) -> String {
     }
 }
 
-fn format_reference_full(ctx: &Ctx, data: &Value, owner: &str, detail: &str) -> String {
+/// `formatReferenceFull(data, detail)`; with an owner, a section another
+/// package wrote says which one.
+pub fn format_reference_full(ctx: &Ctx, data: &Value, owner: Option<&str>, detail: &str) -> String {
     let sections: Vec<String> = arr(&data["sections"])
         .iter()
         .map(|sec| {
             let title = s(&sec["title"]);
-            let pkg = s(&sec["package"]);
-            let title = if sec.get("package").map(|p| p.as_str() == Some(owner)).unwrap_or(false) { title.to_string() } else { titled_with_package(title, pkg) };
+            let title = match owner {
+                Some(owner) if sec.get("package").map(|p| p.as_str() != Some(owner)).unwrap_or(true) => titled_with_package(title, s(&sec["package"])),
+                _ => title.to_string(),
+            };
             format_section(ctx, &title, arr(&sec["content"]), detail)
         })
         .collect();
@@ -501,6 +505,25 @@ fn replaced_line(data: &Value) -> Vec<Block> {
     }
 }
 
+/// `addedSectionLines(sections, owner)`: one line per other package whose
+/// sections a topic holds.
+fn added_section_lines(sections: &[Value], owner: &str) -> Vec<Block> {
+    let mut by_package: Vec<(String, Vec<String>)> = Vec::new();
+    for each in sections {
+        let (Some(id), Some(pkg)) = (each.get("id").filter(|v| !v.is_null()), each.get("package").filter(|v| !v.is_null())) else { continue };
+        let pkg = cell_str(pkg);
+        if pkg == owner {
+            continue;
+        }
+        let id = cell_str(id);
+        match by_package.iter_mut().find(|(p, _)| *p == pkg) {
+            Some((_, ids)) => ids.push(id),
+            None => by_package.push((pkg, vec![id])),
+        }
+    }
+    by_package.into_iter().map(|(pkg, ids)| text(&format!("sections from {pkg}: {}", ids.join(", ")))).collect()
+}
+
 fn inline(items: &[Fields]) -> Block {
     records_inline(items, &InlineOpts::default())
 }
@@ -513,6 +536,7 @@ pub fn emit_index(ctx: &Ctx, index: &Value, owner: &str) -> Vec<Block> {
         record_package(owner),
     ];
     blocks.extend(replaced_line(index));
+    blocks.extend(added_section_lines(arr(&index["sections"]), owner));
     let rows: Vec<Fields> = arr(&index["sections"])
         .iter()
         .map(|sec| {
@@ -532,8 +556,16 @@ pub fn emit_index(ctx: &Ctx, index: &Value, owner: &str) -> Vec<Block> {
 pub fn emit_detail(ctx: &Ctx, data: &Value, owner: &str, detail: &str) -> Vec<Block> {
     let mut blocks = vec![record_package(owner)];
     blocks.extend(replaced_line(data));
-    blocks.push(code(&format_reference_full(ctx, data, owner, detail)));
-    blocks.push(text(&link_lines(ctx, &data["links"]).join("\n")));
+    blocks.extend(added_section_lines(arr(&data["sections"]), owner));
+    blocks.push(code(&format_reference_full(ctx, data, Some(owner), detail)));
+    let mut lines = Vec::new();
+    if arr(&data["sections"]).len() > 1 {
+        let name = cell_str(&data["name"]);
+        lines.push(format!("Read one section: {} docs {name} <section>", ctx.run));
+        lines.push(format!("List its sections: {} docs {name} --index", ctx.run));
+    }
+    lines.extend(link_lines(ctx, &data["links"]));
+    blocks.push(text(&lines.join("\n")));
     blocks
 }
 
@@ -673,9 +705,9 @@ pub fn emit_list(ctx: &Ctx, result: &Value) -> Vec<Block> {
     let run = &ctx.run;
     blocks.push(text(
         &[
-            format!("Usage: {run} docs <topic>                  list a topic's sections"),
+            format!("Usage: {run} docs <topic>                  read a topic"),
+            format!("       {run} docs <topic> --index          list a topic's sections"),
             format!("       {run} docs <topic> <section>        read one section"),
-            format!("       {run} docs <topic> --full           read the whole topic"),
             format!("       {run} docs cli/api                  go down the docs tree one level at a time"),
             format!("       {run} docs cli --depth all          every doc below cli, one line each"),
             "With --json, a topic returns its whole doc; add --index for its section list.".to_string(),
