@@ -127,6 +127,17 @@ fn entry_files(e: &TopicEntry) -> TopicFiles {
     }
 }
 
+/// A guide's file. The CLI's own tree inputs name a guide of its own by its
+/// file in the CLI's docs tree folder, as the docs runtime reads them.
+fn cli_guide_path(node: &TreeNode, file: &str) -> String {
+    use crate::discovery::doc_compiler::tree::CLI_PROVIDER;
+    if node.provider == CLI_PROVIDER && !file.contains('/') {
+        crate::cli::env::cli_root().join("assets").join("docs").join("tree").join(file).to_string_lossy().to_string()
+    } else {
+        file.to_string()
+    }
+}
+
 /// `guideEntry(node)`: a guide the tree places, read like a topic.
 fn guide_files(node: &TreeNode) -> Option<TopicFiles> {
     let s = |v: &Value, k: &str| v.get(k).and_then(|x| x.as_str()).map(String::from);
@@ -134,7 +145,7 @@ fn guide_files(node: &TreeNode) -> Option<TopicFiles> {
         name: node.route.clone(),
         package: node.provider.clone(),
         provider_id: node.provider_id.clone(),
-        path: node.topic_file.clone()?,
+        path: cli_guide_path(node, node.topic_file.as_deref()?),
         extensions: vec![],
     };
     if let Some(overlay) = &node.guide_overlay {
