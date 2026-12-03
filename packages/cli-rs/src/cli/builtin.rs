@@ -16,6 +16,7 @@ pub fn handler(name: &str) -> Option<Handler> {
         "" => root,
         "manifest" => manifest,
         "postinstall" => postinstall,
+        "mcp" => crate::cli::mcp::run,
         "theme" | "theme palette" | "experimental" => group_help_exit,
         "integration" => integration_group,
         "doctor integration" => doctor_integration_group,

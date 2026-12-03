@@ -727,11 +727,19 @@ pub fn icon_features_on(cwd: &Path) -> bool {
     project.loaded_integrations.iter().any(|r| truthy(r.get("iconSets")) && !truthy(r.get("__local")) && !truthy(r.get("__loadError")) && !truthy(r.get("__providerConflict")))
 }
 
-/// `findEntry(name)`: which lookup command reads `name`.
-// TEMP: replace with the shared other-command hint (src/suggest/) when it
-// lands; until then no name points at a command.
-pub fn find_entry(_cwd: &Path, _name: &str) -> Option<Entry> {
-    None
+/// `findEntry(name)`: which lookup command reads `name` in the project the
+/// run is in, from the lookups' shared other-command hint. The hint's own
+/// options (`--json`) are left out: the run keeps the options the reader
+/// gave.
+pub fn find_entry(cwd: &Path, name: &str) -> Option<Entry> {
+    let ctx = crate::suggest::HintContext { from: None, cwd, core_dir: None, integrations: None, docs_routes: None, tail: Vec::new() };
+    let found = crate::suggest::find_other_command(name, &ctx)?;
+    let words: Vec<&str> = found.hint.name.split(' ').filter(|w| !w.starts_with('-')).collect();
+    if words.len() >= 3 {
+        Some(Entry { command: words[1].to_string(), name: words[2..].join(" ") })
+    } else {
+        None
+    }
 }
 
 /// The answer with the run's real surroundings.
