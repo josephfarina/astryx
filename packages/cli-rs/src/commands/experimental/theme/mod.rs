@@ -4,7 +4,10 @@
 //! whose commands live beside these).
 
 pub mod context;
+pub mod folders;
+pub mod next_config;
 pub mod normal;
+pub mod options;
 
 use crate::cli::bases::{command_available, help_base};
 use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};
@@ -93,4 +96,66 @@ pub fn group(inv: &Invocation, out: &mut Out) -> CmdResult {
         return Ok(());
     }
     crate::cli::parse::help_for(&inv.name, out, &inv.argv, &inv.cwd)
+}
+
+/// `cmd(line)`: the commands in a line, with the run prefix this project
+/// uses; a line that already starts its commands so keeps them.
+pub fn cmd(cwd: &std::path::Path, line: &str) -> String {
+    let stem = format!("{} experimental theme", crate::cli::env::cli_invocation(cwd));
+    line.split(stem.as_str()).map(|part| part.split(PREFIX).collect::<Vec<_>>().join(&stem)).collect::<Vec<_>>().join(&stem)
+}
+
+/// `escapeControls(text)`: C0 controls and DEL shown as `\u001b` escapes.
+pub fn escape_controls(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        let u = c as u32;
+        if (u <= 0x08) || (0x0b..=0x1f).contains(&u) || u == 0x7f {
+            out.push_str(&format!("\\u{u:04x}"));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `run`'s refusal: the CLI error envelope, echoed text escaped, every
+/// suggested command started the way this project runs the CLI.
+pub fn refuse(inv: &Invocation, out: &mut Out, message: &str, suggestions: Vec<Suggestion>, code: &str) -> CmdResult {
+    let suggestions = suggestions.into_iter().map(|s| Suggestion { name: escape_controls(&cmd(&inv.cwd, &s.name)), reason: s.reason }).collect();
+    let code = if code.is_empty() { "ERR_UNKNOWN" } else { code };
+    out.cli_error(&escape_controls(message), ErrorOpts::code(code).suggestions(suggestions))
+}
+
+/// What the theme commands register with the parse-error shim.
+pub mod hooks {
+    use crate::cli::command::Suggestion;
+    use crate::cli::program::Node;
+    use std::path::Path;
+
+    /// `setEditorThemeList(editorThemesAt)`.
+    pub fn themes_here(cwd: &Path) -> Vec<String> {
+        super::context::editor_themes_at(&cwd.to_string_lossy())
+    }
+
+    /// `setFreeArgument`: the word a command missing its one argument is
+    /// offered, with why.
+    pub fn free_argument(cwd: &Path, words: &str) -> Option<(String, String)> {
+        match words {
+            "experimental theme preview app" => Some((
+                crate::discovery::package_manager::quote_command_argument(&super::folders::free_app_folder(&cwd.to_string_lossy())),
+                "a folder for the new app, free here".to_string(),
+            )),
+            _ => None,
+        }
+    }
+
+    /// `setUnknownOptionReader(unknownThemeOption)`.
+    pub fn unknown_option_reader(node: &Node, code: &str, argv: &[String], cwd: &Path) -> Option<(String, Vec<Suggestion>)> {
+        let group = node.full_name.rsplit(' ').nth(1)?;
+        if node.full_name.starts_with("experimental theme preview ") && group == "preview" {
+            return super::options::preview_option_answer(node, code, argv, cwd);
+        }
+        None
+    }
 }

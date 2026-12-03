@@ -40,6 +40,14 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("experimental render", experimental::render::run),
     ("experimental theme", experimental::theme::group),
     ("experimental theme preview", experimental::theme::group),
+    ("experimental theme add", theme::add),
+    ("experimental theme compile", theme_build::build),
+    ("experimental theme eject", theme::eject),
+    ("experimental theme list", theme::list),
+    ("experimental theme remove", theme::remove),
+    ("experimental theme targets", theme::targets_cmd),
+    ("experimental theme template", theme::template_cmd),
+    ("experimental theme use", theme::use_cmd),
     ("build", build::run),
     ("doctor", doctor::run),
     ("doctor integration components", doctor::integration::run_components),
@@ -77,7 +85,11 @@ pub const HANDLERS: &[(&str, Handler)] = &[
 pub const BARE_SUBCOMMANDS: &[(&str, crate::cli::command::BareSubcommand)] = &[];
 
 /// What the theme editor registers with the parse-error shim, once it lands.
-pub const EDITOR_HOOKS: Option<crate::cli::command::EditorHooks> = None;
+pub const EDITOR_HOOKS: Option<crate::cli::command::EditorHooks> = Some(crate::cli::command::EditorHooks {
+    themes_here: experimental::theme::hooks::themes_here,
+    free_argument: experimental::theme::hooks::free_argument,
+    unknown_option_reader: experimental::theme::hooks::unknown_option_reader,
+});
 
 /// The handler for a full command name, if one is registered.
 pub fn handler(name: &str) -> Option<Handler> {
