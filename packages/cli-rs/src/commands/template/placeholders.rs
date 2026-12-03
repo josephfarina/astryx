@@ -225,6 +225,37 @@ fn node_source_span(source: &str, node: (u32, u32)) -> std::ops::Range<usize> {
     node.0 as usize..node.0 as usize
 }
 
+/// `placeholderMeaningsIn(source)`: the meanings a template's placeholder
+/// imports name, in import order, each once; empty when the source does not
+/// parse.
+pub fn placeholder_meanings_in(source: &str) -> Vec<String> {
+    if !source.contains(PLACEHOLDER_MODULE) {
+        return Vec::new();
+    }
+    let alloc = Allocator::default();
+    let parsed = Parser::new(&alloc, source, SourceType::tsx()).parse();
+    if parsed.fatal_error || parsed.diagnostics.has_errors() {
+        return Vec::new();
+    }
+    let table = placeholder_table();
+    let mut meanings: Vec<String> = Vec::new();
+    for stmt in &parsed.program.body {
+        let Statement::ImportDeclaration(node) = stmt else { continue };
+        if placeholder_look(&String::from_utf16_lossy(&node.source.value.encode_utf16().collect::<Vec<u16>>()), table).is_none() {
+            continue;
+        }
+        for spec in node.specifiers.iter().flatten() {
+            let ImportDeclarationSpecifier::ImportSpecifier(s) = spec else { continue };
+            if let Some(meaning) = placeholder_meaning(s.imported.name().as_str()) {
+                if !meanings.contains(&meaning) {
+                    meanings.push(meaning);
+                }
+            }
+        }
+    }
+    meanings
+}
+
 /// `fillParsed(source)`: the fill read from a parse of the source.
 fn fill_parsed(source: &str) -> Filled {
     let alloc = Allocator::default();

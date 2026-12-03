@@ -109,6 +109,58 @@ pub fn icon_look_export(icon: &Value, set: &DiscoveredIconSet, variant: Option<&
     (module, str_field(icon, "export").unwrap_or_default())
 }
 
+/// The command that chooses a main set and backups, as the CLI prints it.
+pub const ICON_USE_ORDER_COMMAND: &str = "astryx experimental icon use <main> --backup <set>";
+
+/// `iconSetLook(set, variant)`: the look a set's icons draw when the project
+/// picks a variant: that variant when the set declares it, else the set's
+/// default look, None for a set with one look.
+pub fn icon_set_look(set: &DiscoveredIconSet, variant: &str) -> Option<String> {
+    let declared = set.data.get("variants").and_then(|v| v.as_array()).is_some_and(|a| a.iter().any(|x| x.as_str() == Some(variant)));
+    if declared {
+        Some(variant.to_string())
+    } else {
+        default_variant(set)
+    }
+}
+
+/// `iconSetName(set, installed)`: a set's name when no other installed set
+/// has that name, else `<package>/<set>`.
+pub fn icon_set_name(set: &DiscoveredIconSet, installed: &[DiscoveredIconSet]) -> String {
+    if installed.iter().filter(|s| s.name == set.name).count() > 1 {
+        set.key()
+    } else {
+        set.name.clone()
+    }
+}
+
+/// `unlistedIconSets(installed, main, backups, unlisted, variant)`: the
+/// problem, the command, and the fix for installed sets the project's list
+/// leaves out.
+pub fn unlisted_icon_sets(
+    installed: &[DiscoveredIconSet],
+    main: &DiscoveredIconSet,
+    backups: &[&DiscoveredIconSet],
+    unlisted: &[&DiscoveredIconSet],
+    variant: Option<&str>,
+) -> (String, String, String) {
+    let left: Vec<String> = unlisted.iter().map(|s| icon_set_name(s, installed)).collect();
+    let them = if left.len() == 1 { "it" } else { "them" };
+    let mut all_backups: Vec<String> = backups.iter().map(|s| icon_set_name(s, installed)).collect();
+    all_backups.extend(left.iter().cloned());
+    let command = icon_use_command(&icon_set_name(main, installed), &all_backups, variant);
+    (
+        format!(
+            "{} icon sets are installed and {} {} not in your list",
+            installed.len(),
+            left.join(", "),
+            if left.len() == 1 { "is" } else { "are" }
+        ),
+        command.clone(),
+        format!("Add {them} as backup with `{command}`, or uninstall {them}."),
+    )
+}
+
 /// `missingIconLook(icon, set, variant)`: the look asked for and the look
 /// used, when the icon does not have the look asked for.
 pub fn missing_icon_look(icon: &Value, set: &DiscoveredIconSet, variant: Option<&str>) -> Option<(String, Option<String>)> {

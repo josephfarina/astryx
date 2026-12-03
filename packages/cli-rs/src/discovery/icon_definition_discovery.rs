@@ -153,48 +153,106 @@ pub fn with_replacements(read: &DefinitionsRead, others: &std::collections::Hash
 }
 
 thread_local! {
-    static ASTRYX: std::cell::OnceCell<DefinitionsRead> = const { std::cell::OnceCell::new() };
     static ASTRYX_FOLDER: std::cell::OnceCell<IconDefinitionFolder> = const { std::cell::OnceCell::new() };
 }
 
-/// Astryx's own definitions after `replaces` (`astryxIconDefinitions()`).
-pub fn astryx_definition_folder() -> IconDefinitionFolder {
-    ASTRYX_FOLDER.with(|c| c.get_or_init(|| with_replacements(&astryx_icon_definitions(), &Default::default())).clone())
-}
-
-/// `currentDefinitionName(name)` over Astryx's definitions: the name itself
-/// when it is a current definition, else the definition that replaced it,
-/// following the chain.
-pub fn current_definition_name(name: &str) -> Option<String> {
-    let folder = astryx_definition_folder();
-    let names: std::collections::HashSet<&str> = folder.definitions.iter().map(|d| d.name()).collect();
-    folder.aliases.resolve(name, |n| names.contains(n))
-}
-
-/// `astryxDefinitionNames()`: every current Astryx definition and each old
-/// name that answers with one.
-pub fn astryx_definition_names() -> std::collections::HashSet<String> {
-    let folder = astryx_definition_folder();
-    let names: Vec<String> = folder.definitions.iter().map(|d| d.name().to_string()).collect();
-    let mut out: std::collections::HashSet<String> = names.iter().cloned().collect();
-    for n in &names {
-        out.extend(folder.aliases.aliases_of(n));
-    }
-    out
-}
-
-/// `astryxIconDefinitions()`.
-pub fn astryx_icon_definitions() -> DefinitionsRead {
-    ASTRYX.with(|c| {
+/// `astryxIconDefinitions()`: Astryx's own definitions after `replaces`,
+/// read once per process.
+pub fn astryx_icon_definitions() -> IconDefinitionFolder {
+    ASTRYX_FOLDER.with(|c| {
         c.get_or_init(|| {
             let dir = crate::cli::env::cli_root().join("assets/icons/definitions");
-            read_definitions_dir(&dir.to_string_lossy(), ASTRYX_DEFINITIONS_PACKAGE)
+            with_replacements(&read_definitions_dir(&dir.to_string_lossy(), ASTRYX_DEFINITIONS_PACKAGE), &Default::default())
         })
         .clone()
     })
 }
 
+/// Astryx's own definitions after `replaces`.
+pub fn astryx_definition_folder() -> IconDefinitionFolder {
+    astryx_icon_definitions()
+}
+
+/// `currentDefinitionName(name, set)`: the name itself when it is a current
+/// definition, else the definition that replaced it, following the chain. A
+/// set's own definitions answer first, then Astryx's.
+pub fn current_definition_name_in(
+    name: &str,
+    own: &[DiscoveredIconDefinition],
+    own_aliases: Option<&super::replacement_aliases::ReplacementAliases>,
+) -> Option<String> {
+    if own.iter().any(|d| d.name() == name) {
+        return Some(name.to_string());
+    }
+    if let Some(found) = own_aliases.and_then(|a| a.resolve(name, |n| own.iter().any(|d| d.name() == n))) {
+        return Some(found);
+    }
+    let folder = astryx_icon_definitions();
+    let names: std::collections::HashSet<&str> = folder.definitions.iter().map(|d| d.name()).collect();
+    folder.aliases.resolve(name, |n| names.contains(n))
+}
+
+/// `currentDefinitionName(name)` over Astryx's definitions alone.
+pub fn current_definition_name(name: &str) -> Option<String> {
+    current_definition_name_in(name, &[], None)
+}
+
+/// `replacedNamesOf(name, set)`: the old names that answer with a
+/// definition, the set's own first, then Astryx's.
+pub fn replaced_names_of(name: &str, own_aliases: Option<&super::replacement_aliases::ReplacementAliases>) -> Vec<String> {
+    let mut out = own_aliases.map(|a| a.aliases_of(name)).unwrap_or_default();
+    out.extend(astryx_icon_definitions().aliases.aliases_of(name));
+    out
+}
+
+/// `astryxDefinitionNames()`: every name Astryx's definitions answer to, the
+/// current ones and the ones they replaced.
+pub fn astryx_definition_names() -> std::collections::HashSet<String> {
+    let folder = astryx_icon_definitions();
+    let mut out = std::collections::HashSet::new();
+    for d in &folder.definitions {
+        out.insert(d.name().to_string());
+        out.extend(folder.aliases.aliases_of(d.name()));
+    }
+    out
+}
+
+/// `astryxDefinitionCoverage(mapped)`: how many of Astryx's own definitions a
+/// set's `map` covers, of how many.
+pub fn astryx_definition_coverage(mapped: &[String]) -> (usize, usize) {
+    let defs = astryx_icon_definitions().definitions;
+    (defs.iter().filter(|d| mapped.iter().any(|m| m == d.name())).count(), defs.len())
+}
+
+/// `definitionRelatives(names, docs)`: every doc that shares a `group` with
+/// one of `names` and is not one of them, in `docs` order; the first doc of
+/// a name wins. (definition, description) pairs.
+pub fn definition_relatives(names: &[String], docs: &[Value]) -> Vec<(String, String)> {
+    let gs = |d: &Value, k: &str| d.get(k).and_then(|v| v.as_str()).map(String::from);
+    let mut by_name: indexmap::IndexMap<String, &Value> = indexmap::IndexMap::new();
+    for d in docs {
+        let n = gs(d, "name").unwrap_or_default();
+        by_name.entry(n).or_insert(d);
+    }
+    let mut groups: Vec<String> = Vec::new();
+    for n in names {
+        if let Some(g) = by_name.get(n).and_then(|d| gs(d, "group")).filter(|g| !g.is_empty()) {
+            if !groups.contains(&g) {
+                groups.push(g);
+            }
+        }
+    }
+    if groups.is_empty() {
+        return Vec::new();
+    }
+    by_name
+        .values()
+        .filter(|d| gs(d, "group").is_some_and(|g| groups.contains(&g)) && !names.iter().any(|n| Some(n.as_str()) == d.get("name").and_then(|v| v.as_str())))
+        .map(|d| (gs(d, "name").unwrap_or_default(), gs(d, "description").unwrap_or_default()))
+        .collect()
+}
+
 /// `astryxDefinitionsByName()`: (name, doc) in file order.
 pub fn astryx_definitions_by_name() -> Vec<(String, Value)> {
-    astryx_definition_folder().definitions.into_iter().map(|d| (d.name().to_string(), d.doc)).collect()
+    astryx_icon_definitions().definitions.into_iter().map(|d| (d.name().to_string(), d.doc)).collect()
 }

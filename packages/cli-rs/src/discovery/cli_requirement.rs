@@ -168,8 +168,14 @@ pub fn with_docs_tree_cli(pkg: &Value) -> Value {
     with_cli_peer(pkg, NAMESPACE_DOCS_CLI)
 }
 
-/// `projectIconSetCliWarning(pkg)`.
-pub fn project_icon_set_cli_warning(pkg: &Value) -> Option<String> {
+/// The first CLI that reads `experimental.iconSet` written as a list.
+pub const CONFIG_ICON_SET_LIST_CLI: &str = "0.7.12";
+
+/// The first CLI that reads `experimental.iconVariant`.
+pub const CONFIG_ICON_VARIANT_CLI: &str = "0.7.16";
+
+/// `projectIconSetCliWarning(pkg, {list, variant})`.
+pub fn project_icon_set_cli_warning(pkg: &Value, list: bool, variant: bool) -> Option<String> {
     let field = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
         .into_iter()
         .find(|f| pkg.get(*f).and_then(|d| d.get(CLI_PACKAGE)).map(|v| v.is_string()).unwrap_or(false))?;
@@ -177,13 +183,27 @@ pub fn project_icon_set_cli_warning(pkg: &Value) -> Option<String> {
     if range.contains(':') {
         return None;
     }
+    let needed = if variant {
+        CONFIG_ICON_VARIANT_CLI
+    } else if list {
+        CONFIG_ICON_SET_LIST_CLI
+    } else {
+        CONFIG_ICON_SET_CLI
+    };
     if let Some(l) = lowest_admitted(&range) {
-        if semver_compare(&l, CONFIG_ICON_SET_CLI) >= 0.0 {
+        if semver_compare(&l, needed) >= 0.0 {
             return None;
         }
     }
+    let refuses = if variant {
+        "refuses an astryx.config that sets `experimental.iconVariant` (\"Unrecognized key\")"
+    } else if list {
+        "refuses `experimental.iconSet` written as a list"
+    } else {
+        "refuses an astryx.config that sets `experimental.iconSet` (\"Unrecognized key\")"
+    };
     Some(format!(
-        "The project's {CLI_PACKAGE} range \"{range}\" ({field}) admits a release before {CONFIG_ICON_SET_CLI}, which refuses an astryx.config that sets `experimental.iconSet` (\"Unrecognized key\"), so commands that load the project configuration, such as `doctor` and `discover`, fail there. Require \"{CLI_PACKAGE}\": \">={CONFIG_ICON_SET_CLI}\"."
+        "The project's {CLI_PACKAGE} range \"{range}\" ({field}) admits a release before {needed}, which {refuses}, so commands that load the project configuration, such as `doctor` and `discover`, fail there. Require \"{CLI_PACKAGE}\": \">={needed}\"."
     ))
 }
 

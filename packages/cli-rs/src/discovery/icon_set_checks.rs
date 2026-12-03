@@ -472,20 +472,7 @@ pub fn suggested_icons(set: &DiscoveredIconSet, doc: &Def) -> Vec<(String, Strin
     found
 }
 
-fn as_rank_set(set: &DiscoveredIconSet) -> crate::commands::experimental::icon::api::IconSet {
-    crate::commands::experimental::icon::api::IconSet {
-        name: set.name.clone(),
-        display_name: set.display_name.clone(),
-        description: set.description.clone(),
-        license: set.license.clone(),
-        package: set.package.clone(),
-        data: set.data.clone(),
-        definitions: own_defs(set).into_iter().map(|d| crate::commands::experimental::icon::api::Definition { name: d.name, built_in: d.built_in, description: d.description, words: d.words }).collect(),
-    }
-}
-
 fn find_hint(set: &DiscoveredIconSet, doc: &Def) -> String {
-    use crate::commands::experimental::icon::api::{Definition, IconSet};
     let mut queries = vec![{
         let mut out = String::new();
         let mut prev: Option<char> = None;
@@ -499,12 +486,9 @@ fn find_hint(set: &DiscoveredIconSet, doc: &Def) -> String {
         out.to_lowercase()
     }];
     queries.extend(doc.words.iter().cloned());
-    let rs = as_rank_set(set);
-    let astryx: Vec<Definition> = astryx_defs().into_iter().map(|d| Definition { name: d.name, built_in: d.built_in, description: d.description, words: d.words }).collect();
-    let own = |s: &IconSet, n: &str| s.definitions.iter().find(|d| d.name == n).map(|d| d.words.clone());
     for q in &queries {
-        let found = crate::commands::experimental::icon::ranking::rank_icons(&[&rs], q, &astryx, &own);
-        if found.iter().any(|(score, _)| *score >= FIND_FLOOR) {
+        let found = crate::commands::experimental::icon::ranking::rank_icons(&[set], q, false, &Vec::new);
+        if found.iter().any(|e| crate::commands::experimental::icon::ranking::score(e) >= FIND_FLOOR as f64) {
             return format!(" (icons matching \"{q}\": `astryx experimental icon {} --set {}`)", shell_arg(q), set.name);
         }
     }
