@@ -49,6 +49,11 @@ pub fn has(r: &Record, k: &str) -> bool {
 
 const PACKAGE_NAME_RE: &str = r"^(?:@[a-z0-9][a-z0-9._~!*'()-]*\/)?[a-z0-9][a-z0-9._~!*'()-]*$";
 
+/// `isPackageName(name)`: a canonical npm package name.
+pub fn is_package_name(name: &str) -> bool {
+    regress::Regex::with_flags(PACKAGE_NAME_RE, "u").unwrap().find(name).is_some()
+}
+
 /// `normalizeProviderId(name)`.
 pub fn normalize_provider_id(name: &str) -> Result<String, String> {
     if name.trim_matches(paths::js_ws).is_empty() {

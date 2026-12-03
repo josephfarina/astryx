@@ -171,6 +171,18 @@ pub fn current_definition_name(name: &str) -> Option<String> {
     folder.aliases.resolve(name, |n| names.contains(n))
 }
 
+/// `astryxDefinitionNames()`: every current Astryx definition and each old
+/// name that answers with one.
+pub fn astryx_definition_names() -> std::collections::HashSet<String> {
+    let folder = astryx_definition_folder();
+    let names: Vec<String> = folder.definitions.iter().map(|d| d.name().to_string()).collect();
+    let mut out: std::collections::HashSet<String> = names.iter().cloned().collect();
+    for n in &names {
+        out.extend(folder.aliases.aliases_of(n));
+    }
+    out
+}
+
 /// `astryxIconDefinitions()`.
 pub fn astryx_icon_definitions() -> DefinitionsRead {
     ASTRYX.with(|c| {

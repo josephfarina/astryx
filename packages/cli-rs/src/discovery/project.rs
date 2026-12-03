@@ -89,10 +89,19 @@ fn config_schema() -> Z {
                                 Mode::Strict,
                             )),
                         ),
-                        ("iconSet", opt(Z::Str { checks: vec![StrCheck::Min(1, None)], type_msg: None })),
+                        (
+                            "iconSet",
+                            opt(union(vec![
+                                Z::Str { checks: vec![StrCheck::Min(1, None)], type_msg: None },
+                                Z::Array { item: Box::new(Z::Str { checks: vec![StrCheck::Min(1, None)], type_msg: None }), min: Some(1), min_msg: None, max: None },
+                            ])),
+                        ),
+                        ("iconVariant", opt(Z::Str { checks: vec![StrCheck::Min(1, None)], type_msg: None })),
                     ],
                     Mode::Strict,
-                )),
+                )
+                // The variant is the look of the sets `iconSet` names, so it needs them.
+                .refine(std::sync::Arc::new(icon_variant_problems))),
             ),
         ],
         Mode::Strict,
@@ -129,6 +138,18 @@ fn skills_to_problems(skills: &Value, out: &mut Vec<zod::Issue>) {
         if let Some(message) = project_place_problem(&name) {
             out.push(zod::Issue { code: "custom", path: vec![zod::Seg::Key("to".into())], message, cont: true });
         }
+    }
+}
+
+fn icon_variant_problems(experimental: &Value, out: &mut Vec<zod::Issue>) {
+    let defined = |k: &str| !super::docmod::is_undefined(experimental.get(k));
+    if defined("iconVariant") && !defined("iconSet") {
+        out.push(zod::Issue {
+            code: "custom",
+            path: vec![zod::Seg::Key("iconVariant".into())],
+            message: "iconVariant is the look of the icon sets experimental.iconSet names: set experimental.iconSet too (`astryx experimental icon use <set> --variant <variant>` writes both)".into(),
+            cont: true,
+        });
     }
 }
 

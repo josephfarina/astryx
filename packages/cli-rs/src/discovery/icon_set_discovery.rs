@@ -27,6 +27,11 @@ pub struct DiscoveredIconSet {
     pub data: Value,
     pub notices: Vec<String>,
     pub definitions: Vec<DiscoveredIconDefinition>,
+    /// The set's own old definition names and the ones that replaced them.
+    pub definition_aliases: super::replacement_aliases::ReplacementAliases,
+    /// Each `map` key that names a replaced definition, with the definition
+    /// that replaced it (`replacedKeys`).
+    pub replaced_keys: Vec<(String, String)>,
     pub module_file: Option<String>,
 }
 
@@ -413,7 +418,7 @@ fn data_refine(data: &Value, issues: &mut Vec<Issue>) {
             if !camel {
                 issues.push(custom(
                     vec![key("map"), key(name)],
-                    format!("\"{name}\" is not an icon meaning name: meanings are camelCase"),
+                    format!("\"{name}\" is not an icon definition name: definitions are camelCase"),
                 ));
             }
             let id = id.as_str().unwrap_or("");
@@ -519,20 +524,49 @@ fn read_icon_set(root: &str, name: &str, owner: &str) -> Result<DiscoveredIconSe
             }
         }
     }
-    let own = defs::read_definitions_dir(&np::join2(&dir, "definitions"), owner);
+    // The set's own definitions, one file each in its `definitions` folder,
+    // after their `replaces`. A file that does not read makes the set invalid.
+    let own = defs::with_replacements(&defs::read_definitions_dir(&np::join2(&dir, "definitions"), owner), &defs::astryx_definition_names());
     if !own.errors.is_empty() {
         return Err(format!("{label}: {}", own.errors.iter().map(|e| e.1.clone()).collect::<Vec<_>>().join(" ")));
     }
+    // Every key of `map` is Astryx's definition or one the set declares. A key
+    // that names a replaced definition maps its successor, unless the map
+    // already names the successor itself.
     let astryx = defs::astryx_definitions_by_name();
-    if let Some(m) = data.get("map").and_then(|v| v.as_object()) {
-        for (dname, id) in m {
-            if astryx.iter().any(|(n, _)| n == dname) || own.definitions.iter().any(|d| d.name() == dname) {
+    let declared: std::collections::HashSet<String> = own.definitions.iter().map(|d| d.name().to_string()).collect();
+    let known = |n: &str| astryx.iter().any(|(a, _)| a == n) || declared.contains(n);
+    let mut data = data;
+    let mut replaced_keys: Vec<(String, String)> = Vec::new();
+    if let Some(m) = data.get("map").and_then(|v| v.as_object()).cloned() {
+        let mut map = Map::new();
+        for (name, id) in &m {
+            if known(name) {
+                map.insert(name.clone(), id.clone());
+            }
+        }
+        for (name, id) in &m {
+            if known(name) {
                 continue;
             }
-            return Err(format!(
-                "{label} data file is invalid: map \"{dname}\" (icon \"{}\") is not an icon meaning. Declare it in definitions/{dname}.doc.mjs, or use an Astryx icon meaning (astryx docs cli/experimental/icon-definitions).",
-                id.as_str().unwrap_or("")
-            ));
+            let current = if declared.contains(name) {
+                Some(name.clone())
+            } else {
+                own.aliases.resolve(name, |n| declared.contains(n)).or_else(|| defs::current_definition_name(name))
+            };
+            let Some(current) = current else {
+                return Err(format!(
+                    "{label} data file is invalid: map \"{name}\" (icon \"{}\") is not an icon meaning. Declare it in definitions/{name}.doc.mjs, or use an Astryx icon meaning (astryx docs cli/experimental/icon-definitions).",
+                    id.as_str().unwrap_or("")
+                ));
+            };
+            replaced_keys.push((name.clone(), current.clone()));
+            if !map.contains_key(&current) {
+                map.insert(current, id.clone());
+            }
+        }
+        if !replaced_keys.is_empty() {
+            data.as_object_mut().expect("data is an object").insert("map".into(), Value::Object(map));
         }
     }
     let mut notices: Vec<String> = np::read_dir(&dir)
@@ -557,6 +591,8 @@ fn read_icon_set(root: &str, name: &str, owner: &str) -> Result<DiscoveredIconSe
         data,
         notices,
         definitions: own.definitions,
+        definition_aliases: own.aliases,
+        replaced_keys,
         module_file: None,
     })
 }

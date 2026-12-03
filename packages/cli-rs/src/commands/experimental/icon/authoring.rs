@@ -647,6 +647,8 @@ fn empty_set() -> isd::DiscoveredIconSet {
         data: Value::Null,
         notices: vec![],
         definitions: vec![],
+        definition_aliases: Default::default(),
+        replaced_keys: vec![],
         module_file: None,
     }
 }
