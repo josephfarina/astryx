@@ -48,11 +48,13 @@ pub struct AgentDocsSummary {
     pub files: Vec<String>,
     pub refreshed: bool,
     pub action: String,
+    /// One row per file of a saved skill place (`UpgradeSkillFile`).
+    pub skills: Vec<Value>,
 }
 
 impl AgentDocsSummary {
     pub fn current(v: &str) -> AgentDocsSummary {
-        AgentDocsSummary { status: "current".into(), installed_version: v.into(), from_versions: vec![], files: vec![], refreshed: false, action: "none".into() }
+        AgentDocsSummary { status: "current".into(), installed_version: v.into(), from_versions: vec![], files: vec![], refreshed: false, action: "none".into(), skills: vec![] }
     }
     pub fn to_json(&self) -> Value {
         let mut m = o();
@@ -62,6 +64,7 @@ impl AgentDocsSummary {
         m.insert("files".into(), varr(self.files.clone()));
         m.insert("refreshed".into(), Value::Bool(self.refreshed));
         m.insert("action".into(), vs(&self.action));
+        m.insert("skills".into(), Value::Array(self.skills.clone()));
         Value::Object(m)
     }
 }
@@ -97,7 +100,7 @@ pub fn prepare_agent_docs_refresh(ui: &mut Ui, cwd: &Path, origin: Option<&Path>
     use crate::commands::init::agent_docs as ad;
     let cs = s(cwd);
     let initial = ad::inspect_agent_docs(&cs, installed, None);
-    let mut summary = AgentDocsSummary { status: initial.status.to_string(), installed_version: installed.into(), from_versions: initial.block_versions.clone(), files: vec![], refreshed: false, action: "none".into() };
+    let mut summary = AgentDocsSummary { status: initial.status.to_string(), installed_version: installed.into(), from_versions: initial.block_versions.clone(), files: vec![], refreshed: false, action: "none".into(), skills: vec![] };
     let mk = |rendered: Option<String>, summary: AgentDocsSummary| AgentDocsPlan { cwd: cwd.to_path_buf(), origin: origin.map(|p| p.to_path_buf()), rendered, summary };
     if initial.status == "missing" {
         if ad::assert_agent_docs_target(&cs).is_err() {
@@ -875,6 +878,7 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
                 files: insp.stale_files.clone(),
                 refreshed: false,
                 action: if insp.status == "missing" { "nudge-init".into() } else { "none".into() },
+                skills: vec![],
             };
             return Ok(status_config_fixable(ui, &current, &target, &config_err, &config_names, ad, cbc));
         }
