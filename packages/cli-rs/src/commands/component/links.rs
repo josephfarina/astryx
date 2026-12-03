@@ -59,3 +59,34 @@ pub fn link_component_response(response: Response, cwd: &Path) -> Response {
     data.insert("components".into(), Value::Object(comps));
     Response { data: Value::Object(data), ..response }
 }
+
+/// `linkOwnedTexts(items, cwd)`: doc text that packages wrote, such as
+/// template descriptions, each `(text, package)` linked against the docs of
+/// the package that wrote it (`ownedDocLinker`). The docs load only when a
+/// text links; otherwise only the doc tokens render.
+pub fn link_owned_texts(items: &[(String, String)], cwd: &Path) -> Vec<String> {
+    use crate::discovery::doc_compiler::links::render_tokens;
+    if !items.iter().any(|(t, _)| t.contains("{@link")) {
+        return items.iter().map(|(t, _)| render_tokens(t, None)).collect();
+    }
+    let finder = crate::commands::docs::link_resolver(&cwd.to_string_lossy());
+    let declared: Vec<(String, String)> = deps::load_integrations_safely(cwd)
+        .into_iter()
+        .filter_map(|i| i.provider_id.clone().map(|p| (i.name.clone(), p)))
+        .collect();
+    items
+        .iter()
+        .map(|(text, package)| {
+            if !text.contains("{@") {
+                return text.clone();
+            }
+            let pid = declared.iter().find(|(n, _)| n == package).map(|(_, p)| p.as_str());
+            let provider = component_link_provider(package, pid);
+            let mut f = |t: &str| finder.resolve(t, &provider);
+            let mut doc = Map::new();
+            doc.insert("description".into(), Value::String(text.clone()));
+            let linked = link_fields(&Value::Object(doc), &mut f).0;
+            linked.get("description").and_then(|d| d.as_str()).unwrap_or("").to_string()
+        })
+        .collect()
+}
