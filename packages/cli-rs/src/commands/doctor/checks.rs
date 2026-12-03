@@ -265,7 +265,7 @@ fn check_implicit_integrations(ctx: &Ctx) -> Check {
         };
         return Check::new(id, label, Status::Info, format!("{head}{unreadable}"));
     }
-    let icon_opt_in = ctx.p.icon_sets.as_ref().and_then(|v| v.get("choice")).map(|c| truthy(c.get("configured"))).unwrap_or(false);
+    let icon_opt_in = ctx.p.icon_sets.is_some();
     let described: Vec<String> = implicit
         .iter()
         .map(|i| {
@@ -565,43 +565,6 @@ fn check_integration_issues(ctx: &Ctx) -> Check {
         "Run `{}` for package-specific diagnostics and resolve cross-package precedence in astryx.config.",
         fmt("doctor integration", &ctx.cwd)
     ))
-}
-
-fn check_icon_sets(ctx: &Ctx) -> Option<Check> {
-    let state = ctx.p.icon_sets.as_ref()?;
-    let choice = state.get("choice")?;
-    if !truthy(choice.get("configured")) {
-        return None;
-    }
-    let id = "icon-sets";
-    let label = "Icon sets";
-    let reason = s(choice.get("reason")).unwrap_or("").to_string();
-    match s(choice.get("status")) {
-        Some("missing") => {
-            return Some(Check::new(id, label, Status::Fail, reason).fix("Install the package that ships the set, or set experimental.iconSet in astryx.config to an installed set (`astryx experimental icon --list` names them)."))
-        }
-        Some("withdrawn") => {
-            return Some(Check::new(id, label, Status::Fail, reason).fix("Run `astryx integration check` in the package that ships the set, or install the module its data names; or set experimental.iconSet in astryx.config to a valid installed set (`astryx experimental icon --list` names them)."))
-        }
-        _ => {}
-    }
-    let mut problems = Vec::new();
-    let ambiguous = s(choice.get("status")) == Some("ambiguous");
-    if ambiguous {
-        problems.push(reason.clone());
-    }
-    for w in state.get("withdrawn").and_then(|v| v.as_array()).map(|a| a.as_slice()).unwrap_or(&[]) {
-        problems.push(s(w.get("reason")).unwrap_or("").to_string());
-    }
-    if !problems.is_empty() {
-        return Some(Check::new(id, label, Status::Warn, problems.join(" | ")).fix(if ambiguous {
-            "Set experimental.iconSet in astryx.config to \"<package>/<set>\" so templates use one set."
-        } else {
-            "Run `astryx integration check` in the package that ships the set, or install its module."
-        }));
-    }
-    let n = state.get("sets").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0);
-    Some(Check::new(id, label, Status::Pass, format!("{n} icon set{} installed. {reason}", if n == 1 { "" } else { "s" })))
 }
 
 fn check_package_manager(ctx: &Ctx) -> Check {
@@ -1207,7 +1170,16 @@ fn run_project_checks(cwd: &str) -> Report {
     checks.push(check_provider_identity(&ctx));
     checks.push(check_integration_issues(&ctx));
     checks.extend(check_integration_core_range(&ctx));
-    checks.extend(check_icon_sets(&ctx));
+    // Only a project where icon features are on and a main set is decided
+    // scans its source for icon placeholders and imports.
+    let icon_state = ctx.p.icon_sets.as_ref();
+    let icon_scans = icon_state.filter(|s| super::icons::placeholder_main_set(Some(s)).is_some()).map(|s| {
+        let project_dir = crate::discovery::paths::find_package_root(&ctx.cwd).unwrap_or_else(|| ctx.cwd.clone());
+        (super::icons::find_icon_placeholders(&project_dir), super::icons::find_icon_imports(&project_dir, s))
+    });
+    checks.extend(super::icons::check_icon_sets(icon_state));
+    checks.extend(super::icons::check_icon_placeholders(icon_state, icon_scans.as_ref().map(|s| s.0.as_slice())));
+    checks.extend(super::icons::check_icon_imports(icon_state, icon_scans.as_ref().map(|s| s.1.as_slice())));
     checks.extend(button_actions.as_ref().map(super::button_actions::check_button_actions));
     checks.extend(core_props.as_ref().map(super::core_props::check_core_props));
     checks.push(check_agent_docs(&ctx));

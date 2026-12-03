@@ -1,0 +1,104 @@
+[
+  {
+    "id": "icons_backup",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/backup"
+  },
+  {
+    "id": "icons_backup_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/backup"
+  },
+  {
+    "id": "icons_look",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/look"
+  },
+  {
+    "id": "icons_look_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/look"
+  },
+  {
+    "id": "icons_badlook",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/badlook"
+  },
+  {
+    "id": "icons_badlook_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/badlook"
+  },
+  {
+    "id": "icons_unlisted",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/unlisted"
+  },
+  {
+    "id": "icons_unlisted_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/unlisted"
+  },
+  {
+    "id": "icons_missing",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/missing"
+  },
+  {
+    "id": "icons_missing_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/missing"
+  },
+  {
+    "id": "icons_clean",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/clean"
+  },
+  {
+    "id": "icons_clean_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/clean"
+  }
+]
