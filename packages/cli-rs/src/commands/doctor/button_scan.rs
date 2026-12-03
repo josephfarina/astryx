@@ -190,7 +190,7 @@ fn acts_on_press(item: &JSXAttributeItem, tag: &str) -> bool {
     ["as", "contentEditable", "draggable", "href", "popover", "ref", "tabIndex"].contains(&name.as_str())
 }
 
-fn module_export_name(n: &ModuleExportName) -> String {
+pub(crate) fn module_export_name(n: &ModuleExportName) -> String {
     match n {
         ModuleExportName::IdentifierName(i) => i.name.to_string(),
         ModuleExportName::IdentifierReference(i) => i.name.to_string(),
@@ -958,7 +958,7 @@ fn parse<'a>(alloc: &'a Allocator, source: &'a str, jsx: bool) -> oxc::parser::P
 }
 
 /// Babel's `loc.start`: the 1-based line and the 0-based UTF-16 column.
-fn line_column(source: &str, offset: usize) -> (usize, usize) {
+pub(crate) fn line_column(source: &str, offset: usize) -> (usize, usize) {
     let mut line = 1;
     let mut line_start = 0;
     let mut chars = source[..offset].char_indices().peekable();

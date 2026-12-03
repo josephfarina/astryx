@@ -12,6 +12,7 @@ pub mod prop_types;
 pub mod prop_origin;
 pub mod prop_read;
 pub mod prop_compare;
+pub mod core_prop_types;
 
 use boa_engine::object::builtins::JsArray;
 use boa_engine::object::ObjectInitializer;

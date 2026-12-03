@@ -118,6 +118,7 @@ struct ReadConfig {
     options: crate::json::Map<String, Value>,
     base_url_dir: String,
     paths_dir: String,
+    type_roots_dir: String,
     files: Option<ListAt>,
     include: Option<ListAt>,
     exclude: Option<ListAt>,
@@ -138,6 +139,7 @@ fn read_config(file: &str, seen: &[String]) -> Option<ReadConfig> {
         options,
         base_url_dir: dir.clone(),
         paths_dir: dir.clone(),
+        type_roots_dir: dir.clone(),
         files: None,
         include: None,
         exclude: None,
@@ -159,6 +161,9 @@ fn read_config(file: &str, seen: &[String]) -> Option<ReadConfig> {
         if base.options.contains_key("baseUrl") {
             config.base_url_dir = base.base_url_dir.clone();
         }
+        if base.options.contains_key("typeRoots") {
+            config.type_roots_dir = base.type_roots_dir.clone();
+        }
         if base.options.contains_key("paths") {
             config.paths_dir = base.paths_dir.clone();
         }
@@ -171,6 +176,9 @@ fn read_config(file: &str, seen: &[String]) -> Option<ReadConfig> {
             config.options.insert(k.clone(), v.clone());
             if k == "baseUrl" {
                 config.base_url_dir = dir.clone();
+            }
+            if k == "typeRoots" {
+                config.type_roots_dir = dir.clone();
             }
             if k == "paths" {
                 config.paths_dir = dir.clone();
@@ -357,6 +365,71 @@ fn config_for(file: &str) -> Option<(String, ReadConfig)> {
     }
     let config = read_config(&nearest, &[])?;
     Some((nearest, config))
+}
+
+/// The default `include` of a config that writes neither `files` nor
+/// `include`: everything under its folder.
+fn include_of(config: &ReadConfig, config_dir: &str) -> Option<ListAt> {
+    match (&config.include, &config.files) {
+        (Some(i), _) => Some(i.clone()),
+        (None, Some(_)) => None,
+        (None, None) => Some(ListAt { list: vec![Value::String("**/*".into())], dir: config_dir.to_string() }),
+    }
+}
+
+/// `programRootsFor(file)`: the folders and files a file's program reads
+/// besides what it imports (each `files` entry, each `include` pattern up to
+/// its first wildcard part, each `typeRoots` folder). None with no config.
+pub fn program_roots_for(file: &str) -> Option<Vec<String>> {
+    let (found, config) = config_for(file)?;
+    let config_dir = np::dirname(&found);
+    let mut roots = Vec::new();
+    if let Some(files) = &config.files {
+        for entry in &files.list {
+            if let Value::String(e) = entry {
+                roots.push(config_path(e, &files.dir, &config_dir));
+            }
+        }
+    }
+    if let Some(include) = include_of(&config, &config_dir) {
+        for spec in &include.list {
+            let Value::String(spec) = spec else { continue };
+            let parts: Vec<String> = config_path(spec, &include.dir, &config_dir).split('/').map(String::from).collect();
+            match parts.iter().position(|p| p.contains('*') || p.contains('?')) {
+                None => roots.push(parts.join("/")),
+                Some(wild) => {
+                    let head = parts[..wild].join("/");
+                    roots.push(if head.is_empty() { "/".to_string() } else { head });
+                }
+            }
+        }
+    }
+    if let Some(Value::Array(type_roots)) = config.options.get("typeRoots") {
+        for root in type_roots {
+            if let Value::String(r) = root {
+                roots.push(config_path(r, &config.type_roots_dir, &config_dir));
+            }
+        }
+    }
+    Some(roots)
+}
+
+/// `compilerOptionsFor(file)`: the compiler options of the config TypeScript
+/// reads for a file, through its `extends`, with `typeRoots` absolute, and
+/// that config's path. None with no config.
+pub fn compiler_options_for(file: &str) -> Option<(String, crate::json::Map<String, Value>)> {
+    let (found, config) = config_for(file)?;
+    let config_dir = np::dirname(&found);
+    let mut options = config.options.clone();
+    if let Some(Value::Array(type_roots)) = options.get("typeRoots") {
+        let resolved: Vec<Value> = type_roots
+            .iter()
+            .filter_map(|r| r.as_str())
+            .map(|r| Value::String(config_path(r, &config.type_roots_dir, &config_dir)))
+            .collect();
+        options.insert("typeRoots".into(), Value::Array(resolved));
+    }
+    Some((found, options))
 }
 
 /// `pathsFor(file)`.

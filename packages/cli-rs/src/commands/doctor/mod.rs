@@ -7,6 +7,7 @@ pub mod button_actions;
 pub mod button_scan;
 pub mod ts_paths;
 pub mod core_props;
+pub mod core_augmentation;
 pub mod core_styles;
 pub mod fonts;
 pub mod notices;

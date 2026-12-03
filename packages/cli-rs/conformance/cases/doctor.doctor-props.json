@@ -1,0 +1,116 @@
+[
+  {
+    "id": "props_pass",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/pass",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_pass_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/pass",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_unknown",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/unknown",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_unknown_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/unknown",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_runtime",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/runtime",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_runtime_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/runtime",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_build",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/build",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_build_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/build",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_nocore",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/nocore",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_nocore_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/nocore",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_notypes",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/notypes",
+    "timeoutMs": 180000
+  },
+  {
+    "id": "props_notypes_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "doctor-props",
+    "cwd": "doctor-props/notypes",
+    "timeoutMs": 180000
+  }
+]
