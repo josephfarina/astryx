@@ -10,6 +10,7 @@ pub mod graph;
 pub mod imports;
 pub mod notices;
 pub mod recorded;
+pub mod shared;
 pub mod state;
 pub mod targets;
 pub mod template;

@@ -331,7 +331,11 @@ fn write_app(
 
 pub fn add_api(inv: &Invocation, slug: &str, package: Option<&str>) -> Result<AppResult, ApiError> {
     let cwd = fsutil::path_str(&inv.cwd);
-    let r = add_to_app(inv, &cwd, slug, package)?;
+    let r = if super::shared::is_shared_theme_source(slug) {
+        super::shared::add_shared(slug, &cwd, package)?
+    } else {
+        add_to_app(inv, &cwd, slug, package)?
+    };
     Ok(with_app_provider(inv, r, &cwd))
 }
 
