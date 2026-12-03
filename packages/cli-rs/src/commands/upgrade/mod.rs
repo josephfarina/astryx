@@ -14,6 +14,7 @@ pub mod registry_compositions;
 pub mod run;
 pub mod shadcn;
 pub mod runner;
+pub mod scope;
 pub mod transforms;
 pub mod ui;
 

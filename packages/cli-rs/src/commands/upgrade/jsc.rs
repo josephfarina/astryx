@@ -361,19 +361,7 @@ impl J {
 
     /// The scope node that declares `name`, looking outward from `p`.
     pub fn lookup_scope(&self, p: &NPath, name: &str) -> Option<NodeId> {
-        let mut chain: Vec<NodeId> = vec![p.node];
-        chain.extend(p.ancestors());
-        let mut prev: Option<NodeId> = None;
-        for &n in chain.iter() {
-            let ty = self.ast.ty(n);
-            let is_scope = matches!(ty, "Program" | "CatchClause") || super::recast::types::is_function(ty);
-            // a function's own name is bound in the enclosing scope (declarations)
-            if is_scope && Some(n) != prev.filter(|_| false) && self.scope_declares(n, name) {
-                return Some(n);
-            }
-            prev = Some(n);
-        }
-        None
+        self.lookup(p, name).map(|s| s.node)
     }
 
     pub fn is_module_binding(&self, p: &NPath, name: &str) -> bool {

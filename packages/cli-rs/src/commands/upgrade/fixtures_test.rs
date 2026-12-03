@@ -14,6 +14,10 @@ pub struct Outcome {
 pub fn run_all(filter: Option<&str>) -> Outcome {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/commands/upgrade/fixtures");
     let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map(|x| x == "json").unwrap_or(false)).collect();
+    // A local, uncommitted oracle (too large for the repository) can join.
+    if let Ok(extra) = std::env::var("FIXTURE_EXTRA_DIR") {
+        files.extend(std::fs::read_dir(extra).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map(|x| x == "json").unwrap_or(false)));
+    }
     files.sort();
     let mut out = Outcome { pass: 0, total: 0, failures: vec![], missing: vec![] };
     for f in files {

@@ -20,6 +20,10 @@ pub mod v0_6_4;
 pub mod v0_7_0;
 #[path = "v0_7_x.rs"]
 pub mod v0_7_x;
+#[path = "v0_7_17_chat_radius.rs"]
+pub mod v0_7_17_chat_radius;
+#[path = "v0_7_17_swipe.rs"]
+pub mod v0_7_17_swipe;
 #[path = "v0_6_0_css.rs"]
 pub mod v0_6_0_css;
 #[path = "v0_7_0_theme_surface.rs"]
@@ -52,6 +56,8 @@ pub const ALL: &[(&str, TransformFn)] = &[
     ("v0.7.2/migrate-list-edge-compensation-to-edge", v0_7_x::migrate_list_edge_compensation),
     ("v0.7.5/migrate-codeblock-tokenizer-to-language", v0_7_x::migrate_codeblock_tokenizer),
     ("v0.7.8/promote-tokenizer-presentation", v0_7_x::promote_tokenizer_presentation),
+    ("v0.7.17/migrate-item-swipe-actions-to-swipe", v0_7_17_swipe::migrate_item_swipe_actions),
+    ("v0.7.17/preserve-chat-radius", v0_7_17_chat_radius::preserve_chat_radius),
     ("v0.6.0/migrate-astryx-theme-selectors-to-data-attrs", v0_6_0_css::migrate_theme_selectors_to_data_attrs),
     ("v0.7.0/migrate-deprecated-theme-surface", v0_7_0_theme_surface::migrate_deprecated_theme_surface),
 ];
