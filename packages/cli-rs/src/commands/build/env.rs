@@ -58,31 +58,7 @@ impl RealEnv<'_> {
     /// Each description as `astryx docs` shows a doc's text: links and doc
     /// tokens rendered (`linkOwnedTexts`).
     fn link_owned_texts(&self, items: &[(String, String)]) -> Vec<String> {
-        use crate::discovery::doc_compiler::links::{link_fields, render_tokens};
-        if !items.iter().any(|(t, _)| t.contains("{@link")) {
-            return items.iter().map(|(t, _)| render_tokens(t, None)).collect();
-        }
-        let cwd = self.cwd_str();
-        let finder = crate::commands::docs::link_resolver(&cwd);
-        let declared: Vec<(String, String)> = crate::commands::component::deps::load_integrations_safely(&self.cwd)
-            .into_iter()
-            .filter_map(|i| i.provider_id.clone().map(|p| (i.name.clone(), p)))
-            .collect();
-        items
-            .iter()
-            .map(|(text, package)| {
-                if !text.contains("{@") {
-                    return text.clone();
-                }
-                let pid = declared.iter().find(|(n, _)| n == package).map(|(_, p)| p.as_str());
-                let provider = crate::commands::component::links::component_link_provider(package, pid);
-                let mut f = |t: &str| finder.resolve(t, &provider);
-                let mut doc = crate::json::Map::new();
-                doc.insert("description".into(), Value::String(text.clone()));
-                let linked = link_fields(&Value::Object(doc), &mut f).0;
-                linked.get("description").and_then(|d| d.as_str()).unwrap_or("").to_string()
-            })
-            .collect()
+        crate::commands::component::links::link_owned_texts(items, &self.cwd)
     }
 }
 
@@ -107,7 +83,13 @@ impl BuildEnv for RealEnv<'_> {
         })
     }
     fn search_core(&self, query: &str, kind: Option<&str>, limit: f64, ready_only: bool) -> Result<SearchCore, BuildError> {
-        let a = crate::commands::search::search_core_with(query, &self.cwd, kind, Some(limit), ready_only).map_err(|e| BuildError {
+        let a = crate::commands::search::search_core_with(
+            query,
+            &self.cwd,
+            kind,
+            Some(limit),
+            crate::commands::search::api::CoreOptions { ready_templates_only: ready_only, ..Default::default() },
+        ).map_err(|e| BuildError {
             message: e.message,
             code: e.code,
             suggestions: e
