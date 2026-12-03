@@ -3,13 +3,16 @@
 /**
  * Test oracle for the Rust module loader: import each file the way the JS
  * CLI imports it, convert its namespace with the marker rules in
- * ../convert.rs, and print one JSON line a file: `{file, value}`, where
- * value is the namespace or `{__error: {name, message, code}}`.
+ * ../convert.rs, and print one JSON line a file: `{file, sha256, value?}`,
+ * where value is the namespace or `{__error: {name, message, code}}`.
  * Node runs only here, to record the snapshot the Rust test compares to.
  *
- * Usage: node oracle.mjs <repo-root> <list-file>  (one repo-relative path a line)
+ * Usage (packages/cli needs its node_modules):
+ *   node oracle.mjs <repo-root> files.txt > snapshot.jsonl
+ * files.txt holds one repo-relative path a line.
  */
 
+import {createHash} from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -69,7 +72,6 @@ function convert(v, stack) {
 
 const files = fs.readFileSync(listFile, 'utf8').split('\n').filter(Boolean);
 const result = {};
-const realWrite = process.stderr.write.bind(process.stderr);
 for (const rel of files) {
   const file = path.join(repo, rel);
   try {
@@ -79,10 +81,16 @@ for (const rel of files) {
     result[rel] = {__error: {name: e?.name ?? '', message: e?.message ?? String(e), code: e?.code ?? null}};
   }
 }
-void realWrite;
 // Paths inside values are machine-specific: write the repo root as <repo>.
-// One line a file: {"file": ..., "value": ...}.
-const lines = Object.entries(result).map(([file, value]) =>
-  JSON.stringify({file, value}).split(repo).join('<repo>'),
-);
+// One line a file: {"file", "sha256"} of the value's JSON text; every
+// SAMPLE_EVERY-th file with a short value, and every error, also keeps the
+// value itself, so a failure shows a readable diff without a huge dump.
+const SAMPLE_EVERY = 32;
+const SAMPLE_MAX = 4096;
+const lines = Object.entries(result).map(([file, value], i) => {
+  const text = JSON.stringify(value).split(repo).join('<repo>');
+  const sha256 = createHash('sha256').update(text).digest('hex');
+  const sample = (i % SAMPLE_EVERY === 0 && text.length <= SAMPLE_MAX) || '__error' in value;
+  return sample ? `{"file":${JSON.stringify(file)},"sha256":"${sha256}","value":${text}}` : JSON.stringify({file, sha256});
+});
 process.stdout.write(lines.join('\n') + '\n');

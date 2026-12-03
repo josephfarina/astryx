@@ -73,9 +73,12 @@ const CLI_COMPILER_DOCS: &[&str] = &[
 ];
 
 /// Every real doc, theme source and CLI fixture loads and converts as Node
-/// loads it (snapshot recorded by testdata/oracle.mjs).
+/// loads it. The snapshot (recorded by testdata/oracle.mjs) holds the
+/// SHA-256 of Node's JSON text for each file, and the value itself for a
+/// sample, which a failure shows as a diff.
 #[test]
 fn real_files_match_node() {
+    use sha2::{Digest, Sha256};
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let repo = crate_dir.join("../..").canonicalize().unwrap();
     let repo_s = repo.to_string_lossy().to_string();
@@ -109,15 +112,25 @@ fn real_files_match_node() {
             eprintln!("{:>8.1}ms {file}", t0.elapsed().as_secs_f64() * 1000.0);
         }
         let got = crate::json::stringify(&strip_fn_ids(got), 0).replace(&repo_s, "<repo>");
-        let want = crate::json::stringify(&rec["value"], 0);
-        if got != want {
-            let at = got.bytes().zip(want.bytes()).take_while(|(a, b)| a == b).count();
-            let lo = at.saturating_sub(80);
-            failures.push(format!(
-                "{file}\n  got:  …{}\n  want: …{}",
-                &got.get(lo..(at + 120).min(got.len())).unwrap_or(""),
-                &want.get(lo..(at + 120).min(want.len())).unwrap_or("")
-            ));
+        let digest: String = Sha256::digest(got.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        if digest == rec["sha256"].as_str().unwrap() {
+            continue;
+        }
+        match rec.get("value") {
+            Some(value) => {
+                let want = crate::json::stringify(value, 0);
+                let at = got.bytes().zip(want.bytes()).take_while(|(a, b)| a == b).count();
+                let lo = at.saturating_sub(80);
+                failures.push(format!(
+                    "{file}\n  got:  …{}\n  want: …{}",
+                    &got.get(lo..(at + 120).min(got.len())).unwrap_or(""),
+                    &want.get(lo..(at + 120).min(want.len())).unwrap_or("")
+                ));
+            }
+            None => failures.push(format!(
+                "{file}\n  got:  {}…\n  want: Node's value (not kept in the snapshot; testdata/oracle.mjs prints it)",
+                &got.get(..200.min(got.len())).unwrap_or("")
+            )),
         }
     }
     eprintln!("loaded {total} files in {:?}", started.elapsed());

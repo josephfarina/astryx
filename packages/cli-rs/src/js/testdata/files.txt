@@ -92,7 +92,6 @@ packages/cli/assets/docs/tree/project-global-or-both.doc.mjs
 packages/cli/assets/docs/tree/publishing.doc.mjs
 packages/cli/assets/docs/tree/quick-start.doc.mjs
 packages/cli/assets/docs/tree/reference.doc.mjs
-packages/cli/assets/docs/tree/render-pages.doc.mjs
 packages/cli/assets/docs/tree/replace-a-core-component.doc.mjs
 packages/cli/assets/docs/tree/replace-a-core-template.doc.mjs
 packages/cli/assets/docs/tree/responsive.doc.mjs
