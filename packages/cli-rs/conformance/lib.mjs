@@ -128,10 +128,6 @@ export function caseEnv(c) {
     NO_UPDATE_NOTIFIER: '1',
     // Marks every run as CI, so test traffic is never counted as real use.
     CI: '1',
-    // Node's Math.pow calls the C library's pow, which glibc picks by CPU
-    // (an FMA copy and a generic copy differ in the last bit for some
-    // inputs): pin the generic copy, so the reference is the same anywhere.
-    GLIBC_TUNABLES: 'glibc.cpu.hwcaps=-AVX2,-FMA',
     // Every wall-clock read returns 2026-11-10T00:00:00Z (shim/fixedtime.c).
     LD_PRELOAD: SHIM,
     ...(c.env ?? {}),
