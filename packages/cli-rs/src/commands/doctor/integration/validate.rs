@@ -189,7 +189,7 @@ pub fn validate_installed_with(spec: &str, cwd: &str, icon_sets: Option<bool>) -
             issues: vec![if exists {
                 error("invalid_package_json", format!("Could not parse {pkg_json}: {}", json_parse_error(&pkg_json)))
             } else {
-                error("package_not_found", format!("Could not find installed integration package \"{spec}\" at {pkg_json}. Install it first."))
+                error("package_not_found", not_installed_message(spec, &pkg_json, cwd))
             }],
             ..Default::default()
         };
@@ -200,6 +200,20 @@ pub fn validate_installed_with(spec: &str, cwd: &str, icon_sets: Option<bool>) -
     };
     let icon_sets = icon_sets.unwrap_or_else(|| project_uses_icon_sets(cwd));
     validate_at_package_dir(&package_dir, &name, pkg.get("version").cloned(), Opts { own: false, cwd: cwd.to_string(), icon_sets, scan: false })
+}
+
+/// `notInstalledMessage(spec, pkgJsonPath, cwd)`: this command checks a
+/// package the project installs; in that package's own folder, the check
+/// the author wants is `integration check`.
+fn not_installed_message(spec: &str, pkg_json: &str, cwd: &str) -> String {
+    let own = np::read_json(&np::join2(cwd, "package.json"));
+    if own.as_ref().and_then(|p| p.get("name")).and_then(|n| n.as_str()) == Some(spec) {
+        return format!(
+            "\"{spec}\" is the package in this folder, not one it installs: this command checks a package the project installs. To check the package you are making, run `{}`.",
+            crate::commands::doctor::env::fmt("integration check", cwd)
+        );
+    }
+    format!("Could not find installed integration package \"{spec}\" at {pkg_json}. Install it first.")
 }
 
 /// `validateAtPackageDir`.
@@ -292,7 +306,17 @@ fn validate_at_package_dir(package_dir: &str, name: &str, version: Option<Value>
     rec.insert("__declaredProviderId".into(), manifest.get("providerId").cloned().unwrap_or(Value::Null));
     rec.insert("__packageDir".into(), Value::String(package_dir.into()));
     rec.insert("__manifestFile".into(), Value::String(manifest_file.clone()));
-    for f in vc::all_findings(&rec) {
+    let findings = vc::all_findings(&rec);
+    for f in findings.iter().filter(|f| f.note.is_some()) {
+        let mut m = Map::new();
+        m.insert("code".into(), Value::String(f.code.clone()));
+        m.insert("message".into(), Value::String(f.message.clone()));
+        if f.note == Some(true) {
+            m.insert("next".into(), Value::Bool(true));
+        }
+        r.notes.push(Value::Object(m));
+    }
+    for f in findings.into_iter().filter(|f| f.note.is_none()) {
         let v = super::issue(&f.code, f.severity, f.message.clone());
         if f.listed {
             r.listed.push(v);
