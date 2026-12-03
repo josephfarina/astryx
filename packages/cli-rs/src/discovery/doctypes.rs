@@ -799,11 +799,27 @@ fn icon_definition_doc() -> Z {
                             .check(StrCheck::Refine(lower_trimmed, "words must be lower-case and trimmed".into(), false)),
                     ),
                     min: Some(1),
-                    min_msg: Some("a definition must have at least one word".into()),
+                    min_msg: Some("a meaning must have at least one word".into()),
                     max: None,
                 },
             ),
             ("builtIn", opt(literal(Value::Bool(true)))),
+            (
+                "group",
+                opt(string().check(StrCheck::Refine(not_blank, "group must not be blank".into(), true)).check(StrCheck::Regex(
+                    r"^[a-z][a-zA-Z0-9]*$",
+                    "u",
+                    Some("group must be camelCase starting with a lower-case letter".into()),
+                ))),
+            ),
+            (
+                "replaces",
+                opt(string().check(StrCheck::Refine(not_blank, "replaces must not be blank".into(), true)).check(StrCheck::Regex(
+                    r"^[a-z][a-zA-Z0-9]*$",
+                    "u",
+                    Some("replaces must name a meaning in camelCase".into()),
+                ))),
+            ),
             ("stability", opt(lit("experimental"))),
         ],
         Mode::Strict,
