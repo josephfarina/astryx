@@ -253,6 +253,27 @@ fn import_owner_of(owner: &Owner) -> ImportOwner {
     }
 }
 
+/// `withExampleKinds(examples)`: every example carries its `kind`; one with
+/// no `kind` is a `demo`.
+fn with_example_kinds(examples: &Value) -> Value {
+    let Value::Array(list) = examples else { return examples.clone() };
+    Value::Array(
+        list.iter()
+            .map(|ex| match ex.as_object() {
+                Some(o) if !super::jsv::is_undef(ex) => {
+                    let mut o = o.clone();
+                    let unset = o.get("kind").is_none_or(|k| k.is_null() || super::jsv::is_undef(k));
+                    if unset {
+                        o.insert("kind".into(), Value::String("demo".into()));
+                    }
+                    Value::Object(o)
+                }
+                _ => ex.clone(),
+            })
+            .collect(),
+    )
+}
+
 /// `withOwnership(docs, owner, componentName, coreDir)`.
 pub fn with_ownership(docs: &Value, owner: &Owner, component_name: &str, core_dir: &Path) -> Value {
     let authored = docs.get("import").and_then(|v| v.as_str());
@@ -265,6 +286,24 @@ pub fn with_ownership(docs: &Value, owner: &Owner, component_name: &str, core_di
         Value::String(resolve_integration_import_path(&import_owner_of(owner), component_name, authored))
     };
     let mut m = obj(docs);
+    if truthy(m.get("examples")) {
+        let kinded = with_example_kinds(&m["examples"]);
+        m.insert("examples".into(), kinded);
+    }
+    if let Some(Value::Array(entries)) = m.get("components") {
+        let entries: Vec<Value> = entries
+            .iter()
+            .map(|entry| match entry.get("examples").filter(|e| truthy(Some(e))) {
+                Some(ex) => {
+                    let mut e = obj(entry);
+                    e.insert("examples".into(), with_example_kinds(ex));
+                    Value::Object(e)
+                }
+                None => entry.clone(),
+            })
+            .collect();
+        m.insert("components".into(), Value::Array(entries));
+    }
     m.insert("package".into(), Value::String(owner.package.clone()));
     m.insert("import".into(), import_spec);
     m.insert("sourceAvailable".into(), Value::Bool(owner.source_path.is_some()));
@@ -305,7 +344,11 @@ fn component_detail_showcase(dir_name: &str, cwd: &Path, name: &str, package_sco
     let mut m = Map::new();
     m.insert("component".into(), Value::String(dir_name.into()));
     m.insert("aspectRatio".into(), aspect);
-    m.insert("source".into(), Value::String(super::templates::replace_demo_content(&text)));
+    // Handed-out source, not a copy: demo content becomes the placeholder a
+    // copy writes, and each icon placeholder the library import that draws it.
+    let handed_out = super::templates::replace_demo_content(&text);
+    let cli_root = PathBuf::from(crate::discovery::paths::cli_root());
+    m.insert("source".into(), Value::String(super::placeholders::fill_template_placeholders(&handed_out, &cli_root)));
     Ok(Response::new("component.detail.showcase", Some(owner_package), Value::Object(m)))
 }
 

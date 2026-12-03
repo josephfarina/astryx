@@ -7,6 +7,7 @@ pub mod format;
 pub mod jsv;
 pub mod links;
 pub mod list;
+pub mod placeholders;
 pub mod templates;
 
 use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out};
