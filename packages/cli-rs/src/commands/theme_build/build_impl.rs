@@ -1654,7 +1654,8 @@ pub fn theme_build_internal(
     let header = |lang: &str| generated_header(&header_source, lang, &build_command, &cli_version, &core_version);
     let css_content = header("css") + &css;
     let css_dts_content = header("ts") + "export {};\n";
-    let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, &nodepath::basename(&out_path), icon_info.as_ref(), opts.icons_specifier.as_deref(), component_icon_info.as_ref())?
+    let (local_icons, local_slots) = super::self_contained::self_contained_infos(icon_info.as_ref(), component_icon_info.as_ref(), &file_path, opts.icons_specifier.as_deref());
+    let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, &nodepath::basename(&out_path), local_icons.as_ref(), opts.icons_specifier.as_deref(), local_slots.as_ref())?
         + &color_modes.as_ref().map(|m| format!("export const colorModes = [\"{m}\"];\n")).unwrap_or_default() };
     let dts_content = header("ts")
         + &super::module::built_types(&resolved, icon_info.as_ref(), variants_file.as_deref())

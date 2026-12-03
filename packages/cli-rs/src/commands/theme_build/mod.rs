@@ -20,6 +20,7 @@ pub mod palette;
 pub mod source;
 pub mod keypath;
 pub mod input_fields;
+pub mod self_contained;
 
 use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};
 use crate::discovery::package_manager::{get_cli_invocation, quote_command_argument};
