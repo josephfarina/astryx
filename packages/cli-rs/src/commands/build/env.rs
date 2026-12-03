@@ -182,7 +182,10 @@ impl BuildEnv for RealEnv<'_> {
     }
     fn template_setup_notes(&self, t: &PageTemplate) -> Vec<String> {
         match std::fs::read_to_string(&t.file_path) {
-            Ok(source) => crate::commands::template::needs::analyze(self.inv, &source, &self.cwd_str()).notes,
+            Ok(source) => {
+                let filled = crate::commands::template::placeholders::fill_template_placeholders(&source);
+                crate::commands::template::needs::analyze(self.inv, &filled, &self.cwd_str()).notes
+            }
             Err(_) => Vec::new(),
         }
     }
