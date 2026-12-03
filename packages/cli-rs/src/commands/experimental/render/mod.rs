@@ -14,7 +14,7 @@ pub mod texts;
 pub mod ts_paths;
 pub mod worker;
 
-use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};
+use crate::cli::command::Suggestion;
 use crate::discovery::nodepath as np;
 
 pub const PAGE_EXTENSIONS: [&str; 5] = [".tsx", ".jsx", ".ts", ".js", ".mjs"];
@@ -34,111 +34,12 @@ pub(crate) fn err(message: impl Into<String>, suggestions: Vec<Suggestion>, code
     RenderError { message: message.into(), suggestions, code }
 }
 
-pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
-    let file = inv.arg(0).unwrap_or("");
-    let cwd = inv.cwd.to_string_lossy().to_string();
-    let opts = RenderOptions {
-        out: inv.opt_str("out").map(String::from),
-        reverse: inv.flag("reverse"),
-        title: inv.opt_str("title").map(String::from),
-        overwrite: inv.flag("overwrite"),
-    };
-    match render(file, &cwd, &opts) {
-        Ok((kind, data)) => {
-            if inv.json() {
-                out.json_out(kind, None, data, None);
-            } else {
-                print_result(out, kind, &data, &inv.cwd);
-            }
-            Ok(())
-        }
-        Err(e) => out.cli_error(&e.message, ErrorOpts::code(&e.code).suggestions(e.suggestions)),
-    }
-}
-
-fn kb(n: u64) -> String {
-    if n < 1024 {
-        format!("{n} B")
-    } else {
-        format!("{} KB", page::to_fixed1(n as f64 / 1024.0))
-    }
-}
-
-fn print_result(out: &mut Out, kind: &str, d: &crate::json::Value, cwd: &std::path::Path) {
-    use crate::cli::format::{list, record, section, text, Field};
-    let s = |k: &str| d.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let strs = |k: &str| -> Vec<String> {
-        d.get(k).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
-    };
-    let n = |k: &str| d.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
-    if kind == "render.page" {
-        let sheets = strs("stylesheets").join(", ");
-        let fields: Vec<(String, Field)> = vec![
-            ("input".into(), Field::Str(s("input"))),
-            ("output".into(), Field::Str(s("output"))),
-            ("bytes".into(), Field::Str(kb(n("bytes")))),
-            ("cssBytes".into(), Field::Str(kb(n("cssBytes")))),
-            ("classes".into(), Field::Str(n("classes").to_string())),
-            ("images".into(), Field::Str(n("images").to_string())),
-            ("files".into(), Field::Str(strs("files").join(", "))),
-            ("stylesheets".into(), Field::Str(if sheets.is_empty() { "none".into() } else { sheets })),
-        ];
-        let mut blocks = vec![section(&format!("Rendered {}", s("input")), None), record(&fields)];
-        let warnings: Vec<String> = d
-            .get("warnings")
-            .and_then(|v| v.as_array())
-            .map(|a| a.iter().map(|w| w["message"].as_str().unwrap_or("").to_string()).collect())
-            .unwrap_or_default();
-        if !warnings.is_empty() {
-            blocks.push(section("Warnings", None));
-            blocks.push(list(&warnings));
-        }
-        blocks.push(text(&format!(
-            "Give it back: {} experimental render --reverse {}",
-            crate::cli::env::cli_invocation(cwd),
-            s("output")
-        )));
-        out.emit(&blocks);
-        return;
-    }
-    let mode = s("mode");
-    let rebuilt = mode == "rebuilt";
-    let mut fields: Vec<(String, Field)> = vec![
-        ("input".into(), Field::Str(s("input"))),
-        ("mode".into(), Field::Str(mode.clone())),
-        ("exact".into(), Field::Str(d.get("exact").map(crate::cli::format::js_string).unwrap_or_default())),
-        ("output".into(), Field::Str(s("output"))),
-        ("files".into(), Field::Str(strs("files").join(", "))),
-    ];
-    if !strs("missing").is_empty() {
-        fields.push(("missing".into(), Field::Str(strs("missing").join(", "))));
-    }
-    if rebuilt {
-        let comps = strs("components").join(", ");
-        fields.push(("components".into(), Field::Str(if comps.is_empty() { "none".into() } else { comps })));
-        fields.push(("elements".into(), Field::Str(d.get("elements").map(crate::cli::format::js_string).unwrap_or_else(|| "0".into()))));
-        if !strs("omitted").is_empty() {
-            fields.push(("omitted".into(), Field::Str(strs("omitted").join(", "))));
-        }
-        if !strs("unknown").is_empty() {
-            fields.push(("unknown".into(), Field::Str(strs("unknown").join(", "))));
-        }
-    }
-    let mut blocks = vec![
-        section(&if mode == "embedded" { format!("Restored {}", s("output")) } else { format!("Rebuilt {}", s("output")) }, None),
-        record(&fields),
-    ];
-    if rebuilt {
-        blocks.push(text("The file had no embedded source, so the page was rebuilt from its Astryx markup: text and layout only. Review it before use."));
-    }
-    out.emit(&blocks);
-}
-
 pub struct RenderOptions {
     pub out: Option<String>,
     pub reverse: bool,
     pub title: Option<String>,
     pub overwrite: bool,
+    pub pictures: bool,
 }
 
 fn is_html(p: &str) -> bool {
@@ -160,21 +61,20 @@ pub fn shown(cwd: &str, file: &str) -> String {
     }
 }
 
-fn render(file: &str, cwd: &str, o: &RenderOptions) -> Result<(&'static str, crate::json::Value), RenderError> {
+/// `render(file, options)` (api/render/render.mjs): a page module to one
+/// HTML file, or with `reverse` a rendered file back to its page.
+pub fn render(file: &str, cwd: &str, o: &RenderOptions) -> Result<(&'static str, crate::json::Value), RenderError> {
     if file.trim().is_empty() {
         return Err(if o.reverse {
             err(
                 "A rendered HTML file is required",
-                vec![Suggestion::new(
-                    "astryx experimental render --reverse page.html",
-                    "turn a rendered file back into a page",
-                )],
+                vec![Suggestion::new("astryx experimental import page.html", "turn a rendered file back into a page")],
                 "ERR_MISSING_ARGUMENT",
             )
         } else {
             err(
                 "A page file is required",
-                vec![Suggestion::new("astryx experimental render page.tsx", "render a page to one HTML file")],
+                vec![Suggestion::new("astryx experimental export page.tsx", "export a page as one HTML file")],
                 "ERR_MISSING_ARGUMENT",
             )
         });
@@ -188,17 +88,20 @@ fn render(file: &str, cwd: &str, o: &RenderOptions) -> Result<(&'static str, cra
         if o.title.is_some() {
             return Err(err("--title applies only to rendering, not to --reverse", vec![], "ERR_INVALID_ARGUMENT"));
         }
+        if o.pictures {
+            return Err(err("--pictures applies only to exporting, not to --reverse", vec![], "ERR_INVALID_ARGUMENT"));
+        }
         if !is_html(&input) {
             return Err(err(
-                format!("--reverse reads a rendered .html file; {file} is not one"),
-                vec![Suggestion::new(format!("astryx experimental render {file}"), "render the page instead")],
+                format!("Turning a file back into a page reads a rendered .html file; {file} is not one"),
+                vec![Suggestion::new(format!("astryx experimental export {file}"), "export the page instead")],
                 "ERR_INVALID_ARGUMENT",
             ));
         }
         if let Some(out) = &output {
             if !page_ext(out) {
                 return Err(err(
-                    format!("--out for --reverse must be a page module ({})", PAGE_EXTENSIONS.join(", ")),
+                    format!("When turning a file back into a page, --out must be a page module ({})", PAGE_EXTENSIONS.join(", ")),
                     vec![],
                     "ERR_INVALID_ARGUMENT",
                 ));
@@ -206,7 +109,7 @@ fn render(file: &str, cwd: &str, o: &RenderOptions) -> Result<(&'static str, cra
             let base = np::basename(out);
             if let Some(reason) = embedded_path_problem(&base, true).or_else(|| embedded_path_problem(&base, false)) {
                 return Err(err(
-                    format!("--out for --reverse must name a page module, not {reason}"),
+                    format!("When turning a file back into a page, --out must name a page module, not {reason}"),
                     vec![],
                     "ERR_INVALID_ARGUMENT",
                 ));
@@ -217,8 +120,8 @@ fn render(file: &str, cwd: &str, o: &RenderOptions) -> Result<(&'static str, cra
     if !page_ext(&input) {
         return Err(if is_html(&input) {
             err(
-                format!("{file} is already HTML; pass --reverse to turn it back into a page"),
-                vec![Suggestion::new(format!("astryx experimental render --reverse {file}"), "turn it back into a page")],
+                format!("{file} is already HTML; turn it back into a page with experimental import"),
+                vec![Suggestion::new(format!("astryx experimental import {file}"), "turn it back into a page")],
                 "ERR_INVALID_ARGUMENT",
             )
         } else {
@@ -231,7 +134,7 @@ fn render(file: &str, cwd: &str, o: &RenderOptions) -> Result<(&'static str, cra
     }
     if o.overwrite {
         return Err(err(
-            "--overwrite applies only to --reverse; rendering replaces an existing HTML file only when a render wrote it",
+            "--overwrite applies only to turning a file back into a page (experimental import); rendering replaces an existing HTML file only when a render wrote it",
             vec![],
             "ERR_INVALID_ARGUMENT",
         ));
@@ -242,17 +145,43 @@ fn render(file: &str, cwd: &str, o: &RenderOptions) -> Result<(&'static str, cra
         }
     }
     let target = output.clone().unwrap_or_else(|| {
-        let dot = input.rfind('.').unwrap_or(input.len());
-        format!("{}.html", &input[..dot])
+        let base_start = input.rfind('/').map_or(0, |i| i + 1);
+        match input[base_start..].rfind('.') {
+            Some(dot) => format!("{}.html", &input[..base_start + dot]),
+            None => format!("{input}.html"),
+        }
     });
-    render_to_file(cwd, &input, &target, o.title.as_deref()).map(|d| ("render.page", d))
+    let absolute = o.out.as_deref().map_or(false, |s| !s.is_empty() && np::is_absolute(s));
+    render_to_file(cwd, &input, &target, o.title.as_deref(), absolute).map(|d| ("render.page", d))
+}
+
+/// `freeRestoreFolder(dir, file)` (restore-folder.mjs): the first
+/// `<name>-restored`, `<name>-restored-2`, ... that `dir` does not hold.
+pub fn free_restore_folder(dir: &str, file: &str) -> String {
+    let stem = match file.rfind('.') {
+        Some(i) => &file[..i],
+        None => file,
+    };
+    let mut folder = np::join2(dir, &format!("{stem}-restored"));
+    let mut n = 2;
+    while std::path::Path::new(&folder).exists() {
+        folder = np::join2(dir, &format!("{stem}-restored-{n}"));
+        n += 1;
+    }
+    folder
 }
 
 /// `renderToFile({cwd, input, output, title})`.
-fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>) -> Result<crate::json::Value, RenderError> {
+fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, absolute: bool) -> Result<crate::json::Value, RenderError> {
     use crate::json::{Map, Value};
     read_input(input, cwd)?;
-    confined(output, cwd, "The output")?;
+    // An absolute --out is the caller's choice of place, also outside the
+    // current folder. The file there is still never one a render did not
+    // write.
+    let elsewhere = absolute && !is_inside(output, cwd);
+    if !elsewhere {
+        confined_with(output, cwd, "The output", "Write inside the folder you run the command from, or name an absolute path.")?;
+    }
     let dir = np::dirname(input);
     let served = if crate::discovery::release::run_choice(&dir).in_project {
         None
@@ -395,23 +324,82 @@ pub(crate) fn refuse_symlinks(file: &str, cwd: &str) -> Result<(), RenderError> 
 }
 
 
-pub(crate) fn read_input(file: &str, cwd: &str) -> Result<Vec<u8>, RenderError> {
-    match std::fs::metadata(file) {
-        Ok(m) if m.is_file() => {
-            std::fs::read(file).map_err(|_| err(format!("{} does not exist", shown(cwd, file)), vec![], "ERR_FILE_NOT_FOUND"))
-        }
-        _ => Err(err(format!("{} does not exist", shown(cwd, file)), vec![], "ERR_FILE_NOT_FOUND")),
+/// `climbsOut(rel)` (foundation/fs/paths.mjs).
+fn climbs_out(rel: &str) -> bool {
+    rel == ".." || rel.starts_with("../")
+}
+
+/// `isInside(child, parent)` (foundation/fs/paths.mjs): inside, not the
+/// folder itself.
+pub(crate) fn is_inside(child: &str, parent: &str) -> bool {
+    let rel = np::relative(parent, child);
+    !rel.is_empty() && !climbs_out(&rel) && !np::is_absolute(&rel)
+}
+
+/// The errno name Node gives an error's `code`, for the errors a read meets.
+fn errno_name(e: &std::io::Error) -> Option<String> {
+    let name = match e.raw_os_error()? {
+        1 => "EPERM",
+        2 => "ENOENT",
+        5 => "EIO",
+        13 => "EACCES",
+        20 => "ENOTDIR",
+        21 => "EISDIR",
+        23 => "ENFILE",
+        24 => "EMFILE",
+        36 => "ENAMETOOLONG",
+        40 => "ELOOP",
+        _ => return None,
+    };
+    Some(name.to_string())
+}
+
+/// The error for an input the file system would not give (`inputFailure`).
+fn input_failure(file: &str, cwd: &str, e: &std::io::Error) -> RenderError {
+    if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(20) {
+        return err(format!("{} does not exist", shown(cwd, file)), vec![], "ERR_FILE_NOT_FOUND");
     }
+    let errno = errno_name(e);
+    let why = match errno.as_deref() {
+        Some("EACCES") | Some("EPERM") => Some("no permission"),
+        Some("EISDIR") => Some("it is a folder"),
+        _ => None,
+    };
+    let detail = match &errno {
+        Some(code) => format!(" ({code}{})", why.map(|w| format!(": {w}")).unwrap_or_default()),
+        None => String::new(),
+    };
+    err(format!("{} cannot be read{detail}; nothing was written.", shown(cwd, file)), vec![], "ERR_READ_FAILED")
+}
+
+/// `readInput(file, cwd)`: a file the caller named; anything that is not a
+/// regular file is refused before it is opened.
+pub(crate) fn read_input(file: &str, cwd: &str) -> Result<Vec<u8>, RenderError> {
+    let meta = std::fs::metadata(file).map_err(|e| input_failure(file, cwd, &e))?;
+    if !meta.is_file() {
+        return Err(err(
+            format!(
+                "{} cannot be read ({}); nothing was written.",
+                shown(cwd, file),
+                if meta.is_dir() { "it is a folder" } else { "it is not a regular file" }
+            ),
+            vec![],
+            "ERR_READ_FAILED",
+        ));
+    }
+    std::fs::read(file).map_err(|e| input_failure(file, cwd, &e))
 }
 
 /// `assertWithin(file, cwd, {allowAbsolute: true})`, symlinks followed.
 pub(crate) fn confined(file: &str, cwd: &str, what: &str) -> Result<String, RenderError> {
+    confined_with(file, cwd, what, "Write inside the folder you run the command from.")
+}
+
+/// `confined(file, cwd, what, fix)`.
+pub(crate) fn confined_with(file: &str, cwd: &str, what: &str, fix: &str) -> Result<String, RenderError> {
     let outside = || {
         err(
-            format!(
-                "{what} {} is outside the current folder; nothing was written. Write inside the folder you run the command from.",
-                shown(cwd, file)
-            ),
+            format!("{what} {} is outside the current folder; nothing was written. {fix}", shown(cwd, file)),
             vec![],
             "ERR_PATH_TRAVERSAL",
         )
