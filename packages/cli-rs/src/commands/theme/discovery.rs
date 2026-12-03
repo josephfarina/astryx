@@ -327,44 +327,9 @@ fn kebab(stem: &str) -> String {
     out.to_lowercase()
 }
 
-/// `compareText(a, b)` (foundation/text/compare-text.mjs): case-folded text
-/// by character class (space, punctuation, symbol, number, letter), then by
-/// code point; a tie is broken uppercase first.
-// TEMP: replace with the text module's port of compareText.
+/// `compareText(a, b)`.
 pub fn compare_text(a: &str, b: &str) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
-    fn class(c: char) -> i64 {
-        static CLASSES: OnceLock<Vec<regress::Regex>> = OnceLock::new();
-        let classes = CLASSES.get_or_init(|| {
-            [r"\p{Z}", r"\p{P}", r"\p{S}", r"\p{N}", r"\p{L}"].iter().map(|p| regress::Regex::with_flags(p, "u").unwrap()).collect()
-        });
-        let s = c.to_string();
-        classes.iter().position(|r| r.find(&s).is_some()).unwrap_or(classes.len()) as i64
-    }
-    let x: Vec<char> = a.to_lowercase().chars().collect();
-    let y: Vec<char> = b.to_lowercase().chars().collect();
-    let (mut i, mut j) = (0, 0);
-    while i < x.len() && j < y.len() {
-        let (cx, cy) = (x[i], y[j]);
-        if cx != cy {
-            let d = class(cx) - class(cy);
-            if d != 0 {
-                return d.cmp(&0);
-            }
-            return (cx as u32).cmp(&(cy as u32));
-        }
-        i += 1;
-        j += 1;
-    }
-    let units = |v: &[char]| v.iter().map(|c| c.len_utf16() as i64).sum::<i64>();
-    let rest = units(&x[i..]) - units(&y[j..]);
-    if rest != 0 {
-        return rest.cmp(&0);
-    }
-    match b.encode_utf16().cmp(a.encode_utf16()) {
-        Ordering::Equal => Ordering::Equal,
-        o => o,
-    }
+    crate::text::compare_text::compare_text(a, b)
 }
 
 /// `unmigratedThemeCopy(folder)`: (slug, sourceDir, entry, descriptor).

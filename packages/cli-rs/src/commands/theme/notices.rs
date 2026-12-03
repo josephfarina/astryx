@@ -1,8 +1,5 @@
 //! The install commands a theme refusal names: `addMatchingCore` and
-//! `listedPackageInstall` (foundation/release/notices.mjs), with the official
-//! package list they read (foundation/discovery/official-list.mjs, derived
-//! from the repository as scripts/generate-official-packages.mjs does when
-//! the CLI runs from a checkout).
+//! `listedPackageInstall` (foundation/release/notices.mjs).
 // TEMP: replace with the shell lane's port of foundation/release/notices.
 
 use crate::commands::template::fsutil;
@@ -13,140 +10,28 @@ use std::path::Path;
 
 const CORE_PACKAGE: &str = "@astryxdesign/core";
 const CLI_PACKAGE: &str = "@astryxdesign/cli";
-const PACKAGE_FOLDERS: &[&str] = &["packages", "packages/themes"];
-const THEMES_FOLDER: &str = "packages/themes";
 const INSTALLED_FIELDS: &[&str] = &["dependencies", "devDependencies", "optionalDependencies"];
 
 fn read_json(file: &str) -> Option<Value> {
     serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()
 }
 
-/// `toIdentifier(slug)`: kebab-case to camelCase.
-fn to_identifier(slug: &str) -> String {
-    let mut out = String::new();
-    let mut chars = slug.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '-' {
-            if let Some(&n) = chars.peek() {
-                if n.is_ascii_lowercase() {
-                    out.push(n.to_ascii_uppercase());
-                    chars.next();
-                    continue;
-                }
-            }
-        }
-        out.push(c);
-    }
-    out
-}
-
-/// `releaseChannel(pkg)` is not null.
-fn is_released(pkg: &Value) -> bool {
-    let Some(name) = pkg.get("name").and_then(|v| v.as_str()) else { return false };
-    if !name.starts_with("@astryxdesign/") {
-        return false;
-    }
-    let truthy = |v: Option<&Value>| match v {
-        None | Some(Value::Null) | Some(Value::Bool(false)) => false,
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Number(n)) => n.as_f64().map_or(false, |f| f != 0.0 && !f.is_nan()),
-        _ => true,
-    };
-    let canary_only = truthy(pkg.get("astryx").and_then(|a| a.get("canaryOnly")));
-    !truthy(pkg.get("private")) || canary_only
-}
-
-/// `packagesReleasedWithCore(repoRoot)`: the changeset fixed group that holds Core.
-fn packages_released_with_core(repo_root: &str) -> Vec<String> {
-    let Some(config) = read_json(&fsutil::join(repo_root, ".changeset/config.json")) else { return Vec::new() };
-    let groups = config.get("fixed").and_then(|f| f.as_array()).cloned().unwrap_or_default();
-    groups
-        .iter()
-        .filter_map(|g| g.as_array())
-        .find(|names| names.iter().any(|n| n.as_str() == Some(CORE_PACKAGE)))
-        .map(|names| names.iter().filter_map(|n| n.as_str().map(String::from)).collect())
-        .unwrap_or_default()
-}
-
-/// Whether a package contributes anything, by `buildOfficialList`'s reading.
-fn contributes(dir: &str, name: &str) -> Result<bool, String> {
-    if let Some(integration) = crate::discovery::integrations::load_local_integration(dir)? {
-        if let Some(e) = crate::discovery::integrations::s(&integration, "__loadError") {
-            return Err(format!("{name}: its integration manifest does not load: {e}"));
-        }
-        let (ids, errors) = crate::discovery::contribution_inventory::collect_identities(&integration);
-        if !errors.is_empty() {
-            return Err(format!("{name}: {}", errors.iter().map(|e| format!("{}: {}", e.kind, e.message)).collect::<Vec<_>>().join("; ")));
-        }
-        return Ok(!(ids.components.is_empty() && ids.templates.is_empty() && ids.docs.is_empty() && ids.themes.is_empty() && ids.codemods.is_empty()));
-    }
-    let stem = format!("{}Theme", to_identifier(&fsutil::basename(dir)));
-    let source = fsutil::join(dir, &format!("src/{stem}.ts"));
-    let descriptor = fsutil::join(dir, &format!("src/{stem}.doc.mjs"));
-    if !Path::new(&source).exists() || !Path::new(&descriptor).exists() {
-        return Ok(false);
-    }
-    let label = format!("Theme package {name} descriptor src/{stem}.doc.mjs");
-    super::descriptor::read_static_descriptor_value(&descriptor, &label, "ThemeDoc", false)?;
-    Ok(true)
-}
-
-/// `buildOfficialList(repoRoot)`, as `(package, releasedWithCore)`.
-fn build_official_list(repo_root: &str) -> Result<Vec<(String, bool)>, String> {
-    let with_core = packages_released_with_core(repo_root);
-    let mut packages = Vec::new();
-    for folder in PACKAGE_FOLDERS {
-        let root = fsutil::join(repo_root, folder);
-        let Ok(rd) = std::fs::read_dir(&root) else { continue };
-        let mut dirs: Vec<String> = rd
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
-            .map(|e| fsutil::join(&root, &e.file_name().to_string_lossy()))
-            .filter(|d| Path::new(&fsutil::join(d, "package.json")).exists())
-            .collect();
-        dirs.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
-        for dir in dirs {
-            let pkg = read_json(&fsutil::join(&dir, "package.json")).ok_or_else(|| format!("cannot read {dir}/package.json"))?;
-            if !is_released(&pkg) {
-                continue;
-            }
-            let name = pkg.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            if !contributes(&dir, &name)? {
-                if *folder == THEMES_FOLDER {
-                    return Err(format!("{name} is published but has no theme the official list can read"));
-                }
-                continue;
-            }
-            let released = with_core.contains(&name);
-            packages.push((name, released));
-        }
-    }
-    Ok(packages)
-}
-
-/// `officialPackages()`: the list the CLI carries, or the one its checkout
-/// derives; empty when neither reads.
+/// `officialPackages()`: `(package, releasedWithCore)` from the official
+/// list this CLI carries or its checkout derives; empty when it does not read.
 fn official_packages() -> Vec<(String, bool)> {
     let cli_root = fsutil::path_str(&crate::cli::env::cli_root());
-    let file = fsutil::join(&cli_root, "assets/discover/official-packages.json");
-    let generator = fsutil::join(&cli_root, "scripts/generate-official-packages.mjs");
-    if !Path::new(&generator).exists() {
-        let Some(list) = read_json(&file) else { return Vec::new() };
-        return list
-            .get("packages")
-            .and_then(|p| p.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|p| {
-                        let name = p.get("package")?.as_str()?.to_string();
-                        Some((name, p.get("releasedWithCore") == Some(&Value::Bool(true))))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-    }
-    let repo_root = fsutil::resolve(&cli_root, "../..");
-    build_official_list(&repo_root).unwrap_or_default()
+    let Ok(list) = crate::discovery::official_list::read_official_list(&cli_root) else { return Vec::new() };
+    list.get("packages")
+        .and_then(|p| p.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| {
+                    let name = p.get("package")?.as_str()?.to_string();
+                    Some((name, p.get("releasedWithCore") == Some(&Value::Bool(true))))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn released_with_core_packages() -> Vec<String> {
@@ -187,13 +72,7 @@ fn regex_escape(s: &str) -> String {
     out
 }
 
-/// `pinnedVersion(spec)`.
-fn pinned_version(spec: Option<&str>) -> Option<String> {
-    let t = spec.unwrap_or("").trim();
-    let t = t.strip_prefix('=').unwrap_or(t);
-    let t = t.strip_prefix('v').unwrap_or(t);
-    release::is_release_version(Some(t)).then(|| t.to_string())
-}
+use crate::discovery::release::pinned_version;
 
 /// `isVersionRange(spec)`.
 fn is_version_range(spec: &str) -> bool {
