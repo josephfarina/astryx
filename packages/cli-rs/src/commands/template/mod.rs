@@ -9,6 +9,7 @@ pub mod fsutil;
 pub mod icons;
 pub mod integration;
 pub mod needs;
+pub mod placeholders;
 pub mod skeleton;
 pub mod source;
 
