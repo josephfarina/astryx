@@ -56,6 +56,10 @@ pub fn palette_generate(inv: &Invocation, out: &mut Out) -> CmdResult {
         blocks.push(text(&format!("[ok] Wrote {p}")));
     }
     blocks.push(text("Review and edit the candidate before adopting it as theme-owned palette data."));
+    blocks.push(text(&format!(
+        "To make or change a theme: the experimental theme editor makes the palettes from one color, {} experimental theme editor set <name> accent <color>.",
+        crate::cli::env::cli_invocation(&inv.cwd)
+    )));
     out.emit(&blocks);
     Ok(())
 }
