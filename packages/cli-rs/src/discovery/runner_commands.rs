@@ -11,8 +11,8 @@ const DOWNLOAD_RUNNERS: [&str; 7] = ["pnpm dlx", "yarn dlx", "npm exec --", "npm
 const PROJECT_RUNNERS: [&str; 3] = ["pnpm exec", "pnpm", "yarn"];
 
 /// `CLI_COMMANDS`.
-pub const CLI_COMMANDS: [&str; 18] = [
-    "blog", "build", "component", "discover", "docs", "doctor", "gap-report", "help", "hook", "init", "integration", "manifest", "postinstall",
+pub const CLI_COMMANDS: [&str; 19] = [
+    "blog", "build", "component", "discover", "docs", "doctor", "gap-report", "help", "hook", "init", "integration", "manifest", "mcp", "postinstall",
     "search", "swizzle", "template", "theme", "upgrade",
 ];
 
