@@ -65,6 +65,13 @@ pub struct WorkerOut {
     pub texts: Vec<PageText>,
     pub fn_texts: Vec<(String, Vec<String>)>,
     pub logs: Vec<(String, String)>,
+    /// The page's script; none in a markup-only render.
+    pub script: Option<String>,
+    pub script_modules: usize,
+    /// Whether the script's module graph holds an Astryx module; `None` when
+    /// no script was built.
+    pub astryx: Option<bool>,
+    pub script_is_module: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -244,16 +251,16 @@ pub fn source_block(entry: &str, files: &[(String, Vec<u8>)]) -> String {
     format!("<script type=\"{SOURCE_TYPE}\">{json}</script>")
 }
 
-struct Ctx {
-    dir: String,
-    root: String,
-    warnings: Vec<Warning>,
+pub(crate) struct Ctx {
+    pub dir: String,
+    pub root: String,
+    pub warnings: Vec<Warning>,
     /// Insertion-ordered set of keys.
-    counted: Vec<String>,
-    local_assets: Vec<String>,
+    pub counted: Vec<String>,
+    pub local_assets: Vec<String>,
 }
 
-fn regex_replace(re: &str, flags: &str, text: &str, mut f: impl FnMut(&regress::Match, &str) -> Result<String, RenderError>) -> Result<String, RenderError> {
+pub(crate) fn regex_replace(re: &str, flags: &str, text: &str, mut f: impl FnMut(&regress::Match, &str) -> Result<String, RenderError>) -> Result<String, RenderError> {
     let r = regress::Regex::with_flags(re, flags).unwrap();
     let mut out = String::new();
     let mut last = 0;
@@ -266,7 +273,7 @@ fn regex_replace(re: &str, flags: &str, text: &str, mut f: impl FnMut(&regress::
     Ok(out)
 }
 
-fn group<'a>(m: &regress::Match, text: &'a str, i: usize) -> Option<&'a str> {
+pub(crate) fn group<'a>(m: &regress::Match, text: &'a str, i: usize) -> Option<&'a str> {
     m.group(i).map(|r| &text[r])
 }
 
@@ -331,7 +338,7 @@ fn css_urls(value: &str, ctx: &mut Ctx) -> Result<String, RenderError> {
     })
 }
 
-fn inline_assets(text: &str, html: bool, ctx: &mut Ctx) -> Result<String, RenderError> {
+pub(crate) fn inline_assets(text: &str, html: bool, ctx: &mut Ctx) -> Result<String, RenderError> {
     if !html {
         return css_urls(text, ctx);
     }
@@ -362,20 +369,20 @@ fn inline_assets(text: &str, html: bool, ctx: &mut Ctx) -> Result<String, Render
     })
 }
 
-struct Imports {
-    carried: Vec<String>,
-    included: Vec<String>,
-    package_sheets: Vec<String>,
+pub(crate) struct Imports {
+    pub carried: Vec<String>,
+    pub included: Vec<String>,
+    pub package_sheets: Vec<String>,
 }
 
-struct ImportParams {
-    url: String,
-    layer: Option<String>,
-    supports: Option<String>,
-    media: String,
+pub(crate) struct ImportParams {
+    pub url: String,
+    pub layer: Option<String>,
+    pub supports: Option<String>,
+    pub media: String,
 }
 
-fn import_params(params: &str) -> Option<ImportParams> {
+pub(crate) fn import_params(params: &str) -> Option<ImportParams> {
     let re = regress::Regex::new(r#"^\s*(?:url\(\s*(['"]?)([\s\S]*?)\1\s*\)|(['"])([\s\S]*?)\3)\s*([\s\S]*)$"#).unwrap();
     let m = re.find(params)?;
     let g = |i: usize| m.group(i).map(|r| params[r].to_string());
@@ -401,7 +408,7 @@ fn import_params(params: &str) -> Option<ImportParams> {
 }
 
 /// `expandImports(file, css, ctx)`.
-fn expand_imports(file: &str, text: &str, imp: &mut Imports, warnings: &mut Vec<Warning>, served: Option<&Served>, seen: &mut Vec<String>) -> Result<String, RenderError> {
+pub(crate) fn expand_imports(file: &str, text: &str, imp: &mut Imports, warnings: &mut Vec<Warning>, served: Option<&Served>, seen: &mut Vec<String>) -> Result<String, RenderError> {
     if !text.to_lowercase().contains("@import") {
         return Ok(text.to_string());
     }

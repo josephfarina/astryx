@@ -367,7 +367,15 @@ fn classify(message: &str, name: &str, paths: &[super::ts_paths::PathPattern]) -
 }
 
 /// Run the page and answer what the JS worker posts.
-pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: u64) -> Result<WorkerOut, RenderError> {
+/// What the page's script build needs: the esbuild package to build with,
+/// the folder whose modules the page carries, and the working folder.
+pub struct ScriptBuild<'a> {
+    pub esbuild_dir: &'a str,
+    pub scope: &'a str,
+    pub cwd: &'a str,
+}
+
+pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: u64, build: Option<&ScriptBuild>) -> Result<WorkerOut, RenderError> {
     let served = served.filter(|_| crate::discovery::paths::find_node_modules_package(&np::dirname(entry), "@astryxdesign/core").is_none());
     let plan = plan(entry, root, served)?;
     let paths = super::ts_paths::read_paths_in(root).unwrap_or_default();
@@ -501,7 +509,15 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
             }
         }
     }
+    let script = match build {
+        None => None,
+        Some(b) => Some(build_script(entry, root, served, b, &from_set, &paths)?),
+    };
     Ok(WorkerOut {
+        script_modules: script.as_ref().map_or(0, |s| s.modules),
+        astryx: script.as_ref().map(|s| s.astryx),
+        script_is_module: script.as_ref().map_or(false, |s| s.module),
+        script: script.map(|s| s.code),
         markup: v.get("markup").and_then(|m| m.as_str()).unwrap_or("").to_string(),
         css: super::stylex::process_rules(&plan.stylex_rules),
         imported_css: plan.imported_css,
@@ -517,4 +533,70 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
         fn_texts: plan.fn_texts,
         logs,
     })
+}
+
+/// The page's script (page-worker.mjs, "building the page's script").
+fn build_script(
+    entry: &str,
+    root: &str,
+    served: Option<&Served>,
+    b: &ScriptBuild,
+    from_set: &[(String, String)],
+    paths: &[super::ts_paths::PathPattern],
+) -> Result<super::script::Bundle, RenderError> {
+    use super::browser::{browser_package_dir, browser_source, PageScope};
+    use super::script::{bundle_for_browser, BundleError, BundleOptions, BUILTIN_MODULES};
+    use std::sync::Arc;
+    let page = Arc::new(PageScope { entry: entry.to_string(), scope: b.scope.to_string(), root: root.to_string(), paths: paths.to_vec() });
+    // The packages every module takes from the one copy the set holds.
+    let single_copy: Vec<String> = match served {
+        None => vec![],
+        Some(s) => {
+            let sp = np::join2(&s.dir, "package.json");
+            SINGLE_COPY.iter().filter(|n| resolve_file(&format!("{n}/package.json"), &sp).is_some()).map(|n| n.to_string()).collect()
+        }
+    };
+    let _ = from_set;
+    let served_owned = served.cloned();
+    let opts = BundleOptions {
+        esbuild_dir: b.esbuild_dir.to_string(),
+        working_dir: b.cwd.to_string(),
+        entry: entry.to_string(),
+        source: {
+            let page = Arc::clone(&page);
+            Arc::new(move |f: &str| browser_source(f, &page))
+        },
+        is_page_file: {
+            let page = Arc::clone(&page);
+            Arc::new(move |f: &str| page.is_page_file(f))
+        },
+        resolve_file: Arc::new(|name: &str, dir: &str| PageScope::resolve_file(name, dir)),
+        package_dir: {
+            let single = single_copy.clone();
+            Arc::new(move |name: &str, dir: &str| browser_package_dir(name, dir, served_owned.as_ref(), &single))
+        },
+        builtin: Arc::new(|name: &str| name.starts_with("node:") || BUILTIN_MODULES.contains(&package_of(name).as_str())),
+        describe: {
+            let page = Arc::clone(&page);
+            Arc::new(move |f: &str| page.describe(f))
+        },
+        one_copy: single_copy,
+        stylex_files: vec![],
+        package_source: Arc::new(|_: &str| None),
+    };
+    bundle_for_browser(opts).map_err(|e| match e {
+        BundleError::Compile(err) => err,
+        BundleError::MissingExport { source, line, names, module } => missing_export_error(entry, &source, line, &names, module.as_deref()),
+        BundleError::Message { message, module } => {
+            let _ = module;
+            rerr("ERR_RENDER_SCRIPT", message)
+        }
+    })
+}
+
+/// `failMissingExport(absent)`. TEMP: the message of the server's own check.
+fn missing_export_error(entry: &str, source: &str, line: i32, names: &[String], module: Option<&str>) -> RenderError {
+    let file = np::relative(&np::dirname(entry), source);
+    let what = module.map(|m| format!(" from {m}")).unwrap_or_default();
+    rerr("ERR_RENDER_COMPILE", format!("{file}:{line} imports {}{what}, which is not exported", names.join(", ")))
 }

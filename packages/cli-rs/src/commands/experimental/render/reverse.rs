@@ -88,7 +88,7 @@ fn asset_refs_in(text: &str, out: &mut Vec<String>) {
 }
 
 /// `scanModule(source, file)`: (imports, asset refs).
-fn scan_module(source: &str, file: &str) -> (Vec<String>, Vec<String>) {
+pub(crate) fn scan_module(source: &str, file: &str) -> (Vec<String>, Vec<String>) {
     use oxc::allocator::Allocator;
     use oxc::ast::ast::{Argument, CallExpression, Expression, ImportExpression, StringLiteral, TemplateElement};
     use oxc::ast_visit::{walk, Visit};

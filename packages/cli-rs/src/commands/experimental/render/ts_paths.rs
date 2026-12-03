@@ -139,3 +139,53 @@ pub fn resolve_path(patterns: &[PathPattern], spec: &str) -> Option<String> {
 pub fn names_alias(patterns: &[PathPattern], spec: &str) -> bool {
     match_path(patterns, spec).is_some_and(|m| !m.pattern.prefix.is_empty())
 }
+
+/// The extensions a render loads a module by, in its order (`LOAD_EXTENSIONS`).
+pub const LOAD_EXTENSIONS: [&str; 9] = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts", ".json"];
+
+/// `typeScriptSourcesOf(file)`: the TypeScript sources a JavaScript
+/// extension in an import stands for, in TypeScript's order.
+pub fn typescript_sources_of(file: &str) -> Vec<String> {
+    let base_start = file.rfind('/').map_or(0, |i| i + 1);
+    let ext = match file[base_start..].rfind('.') {
+        Some(i) if i > 0 => &file[base_start + i..],
+        _ => "",
+    };
+    let stem = &file[..file.len() - ext.len()];
+    let sources: &[&str] = match ext {
+        ".js" => &[".ts", ".tsx"],
+        ".jsx" => &[".tsx", ".ts"],
+        ".mjs" => &[".mts"],
+        ".cjs" => &[".cts"],
+        _ => &[],
+    };
+    sources.iter().map(|x| format!("{stem}{x}")).collect()
+}
+
+/// `existingFile(candidate, extensions)`: the file a candidate path stands
+/// for: itself, the TypeScript source its JavaScript extension names, itself
+/// with an extension, or its folder's index.
+pub fn existing_file_with(candidate: &str, extensions: &[&str]) -> Option<String> {
+    let is_file = |f: &str| std::fs::metadata(f).map(|m| m.is_file()).unwrap_or(false);
+    if is_file(candidate) {
+        return Some(candidate.to_string());
+    }
+    for source in typescript_sources_of(candidate) {
+        if is_file(&source) {
+            return Some(source);
+        }
+    }
+    for ext in extensions {
+        let f = format!("{candidate}{ext}");
+        if is_file(&f) {
+            return Some(f);
+        }
+    }
+    for ext in extensions {
+        let f = crate::discovery::nodepath::join2(candidate, &format!("index{ext}"));
+        if is_file(&f) {
+            return Some(f);
+        }
+    }
+    None
+}

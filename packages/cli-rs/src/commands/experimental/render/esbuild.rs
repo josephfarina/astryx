@@ -304,6 +304,7 @@ pub struct ResolveResult {
     pub external: Option<bool>,
     pub side_effects: Option<bool>,
     pub errors: Option<Vec<PluginMessage>>,
+    pub warnings: Option<Vec<PluginMessage>>,
 }
 
 /// The arguments of an `onLoad` callback.
@@ -500,7 +501,8 @@ pub fn binary_path(esbuild_package_dir: &str) -> Option<String> {
         }
     }
     let (pkg, subpath) = platform_package()?;
-    let lib = np::join2(esbuild_package_dir, "lib");
+    // Node resolves from the real path of the API's module.
+    let lib = np::join2(&np::real_or_resolve(esbuild_package_dir), "lib");
     if let Some((dir, _)) = crate::discovery::paths::find_node_modules_package(&lib, pkg) {
         let bin = np::join2(&dir, subpath);
         if std::path::Path::new(&bin).is_file() {
@@ -792,6 +794,9 @@ fn handle_request(shared: &Arc<Shared>, id: u32, request: V) {
                     }
                     if let Some(errors) = r.errors {
                         out.push(("errors", plugin_messages(&state, &errors, &plugin.name)));
+                    }
+                    if let Some(warnings) = r.warnings {
+                        out.push(("warnings", plugin_messages(&state, &warnings, &plugin.name)));
                     }
                     response = obj(out);
                     break;

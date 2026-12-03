@@ -3,12 +3,20 @@
 //! runs in-process (StyleX compiled natively, charts drawn in a native DOM),
 //! and `--reverse` restores or rebuilds the source.
 
+pub mod browser;
 pub mod charts;
 pub mod css;
 pub mod dom;
 pub mod esbuild;
 pub mod page;
+pub mod file_header;
+pub mod html_reader;
 pub mod rebuild;
+pub mod script;
+pub mod script_text;
+pub mod share_checks;
+pub mod srcset;
+pub mod render_page;
 pub mod reverse;
 pub mod stylex;
 pub mod texts;
@@ -172,7 +180,16 @@ pub fn free_restore_folder(dir: &str, file: &str) -> String {
     folder
 }
 
-/// `renderToFile({cwd, input, output, title})`.
+/// Why a render has no esbuild to build the page's script with.
+const ESBUILD_MISSING: &str =
+    "esbuild, which the CLI uses to build the page\u{2019}s script, is not installed beside the CLI; install the CLI again, with its dependencies";
+
+/// `findEsbuild()`: the esbuild package the CLI depends on.
+fn find_esbuild() -> Option<String> {
+    crate::discovery::paths::find_installed_package(crate::discovery::paths::cli_root(), "esbuild", crate::discovery::paths::INSTALLED_REACH)
+}
+
+/// `renderToFile({cwd, input, output, title, absolute})`.
 fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, absolute: bool) -> Result<crate::json::Value, RenderError> {
     use crate::json::{Map, Value};
     read_input(input, cwd)?;
@@ -189,19 +206,8 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
     } else {
         crate::discovery::paths::require_core_dir(&dir).ok().map(|d| page::Served { dir: d, integrations: vec![] })
     };
-    let root = {
-        let mut d = dir.clone();
-        loop {
-            if np::exists(&np::join2(&d, "package.json")) {
-                break d;
-            }
-            let up = np::dirname(&d);
-            if up == d {
-                break dir.clone();
-            }
-            d = up;
-        }
-    };
+    let root = render_page::project_of(&dir).unwrap_or_else(|| dir.clone());
+    let scope = render_page::carry_scope_of(&dir, cwd);
     let as_err = |e: page::RenderError| {
         let suggestions = match (&e.code[..], &e.package) {
             ("ERR_RENDER_MISSING_DEPENDENCY", Some(p)) => vec![Suggestion::new(format!("npm install {p}"), "install the package the page imports")],
@@ -209,13 +215,38 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
         };
         RenderError { message: e.message, suggestions, code: leak(&e.code) }
     };
-    let msg = worker::run_worker(input, &root, served.as_ref(), 60_000).map_err(as_err)?;
-    let rendered = page::render_page(input, title, &crate::cli::env::cli_version(), served.as_ref(), msg).map_err(as_err)?;
-    refuse_protected(&[output.to_string()], cwd)?;
+    let esbuild_dir = find_esbuild().ok_or_else(|| {
+        as_err(page::rerr("ERR_RENDER_MISSING_DEPENDENCY", format!("The render builds the page's script, but {ESBUILD_MISSING}; nothing was written.")))
+    })?;
+    let build = worker::ScriptBuild { esbuild_dir: &esbuild_dir, scope: &scope, cwd };
+    let msg = worker::run_worker(input, &root, served.as_ref(), 60_000, Some(&build)).map_err(as_err)?;
+    let version = crate::cli::env::cli_version();
+    let opts = render_page::Options {
+        title,
+        version: Some(&version),
+        served: served.as_ref(),
+        output: Some(output),
+        cwd,
+        cut_font_faces: true,
+        keep_class_names: false,
+    };
+    let rendered = render_page::render_page(input, &opts, msg).map_err(as_err)?;
+    if !elsewhere {
+        refuse_protected(&[output.to_string()], cwd)?;
+    }
+    if elsewhere && std::fs::symlink_metadata(output).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
+        return Err(err(
+            format!("{} is a symbolic link, so it is not replaced; nothing was written. Name the file itself.", shown(cwd, output)),
+            vec![],
+            "ERR_PATH_TRAVERSAL",
+        ));
+    }
     if let Ok(m) = std::fs::metadata(output) {
         if m.is_file() {
-            let head: String = std::fs::read(output).map(|b| String::from_utf8_lossy(&b[..b.len().min(4096 * 4)]).chars().take(4096).collect()).unwrap_or_default();
-            let ok = head.contains("<meta name=\"generator\" content=\"Astryx ") || head.contains("<meta name=\"generator\" content=\"Astryx\"");
+            let bytes = std::fs::read(output).unwrap_or_default();
+            let text = String::from_utf8_lossy(&bytes);
+            let head = crate::text::js_slice(&text, 0, 4096);
+            let ok = regress::Regex::new(r#"<meta name="generator" content="Astryx[ "]"#).unwrap().find(&head).is_some();
             if !ok {
                 return Err(err(
                     format!("{} already exists and was not written by a render, so it is not replaced; nothing was written. Choose another --out.", shown(cwd, output)),
@@ -225,11 +256,9 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
             }
         }
     }
-    if let Some(parent) = std::path::Path::new(output).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    std::fs::write(output, &rendered.html)
-        .map_err(|e| err(format!("Could not write {}: {e}", shown(cwd, output)), vec![], "ERR_WRITE_FAILED"))?;
+    let existing_mode = std::fs::metadata(output).ok().map(|m| std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o7777);
+    write_output(output, rendered.html.as_bytes(), cwd, existing_mode)?;
+    let written = std::fs::read_to_string(output).unwrap_or_default();
     let mut d = Map::new();
     d.insert("input".into(), Value::String(shown(cwd, input)));
     d.insert("output".into(), Value::String(shown(cwd, output)));
@@ -238,6 +267,8 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
     d.insert("stylesheets".into(), Value::Array(rendered.stylesheets.iter().cloned().map(Value::String).collect()));
     d.insert("classes".into(), Value::from(rendered.classes));
     d.insert("cssBytes".into(), Value::from(rendered.css_bytes));
+    d.insert("markupBytes".into(), Value::from(rendered.markup_bytes));
+    d.insert("sourceBytes".into(), Value::from(rendered.source_bytes));
     d.insert("images".into(), Value::from(rendered.images));
     d.insert(
         "warnings".into(),
@@ -254,7 +285,37 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
                 .collect(),
         ),
     );
+    if !rendered.not_carried.is_empty() {
+        d.insert("notCarried".into(), Value::Array(rendered.not_carried.iter().cloned().map(Value::String).collect()));
+    }
+    d.insert("scriptBytes".into(), Value::from(rendered.script_bytes.unwrap_or(0)));
+    d.insert("scriptModules".into(), Value::from(rendered.script_modules));
+    let mut checks = Map::new();
+    checks.insert("outside".into(), Value::Array(share_checks::outside_requests(&written).into_iter().map(Value::String).collect()));
+    checks.insert("roundTrip".into(), share_checks::round_trip(&written, input, &rendered.files));
+    d.insert("checks".into(), Value::Object(checks));
     Ok(Value::Object(d))
+}
+
+/// `writeOutput(file, content, cwd, {replace: true, mode})`: the bytes go to
+/// a temporary file beside the file, which then takes its name.
+fn write_output(file: &str, content: &[u8], cwd: &str, mode: Option<u32>) -> Result<(), RenderError> {
+    let fail = |why: String| err(format!("Could not write {}: {why}; nothing was written.", shown(cwd, file)), vec![], "ERR_WRITE_FAILED");
+    let parent = np::dirname(file);
+    std::fs::create_dir_all(&parent).map_err(|e| fail(e.to_string()))?;
+    if std::fs::metadata(file).map(|m| m.is_dir()).unwrap_or(false) {
+        return Err(fail(format!("EISDIR: illegal operation on a directory, open '{file}'")));
+    }
+    let temporary = np::join2(&parent, &format!(".{}.tmp-{}", np::basename(file), std::process::id()));
+    let result = (|| -> std::io::Result<()> {
+        std::fs::write(&temporary, content)?;
+        if let Some(m) = mode {
+            std::fs::set_permissions(&temporary, std::os::unix::fs::PermissionsExt::from_mode(m))?;
+        }
+        std::fs::rename(&temporary, file)
+    })();
+    let _ = std::fs::remove_file(&temporary);
+    result.map_err(|e| fail(e.to_string()))
 }
 
 fn leak(s: &str) -> &'static str {

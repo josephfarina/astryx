@@ -1130,3 +1130,11 @@ mod oracle {
         assert!(failures.is_empty(), "{} of {} cuts differ:\n{}", failures.len(), cases.len(), failures.join("\n"));
     }
 }
+
+/// `cutFontFaces(css, text, stylesheet)` for a stylesheet with no
+/// `@font-face`, which it leaves as it is.
+/// TEMP: a stylesheet with font faces keeps every face; the cut by the
+/// characters the page draws is not ported yet.
+pub fn cut_font_faces_unported(css: &str) -> String {
+    css.to_string()
+}
