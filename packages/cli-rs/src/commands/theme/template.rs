@@ -77,9 +77,10 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     Ok(())
 }
 
-/// `themeTemplate({targetPath, overwrite, cwd})`: returns (relative path, written).
-pub fn write(cli_root: &Path, cwd: &str, target: &str, overwrite: bool) -> Result<(String, bool), ApiError> {
-    theme_template(cli_root, cwd, Some(target), overwrite).map(|r| (r.path, r.written))
+/// `themeTemplate({targetPath, overwrite, cwd})`: returns (relative path,
+/// written). No path is the project root's `theme.template.ts`.
+pub fn write(cli_root: &Path, cwd: &str, target: Option<&str>, overwrite: bool) -> Result<(String, bool), ApiError> {
+    theme_template(cli_root, cwd, target, overwrite).map(|r| (r.path, r.written))
 }
 
 /// `isReplaceableThemeFile(file)`: a theme source by its name, or a file

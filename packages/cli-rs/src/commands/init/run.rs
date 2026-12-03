@@ -549,7 +549,7 @@ fn apply_computer_places(places: &[Place], given: &InitPlaces, data: &mut RunDat
 
 /// `themeTemplate({cwd})`: (relative path, written).
 fn theme_template(cwd: &str, cli_root: &str) -> Result<(String, bool), ()> {
-    crate::commands::theme::template::write(std::path::Path::new(cli_root), cwd, "theme.template.ts", false).map_err(|_| ())
+    crate::commands::theme::template::write(std::path::Path::new(cli_root), cwd, None, false).map_err(|_| ())
 }
 
 /// `applyTheme(cwd, invocation, data)`.
