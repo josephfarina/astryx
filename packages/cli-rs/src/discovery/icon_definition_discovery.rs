@@ -51,7 +51,7 @@ pub fn read_definitions_dir(dir: &str, owner: &str) -> DefinitionsRead {
             continue;
         }
         let file = np::join2(dir, &e.name);
-        let label = format!("Icon definition {} in {owner}", e.name);
+        let label = format!("Icon meaning {} in {owner}", e.name);
         let read = (|| -> Result<Value, String> {
             if !e.is_file {
                 return Err(format!("{label} must be a regular file."));
@@ -62,7 +62,7 @@ pub fn read_definitions_dir(dir: &str, owner: &str) -> DefinitionsRead {
             let name = doc.get("name").and_then(|v| v.as_str()).unwrap_or("");
             if name != stem {
                 return Err(format!(
-                    "{label} names \"{name}\"; a definition file is named after its definition ({name}.doc.mjs)."
+                    "{label} names \"{name}\"; an icon meaning's file is named after the meaning ({name}.doc.mjs)."
                 ));
             }
             Ok(doc)
