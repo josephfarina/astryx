@@ -413,6 +413,11 @@ impl Loader {
         cache: bool,
         context: &mut Context,
     ) -> JsResult<Module> {
+        if let Some(source) = super::bundler_files::load_source(path) {
+            let m = Module::parse(Source::from_bytes(source.as_str()).with_path(path), None, context)?;
+            self.info.borrow_mut().insert(m.clone(), ModInfo::new(flavor));
+            return Ok(m);
+        }
         let key = (flavor, path.to_path_buf());
         if cache {
             if let Some(m) = self.files.borrow().get(&key) {
@@ -611,10 +616,32 @@ impl Loader {
         // jiti's `require` is its synchronous path: package exports match
         // the require conditions first.
         let sync = resolve::Profile { sync: jiti, ..Default::default() };
-        let resolved = resolve::resolve_with(spec, from, mode, &sync).map_err(|e| {
-            note_missing(&e.message, spec);
-            coded_error("Error", e.code, &e.message, context)
-        })?;
+        let resolved = match resolve::resolve_with(spec, from, mode, &sync) {
+            Ok(r) => r,
+            Err(e) => match (e.code, super::bundler_files::unresolved(spec, from)) {
+                ("MODULE_NOT_FOUND" | "ERR_MODULE_NOT_FOUND", Some(Ok(file))) => Resolved::File(file),
+                ("MODULE_NOT_FOUND" | "ERR_MODULE_NOT_FOUND", Some(Err(file))) => {
+                    let m = Module::parse(Source::from_bytes("").with_path(&file), None, context)?;
+                    evaluate_now(&m, context)?;
+                    return Ok(m.namespace(context).into());
+                }
+                _ => {
+                    note_missing(&e.message, spec);
+                    return Err(coded_error("Error", e.code, &e.message, context));
+                }
+            },
+        };
+        if let Resolved::File(path) = &resolved {
+            if super::bundler_files::active() {
+                let shown = path.to_string_lossy();
+                if super::bundler_files::is_stylesheet(&shown) || super::bundler_files::is_asset(&shown) {
+                    let flavor = Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen };
+                    let m = self.load_file(path, flavor, false, false, context)?;
+                    evaluate_now(&m, context)?;
+                    return Ok(m.namespace(context).into());
+                }
+            }
+        }
         match resolved {
             Resolved::Builtin(name) => {
                 let m = self.builtin(&name, context)?;
@@ -919,10 +946,21 @@ impl ModuleLoader for Loader {
                     return Ok(m.clone());
                 }
             }
-            let resolved = ph("resolve", || resolve::resolve_with(&spec, &from, flavor.mode, &profile)).map_err(|e| {
-                note_missing(&e.message, &spec);
-                coded_error("Error", e.code, &e.message, ctx)
-            })?;
+            let resolved = match ph("resolve", || resolve::resolve_with(&spec, &from, flavor.mode, &profile)) {
+                Ok(r) => r,
+                Err(e) => match (e.code, super::bundler_files::unresolved(&spec, &from)) {
+                    ("MODULE_NOT_FOUND" | "ERR_MODULE_NOT_FOUND", Some(Ok(file))) => Resolved::File(file),
+                    ("MODULE_NOT_FOUND" | "ERR_MODULE_NOT_FOUND", Some(Err(file))) => {
+                        let m = Module::parse(Source::from_bytes("").with_path(&file), None, ctx)?;
+                        self.info.borrow_mut().insert(m.clone(), ModInfo::new(flavor));
+                        return Ok(m);
+                    }
+                    _ => {
+                        note_missing(&e.message, &spec);
+                        return Err(coded_error("Error", e.code, &e.message, ctx));
+                    }
+                },
+            };
             match resolved {
                 Resolved::Builtin(name) => self.builtin(&name, ctx),
                 Resolved::File(path) => {

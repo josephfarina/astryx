@@ -11,6 +11,7 @@
 //! thread, as Node keeps them for the life of the process; `fresh` rereads
 //! the root file only.
 
+pub mod bundler_files;
 mod builtins;
 mod call;
 mod convert;
