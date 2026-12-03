@@ -195,5 +195,117 @@
       " .Button "
     ],
     "fixture": "large"
+  },
+  {
+    "id": "tb_unmarked_css",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean/oceanTheme.ts"
+    ],
+    "fixture": "integration-themes",
+    "cwd": "integration-themes/cssonly"
+  },
+  {
+    "id": "tb_unmarked_css_json",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean/oceanTheme.ts",
+      "--json"
+    ],
+    "fixture": "integration-themes",
+    "cwd": "integration-themes/cssonly"
+  },
+  {
+    "id": "tb_unmarked_css_check",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean/oceanTheme.ts",
+      "--check"
+    ],
+    "fixture": "integration-themes",
+    "cwd": "integration-themes/cssonly"
+  },
+  {
+    "id": "tb_out_is_source",
+    "args": [
+      "theme",
+      "build",
+      "themes/alpha.mjs",
+      "--out",
+      "themes/alpha.mjs"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "tb_out_other_source",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean.ts",
+      "--out",
+      "out/o.css"
+    ],
+    "fixture": "themes",
+    "pre": [
+      [
+        "theme",
+        "build",
+        "themes/alpha.mjs",
+        "--out",
+        "out/o.css"
+      ]
+    ]
+  },
+  {
+    "id": "tb_out_other_source_json",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean.ts",
+      "--out",
+      "out/o.css",
+      "--json"
+    ],
+    "fixture": "themes",
+    "pre": [
+      [
+        "theme",
+        "build",
+        "themes/alpha.mjs",
+        "--out",
+        "out/o.css"
+      ]
+    ]
+  },
+  {
+    "id": "tb_batch_after_unmarked",
+    "args": [
+      "theme",
+      "build",
+      "themes/alpha.mjs",
+      "themes/beta.mjs"
+    ],
+    "fixture": "themes",
+    "pre": [
+      [
+        "theme",
+        "template",
+        "themes/beta.ts"
+      ]
+    ]
+  },
+  {
+    "id": "tb_batch_two",
+    "args": [
+      "theme",
+      "build",
+      "themes/alpha.mjs",
+      "themes/beta.mjs",
+      "themes/gamma.mjs"
+    ],
+    "fixture": "themes"
   }
 ]

@@ -415,7 +415,7 @@ pub fn scratch_build(source: &Path, pkg_dir: &Path, dir: &Path, slug: &str) -> R
     let cli_root = crate::cli::env::cli_root().to_string_lossy().to_string();
     let mut out = crate::cli::command::Out::new(true, pkg_dir.to_path_buf());
     let mut log = Logger { out: &mut out, silent: true };
-    let opts = BuildOptions { out: Some(css.to_string_lossy().to_string()), check: false, icons_specifier: None };
+    let opts = BuildOptions { out: Some(css.to_string_lossy().to_string()), check: false, icons_specifier: None, batch: None };
     let mut pve = false;
     let receipt = theme_build_internal(&source.to_string_lossy(), &opts, &cwd, &cli_root, &mut log, false, None, &mut pve, None).map_err(|e| e.message)?;
     let Some(r) = receipt else { return Ok(None) };

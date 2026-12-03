@@ -18,6 +18,10 @@ pub mod validate;
 pub mod watch;
 pub mod palette;
 pub mod source;
+pub mod css_data;
+pub mod outputs;
+pub mod placement;
+pub mod written_values;
 pub mod stylesheets;
 pub mod typography;
 pub mod keypath;
@@ -82,7 +86,7 @@ pub struct BuildFlags {
 }
 
 impl BuildFlags {
-    fn from(inv: &Invocation) -> BuildFlags {
+    pub(crate) fn from(inv: &Invocation) -> BuildFlags {
         BuildFlags {
             out: inv.opt_str("out").map(String::from),
             watch: inv.flag("watch"),

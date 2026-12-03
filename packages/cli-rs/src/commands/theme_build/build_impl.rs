@@ -22,6 +22,9 @@ pub struct ApiError {
     /// The refusal of a theme that sets a private var (`isPrivateVarRefusal`),
     /// which doctor reports in its own check.
     pub private_var: bool,
+    /// Two themes of one batch build the same files (`outputCollision`):
+    /// nothing is written.
+    pub output_collision: bool,
 }
 
 impl ApiError {
@@ -33,7 +36,7 @@ impl ApiError {
 }
 
 pub fn err(message: impl Into<String>, code: &'static str) -> ApiError {
-    ApiError { message: message.into(), code, suggestions: Vec::new(), private_var: false }
+    ApiError { message: message.into(), code, suggestions: Vec::new(), private_var: false, output_collision: false }
 }
 
 /// The shared `logger`: silent in JSON mode.
@@ -44,15 +47,48 @@ pub struct Logger<'a> {
 
 impl Logger<'_> {
     pub fn log(&mut self, s: &str) {
-        if !self.silent {
-            self.out.log(s);
+        if self.silent {
+            return;
+        }
+        match DEFERRED_LINES.with(|d| d.borrow_mut().as_mut().map(|v| v.push((false, s.to_string())))) {
+            Some(()) => {}
+            None => self.out.log(s),
         }
     }
     pub fn warn(&mut self, s: &str) {
-        if !self.silent {
-            self.out.warn(s);
+        if self.silent {
+            return;
+        }
+        match DEFERRED_LINES.with(|d| d.borrow_mut().as_mut().map(|v| v.push((true, s.to_string())))) {
+            Some(()) => {}
+            None => self.out.warn(s),
         }
     }
+}
+
+thread_local! {
+    /// A batch build's lines for the theme being built, held until its
+    /// outputs are written (`lines` in the batch loop).
+    static DEFERRED_LINES: std::cell::RefCell<Option<Vec<(bool, String)>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Hold what the logger prints until `take_deferred_lines`.
+pub fn defer_lines() {
+    DEFERRED_LINES.with(|d| *d.borrow_mut() = Some(Vec::new()));
+}
+
+/// The held lines, (warn, text) in order; printing goes direct again.
+pub fn take_deferred_lines() -> Vec<(bool, String)> {
+    DEFERRED_LINES.with(|d| d.borrow_mut().take()).unwrap_or_default()
+}
+
+/// What a batch build shares between its themes: the outputs earlier themes
+/// build (output key, source as shown), and with `deferred`, each theme's
+/// writes, published after all of them are built.
+#[derive(Default)]
+pub struct Batch {
+    pub claimed: std::cell::RefCell<Vec<(String, String)>>,
+    pub deferred: Option<std::cell::RefCell<Vec<Vec<(String, String)>>>>,
 }
 
 #[derive(Clone, Default)]
@@ -60,6 +96,7 @@ pub struct BuildOptions {
     pub out: Option<String>,
     pub check: bool,
     pub icons_specifier: Option<String>,
+    pub batch: Option<std::rc::Rc<Batch>>,
 }
 
 #[derive(Clone, Debug)]
@@ -920,6 +957,10 @@ fn real_or_self(p: &str) -> String {
     std::fs::canonicalize(p).map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|_| p.to_string())
 }
 
+pub fn real_location_pub(target: &str) -> String {
+    real_location(target)
+}
+
 fn real_location(target: &str) -> String {
     let mut missing: Vec<String> = Vec::new();
     let mut existing = target.to_string();
@@ -1295,6 +1336,108 @@ pub fn theme_build_internal(
             "{lead} ({}), and this build builds {export_name} only: export default the theme to build, or give each theme its own file",
             all.join(", ")
         ));
+    }
+    // A value Core writes as it is but no browser reads (an object, a pair
+    // with a missing half, a token that reads itself or a var() no token
+    // sets): warned at its line, the output the same. A var() target is
+    // judged only against the Core that names its tokens.
+    {
+        let bases = super::placement::extended_theme_sources(&file_path, &before);
+        let family_member = family.is_some();
+        let parent_live = source_parent.clone();
+        let placed_values: Vec<(super::placement::Placed, bool)> = with_live(|s| {
+            let parent = match &parent_live {
+                Some(p) if !p.is_null_or_undefined() => p.clone(),
+                _ => theme_js.as_object().map(|o| s.get(&o, "extends")).unwrap_or_default(),
+            };
+            let token_defaults = s.get(&core.ns, "tokenDefaults");
+            let mut set_names: Vec<String> = Vec::new();
+            let define = s.get(&core.ns, "defineTheme");
+            let bare = {
+                let mut arg = crate::json::Map::new();
+                arg.insert("name".into(), Value::String("astryx-defaults".into()));
+                let _ = arg;
+                let obj = boa_engine::object::ObjectInitializer::new(s.ctx())
+                    .property(boa_engine::js_string!("name"), boa_engine::js_string!("astryx-defaults"), boa_engine::property::Attribute::all())
+                    .build();
+                s.call(&define, &[obj.into()]).unwrap_or_default()
+            };
+            let surface_tokens = |s: &mut LiveSession, side: &str| {
+                let surface = bare.as_object().map(|o| s.get(&o, side)).unwrap_or_default();
+                surface.as_object().map(|o| s.get(&o, "tokens")).unwrap_or_default()
+            };
+            let on_dark_defaults = surface_tokens(s, "__onDark");
+            let on_light_defaults = surface_tokens(s, "__onLight");
+            let keys_of = |s: &mut LiveSession, v: &JsValue| v.as_object().filter(|o| !o.is_array()).map(|o| own_keys(s, &o)).unwrap_or_default();
+            if token_defaults.is_object() {
+                set_names.extend(keys_of(s, &token_defaults));
+                let themed = theme_js.clone();
+                let or = |a: JsValue, b: JsValue| if a.is_null_or_undefined() { b } else { a };
+                let dark = or(themed.as_object().map(|o| s.get(&o, "onDark")).unwrap_or_default(), themed.as_object().map(|o| s.get(&o, "__onDark")).unwrap_or_default());
+                let light = or(themed.as_object().map(|o| s.get(&o, "onLight")).unwrap_or_default(), themed.as_object().map(|o| s.get(&o, "__onLight")).unwrap_or_default());
+                for surface in [themed, dark, light] {
+                    for map in ["tokens", "localTokens"] {
+                        let v = surface.as_object().map(|o| s.get(&o, map)).unwrap_or_default();
+                        set_names.extend(keys_of(s, &v));
+                    }
+                }
+            }
+            let reads = |name: &str| set_names.iter().any(|n| n == name);
+            let options = super::written_values::Options {
+                reads: if token_defaults.is_object() { Some(&reads) } else { None },
+                root_tokens: token_defaults.clone(),
+                on_dark_defaults,
+                on_light_defaults,
+            };
+            let problems = super::written_values::written_value_problems(&theme_js, &options, s.ctx());
+            let mut out = Vec::new();
+            for p in problems {
+                // From the theme it extends only when that theme holds this
+                // very value.
+                let value_at = |s: &mut LiveSession, root: &JsValue| {
+                    let mut v = root.clone();
+                    for k in &p.path {
+                        v = match v.as_object() {
+                            Some(o) => s.get(&o, k),
+                            None => JsValue::undefined(),
+                        };
+                    }
+                    v
+                };
+                let theirs = value_at(s, &parent);
+                let ours = value_at(s, &theme_js);
+                let same = !parent.is_null_or_undefined() && !theirs.is_undefined() && JsValue::same_value(&theirs, &ours);
+                if let Some(placed) = super::placement::place(p.path, p.why, &before, &file_path, &bases, cwd, same, family_member) {
+                    out.push((placed, p.unbuildable));
+                }
+            }
+            out
+        });
+        let cannot: Vec<&super::placement::Placed> = placed_values.iter().filter(|(_, u)| *u).map(|(p, _)| p).collect();
+        if !cannot.is_empty() {
+            let shown = {
+                let r = nodepath::relative(cwd, cwd, &file_path);
+                if r.is_empty() { file_path.clone() } else { r }
+            };
+            let first = cannot.iter().find(|p| p.line.is_some());
+            return Err(err(
+                format!(
+                    "{shown} gives a value the build cannot write: {}. Nothing was written.",
+                    cannot.iter().map(|p| super::placement::null_line(p, has_parent)).collect::<Vec<_>>().join("; ")
+                ),
+                "ERR_THEME_INVALID",
+            )
+            .with(match first {
+                Some(f) => vec![crate::cli::command::Suggestion::new(
+                    format!("sed -n {}p {}", f.line.unwrap(), crate::discovery::package_manager::quote_command_argument(&shown)),
+                    "see the line that gives it",
+                )],
+                None => vec![],
+            }));
+        }
+        for (p, _) in &placed_values {
+            more.push(super::placement::null_line(p, has_parent));
+        }
     }
     // A typography value Core builds into something no browser uses, or of a
     // type the field does not take, each at the line that writes it. A build
@@ -1782,6 +1925,36 @@ pub fn theme_build_internal(
         for w in &writes {
             confine_output(&w.dest, cwd, remedy, &w.dest)?;
         }
+        // Beside the source or at a path --out names, only build outputs are
+        // replaced: a file of the user's own of the same name is kept.
+        let rerun = |out: Option<&str>| {
+            let mode = super::source::BuildMode { check: false, out: out.map(String::from), icons_specifier: opts.icons_specifier.clone() };
+            super::source::build_one(&rel_source, &mode, cwd)
+        };
+        let dests: Vec<String> = writes.iter().map(|w| w.dest.clone()).collect();
+        let claimed = opts.batch.as_ref().map(|b| b.claimed.borrow().clone());
+        let checked = super::outputs::assert_outputs_replaceable(
+            &dests,
+            &file_path,
+            cwd,
+            &super::outputs::Replaceable {
+                claimed: claimed.as_deref(),
+                rerun: Some(&rerun),
+                refuse_unmarked: true,
+                warn_unmarked: false,
+                accept_legacy: opts.out.is_none(),
+                elsewhere: "--out",
+            },
+            log,
+        );
+        match checked {
+            Ok(w) => warnings.extend(w),
+            Err(r) => {
+                let mut e = r.error;
+                e.output_collision = r.collision;
+                return Err(e);
+            }
+        }
     }
     let rel = |p: &str| nodepath::relative(cwd, cwd, p);
     if opts.check {
@@ -1856,7 +2029,17 @@ pub fn theme_build_internal(
         }
         return Ok(Some(serde_json::json!({"type": "theme.build.check", "data": Value::Object(data)})));
     }
-    write_outputs(&writes)?;
+    // A batch publishes every theme's outputs after all of them are built, so
+    // two themes that build the same files are refused before either writes.
+    match opts.batch.as_ref().and_then(|b| b.deferred.as_ref()) {
+        Some(d) => d.borrow_mut().push(writes.iter().map(|w| (w.dest.clone(), w.content.clone())).collect()),
+        None => write_outputs(&writes)?,
+    }
+    if let Some(b) = &opts.batch {
+        for w in &writes {
+            b.claimed.borrow_mut().push((super::outputs::output_key(&w.dest), rel_source.clone()));
+        }
+    }
     if !compact {
         log.log(&format!("\n[ok] {}", rel(&out_path)));
         log.log(&format!("[ok] {}", rel(&css_dts_path)));
@@ -2002,10 +2185,17 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crat
     let chosen = detail_chosen(inv);
     let compact = !chosen || inv.globals.detail != "full";
     let check = inv.flag("check");
+    // A batch builds every theme first and then writes them in order, so two
+    // themes that build the same files are refused before either writes. Any
+    // other failure writes the themes built before it, as a shell loop under
+    // `set -e` would have, and stops.
+    let deferred = !check && files.len() > 1;
+    let batch = std::rc::Rc::new(Batch { claimed: Default::default(), deferred: deferred.then(Default::default) });
     let opts = BuildOptions {
         out: inv.opt_str("out").filter(|s| !s.is_empty()).map(String::from),
         check,
         icons_specifier: inv.opt_str("iconsSpecifier").map(String::from),
+        batch: Some(batch.clone()),
     };
     let report = !json && !check && (files.len() > 1 || compact);
     let mut trailers: Vec<Trailer> = Vec::new();
@@ -2013,8 +2203,14 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crat
     let mut stale = false;
     let mut private_var_error = false;
     let mut failure: Option<(String, ApiError)> = None;
+    // Each built theme's printed lines, shown once its outputs are written.
+    let mut built_lines: Vec<Vec<(bool, String)>> = Vec::new();
+    let mut failed_lines: Vec<(bool, String)> = Vec::new();
     {
         for file in files {
+            if deferred {
+                defer_lines();
+            }
             let mut log = Logger { out: &mut *out, silent: json };
             let r = theme_build_internal(
                 file,
@@ -2033,13 +2229,13 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crat
                         if let Some(rc) = &receipt {
                             if rc["type"] == "theme.build" {
                                 let d = &rc["data"];
-                                log.out.emit(&[text(&format!(
+                                log.log(&format!(
                                     "[ok] {} ({} KB, {} token overrides, {} component overrides)",
                                     d["outputs"]["css"].as_str().unwrap_or_default(),
                                     json::stringify(&d["sizeKB"], 0),
                                     d["tokenCount"],
                                     d["componentCount"]
-                                ))]);
+                                ));
                             }
                         }
                     }
@@ -2051,12 +2247,59 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crat
                         }
                     }
                     results.push((file.clone(), receipt));
+                    if deferred {
+                        built_lines.push(take_deferred_lines());
+                    }
                 }
                 Err(e) => {
+                    if deferred {
+                        failed_lines = take_deferred_lines();
+                    }
                     failure = Some((file.clone(), e));
                     break;
                 }
             }
+        }
+    }
+    let replay = |out: &mut Out, lines: Vec<(bool, String)>| {
+        for (warn, line) in lines {
+            if json {
+                continue;
+            }
+            if warn {
+                out.warn(&line);
+            } else {
+                out.log(&line);
+            }
+        }
+    };
+    // Each built theme's outputs are written, then what it printed.
+    let publish = |out: &mut Out, built_lines: &mut Vec<Vec<(bool, String)>>| -> Result<(), ApiError> {
+        let writes = batch.deferred.as_ref().map(|d| std::mem::take(&mut *d.borrow_mut())).unwrap_or_default();
+        for (theme, lines) in writes.into_iter().zip(built_lines.drain(..)) {
+            let ws: Vec<Write> = theme.into_iter().map(|(dest, content)| Write { dest, content, allow_missing_in_check: false }).collect();
+            write_outputs(&ws)?;
+            replay(out, lines);
+        }
+        Ok(())
+    };
+    if let Some((_, e)) = &failure {
+        if e.output_collision {
+            // Nothing is written, so only this theme's warnings are shown.
+            replay(out, std::mem::take(&mut failed_lines));
+            let (_, e) = failure.take().unwrap();
+            let first = vec![super::build_without(&cwd, &files[..1], &super::BuildFlags::from(inv), &[], "build the first theme on its own")];
+            return super::refuse_theme(out, e, first);
+        }
+        if deferred {
+            if let Err(we) = publish(out, &mut built_lines) {
+                return super::refuse_theme(out, we, write_failed_fallback(inv, files));
+            }
+            replay(out, std::mem::take(&mut failed_lines));
+        }
+    } else if deferred {
+        if let Err(we) = publish(out, &mut built_lines) {
+            return super::refuse_theme(out, we, write_failed_fallback(inv, files));
         }
     }
     let mut log = Logger { out: &mut *out, silent: json };
@@ -2136,7 +2379,7 @@ pub fn check_up_to_date(entry: &str, cwd: &str, cli_root: &str) -> Result<bool, 
     }
     let mut out = Out::new(true, std::path::PathBuf::from(cwd));
     let mut log = Logger { out: &mut out, silent: true };
-    let opts = BuildOptions { out: None, check: true, icons_specifier: None };
+    let opts = BuildOptions { out: None, check: true, icons_specifier: None, batch: None };
     let mut pve = false;
     match theme_build_internal(entry, &opts, cwd, cli_root, &mut log, false, None, &mut pve, None) {
         Ok(Some(r)) => Ok(r["data"]["upToDate"] == Value::Bool(true)),
@@ -2181,4 +2424,10 @@ pub fn validate_private_inputs(entry: &str, cwd: &str, cli_root: &str) -> Result
         }
         Ok(errors)
     })
+}
+
+/// `buildWithout([], 'run the same build again once the files can be written')`.
+fn write_failed_fallback(inv: &Invocation, files: &[String]) -> Vec<crate::cli::command::Suggestion> {
+    let cwd = inv.cwd.to_string_lossy().into_owned();
+    vec![super::build_without(&cwd, files, &super::BuildFlags::from(inv), &[], "run the same build again once the files can be written")]
 }

@@ -309,7 +309,7 @@ pub fn theme_build_family(
     let mut fam = super::build_impl::family_load(cwd, cli_root)?;
     let mut prepared: Vec<Prepared> = Vec::new();
     for (file, _) in plan_sources(files, cwd) {
-        let opts = BuildOptions { out: None, check: false, icons_specifier: icons_specifier.map(String::from) };
+        let opts = BuildOptions { out: None, check: false, icons_specifier: icons_specifier.map(String::from), batch: None };
         fam.prepared = None;
         super::build_impl::theme_build_internal(&file, &opts, cwd, cli_root, log, false, None, private_var_error, Some(&mut fam))?;
         match fam.prepared.take() {
