@@ -148,6 +148,16 @@ fn refresh_command(project_dir: &str, run: &str, available: &[Theme], slug: &str
     format!("{run} theme build {source}; {run} theme add {slug}")
 }
 
+/// `coreAddCommand(projectDir, range)`.
+fn core_add_command(project_dir: &str, range: &str) -> String {
+    let spec = format!("@astryxdesign/core@{range}");
+    format!(
+        "{} {}",
+        super::notices::add_verb_for(project_dir, Some(range)),
+        if crate::discovery::semver::is_valid_semver(range) { spec } else { format!("'{spec}'") }
+    )
+}
+
 fn normalize_font_name(v: &str) -> String {
     let t = v.trim_matches(crate::discovery::paths::js_ws);
     let unq = if let Some(m) = crate::doctor_re!(r"^(['\x22])(.*)\1$", "u").find(t) { t[m.group(2).unwrap()].to_string() } else { t.to_string() };
@@ -325,16 +335,30 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
     } else if let Some(e) = &discovery_error {
         checks.push(chk(id, label, Status::Fail, e.clone()).fix(format!("{run} theme add <slug>")));
     } else if !problems.is_empty() {
-        checks.push(
-            chk(id, label, Status::Fail, problems.iter().map(|p| p.2.clone()).collect::<Vec<_>>().join(" "))
-                .fix(problems.iter().map(|p| refresh_command(&project_dir, &run, &available, &p.0, &p.1)).collect::<Vec<_>>().join(" ")),
-        );
+        let mut messages: Vec<String> = Vec::new();
+        let mut fixes: Vec<String> = Vec::new();
+        for p in &problems {
+            let fix = refresh_command(&project_dir, &run, &available, &p.0, &p.1);
+            let message = if fix.contains(" theme build ") {
+                p.2.clone()
+            } else {
+                let m = super::util::replace_all(crate::doctor_re!(r"\s*Run `[^`]*theme build[^`]*` and try again\."), &p.2, "");
+                super::util::replace_all(crate::doctor_re!(r"\s*Rebuild it with `[^`]*theme build[^`]*`\.?"), &m, "")
+            };
+            if !messages.contains(&message) {
+                messages.push(message);
+            }
+            if !fixes.contains(&fix) {
+                fixes.push(fix);
+            }
+        }
+        checks.push(chk(id, label, Status::Fail, messages.join(" ")).fix(fixes.join("; ")));
     } else {
         checks.push(chk(
             id,
             label,
             Status::Pass,
-            format!("{} added theme{} resolve to built modules and stylesheets, and every built module loads.", resolved.len(), if resolved.len() == 1 { "" } else { "s" }),
+            format!("{} added theme{} resolve to built modules and stylesheets, every built module loads, and every relative import of a package theme names a file its package ships.", resolved.len(), if resolved.len() == 1 { "" } else { "s" }),
         ));
     }
     // theme-module
@@ -428,10 +452,15 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
     // theme-local-builds
     let (id, label) = ("theme-local-builds", "Local theme build freshness");
     let locals: Vec<&Entry> = resolved.iter().filter(|e| e.source == "local").collect();
+    let mut settings_checked: Vec<String> = Vec::new();
+    let mut unchecked_why: Vec<(String, String)> = Vec::new();
     if incomplete {
         checks.push(chk(id, label, Status::Info, "Could not check local build freshness until every local output resolves."));
     } else if !locals.is_empty() && crate::discovery::paths::find_project_core_dir(&project_dir).is_none() {
         checks.push(chk(id, label, Status::Info, "The project's Core isn't installed, so local theme builds were not checked. Install the project's dependencies, then run doctor again."));
+        for th in &locals {
+            unchecked_why.push((th.slug.clone(), "the project's Core isn't installed".into()));
+        }
     } else if locals.is_empty() {
         checks.push(chk(id, label, Status::Pass, "No added local themes need a freshness check."));
     } else {
@@ -441,8 +470,17 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
             let Some(a) = available.iter().find(|c| c.slug == th.slug && c.import_package() == th.owner) else { continue };
             let entry = np::join2(&a.source_dir, &a.entry);
             match crate::commands::theme_build::check_up_to_date(&entry, &project_dir, &root) {
-                Ok(true) => {}
-                _ => stale.push(th.slug.clone()),
+                Ok(fresh) => {
+                    settings_checked.push(th.slug.clone());
+                    if !fresh {
+                        stale.push(th.slug.clone());
+                    }
+                }
+                Err(e) => {
+                    let said = e.split('\n').next().unwrap_or("").trim_end_matches('.').to_string();
+                    unchecked_why.push((th.slug.clone(), format!("the build refused it: {said}")));
+                    stale.push(th.slug.clone());
+                }
             }
         }
         if !stale.is_empty() {
@@ -454,10 +492,45 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
             checks.push(chk(id, label, Status::Pass, "Every added local theme output matches its source."));
         }
     }
+    // theme-setting-effects
+    let unchecked: Vec<String> = locals
+        .iter()
+        .filter(|t| !settings_checked.contains(&t.slug))
+        .map(|t| {
+            let why = unchecked_why.iter().find(|(s, _)| *s == t.slug).map(|(_, w)| w.clone()).unwrap_or_else(|| "its build check returned no result".into());
+            format!("{} ({why})", t.slug)
+        })
+        .collect();
+    let unchecked_note = if unchecked.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "Not checked, because {} did not run: {}.",
+            if unchecked.len() == 1 { "its build check" } else { "their build checks" },
+            unchecked.join("; ")
+        )
+    };
+    let (id, label) = ("theme-setting-effects", "Theme settings that show");
+    if incomplete || !unchecked.is_empty() {
+        checks.push(chk(
+            id,
+            label,
+            Status::Info,
+            if incomplete { "Could not check that each local theme setting shows until every local output resolves.".to_string() } else { unchecked_note },
+        ));
+    } else {
+        checks.push(chk(
+            id,
+            label,
+            Status::Pass,
+            if locals.is_empty() { "No added local themes to check." } else { "Every setting of the added local themes shows as written." },
+        ));
+    }
     // theme-private-variables
     let root = cli_root.to_string_lossy().into_owned();
+    let private_core_missing = !incomplete && !resolved.is_empty() && crate::discovery::paths::find_project_core_dir(&project_dir).is_none();
     let mut private: Vec<(Entry, String)> = Vec::new();
-    for th in &resolved {
+    for th in resolved.iter().filter(|_| !private_core_missing) {
         let Some(a) = available.iter().find(|c| c.slug == th.slug && c.import_package() == th.owner) else { continue };
         let entry = np::join2(&a.source_dir, &a.entry);
         match crate::commands::theme_build::validate_private_inputs(&entry, &project_dir, &root) {
@@ -469,6 +542,8 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
     let (id, label) = ("theme-private-variables", "Private theme variables");
     if incomplete {
         checks.push(chk(id, label, Status::Info, "Could not inspect every theme input until built imports resolve."));
+    } else if private_core_missing {
+        checks.push(chk(id, label, Status::Info, "The project's Core isn't installed, so theme inputs were not checked for private variables. Install the project's dependencies, then run doctor again."));
     } else if !private.is_empty() {
         checks.push(
             chk(id, label, Status::Fail, format!("Added theme inputs set private --_* variables directly ({}).", private.iter().map(|(t, m)| format!("{}: {m}", t.slug)).collect::<Vec<_>>().join("; "))).fix(format!(
@@ -489,11 +564,7 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
         }
         let pd = crate::discovery::paths::find_installed_package(&project_dir, owner, crate::discovery::paths::INSTALLED_REACH);
         let pkg = pd.and_then(|d| np::read_json(&np::join2(&d, "package.json")));
-        let range = pkg.as_ref().and_then(|p| p.get("peerDependencies")).and_then(|p| p.get("@astryxdesign/core")).and_then(|v| v.as_str()).map(String::from);
-        let ok = match (&core_version, &range) {
-            (Some(v), Some(r)) => crate::discovery::semver::satisfies_range(v, r),
-            _ => false,
-        };
+        let (range, ok) = super::checks::core_peer_range(pkg.as_ref(), core_version.as_deref().unwrap_or(""));
         if !ok {
             peer.push((
                 slug.clone(),
@@ -511,7 +582,7 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
             chk(id, label, Status::Fail, peer.iter().map(|p| p.3.clone()).collect::<Vec<_>>().join("; ")).fix(
                 peer.iter()
                     .map(|p| match &p.2 {
-                        Some(r) => format!("npm install '@astryxdesign/core@{r}'; {run} doctor"),
+                        Some(r) => format!("{}; {run} doctor", core_add_command(&project_dir, r)),
                         None => refresh_command(&project_dir, &run, &available, &p.0, &p.1),
                     })
                     .collect::<Vec<_>>()
@@ -606,7 +677,7 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
     } else if !warn_messages.is_empty() {
         checks.push(chk(id, label, Status::Warn, warn_messages.join(" ")).fix(warn_fixes.join(" ")));
     } else {
-        checks.push(chk(id, label, Status::Pass, "Every named non-system font has a local @font-face loader."));
+        checks.push(chk(id, label, Status::Pass, "Every named non-system font is loaded by an @font-face rule or a font service URL that names it."));
     }
     // theme-global-rules
     let mut by_selector: Vec<(String, Entry, String)> = Vec::new();

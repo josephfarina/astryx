@@ -292,3 +292,55 @@ pub fn check_core_stylesheets(core_dir: Option<&str>, root: &str) -> Option<Chec
         .fix("Import Core's stylesheets once, in the app's global stylesheet: `@import '@astryxdesign/core/reset.css';` then `@import '@astryxdesign/core/astryx.css';`. Or import both in the app's entry module, reset.css first."),
     )
 }
+
+/// `doctorStylesheetOnlyLoads(css)`: the `@import` specifiers of a sheet whose
+/// only rules are `@import` rules and `@layer` order statements; None when it
+/// holds any other rule, a `@layer` block, or does not parse.
+pub fn stylesheet_only_loads(css_text: &str) -> Option<Vec<String>> {
+    use crate::commands::experimental::render::css as pc;
+    let tree = pc::parse(css_text).ok()?;
+    let mut specs = Vec::new();
+    for &id in tree.nodes[0].nodes.as_deref().unwrap_or(&[]) {
+        let n = &tree.nodes[id];
+        if n.removed {
+            continue;
+        }
+        match &n.kind {
+            pc::Kind::AtRule { name, params, .. } => {
+                let name = name.to_lowercase();
+                if name == "layer" && n.nodes.is_none() {
+                    continue;
+                }
+                if name != "import" {
+                    return None;
+                }
+                let spec = css_imports(&format!("@import {params};")).into_iter().next()?;
+                specs.push(spec);
+            }
+            pc::Kind::Rule { .. } | pc::Kind::Decl { .. } => return None,
+            _ => {}
+        }
+    }
+    Some(specs)
+}
+
+/// `builtProjectRoot(target, cwd)`: the nearest folder at or above the path
+/// that holds a package.json.
+pub fn built_project_root(target: &str, cwd: &str) -> Option<String> {
+    let mut dir = np::resolve(&[cwd, target]);
+    match std::fs::metadata(&dir) {
+        Ok(m) if !m.is_dir() => dir = np::dirname(&dir),
+        Ok(_) => {}
+        Err(_) => dir = np::resolve1(cwd),
+    }
+    loop {
+        if np::exists(&np::join2(&dir, "package.json")) {
+            return Some(dir);
+        }
+        let parent = np::dirname(&dir);
+        if parent == dir {
+            return None;
+        }
+        dir = parent;
+    }
+}

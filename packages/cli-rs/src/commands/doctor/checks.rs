@@ -657,6 +657,21 @@ fn check_package_manager(ctx: &Ctx) -> Check {
     Check::new(id, label, Status::Info, message)
 }
 
+const TWIN_PROVIDER_FIX: &str = "Both manifests declare the same `providerId`. If they are one integration installed under two names, keep one of the two dependencies; if they are different integrations, give each its own `providerId` in astryx.integration.*.";
+const NAMED_PROVIDER_FIX: &str = "Give each integration its own `providerId` in astryx.integration.*. A renamed package may keep its predecessor's ID only when the predecessor is no longer installed.";
+
+/// `providerConflictFix(conflicts)`.
+fn provider_conflict_fix(conflicts: &[&Value]) -> String {
+    let twins = conflicts.iter().filter(|i| truthy(i.get("__providerConflict").and_then(|c| c.get("bothDeclare")))).count();
+    if twins == conflicts.len() {
+        return TWIN_PROVIDER_FIX.into();
+    }
+    if twins == 0 {
+        return NAMED_PROVIDER_FIX.into();
+    }
+    format!("Where both manifests declare the ID: {TWIN_PROVIDER_FIX} For the other conflicts: {NAMED_PROVIDER_FIX}")
+}
+
 fn check_provider_identity(ctx: &Ctx) -> Check {
     let id = "provider-identity";
     let label = "Integration provider identity";
@@ -675,7 +690,7 @@ fn check_provider_identity(ctx: &Ctx) -> Check {
                 .collect::<Vec<_>>()
                 .join(" "),
         )
-        .fix("Give each integration its own `providerId` in astryx.integration.*. A renamed package may keep its predecessor's ID only when the predecessor is no longer installed.");
+        .fix(provider_conflict_fix(&conflicts));
     }
     let count = integrations.iter().filter(|i| !super::util::nullish(i.get("providerId")) && !has_load_error(i)).count();
     let unread = integrations.iter().filter(|i| has_load_error(i)).count();
@@ -1091,7 +1106,8 @@ pub fn run_checks(cwd: &Path, built_target: Option<&str>) -> Report {
     if let Some(target) = built_target {
         let packages = project::built_integration_packages(target, &cwd_s);
         let mut checks = std::mem::take(&mut report.checks);
-        checks.extend(built::check_built(target, cwd, &packages, built::BUILT_FILE_LIMIT));
+        let source_build = super::core_styles::built_project_root(target, &cwd_s).and_then(|root| super::core_styles::source_build_setup(&root));
+        checks.extend(built::check_built(target, cwd, &packages, built::BUILT_FILE_LIMIT, source_build.as_deref()));
         report = Report::from_checks(checks);
     }
     report

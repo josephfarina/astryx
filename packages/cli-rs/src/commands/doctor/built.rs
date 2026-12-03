@@ -91,6 +91,10 @@ pub struct Scan {
     pub component_uses: usize,
     pub packages: Vec<String>,
     pub stylesheets: Vec<String>,
+    pub style_files: usize,
+    pub core_styles: Vec<String>,
+    pub core_style_imports: Vec<String>,
+    pub core_style_links: Vec<String>,
     pub findings: Vec<Finding>,
     pub truncated: bool,
     pub unread: usize,
@@ -532,6 +536,26 @@ pub fn scan_built(target: &Path, packages: &[String], file_limit: usize) -> Scan
     let (files, truncated, missing) = read_built_path(target, file_limit);
     let mut scan = Scan { truncated, missing_links: missing, ..Default::default() };
     let mut imported: BTreeSet<String> = BTreeSet::new();
+    let setup_cache: std::cell::RefCell<std::collections::HashMap<String, bool>> = Default::default();
+    // `astryxSetupStylesheets`: a sheet that only loads Astryx packages' CSS.
+    let is_setup_sheet = |spec: &str, rel: &str| -> bool {
+        if !spec.starts_with('.') {
+            return false;
+        }
+        let dir = match rel.rfind('/') {
+            Some(i) => &rel[..i],
+            None => ".",
+        };
+        let sheet = crate::discovery::nodepath::normalize(&format!("{dir}/{spec}"));
+        if let Some(v) = setup_cache.borrow().get(&sheet) {
+            return *v;
+        }
+        let raw = if extension_of(&sheet) == ".css" { files.iter().find(|x| x.rel == sheet).and_then(|x| x.read()) } else { None };
+        let specs = raw.and_then(|r| super::core_styles::stylesheet_only_loads(&r));
+        let setup = matches!(&specs, Some(v) if !v.is_empty() && v.iter().all(|e| is_astryx_specifier(e, packages)));
+        setup_cache.borrow_mut().insert(sheet, setup);
+        setup
+    };
     for f in &files {
         let ext = extension_of(&f.rel);
         let ext = ext.as_str();
@@ -557,11 +581,23 @@ pub fn scan_built(target: &Path, packages: &[String], file_limit: usize) -> Scan
             if doctor_re!(r"@layer\s+[^{;]*\bastryx-(?:base|theme)\b|--astryx-[\w-]+").find(&styles).is_some() {
                 scan.stylesheets.push(f.rel.clone());
             }
+            if ext == ".css" || ext == ".html" || ext == ".htm" {
+                scan.style_files += 1;
+                if doctor_re!(r"@layer\s+astryx-base\s*\{").find(&styles).is_some() {
+                    scan.core_styles.push(f.rel.clone());
+                }
+            }
+            if (ext == ".html" || ext == ".htm") && super::core_styles::links_core_stylesheet(&raw) {
+                scan.core_style_links.push(f.rel.clone());
+            }
             if ext == ".css" {
                 for m in doctor_re!(r#"@import\s+(?:url\(\s*)?['"]?([^'")\s;]+)"#, "g").find_iter(&styles) {
                     let spec = &styles[m.group(1).unwrap()];
                     if !is_astryx_specifier(spec, packages) {
                         continue;
+                    }
+                    if spec == super::core_styles::CORE_STYLESHEET {
+                        scan.core_style_imports.push(f.rel.clone());
                     }
                     scan.imports += 1;
                     scan.import_files += 1;
@@ -587,6 +623,9 @@ pub fn scan_built(target: &Path, packages: &[String], file_limit: usize) -> Scan
         };
         for imp in imports {
             if is_astryx_specifier(&imp.spec, packages) {
+                if imp.spec == super::core_styles::CORE_STYLESHEET {
+                    scan.core_style_imports.push(f.rel.clone());
+                }
                 file_imports += 1;
                 imported.insert(package_root(&imp.spec));
                 for n in imp.names {
@@ -600,7 +639,7 @@ pub fn scan_built(target: &Path, packages: &[String], file_limit: usize) -> Scan
                         icon_names.push(n);
                     }
                 }
-            } else if doctor_re!(r"\.(?:css|scss|sass|less)$").find(&imp.spec).is_some() {
+            } else if doctor_re!(r"\.(?:css|scss|sass|less)$").find(&imp.spec).is_some() && !is_setup_sheet(&imp.spec, &f.rel) {
                 scan.findings.push(Finding {
                     category: "Styling",
                     file: f.rel.clone(),
@@ -663,7 +702,61 @@ fn has_jsx(text: &str) -> Option<bool> {
 }
 
 /// `checkBuilt`.
-pub fn check_built(target: &str, cwd: &Path, packages: &[String], file_limit: usize) -> Vec<Check> {
+/// `coreStylesCheck(scan, target, cwd, sourceBuild)`.
+fn core_styles_check(scan: &Scan, target: &str, cwd: &Path, source_build: Option<&str>) -> Check {
+    let id = "built-astryx-styles";
+    let label = "Built output carries Core's component styles";
+    let core = super::core_styles::CORE_STYLESHEET;
+    if !scan.core_styles.is_empty() {
+        let n = scan.core_styles.len();
+        return Check::new(
+            id,
+            label,
+            Status::Pass,
+            format!(
+                "Core's component styles are in {}{}.",
+                scan.core_styles.iter().take(3).cloned().collect::<Vec<_>>().join(", "),
+                if n > 3 { format!(" and {} more", n - 3) } else { String::new() }
+            ),
+        );
+    }
+    if let Some(link) = scan.core_style_links.first() {
+        return Check::new(id, label, Status::Pass, format!("{link} links {core}, Core's component styles."));
+    }
+    if let Some(imp) = scan.core_style_imports.first() {
+        return Check::new(id, label, Status::Pass, format!("{imp} imports {core}, Core's component styles, so a build of it carries them."));
+    }
+    if let Some(setup) = source_build {
+        return Check::new(id, label, Status::Info, format!("Not checked: this app compiles Core's styles from source ({setup}), so its build does not need {core}."));
+    }
+    if scan.style_files == 0 {
+        return Check::new(
+            id,
+            label,
+            Status::Info,
+            format!(
+                "{target} holds no built stylesheet or page, so doctor did not check whether Core's component styles reached the build. Run `{}` on the build output.",
+                crate::cli::env::format_cli_command_at(cwd, "doctor --built <folder>")
+            ),
+        );
+    }
+    Check::new(
+        id,
+        label,
+        Status::Warn,
+        format!(
+            "{} Core's component styles (the `astryx-base` layer of {core}). This output's Astryx components render unstyled.",
+            if scan.style_files == 1 {
+                "The one built stylesheet or page that doctor read does not carry".to_string()
+            } else {
+                format!("None of the {} built stylesheets and pages that doctor read carries", scan.style_files)
+            }
+        ),
+    )
+    .fix("Import Core's stylesheets once, in the app's global stylesheet: `@import '@astryxdesign/core/reset.css';` then `@import '@astryxdesign/core/astryx.css';`. Or import both in the app's entry module, reset.css first. Then build again. Do not deliver this output.")
+}
+
+pub fn check_built(target: &str, cwd: &Path, packages: &[String], file_limit: usize, source_build: Option<&str>) -> Vec<Check> {
     let fmt = |c: &str| crate::cli::env::format_cli_command_at(cwd, c);
     let usage_id = "built-astryx-usage";
     let usage_label = "Built output uses Astryx";
@@ -818,5 +911,9 @@ pub fn check_built(target: &str, cwd: &Path, packages: &[String], file_limit: us
             fmt("docs is-my-code-good")
         ))
     };
-    vec![usage, purity]
+    if used {
+        vec![usage, core_styles_check(&scan, target, cwd, source_build), purity]
+    } else {
+        vec![usage, purity]
+    }
 }
