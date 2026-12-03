@@ -26,6 +26,9 @@ pub struct Theme {
     pub doc_path: String,
     pub import_package: Option<String>,
     pub package_dir: Option<String>,
+    /// The integration's `themeProvider`: the component the package wires its
+    /// themes with (`{export, from, themeProp?, modeProp?}`).
+    pub provider: Option<Value>,
 }
 
 impl Theme {
@@ -71,6 +74,7 @@ pub fn bundled(cli_root: &std::path::Path) -> Vec<Theme> {
             doc_path: fsutil::join(&dir, &s(v, "docPath")),
             import_package: Some(s(v, "importPackage")),
             package_dir: None,
+            provider: None,
         })
         .collect()
 }
@@ -140,6 +144,19 @@ fn quoted(v: &[String]) -> String {
 /// `discoverThemeDirectory(themeRoot, owner, {allowUnmigrated})` for a
 /// non-bundled root.
 pub fn discover_directory(root: &str, owner: &str, allow_unmigrated: bool) -> Result<Vec<Theme>, String> {
+    discover_directory_with(root, owner, allow_unmigrated, &Default::default(), &mut None)
+}
+
+/// `discoverThemeDirectory(themeRoot, owner, {allowUnmigrated, skip, progress})`:
+/// folders in `skip` are passed by, and `progress` names the folder being read
+/// when an error stops the walk.
+pub fn discover_directory_with(
+    root: &str,
+    owner: &str,
+    allow_unmigrated: bool,
+    skip: &std::collections::HashSet<String>,
+    progress: &mut Option<String>,
+) -> Result<Vec<Theme>, String> {
     if !std::path::Path::new(root).is_dir() {
         return Err(format!("Declared themes root does not exist on disk: {root}"));
     }
@@ -154,16 +171,29 @@ pub fn discover_directory(root: &str, owner: &str, allow_unmigrated: bool) -> Re
         v.into_iter().filter(|(n, _)| !ignored(n)).collect()
     };
     if let Some((n, _)) = entries.iter().find(|(n, t)| t.is_file() && n.ends_with(".doc.mjs")) {
-        return Err(format!("Theme descriptor \"{n}\" for {owner} must be inside a lower-kebab theme directory."));
+        let stem = &n[..n.len() - ".doc.mjs".len()];
+        let stem = stem.strip_suffix("Theme").unwrap_or(stem);
+        let mut slug = kebab(stem);
+        if slug.is_empty() {
+            slug = "<slug>".into();
+        }
+        let folder = if owner == LOCAL_THEME_ROOT { format!("{owner}/{slug}") } else { fsutil::join(root, &slug) };
+        return Err(format!(
+            "Theme descriptor \"{n}\" for {owner} must be inside a lower-kebab theme directory. Move that theme's files into their own folder, such as {folder}/."
+        ));
     }
     if let Some((n, _)) = entries.iter().find(|(_, t)| t.is_symlink()) {
         return Err(format!("Theme root for {owner} contains symlink \"{n}\"; theme directories must stay inside the declared root."));
     }
     let mut dirs: Vec<String> = entries.iter().filter(|(_, t)| t.is_dir()).map(|(n, _)| n.clone()).collect();
-    dirs.sort_by(|a, b| crate::text::locale_compare(a, b));
+    dirs.sort_by(|a, b| compare_text(a, b));
     let mut themes = Vec::new();
     let mut slugs = std::collections::HashSet::new();
     for slug in dirs {
+        if skip.contains(&slug) {
+            continue;
+        }
+        *progress = Some(slug.clone());
         let source_dir = fsutil::join(root, &slug);
         let (files, links) = list_theme_folder(&source_dir);
         let Some(ev) = evidence(&files, &links) else { continue };
@@ -230,7 +260,9 @@ pub fn discover_directory(root: &str, owner: &str, allow_unmigrated: bool) -> Re
         let doc = super::descriptor::read_static_descriptor_value(&doc_path, &label, "ThemeDoc", false)?;
         let name = doc.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
         if name != slug {
-            return Err(format!("{label} names \"{name}\" but its directory is \"{slug}\"."));
+            return Err(format!(
+                "{label} names \"{name}\" but its directory is \"{slug}\". A theme's folder carries its name: move its files into a folder named \"{name}\"."
+            ));
         }
         let entry = sources[0].clone();
         let entry_path = fsutil::join(&source_dir, &entry);
@@ -269,9 +301,70 @@ pub fn discover_directory(root: &str, owner: &str, allow_unmigrated: bool) -> Re
             doc_path,
             import_package: None,
             package_dir: None,
+            provider: None,
         });
     }
+    *progress = None;
     Ok(themes)
+}
+
+/// `stem.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()`.
+fn kebab(stem: &str) -> String {
+    let chars: Vec<char> = stem.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        out.push(c);
+        if (c.is_ascii_lowercase() || c.is_ascii_digit()) && i + 1 < chars.len() && chars[i + 1].is_ascii_uppercase() {
+            out.push('-');
+            out.push(chars[i + 1]);
+            i += 2;
+            continue;
+        }
+        i += 1;
+    }
+    out.to_lowercase()
+}
+
+/// `compareText(a, b)` (foundation/text/compare-text.mjs): case-folded text
+/// by character class (space, punctuation, symbol, number, letter), then by
+/// code point; a tie is broken uppercase first.
+// TEMP: replace with the text module's port of compareText.
+pub fn compare_text(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    fn class(c: char) -> i64 {
+        static CLASSES: OnceLock<Vec<regress::Regex>> = OnceLock::new();
+        let classes = CLASSES.get_or_init(|| {
+            [r"\p{Z}", r"\p{P}", r"\p{S}", r"\p{N}", r"\p{L}"].iter().map(|p| regress::Regex::with_flags(p, "u").unwrap()).collect()
+        });
+        let s = c.to_string();
+        classes.iter().position(|r| r.find(&s).is_some()).unwrap_or(classes.len()) as i64
+    }
+    let x: Vec<char> = a.to_lowercase().chars().collect();
+    let y: Vec<char> = b.to_lowercase().chars().collect();
+    let (mut i, mut j) = (0, 0);
+    while i < x.len() && j < y.len() {
+        let (cx, cy) = (x[i], y[j]);
+        if cx != cy {
+            let d = class(cx) - class(cy);
+            if d != 0 {
+                return d.cmp(&0);
+            }
+            return (cx as u32).cmp(&(cy as u32));
+        }
+        i += 1;
+        j += 1;
+    }
+    let units = |v: &[char]| v.iter().map(|c| c.len_utf16() as i64).sum::<i64>();
+    let rest = units(&x[i..]) - units(&y[j..]);
+    if rest != 0 {
+        return rest.cmp(&0);
+    }
+    match b.encode_utf16().cmp(a.encode_utf16()) {
+        Ordering::Equal => Ordering::Equal,
+        o => o,
+    }
 }
 
 /// `unmigratedThemeCopy(folder)`: (slug, sourceDir, entry, descriptor).
@@ -295,11 +388,37 @@ fn unmigrated_copy(folder: &str) -> Option<(String, String, String, String)> {
 
 /// `discoverLocalThemes(projectDir)`.
 pub fn local(project_dir: &str) -> Result<Vec<Theme>, String> {
+    local_with(project_dir, None)
+}
+
+/// A local theme folder left out because it is broken.
+#[derive(Debug, Clone)]
+pub struct Skipped {
+    pub slug: String,
+    pub path: String,
+    pub reason: String,
+}
+
+/// `discoverLocalThemes(projectDir, owner, {onFolderError})`: with `skipped`,
+/// a folder that fails validation is left out and recorded there.
+pub fn local_with(project_dir: &str, mut skipped: Option<&mut Vec<Skipped>>) -> Result<Vec<Theme>, String> {
     let root = fsutil::resolve(project_dir, LOCAL_THEME_ROOT);
     if !std::path::Path::new(&root).is_dir() {
         return Ok(Vec::new());
     }
-    Ok(discover_directory(&root, LOCAL_THEME_ROOT, true)?
+    let mut skip = std::collections::HashSet::new();
+    let found = loop {
+        let mut progress = None;
+        match discover_directory_with(&root, LOCAL_THEME_ROOT, true, &skip, &mut progress) {
+            Ok(t) => break t,
+            Err(e) => {
+                let (Some(list), Some(slug)) = (skipped.as_deref_mut(), progress) else { return Err(e) };
+                skip.insert(slug.clone());
+                list.push(Skipped { path: format!("{}/{slug}", LOCAL_THEME_ROOT.trim_start_matches("./")), slug, reason: e });
+            }
+        }
+    };
+    Ok(found
         .into_iter()
         .map(|mut t| {
             t.package = LOCAL_THEME_ROOT.into();
@@ -313,32 +432,61 @@ pub fn local(project_dir: &str) -> Result<Vec<Theme>, String> {
 /// Installed integration themes (`discoverIntegrationThemes` per loaded
 /// integration); a broken contribution is skipped.
 pub fn integration(project: &crate::discovery::project::Project) -> Vec<Theme> {
+    integration_with_issues(project).0
+}
+
+/// The integration themes, and `(package, message)` for each integration
+/// whose themes fail to load (an `invalid_theme` issue).
+pub fn integration_with_issues(project: &crate::discovery::project::Project) -> (Vec<Theme>, Vec<(String, String)>) {
     let mut out = Vec::new();
+    let mut issues = Vec::new();
     for r in project.contributing() {
-        let Some(root) = crate::discovery::integrations::s(r, "themes").map(String::from) else { continue };
-        let name = crate::discovery::integrations::s(r, "name").unwrap_or("").to_string();
-        if let Ok(ts) = discover_directory(&root, &name, false) {
-            for mut t in ts {
-                t.package_dir = crate::discovery::integrations::s(r, "__packageDir").map(String::from);
-                t.source = "package".into();
-                out.push(t);
+        if crate::discovery::integrations::s(r, "themes").is_none() {
+            continue;
+        }
+        match discover_integration_themes(r) {
+            Ok(ts) => out.extend(ts),
+            Err(e) => {
+                let label = crate::discovery::integrations::s(r, "name")
+                    .or(crate::discovery::integrations::s(r, "__spec"))
+                    .unwrap_or("(unnamed)")
+                    .to_string();
+                issues.push((label, e));
             }
         }
     }
-    out
+    (out, issues)
 }
 
-/// `availableThemeState(cwd, {includeLocal})`: Project.themes, or the bundled
-/// themes when the project cannot load.
-pub fn available(cli_root: &std::path::Path, cwd: &str, include_local: bool) -> Vec<Theme> {
+/// What `availableThemeState` finds: the themes, the integrations whose
+/// themes fail to load, and the broken local folders left out.
+#[derive(Debug, Clone, Default)]
+pub struct AvailableState {
+    pub themes: Vec<Theme>,
+    pub issues: Vec<(String, String)>,
+    pub skipped: Vec<Skipped>,
+}
+
+/// `availableThemeState(cwd, {includeLocal})`: Project.themes with broken
+/// local folders skipped, or the bundled themes when the project cannot load.
+pub fn available_state(cli_root: &std::path::Path, cwd: &str, include_local: bool) -> AvailableState {
     let mut themes = bundled(cli_root);
-    let Ok(project) = crate::discovery::project::Project::load(cwd) else { return themes };
+    let Ok(project) = crate::discovery::project::Project::load(cwd) else {
+        return AvailableState { themes, ..Default::default() };
+    };
+    let mut skipped = Vec::new();
     if include_local {
         let project_dir = crate::discovery::paths::find_package_root(cwd).unwrap_or_else(|| cwd.to_string());
-        themes.extend(local(&project_dir).unwrap_or_default());
+        themes.extend(local_with(&project_dir, Some(&mut skipped)).unwrap_or_default());
     }
-    themes.extend(integration(&project));
-    themes
+    let (more, issues) = integration_with_issues(&project);
+    themes.extend(more);
+    AvailableState { themes, issues, skipped }
+}
+
+/// The themes of `availableThemeState`.
+pub fn available(cli_root: &std::path::Path, cwd: &str, include_local: bool) -> Vec<Theme> {
+    available_state(cli_root, cwd, include_local).themes
 }
 
 /// `discoverUnmigratedThemeCopies(projectDir)`: (slug, path, source, descriptor)
@@ -358,7 +506,7 @@ pub fn unmigrated_copies(project_dir: &str) -> Vec<(String, String, String, Stri
                 .collect()
         })
         .unwrap_or_default();
-    v.sort_by(|a, b| crate::text::locale_compare(&a.0, &b.0));
+    v.sort_by(|a, b| compare_text(&a.0, &b.0));
     v.into_iter()
         .map(|(slug, dir, entry, desc)| {
             (slug, fsutil::relative(project_dir, &dir), fsutil::relative(project_dir, &fsutil::join(&dir, &entry)), fsutil::relative(project_dir, &fsutil::join(&dir, &desc)))
@@ -376,6 +524,7 @@ pub fn discover_integration_themes(r: &crate::discovery::integrations::Record) -
         .map(|mut t| {
             t.package_dir = crate::discovery::integrations::s(r, "__packageDir").map(String::from);
             t.source = "package".into();
+            t.provider = r.get("themeProvider").filter(|v| v.is_object()).cloned();
             t
         })
         .collect())

@@ -5,8 +5,10 @@
 pub mod app;
 pub mod descriptor;
 pub mod discovery;
+pub mod eject;
 pub mod graph;
 pub mod imports;
+pub mod notices;
 pub mod recorded;
 pub mod state;
 pub mod targets;
@@ -33,7 +35,7 @@ pub fn add(inv: &Invocation, out: &mut Out) -> CmdResult {
     app::add_cmd(inv, out)
 }
 pub fn eject(inv: &Invocation, out: &mut Out) -> CmdResult {
-    app::eject_cmd(inv, out)
+    eject::eject_cmd(inv, out)
 }
 pub fn list(inv: &Invocation, out: &mut Out) -> CmdResult {
     app::list_cmd(inv, out)
