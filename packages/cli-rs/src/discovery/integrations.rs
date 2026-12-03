@@ -719,6 +719,13 @@ fn provider_conflict(r: &Record, claimant: &Record) -> Record {
     let winner = describe(claimant);
     let set_aside = describe(r);
     let reason = if has(claimant, "__local") { "is the package being authored, so it is used" } else { "loads first and is used" };
+    let declares = |x: &Record| matches!(x.get("__declaredKeys"), Some(Value::Array(a)) if a.iter().any(|k| k.as_str() == Some("providerId")));
+    let both_declare = declares(r) && declares(claimant);
+    let advice = if both_declare {
+        ". Both manifests declare this provider ID. If they are one integration installed under two names, keep one of the two dependencies; otherwise one package must change its providerId."
+    } else {
+        " until one package changes its providerId."
+    };
     let mut out = Record::new();
     out.insert("name".into(), r.get("name").cloned().unwrap_or(Value::Null));
     out.insert("providerId".into(), Value::String(pid.clone()));
@@ -739,9 +746,12 @@ fn provider_conflict(r: &Record, claimant: &Record) -> Record {
     pc.insert(
         "message".into(),
         Value::String(format!(
-            "{set_aside} and {winner} both claim provider ID \"{pid}\". {winner} {reason}; {set_aside} contributes nothing until one package changes its providerId."
+            "{set_aside} and {winner} both claim provider ID \"{pid}\". {winner} {reason}; {set_aside} contributes nothing{advice}"
         )),
     );
+    if both_declare {
+        pc.insert("bothDeclare".into(), Value::Bool(true));
+    }
     out.insert("__providerConflict".into(), Value::Object(pc));
     out
 }
