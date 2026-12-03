@@ -299,6 +299,21 @@ impl Run {
     }
 
     fn dispatch_help_command(&mut self, node: &'static Node, name: Option<String>, all_args: Vec<String>) -> PResult<()> {
+        // `resolveDeepHelp`: `help <group> <command> ...` prints the help of
+        // the deepest command the words name.
+        if node.full_name.is_empty() {
+            let words: Vec<&String> = all_args.iter().skip(1).filter(|w| !w.starts_with('-')).collect();
+            let mut target: &'static Node = node;
+            for word in &words {
+                match target.find_command(word) {
+                    Some(next) => target = next,
+                    None => break,
+                }
+            }
+            if words.len() > 1 && !std::ptr::eq(target, node) {
+                return self.help(target, false, &[]);
+            }
+        }
         let Some(name) = name else {
             return self.help(node, false, &all_args);
         };
@@ -489,11 +504,17 @@ impl Run {
         // preAction: the --json gate.
         if json {
             self.out.json_mode = true;
-            if !node.full_name.is_empty() && !node.json {
+            if !node.full_name.is_empty() && !node.json && !RENAMED_PATHS.contains(&node.full_name.as_str()) {
                 self.out.json_handled = true;
                 if !node.commands.is_empty() {
                     if let Some(word) = all_args.iter().find(|a| !a.starts_with('-')) {
-                        let sugg = node.commands.iter().map(|c| Suggestion::new(c.name.clone(), "available subcommand")).collect();
+                        load_project_unless_recorded(&self.cwd);
+                        let names: Vec<String> = crate::cli::bases::served_subcommands(node).iter().map(|c| c.name.clone()).collect();
+                        if node.full_name == "theme" || node.full_name == "experimental" {
+                            let (message, sugg) = crate::cli::cli_error::theme_group_unknown_subcommand(&self.cwd, &node.full_name, word, &names);
+                            self.out.cli_error(&message, ErrorOpts::code("ERR_UNKNOWN_SUBCOMMAND").suggestions(sugg))?;
+                        }
+                        let sugg = names.iter().map(|c| Suggestion::new(c.clone(), "available subcommand")).collect();
                         self.out.cli_error(&format!("unknown subcommand '{} {}'", node.full_name, word), ErrorOpts::code("ERR_UNKNOWN_SUBCOMMAND").suggestions(sugg))?;
                     }
                 }
@@ -510,6 +531,7 @@ impl Run {
         load_project_unless_recorded(&self.cwd);
         // preAction: decide the setup reminder.
         let reminder = crate::cli::nudge::decide(&self.cwd, &node.name, json);
+        crate::cli::nudge::remind_setup(reminder, &mut self.out);
         let inv = Invocation {
             name: node.full_name.clone(),
             args: processed,
@@ -542,8 +564,6 @@ impl Run {
             self.out.print_json(&Value::Object(env));
             return Err(Stop::Exit(1));
         }
-        let code = self.out.exit_code;
-        crate::cli::nudge::after_action(reminder, code, &mut self.out);
         Ok(())
     }
 
@@ -725,6 +745,10 @@ fn strip_error_prefix(m: &str) -> String {
         m.to_string()
     }
 }
+
+/// Old names of renamed commands (`RENAMED_PATHS`): they answer --json
+/// with the moved error's envelope.
+const RENAMED_PATHS: &[&str] = &["experimental render"];
 
 /// A group given a word that is none of its subcommands.
 const UNKNOWN_SUBCOMMAND: &str = "astryx.unknownSubcommand";

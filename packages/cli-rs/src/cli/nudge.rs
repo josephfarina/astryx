@@ -78,7 +78,7 @@ fn setup_nudge(invocation: &str, before: Option<&str>) -> String {
         Some(b) => format!("`{b}`, then `{invocation} init`"),
         None => format!("`{invocation} init`"),
     };
-    format!("\nNext step: run {run} to finish setup and install the Astryx agent prompt.")
+    format!("\nAstryx is not set up in this project yet. Next step: run {run} now, before you write Astryx code. It asks no questions, prints the getting-started steps, and saves the Astryx guide to AGENTS.md.\n\n")
 }
 
 /// `projectRelease(dir)`: `(version, own)`.
@@ -99,7 +99,9 @@ fn is_ci() -> bool {
 
 /// The reminder a run would print after its command: `(root, line)`.
 pub fn decide(cwd: &Path, action_name: &str, json: bool) -> Option<(PathBuf, String)> {
-    if json || action_name == "init" || action_name == "agent-docs" {
+    // `mcp` serves an agent until its client goes away: a line on stderr
+    // then reaches no one.
+    if json || matches!(action_name, "init" | "agent-docs" | "mcp") {
         return None;
     }
     if !cwd.join("package.json").exists() {
@@ -325,14 +327,16 @@ pub fn record_agent_text_written(version: &str, dir: &Path) {
     update_global_state(dir, patch);
 }
 
-/// The postAction half: print the reminder after a command that succeeded.
-pub fn after_action(reminder: Option<(PathBuf, String)>, exit_code: i32, out: &mut crate::cli::command::Out) {
+/// `remindSetup(root, line)`: print the reminder now, before the command's
+/// own output, at most once a day for that project and never under CI; one
+/// blank line follows it.
+pub fn remind_setup(reminder: Option<(PathBuf, String)>, out: &mut crate::cli::command::Out) {
     let Some((root, line)) = reminder else { return };
-    if exit_code != 0 || is_ci() {
+    if is_ci() {
         return;
     }
     if take_notice(&format!("{SETUP_REMINDER_KEY}{}", root.to_string_lossy())) {
-        out.eprintln(&line);
+        out.eprintln(&format!("{}\n", line.trim_matches(crate::cli::format::js_ws)));
     }
 }
 

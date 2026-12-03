@@ -4,7 +4,7 @@
 //! unknown subcommand. A command lane may still register any of these in
 //! `crate::commands`; that registration wins.
 
-use crate::cli::bases::{command_available, core_base, help_base, is_available, ActiveBase};
+use crate::cli::bases::{command_available, core_base, help_base, is_available, served_subcommands, ActiveBase};
 use crate::cli::command::{CmdResult, ErrorOpts, Handler, Invocation, Out, Suggestion};
 use crate::cli::format::{records, section, text, Field};
 use crate::cli::parse::{help_for, output_help_for};
@@ -90,6 +90,18 @@ fn group_help_exit(inv: &Invocation, out: &mut Out) -> CmdResult {
 
 fn unknown_subcommand(inv: &Invocation, out: &mut Out, word: &str) -> CmdResult {
     let node = program::root().at(&inv.name).expect("group");
+    if inv.name == "theme" || inv.name == "experimental" {
+        // `theme` names every subcommand its base serves, hidden ones too;
+        // `experimental` the ones help lists.
+        let base = help_base();
+        let names: Vec<String> = if inv.name == "theme" {
+            node.commands.iter().filter(|c| command_available(c, base.as_ref())).map(|c| c.name.clone()).collect()
+        } else {
+            served_subcommands(node).iter().map(|c| c.name.clone()).collect()
+        };
+        let (message, sugg) = crate::cli::cli_error::theme_group_unknown_subcommand(&inv.cwd, &inv.name, word, &names);
+        return out.cli_error(&message, ErrorOpts::code("ERR_UNKNOWN_SUBCOMMAND").suggestions(sugg));
+    }
     let sugg = node.commands.iter().map(|c| Suggestion::new(c.name.clone(), "available subcommand")).collect();
     out.cli_error(&format!("unknown subcommand '{} {}'", inv.name, word), ErrorOpts::code("ERR_UNKNOWN_SUBCOMMAND").suggestions(sugg))
 }

@@ -6,6 +6,7 @@
 
 pub mod bases;
 pub mod builtin;
+pub mod cli_error;
 pub mod collate;
 pub mod command;
 pub mod env;
