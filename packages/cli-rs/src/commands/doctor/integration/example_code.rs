@@ -946,21 +946,15 @@ fn unbound_names(program: &Program) -> Unbound {
 }
 
 /// The JavaScript and browser globals an example may use: the `globals`
-/// package's `builtin` and `browser` sets, from the copy the CLI installs.
+/// package's `builtin` and `browser` sets at the version the CLI pins,
+/// compiled ahead of time by `scripts/gen-example-globals.mjs`.
+const EXAMPLE_GLOBALS: &str = include_str!("example-globals.json");
+
 fn global_names() -> &'static HashSet<String> {
     static G: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
     G.get_or_init(|| {
-        use crate::js::resolve::{resolve, Mode, Resolved};
-        let from = std::path::Path::new(crate::discovery::paths::cli_root()).join("package.json");
-        let mut out = HashSet::new();
-        let Ok(Resolved::File(index)) = resolve("globals", &from, Mode::Cjs) else { return out };
-        let data = index.parent().map(|d| d.join("globals.json")).and_then(|f| np::read_json(&f.to_string_lossy()));
-        for set in ["builtin", "browser"] {
-            if let Some(Value::Object(m)) = data.as_ref().and_then(|d| d.get(set)) {
-                out.extend(m.keys().cloned());
-            }
-        }
-        out
+        let data: Value = serde_json::from_str(EXAMPLE_GLOBALS).expect("example-globals.json parses");
+        data.get("names").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|n| n.as_str().map(String::from)).collect()).unwrap_or_default()
     })
 }
 
@@ -1184,4 +1178,38 @@ pub fn example_code_check(integration: &Map<String, Value>) -> ExampleCodeReport
         }
     }
     ExampleCodeReport { notes, unchecked }
+}
+
+#[cfg(test)]
+mod globals_tests {
+    use super::*;
+
+    /// The embedded names come from the `globals` version the CLI pins.
+    #[test]
+    fn globals_match_the_pinned_version() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let pkg: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("../cli/package.json")).unwrap()).unwrap();
+        let data: Value = serde_json::from_str(EXAMPLE_GLOBALS).unwrap();
+        assert_eq!(
+            data["version"], pkg["dependencies"]["globals"],
+            "example-globals.json is stale: run node scripts/gen-example-globals.mjs"
+        );
+        assert!(global_names().contains("Date") && global_names().contains("window"));
+    }
+
+    /// The embedded names match what the generator reads from the installed
+    /// package today.
+    #[test]
+    fn globals_are_current() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let Ok(status) = std::process::Command::new("node").arg(dir.join("scripts/gen-example-globals.mjs")).arg("--check").status() else {
+            eprintln!("node is not installed: skipping the example globals check");
+            return;
+        };
+        if status.code() == Some(2) {
+            eprintln!("the CLI's dependencies are not installed: skipping the example globals check");
+            return;
+        }
+        assert!(status.success(), "example-globals.json is stale: run node scripts/gen-example-globals.mjs");
+    }
 }
