@@ -103,35 +103,33 @@ fn hook_name_from_file(file: &str) -> String {
 /// Hooks grouped by category, `Other` last.
 pub type HookGroups = IndexMap<String, Vec<String>>;
 
-/// `discoverHooks(coreDir)`.
-pub fn discover_hooks(core_dir: &Path) -> HookGroups {
+/// `hookDocs(coreDir)`: each hook's doc, by hook name: the `*.doc.mjs`
+/// files in src/hooks/, then the hook docs in the other folders of src/.
+pub fn hook_docs(core_dir: &Path) -> IndexMap<String, PathBuf> {
     let src_dir = core_dir.join("src");
     let hooks_dir = src_dir.join("hooks");
-    let mut cats: IndexMap<String, String> = IndexMap::new();
+    let mut docs: IndexMap<String, PathBuf> = IndexMap::new();
     if path_exists(&hooks_dir) {
         for e in list_dir_entries(&hooks_dir) {
             // Dirent#isFile: a symbolic link is not a file here.
             if e.is_dir || e.is_symlink || !e.name.ends_with(".doc.mjs") {
                 continue;
             }
-            let name = hook_name_from_file(&e.name);
-            let cat = read_hook_category(&hooks_dir.join(&e.name)).unwrap_or_else(|| "Other".into());
-            cats.insert(name, cat);
+            docs.insert(hook_name_from_file(&e.name), hooks_dir.join(&e.name));
         }
     }
-    fn scan(dir: &Path, cats: &mut IndexMap<String, String>) {
+    fn scan(dir: &Path, docs: &mut IndexMap<String, PathBuf>) {
         if !path_exists(dir) {
             return;
         }
         for e in list_dir_entries(dir) {
             if e.is_dir && !SKIP_DIRS.contains(&e.name.as_str()) {
-                scan(&dir.join(&e.name), cats);
+                scan(&dir.join(&e.name), docs);
             } else if !e.is_dir && !e.is_symlink && is_hook_doc_file(&e.name) {
                 let name = hook_name_from_file(&e.name);
                 let doc = dir.join(&e.name);
-                if !cats.contains_key(&name) && !is_beside_own_hook(&doc, &name) {
-                    let cat = read_hook_category(&doc).unwrap_or_else(|| "Other".into());
-                    cats.insert(name, cat);
+                if !docs.contains_key(&name) && !is_beside_own_hook(&doc, &name) {
+                    docs.insert(name, doc);
                 }
             }
         }
@@ -141,9 +139,40 @@ pub fn discover_hooks(core_dir: &Path) -> HookGroups {
             if !e.is_dir || SKIP_DIRS.contains(&e.name.as_str()) || e.name == "hooks" {
                 continue;
             }
-            scan(&src_dir.join(&e.name), &mut cats);
+            scan(&src_dir.join(&e.name), &mut docs);
         }
     }
+    docs
+}
+
+/// `discoverHookKeywords(coreDir)`: each hook with the keywords its doc
+/// declares, in name order. The docs are read as text, not imported.
+pub fn discover_hook_keywords(core_dir: &Path) -> Vec<(String, Vec<String>)> {
+    let mut hooks: Vec<(String, PathBuf)> = hook_docs(core_dir).into_iter().collect();
+    hooks.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
+    hooks.into_iter().map(|(name, doc)| (name, read_hook_keywords(&doc))).collect()
+}
+
+/// `readHookKeywords(docPath)`: the `keywords` a hook's doc declares, or
+/// none when the doc does not read.
+fn read_hook_keywords(doc_path: &Path) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(doc_path) else { return Vec::new() };
+    let list_re = regress::Regex::new(r"(?:^|\n) {0,4}keywords:\s*\[([^\]]*)\]").expect("keywords pattern");
+    let quoted_re = regress::Regex::new(r#"'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)""#).expect("quoted pattern");
+    let Some(m) = list_re.find(&text) else { return Vec::new() };
+    let Some(list) = m.group(1).map(|r| &text[r]) else { return Vec::new() };
+    quoted_re.find_iter(list).map(|q| q.group(1).or(q.group(2)).map(|r| list[r].to_string()).unwrap_or_default()).collect()
+}
+
+/// `discoverHooks(coreDir)`.
+pub fn discover_hooks(core_dir: &Path) -> HookGroups {
+    let cats: IndexMap<String, String> = hook_docs(core_dir)
+        .into_iter()
+        .map(|(name, doc)| {
+            let cat = read_hook_category(&doc).unwrap_or_else(|| "Other".into());
+            (name, cat)
+        })
+        .collect();
     let mut groups: IndexMap<String, Vec<String>> = IndexMap::new();
     for (name, cat) in cats {
         groups.entry(cat).or_default().push(name);

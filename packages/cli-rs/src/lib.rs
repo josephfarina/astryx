@@ -10,5 +10,6 @@ pub mod discovery;
 pub mod js;
 pub mod json;
 pub mod route;
+pub mod suggest;
 pub mod text;
 pub mod zlib;

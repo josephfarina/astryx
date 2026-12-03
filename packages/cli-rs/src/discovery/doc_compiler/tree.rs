@@ -31,12 +31,18 @@ const TOPIC_LEVELS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-fn topic_level(category: Option<&str>) -> &'static str {
+/// `topicLevel(category)`: the level a flat topic sits in.
+pub fn topic_level(category: Option<&str>) -> &'static str {
     if category == Some("foundations") {
         "foundations"
     } else {
         "guides"
     }
+}
+
+/// The routes of the levels that hold the flat topics (`TOPIC_LEVELS`).
+pub fn topic_level_routes() -> Vec<&'static str> {
+    TOPIC_LEVELS.iter().map(|(route, _, _)| *route).collect()
 }
 
 fn is_route_segment(s: &str) -> bool {

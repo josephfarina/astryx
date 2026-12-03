@@ -121,6 +121,18 @@ fn affinity_of_from(typed: &[String], name: &str, typos: bool, slip_from: usize)
     near.max(tier * 10.0 + covered * 4.0 + precise * 2.0 + prefix + precise * 0.01)
 }
 
+/// `isNearScore(score)`: a score only a near name (one or two slips) gets.
+fn is_near_score(score: f64) -> bool {
+    score < 20.0 && score > NEAR_NAME_SCORE - 1.0
+}
+
+/// `closeNameScore(typedName, name)`: how closely `name` matches a typed
+/// name when it is a near name or carries every typed word; 0 for any other.
+pub fn close_name_score(typed_name: &str, name: &str) -> f64 {
+    let score = affinity_of(&name_words(typed_name), name, true);
+    if score >= 20.0 || is_near_score(score) { score } else { 0.0 }
+}
+
 fn score_by_affinity<T: Clone>(
     typed_name: &str,
     items: &[T],
