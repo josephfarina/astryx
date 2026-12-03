@@ -1,0 +1,27 @@
+[
+  {
+    "id": "fuzz_--base_core_--json_0cadcb",
+    "args": [
+      "--base",
+      "core",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_--base_core_31ffbb",
+    "args": [
+      "--base",
+      "core"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_--list@sweep-int_3e7a23",
+    "args": [
+      "--list"
+    ],
+    "fixture": "sweep-int",
+    "cwd": "sweep-int/manifests"
+  }
+]

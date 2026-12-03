@@ -35,6 +35,9 @@ const save = argv.includes('--save');
 const stateFile = path.resolve(opt('state', '/tmp/astryx-conformance/fuzz-state.json'));
 const summaryFile = opt('summary') ? path.resolve(opt('summary')) : null;
 const timeoutMs = Number(opt('timeout', 30000));
+// Flags left out of generated inputs, e.g. one whose whole feature the clone has not ported yet
+// (its cases already exist and would otherwise fill every round): --skip-flags --base,--foo
+const SKIP_FLAGS = new Set((opt('skip-flags', '') || '').split(',').filter(Boolean));
 
 function findCliRoot(bin) {
   let dir = path.dirname(bin);
@@ -252,6 +255,7 @@ function optValue(o, spec, p) {
       return maybeMutate(pick([...componentCats, ...hookCats, 'nope']), 0.2);
     case '<name>':
       if (p.includes('icon')) return maybeMutate(pick(iconSets));
+      if (/^--package\b/.test(o.flag)) return maybeMutate(pick(packages), 0.15);
       return maybeMutate(pick([...components, 'nope', 'rename-props']));
     case '<name...>':
       return pick(['rename-props', 'nope', 'all', '']);
@@ -269,6 +273,10 @@ function optValue(o, spec, p) {
       return maybeMutate(pick(topics));
     case '<locale>':
       return maybeMutate(pick(['en', 'zh', 'dense', 'fr', 'EN']), 0.2);
+    case '<places>':
+      return pick(['agents-md', 'skills', 'user', 'agents-md,skills', 'skills,user', 'docs/agents', './x', '', ',', 'bogus', 'AGENTS-MD', 'agents-md,,skills']);
+    case '<level>':
+      return maybeMutate(pick(['compact', 'brief', 'full', 'standard', 'bogus']), 0.2);
     case '<tool>':
       return maybeMutate(pick(['claude', 'cursor', 'codex', 'copilot', 'windsurf', 'gemini', 'bogus', 'all']), 0.2);
     case '<list>':
@@ -309,9 +317,23 @@ const ENV_VARIANTS = [
   ['TERM', ['xterm-256color']],
   ['LANG', ['zh_CN.UTF-8', 'C']],
   ['NO_UPDATE_NOTIFIER', ['', '0']],
+  ['AGENT', ['claude', 'codex', '']],
+  ['AGENT_SESSION_ID', ['abc123', '']],
+  ['TERM_PROGRAM', ['vscode', 'cursor', 'Apple_Terminal']],
+  ['XDG_CACHE_HOME', ['/tmp/astryx-conformance/work/home/xc', 'relative/cache', '']],
+  ['XDG_CONFIG_HOME', ['/tmp/astryx-conformance/work/home/xg', 'relative/config', '']],
+  ['XDG_DATA_HOME', ['/tmp/astryx-conformance/work/home/xd', '']],
+  ['PNPM_HOME', ['/tmp/astryx-conformance/work/home/pnpm', 'rel']],
+  ['BUN_INSTALL', ['/tmp/astryx-conformance/work/home/bun']],
+  ['YARN_GLOBAL_FOLDER', ['/tmp/astryx-conformance/work/home/yarn']],
+  ['npm_command', ['install', 'exec', 'run-script']],
+  ['INIT_CWD', ['/tmp/astryx-conformance/work/app', '/tmp/astryx-conformance/work/empty']],
+  ['PWD', ['/tmp/astryx-conformance/work/gone/deeper', '/nope']],
+  ['NODE_ENV', ['production', 'test']],
 ];
 const PRE = {
-  theme: [() => ['theme', 'add', pick(themes)], () => ['theme', 'add', pick(themes), '--import'], () => ['init']],
+  theme: [() => ['theme', 'add', pick(themes)], () => ['theme', 'add', pick(themes), '--import'], () => ['init'], () => ['theme', 'use', pick(themes)], () => ['theme', 'eject', pick(themes), 'src/theme']],
+  hook: [() => ['init']],
   init: [() => ['init'], () => ['init', '--all'], () => ['init', '--agent', pick(['claude', 'cursor', 'codex'])]],
   swizzle: [() => ['swizzle', pick(components)], () => ['init']],
   template: [() => ['template', pick(templates), 'src/pages/page.tsx']],
@@ -329,7 +351,8 @@ const PRE = {
 
 // ---- generating one invocation ----
 const EXCLUDED_FLAGS = new Set(['--watch', '--install-deps']);
-const allTop = manifest.commands;
+// Stable commands only: the experimental commands have their own lanes.
+const allTop = manifest.commands.filter(c => c.name !== 'experimental');
 
 function chooseCommand() {
   let cmd = pick(allTop);
@@ -348,7 +371,7 @@ function flagForms(o) {
 
 function optionTokens(o, p) {
   const {long, short, spec} = flagForms(o);
-  if (EXCLUDED_FLAGS.has(long)) return null;
+  if (EXCLUDED_FLAGS.has(long) || SKIP_FLAGS.has(long)) return null;
   let name = short && chance(0.4) ? short : long;
   if (chance(0.04)) name = mutate(long.slice(2)).replace(/^/, '--');
   if (!spec) {
@@ -388,7 +411,10 @@ function generate() {
   const globals = [];
   const gopts = manifest.globalOptions.filter(o => !/version/.test(o.flag));
   const gk = pick([0, 0, 0, 1, 1, 2]);
-  for (const o of shuffle([...gopts]).slice(0, gk)) globals.push(optionTokens(o, p));
+  for (const o of shuffle([...gopts]).slice(0, gk)) {
+    const t = optionTokens(o, p);
+    if (t) globals.push(t);
+  }
   if (chance(0.25)) groups.push(['--json']);
   if (chance(0.08)) groups.push([pick(['--bogus', '-x', '--jsn', '--help', '-h', '--verbose', '-V', '--version', '-hV', '-Vh', '--HELP', '-j', '--json=true', '--json=false', '--no-json', '--detail', '--lang', '--zh=1', '-', '---json'])]);
   // Interleave option groups among positionals; globals go before the command (sometimes) or among the rest.
@@ -457,8 +483,20 @@ function compare(j, r) {
   return {parts, first};
 }
 const clip = s => (s.length > 200 ? `${s.slice(0, 200)}…` : s);
-function signature(p, d) {
-  const norm = s => clip(String(s ?? ''))
+function signature(p, d, args) {
+  // The input's own values (names, queries, package names) echo into messages: fold them so one
+  // cause reached with different values keeps one signature.
+  const echoed = [...new Set(args.flatMap(a => [a, ...a.split('=').slice(1)]).map(a => a.trim()).filter(a => a.length >= 3 && !/^-/.test(a) && !p.includes(a)))].sort((x, y) => y.length - x.length);
+  const norm = s => {
+    let t = String(s ?? '');
+    for (const a of echoed) t = t.split(a).join('A');
+    return t;
+  };
+  return sigOf(p, d, norm);
+}
+function sigOf(p, d, pre) {
+  const norm = s => clip(pre(s))
+    .replace(/@[a-z0-9-]+\/[a-z0-9.-]+/g, 'P')
     .replace(/\d+/g, 'N')
     .replace(/(["'`]).*?\1/g, 'Q')
     .slice(0, 80);
@@ -553,6 +591,25 @@ for (const f of fs.readdirSync(CASES_DIR).filter(f => f.endsWith('.json'))) {
 }
 const topNames = new Set(allTop.map(c => c.name));
 
+// Forget a signature once its case passes, so the same cause can be found again if it returns.
+const casesById = new Map();
+for (const f of fs.readdirSync(CASES_DIR).filter(f => f.endsWith('.json'))) {
+  for (const c of JSON.parse(fs.readFileSync(path.join(CASES_DIR, f), 'utf8'))) {
+    casesById.set(c.id, c);
+    casesById.set(`${f.split('.')[0]}/${c.id}`, c);
+  }
+}
+const recheck = Object.entries(state.signatures).filter(([, v]) => v.case && casesById.has(v.case));
+let forgotten = 0;
+await pool(recheck, jobs, async ([sig, v]) => {
+  const {j, r} = await both(casesById.get(v.case));
+  if (j.exit !== 'timeout' && r.exit !== 'timeout' && !compare(j, r)) {
+    delete state.signatures[sig];
+    forgotten++;
+  }
+}, () => {});
+if (recheck.length) console.error(`fuzz: rechecked ${recheck.length} known signatures, forgot ${forgotten} whose case now passes`);
+
 // ---- run the round ----
 const inputs = [];
 const seen = new Set();
@@ -601,7 +658,7 @@ await pool(inputs, jobs, async ({c, p}) => {
   stats.diffs++;
   const top = p[0];
   (stats.perCommand[top] ??= {diffs: 0, new: 0}).diffs++;
-  const sig = signature(p, d);
+  const sig = signature(p, d, c.args);
   if (state.signatures[sig] || found.some(f => f.sig === sig)) {
     stats.knownSig++;
     return;

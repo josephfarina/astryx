@@ -1,0 +1,11 @@
+[
+  {
+    "id": "fuzz_mcp_--base_core_78a0ad",
+    "args": [
+      "mcp",
+      "--base",
+      "core"
+    ],
+    "fixture": "app"
+  }
+]

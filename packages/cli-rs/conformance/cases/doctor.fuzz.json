@@ -66,5 +66,14 @@
       "doctor"
     ],
     "fixture": "docsbroken"
+  },
+  {
+    "id": "fuzz_doctor_integration_components@iconlooks_e3a8c6",
+    "args": [
+      "doctor",
+      "integration",
+      "components"
+    ],
+    "fixture": "iconlooks"
   }
 ]

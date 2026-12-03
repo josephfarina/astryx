@@ -24,5 +24,13 @@
     ],
     "fixture": "integration-packjson",
     "cwd": "integration-packjson/numversion"
+  },
+  {
+    "id": "fuzz_discover@sweep-int_b7c9ae",
+    "args": [
+      "discover"
+    ],
+    "fixture": "sweep-int",
+    "cwd": "sweep-int/typeonly"
   }
 ]

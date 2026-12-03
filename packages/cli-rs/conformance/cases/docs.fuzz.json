@@ -24,5 +24,24 @@
     ],
     "fixture": "integration-packjson",
     "cwd": "integration-packjson/noname"
+  },
+  {
+    "id": "fuzz_docs_--json_--_--list_5653d4",
+    "args": [
+      "docs",
+      "--json",
+      "--",
+      "--list"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_docs_--_--list_f2d65b",
+    "args": [
+      "docs",
+      "--",
+      "--list"
+    ],
+    "fixture": "app"
   }
 ]

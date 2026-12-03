@@ -114,5 +114,15 @@
       "Link"
     ],
     "fixture": "app"
+  },
+  {
+    "id": "fuzz_component_--json_CHATTOKENIZEDTEXT_--blocks_ab1b92",
+    "args": [
+      "component",
+      "--json",
+      "CHATTOKENIZEDTEXT",
+      "--blocks"
+    ],
+    "fixture": "app"
   }
 ]

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "fuzz_blog_--base_nope-pkg_a53e66",
+    "args": [
+      "blog",
+      "--base",
+      "nope-pkg"
+    ],
+    "fixture": "app"
+  }
+]
