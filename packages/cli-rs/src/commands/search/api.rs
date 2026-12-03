@@ -14,7 +14,7 @@ use std::path::Path;
 pub struct Gathered {
     pub catalog: Catalog,
     pub core_skipped_code: Option<String>,
-    /// The component candidates' `(name, keywords)` when components were read.
+    /// The component candidates' `(name, keywords, category)` when components were read.
     pub components: Vec<gather::ComponentWords>,
 }
 
@@ -27,10 +27,77 @@ pub fn gather_values(cwd: &Path, type_: Option<&str>) -> Result<Vec<Value>, Sear
 pub fn gather_candidates(cwd: &Path, type_: Option<&str>) -> Result<Gathered, SearchError> {
     let (all, searched_components, outside, core_skipped, core_skipped_code, components) = gather_raw(cwd, type_)?;
     Ok(Gathered {
-        catalog: Catalog { all: gather::par_map(&all, Candidate::from_json), searched_components, outside, core_skipped },
+        catalog: Catalog {
+            all: gather::par_map(&all, Candidate::from_json),
+            searched_components,
+            outside,
+            core_skipped,
+            own_evidence: false,
+        },
         core_skipped_code,
         components,
     })
+}
+
+/// The other declaring domain, whose names a search for one `type` still reads.
+fn naming_domain(type_: &str) -> Option<&'static str> {
+    match type_ {
+        "component" => Some("hook"),
+        "hook" => Some("component"),
+        _ => None,
+    }
+}
+
+/// `searchCatalog(options)`: the gathered catalog as search reads it
+/// (`searchView`, _named-keywords.mjs). The names come from every component
+/// and hook, so a search for one `type` keeps and drops the keywords an open
+/// search does.
+pub fn search_catalog(cwd: &Path, type_: Option<&str>) -> Result<Gathered, SearchError> {
+    let (all, searched_components, outside, core_skipped, core_skipped_code, components) = gather_raw(cwd, type_)?;
+    let other = match type_.and_then(naming_domain) {
+        Some(d) => gather_raw(cwd, Some(d))?.0,
+        None => Vec::new(),
+    };
+    let named: Vec<&Value> = all.iter().chain(other.iter()).collect();
+    let viewed = super::view::without_other_names(&all, &named);
+    let mut cands = gather::par_map(&viewed, Candidate::from_json);
+    super::view::with_summarized(&mut cands);
+    // The view's components carry the keywords search reads.
+    let components = components
+        .into_iter()
+        .map(|(name, kw, category)| {
+            let kept = viewed
+                .iter()
+                .zip(&all)
+                .find(|(_, orig)| orig["domain"].as_str() == Some("component") && orig["name"].as_str() == Some(name.as_str()))
+                .map(|(v, _)| v["keywords"].as_array().map(|a| a.iter().map(super::cand::js_str).collect()).unwrap_or_default())
+                .unwrap_or(kw);
+            (name, kept, category)
+        })
+        .collect();
+    Ok(Gathered {
+        catalog: Catalog { all: cands, searched_components, outside, core_skipped, own_evidence: true },
+        core_skipped_code,
+        components,
+    })
+}
+
+/// `withoutShareGuides(gathered)`: the catalog without the experimental
+/// shareable-page guides.
+fn without_share_guides(all: Vec<Value>) -> Vec<Value> {
+    all.into_iter().filter(|c| c.get("_experimentalGuide") != Some(&Value::Bool(true))).collect()
+}
+
+/// Whether a package.json is in `dir` or a folder above it.
+fn has_package_json_above(dir: &Path) -> bool {
+    let mut at = Some(dir);
+    while let Some(d) = at {
+        if d.join("package.json").exists() {
+            return true;
+        }
+        at = d.parent();
+    }
+    false
 }
 
 type Raw = (Vec<Value>, bool, bool, Option<String>, Option<String>, Vec<gather::ComponentWords>);
@@ -92,13 +159,22 @@ fn gather_raw(cwd: &Path, type_: Option<&str>) -> Result<Raw, SearchError> {
         all.extend(themes);
     }
     let outside = themes_found && crate::discovery::release::is_outside_project(&cwd_s);
+    // The shareable-page guides answer in an Astryx project and outside any
+    // package; in a package without Astryx, search gathers as if they were
+    // absent (`shareGuidesFor`).
+    let outside_project = crate::discovery::release::is_outside_project(&cwd_s);
+    let all = if !outside_project || !has_package_json_above(&std::path::absolute(cwd).unwrap_or(cwd.to_path_buf())) {
+        all
+    } else {
+        without_share_guides(all)
+    };
     Ok((all, wants("component"), outside, core_skipped, core_skipped_code, component_kw))
 }
 
 /// `search(query, {cwd, type, limit})`: the response JSON.
 pub fn search(query: &str, cwd: &Path, type_: Option<&str>, limit: Option<f64>, cli_root: &Path) -> Result<Value, SearchError> {
     check_search_args(query, type_, limit)?;
-    let g = gather_candidates(cwd, type_)?;
+    let g = search_catalog(cwd, type_)?;
     let data = SearchData::load(cli_root);
     let limit = limit.map_or(20, to_limit);
     let lex = run_tree(query, limit, &g.catalog, &data);
@@ -125,22 +201,37 @@ pub struct CoreAnswer {
 }
 
 pub fn search_core(query: &str, cwd: &Path, type_: Option<&str>, limit: Option<f64>) -> Result<CoreAnswer, SearchError> {
-    search_core_with(query, cwd, type_, limit, false)
+    search_core_with(query, cwd, type_, limit, CoreOptions::default())
 }
 
-/// `searchCore(query, {cwd, type, limit, readyTemplatesOnly})`: with
-/// `ready_only`, every page template that is not ready yet is left out of the
-/// entries ranked, as if it were absent (only build sets it).
+/// `searchCore`'s reading options.
+#[derive(Default, Clone, Copy)]
+pub struct CoreOptions {
+    /// Rank as search reads keywords (`ownKeywords`).
+    pub own_keywords: bool,
+    /// Leave out every page template that is not ready yet
+    /// (`readyTemplatesOnly`); only build sets it.
+    pub ready_templates_only: bool,
+}
+
+/// `searchCore(query, {cwd, type, limit, ownKeywords, readyTemplatesOnly})`.
 pub fn search_core_with(
     query: &str,
     cwd: &Path,
     type_: Option<&str>,
     limit: Option<f64>,
-    ready_only: bool,
+    options: CoreOptions,
 ) -> Result<CoreAnswer, SearchError> {
     check_search_args(query, type_, limit)?;
-    let mut g = gather_candidates(cwd, type_)?;
-    if ready_only {
+    let mut g = if options.own_keywords {
+        search_catalog(cwd, type_)?
+    } else {
+        // build ranks without the shareable-page guides
+        let mut g = gather_candidates(cwd, type_)?;
+        g.catalog.all.retain(|c| !c.experimental_guide);
+        g
+    };
+    if options.ready_templates_only {
         g.catalog.all.retain(|c| !(c.not_ready && c.kind.as_ref().and_then(|k| k.as_str()) == Some("page")));
     }
     let lex: Lexical = rank_lexical(query, limit.map_or(20, to_limit), &g.catalog);

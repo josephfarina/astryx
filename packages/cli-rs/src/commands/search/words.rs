@@ -236,8 +236,20 @@ pub fn same_word(a: &str, b: &str) -> bool {
     if a == b {
         return true;
     }
+    // Every form of a word keeps its first letter (see someForm).
+    if !same_first_unit(a, b) {
+        return false;
+    }
     let forms = word_forms(a);
     forms_list(b).iter().any(|f| forms.contains(f))
+}
+
+/// `a.charCodeAt(0) === b.charCodeAt(0)`: false when either is empty (NaN).
+pub fn same_first_unit(a: &str, b: &str) -> bool {
+    match (a.encode_utf16().next(), b.encode_utf16().next()) {
+        (Some(x), Some(y)) => x == y,
+        _ => false,
+    }
 }
 
 /// `wordsOf(text)`.

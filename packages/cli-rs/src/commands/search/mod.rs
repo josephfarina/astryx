@@ -12,6 +12,7 @@ pub mod index;
 pub mod learned;
 pub mod lexical;
 pub mod score;
+pub mod view;
 pub mod words;
 
 pub use words::{stem, STOPWORDS_LIST as STOPWORDS, SYNONYMS};

@@ -33,6 +33,8 @@ pub struct SearchData {
     pub main: SearcherWeights,
     pub doc: SearcherWeights,
     pub template: SearcherWeights,
+    /// The CLI root, where build's block-picker weights are read on first use.
+    pub cli_root: std::path::PathBuf,
 }
 
 fn read_json(path: &std::path::Path) -> Value {
@@ -73,6 +75,7 @@ impl SearchData {
             main: sw("_main-searcher.weights.json"),
             doc: sw("_doc-searcher.weights.json"),
             template: sw("_template-searcher.weights.json"),
+            cli_root: cli_root.to_path_buf(),
         }
     }
 }
@@ -86,6 +89,8 @@ pub struct Field {
     pub idf: HashMap<String, f64>,
     pub len: Vec<f64>,
     pub avg: f64,
+    /// The largest idf in the field (`rarest`).
+    pub rarest: f64,
 }
 
 pub struct EntryTable {
@@ -210,9 +215,10 @@ pub fn build_table(all: &[Candidate], cards: &HashMap<String, Card>) -> EntryTab
             }
             len.push(l);
         }
-        let idf = df.iter().map(|(w, d)| (w.clone(), crate::js::jsmath::log(1.0 + (n - d + 0.5) / (d + 0.5)))).collect();
+        let idf: HashMap<String, f64> = df.iter().map(|(w, d)| (w.clone(), crate::js::jsmath::log(1.0 + (n - d + 0.5) / (d + 0.5)))).collect();
         let avg = len.iter().fold(0.0, |a, b| a + b) / n;
-        Field { post, idf, len, avg }
+        let rarest = idf.values().copied().fold(0.0f64, |a: f64, x: f64| if x > a { x } else { a });
+        Field { post, idf, len, avg, rarest }
     });
     EntryTable { index: ids.iter().enumerate().map(|(k, id)| (id.clone(), k)).collect(), ids, domain, name: names, fields }
 }
@@ -340,8 +346,11 @@ fn rank(table: &EntryTable, rows: &[[f64; S]], weights: &SearcherWeights) -> Vec
 // ── _order.mjs ──────────────────────────────────────────────────────
 
 const BANDS: [i64; 7] = [195, 188, 170, 160, 151, 100, 55];
+const FULL_COVERAGE: i64 = 151;
+/// How many parts of the first result lead their ties, across an answer.
+const PARTS_FIRST: usize = 2;
 
-fn band_of(score: i64) -> usize {
+pub fn band_of(score: i64) -> usize {
     BANDS.iter().position(|f| score >= *f).unwrap_or(BANDS.len())
 }
 
@@ -354,11 +363,6 @@ struct Item {
 
 fn block_of(it: &Item) -> (usize, i64) {
     (it.band, it.res.score)
-}
-
-fn is_named(it: &Item) -> bool {
-    let r = &it.res.reason;
-    it.res.score >= 95 && (r.starts_with("exact name") || r.starts_with("plural of the name") || r.starts_with("name "))
 }
 
 fn keep_lexical(items: Vec<Item>, pick: impl Fn(&Item) -> bool) -> Vec<Item> {
@@ -400,34 +404,20 @@ fn integration_ties(items: Vec<Item>) -> Vec<Item> {
     out
 }
 
-/// `/^matches \d+\/\d+ terms: (.*)$/`.
-fn matched_terms(reason: &str) -> Option<&str> {
-    let rest = reason.strip_prefix("matches ")?;
-    let d1 = rest.bytes().take_while(|c| c.is_ascii_digit()).count();
-    if d1 == 0 {
-        return None;
-    }
-    let rest = rest[d1..].strip_prefix('/')?;
-    let d2 = rest.bytes().take_while(|c| c.is_ascii_digit()).count();
-    if d2 == 0 {
-        return None;
-    }
-    let rest = rest[d2..].strip_prefix(" terms: ")?;
-    if rest.contains(['\n', '\r', '\u{2028}', '\u{2029}']) {
-        return None;
-    }
-    Some(rest)
+fn folded_name(name: &str) -> Vec<String> {
+    name_words(name).iter().map(|w| fold(w)).collect()
 }
 
-fn ties_by_fit(ranked: Vec<Item>, table: &EntryTable) -> Vec<Item> {
+/// `tiesByFit(ranked, table, blockOf, lead)`.
+fn ties_by_fit(ranked: Vec<Item>, table: &EntryTable, lead: Option<usize>) -> Vec<Item> {
     if ranked.len() < 3 {
         return ranked;
     }
-    let first: Vec<String> = name_words(&ranked[0].res.name).iter().map(|w| fold(w)).collect();
+    let first = folded_name(&ranked[lead.unwrap_or(0)].res.name);
     let idf = &table.fields[1].idf;
-    let rarest = idf.values().copied().fold(0.0f64, f64::max);
+    let rarest = table.fields[1].rarest;
     let related = |it: &Item| -> bool {
-        let name: Vec<String> = name_words(&it.res.name).iter().map(|w| fold(w)).collect();
+        let name = folded_name(&it.res.name);
         (!first.is_empty() && name.len() > first.len() && first.iter().enumerate().all(|(n, w)| &name[n] == w))
             || it.res.reason.starts_with("member of ")
     };
@@ -443,11 +433,10 @@ fn ties_by_fit(ranked: Vec<Item>, table: &EntryTable) -> Vec<Item> {
     };
     let mut iter = ranked.into_iter();
     let mut out = vec![iter.next().unwrap()];
-    let rest: Vec<Item> = iter.collect();
     let mut parts = 0;
-    let mut i = 0;
     let at = |it: &Item| (block_of(it), it.res.domain.clone());
-    let mut rest_slots: Vec<Option<Item>> = rest.into_iter().map(Some).collect();
+    let mut rest_slots: Vec<Option<Item>> = iter.map(Some).collect();
+    let mut i = 0;
     while i < rest_slots.len() {
         let key = at(rest_slots[i].as_ref().unwrap());
         let mut j = i;
@@ -460,7 +449,7 @@ fn ties_by_fit(ranked: Vec<Item>, table: &EntryTable) -> Vec<Item> {
                 .into_iter()
                 .enumerate()
                 .map(|(n, it)| {
-                    let r = parts < 2 && related(&it);
+                    let r = parts < PARTS_FIRST && related(&it);
                     if r {
                         parts += 1;
                     }
@@ -488,19 +477,97 @@ fn ties_by_fit(ranked: Vec<Item>, table: &EntryTable) -> Vec<Item> {
     out
 }
 
-fn query_word_count(q: &str) -> usize {
-    qwords(q).len()
+/// Whether a match is a part of another: its doc lists it in the other's
+/// family, or its name words start with the other's whole name words.
+fn part_of(it: &Item, of: &Item, families: &HashMap<String, String>) -> bool {
+    if families.get(&format!("{}:{}", it.res.domain, it.res.name)) == Some(&of.res.name) {
+        return true;
+    }
+    let root = folded_name(&of.res.name);
+    let name = folded_name(&it.res.name);
+    name.len() > root.len() && root.iter().enumerate().all(|(n, w)| &name[n] == w)
 }
 
-fn order_matches(table: &EntryTable, order: &[usize], lexical: Lexical, query: &str, limit: usize) -> Lexical {
+/// `tieByOwnName(ranked, query, blockOf, families)`.
+fn tie_by_own_name(mut ranked: Vec<Item>, query: &str, families: &HashMap<String, String>) -> Vec<Item> {
+    let Some(terms) = ranked.first().and_then(|f| answered_terms(&f.res.reason)) else { return ranked };
+    if ranked.len() < 2 {
+        return ranked;
+    }
+    let mut asked: Vec<String> = Vec::new();
+    for w in query_words(query) {
+        if !asked.contains(&w) {
+            asked.push(w);
+        }
+    }
+    let in_name = |it: &Item| -> usize {
+        let own: HashSet<String> = folded_name(&it.res.name).into_iter().collect();
+        asked.iter().filter(|w| own.contains(*w)).count()
+    };
+    let same = |other: Option<HashSet<String>>| other.is_some_and(|o| o.len() == terms.len() && o.iter().all(|w| terms.contains(w)));
+    let mut best = 0;
+    let mut most = in_name(&ranked[0]);
+    for j in 1..ranked.len() {
+        let (first, it) = (&ranked[0], &ranked[j]);
+        if block_of(it) != block_of(first) {
+            break;
+        }
+        if it.res.domain != first.res.domain || part_of(it, first, families) {
+            continue;
+        }
+        if !same(answered_terms(&it.res.reason)) {
+            continue;
+        }
+        let n = in_name(it);
+        if n > most {
+            best = j;
+            most = n;
+        }
+    }
+    if best == 0 {
+        return ranked;
+    }
+    let it = ranked.remove(best);
+    ranked.insert(0, it);
+    ranked
+}
+
+/// `rootsFirst(ranked, roots, moved, weak)`: a root placed below its part
+/// moves directly before it.
+fn roots_first(mut out: Vec<Item>, roots: &HashMap<usize, usize>, moved: &mut HashMap<usize, usize>, weak: &HashSet<usize>) -> Vec<Item> {
+    let mut a = 0;
+    while a < out.len() {
+        if let Some(&root) = roots.get(&out[a].res.cand) {
+            if let Some(b) = (a + 1..out.len()).find(|&n| out[n].res.cand == root) {
+                if !(weak.contains(&out[a].res.cand) && out[b].band != out[a].band) {
+                    let it = out.remove(b);
+                    out.insert(a, it);
+                    moved.insert(out[a + 1].res.cand, root);
+                }
+            }
+        }
+        a += 1;
+    }
+    out
+}
+
+/// `orderMatches(table, order, lexical, query, limit, families)`.
+fn order_matches(
+    table: &EntryTable,
+    order: &[usize],
+    lexical: Lexical,
+    query: &str,
+    limit: usize,
+    families: &HashMap<String, String>,
+) -> Lexical {
     let mut place: HashMap<usize, usize> = HashMap::new();
     for (i, &k) in order.iter().enumerate() {
         place.insert(k, i);
     }
     let mut run: i64 = -1;
     let mut last: Option<(usize, bool)> = None;
-    let items: Vec<Item> = lexical
-        .results
+    let Lexical { query: lq, match_count, results, leads, root_leads, weak_roots, .. } = lexical;
+    let items: Vec<Item> = results
         .into_iter()
         .enumerate()
         .map(|(i, res)| {
@@ -516,9 +583,14 @@ fn order_matches(table: &EntryTable, order: &[usize], lexical: Lexical, query: &
             Item { res, i, band: run as usize, learned }
         })
         .collect();
+    let named = |it: &Item| -> bool {
+        let r = &it.res.reason;
+        (it.res.score >= 95 && (r.starts_with("exact name") || r.starts_with("plural of the name") || r.starts_with("name ")))
+            || leads.contains(&it.res.cand)
+    };
     let mut block: HashMap<(usize, i64), f64> = HashMap::new();
     for it in &items {
-        let at = if is_named(it) { -1.0 } else { it.learned };
+        let at = if named(it) { -1.0 } else { it.learned };
         let k = block_of(it);
         if !block.contains_key(&k) || at == -1.0 {
             block.insert(k, at);
@@ -543,13 +615,184 @@ fn order_matches(table: &EntryTable, order: &[usize], lexical: Lexical, query: &
             })
             .then_with(|| x.i.cmp(&y.i))
     });
-    if query_word_count(query) <= 2 {
-        ranked = keep_lexical(ranked, |it| it.res.score >= 151);
+    if qwords(query).len() <= 2 {
+        ranked = keep_lexical(ranked, |it| it.res.score >= FULL_COVERAGE);
     }
     ranked = integration_ties(ranked);
-    let mut shown = ties_by_fit(ranked, table);
-    shown.truncate(limit);
-    Lexical { query: lexical.query, match_count: lexical.match_count, results: shown.into_iter().map(|it| it.res).collect() }
+    if ranked.len() > 1 && !named(&ranked[0]) {
+        ranked = tie_by_own_name(ranked, query, families);
+    }
+    // The fit order reads the parts of the result that leads once the roots
+    // move: a part's root, when the part comes first.
+    let lead = ranked.first().and_then(|head| {
+        let root = root_leads.get(&head.res.cand)?;
+        let at = ranked.iter().position(|it| it.res.cand == *root)?;
+        if weak_roots.contains(&head.res.cand) && ranked[at].band != head.band {
+            None
+        } else {
+            Some(at)
+        }
+    });
+    ranked = ties_by_fit(ranked, table, lead);
+    let mut moved = HashMap::new();
+    if !root_leads.is_empty() {
+        ranked = roots_first(ranked, &root_leads, &mut moved, &weak_roots);
+    }
+    ranked.truncate(limit);
+    Lexical {
+        query: lq,
+        match_count,
+        results: ranked.into_iter().map(|it| it.res).collect(),
+        leads,
+        root_leads,
+        weak_roots,
+        moved_roots: moved,
+    }
+}
+
+// ── _fit-order.mjs ──────────────────────────────────────────────────
+
+/// An entry stays in place when its fit is at least this times the median.
+const FIT_BAR: f64 = 1.7;
+/// An entry whose name spells at least this many query words never moves.
+const NAME_WORDS: usize = 2;
+/// The first result stays; the pass orders the places after it up to here.
+pub const FIT_PLACES: usize = 10;
+
+/// An entry's docs text: its name words, display name or first title,
+/// description, and keywords.
+fn fit_doc_text(c: &Candidate) -> String {
+    use crate::commands::build::blocks::words_of as bwords;
+    let display = match c.display_name.as_ref() {
+        Some(v) if !v.is_null() => super::cand::js_str(v),
+        _ => match &c.titles {
+            Some(t) => t.first().cloned().unwrap_or_default(),
+            None => String::new(),
+        },
+    };
+    [bwords(&c.name).join(" "), display, c.description.clone(), c.keywords.join(" ")].join(" ")
+}
+
+/// Each candidate by `domain:name`; a doc also by its topic and by
+/// `topic#section`. The first candidate with a key owns it.
+fn fit_keys(all: &[Candidate]) -> HashMap<String, usize> {
+    let mut by: HashMap<String, usize> = HashMap::new();
+    for (i, c) in all.iter().enumerate() {
+        let mut keys = vec![format!("{}:{}", c.domain, c.result_name())];
+        if c.domain == "doc" {
+            if let Some(t) = c.topic.as_deref().filter(|t| !t.is_empty()) {
+                keys.push(match c.section.as_deref().filter(|s| !s.is_empty()) {
+                    Some(sec) => format!("doc:{t}#{sec}"),
+                    None => format!("doc:{t}"),
+                });
+            }
+        }
+        for k in keys {
+            by.entry(k).or_insert(i);
+        }
+    }
+    by
+}
+
+/// `withFitOrder(response, candidates, query, weights)`.
+fn with_fit_order(mut lex: Lexical, all: &[Candidate], query: &str, cli_root: &std::path::Path) -> Lexical {
+    use crate::commands::build::blocks::{doc_side_of, match_of, request_side_of, stem_of, terms_of, words_of as bwords};
+    let results = &lex.results;
+    let mut held: HashSet<usize> = HashSet::new();
+    let mut pairs: HashMap<usize, usize> = HashMap::new();
+    for k in 1..results.len() {
+        if lex.moved_roots.get(&results[k].cand) == Some(&results[k - 1].cand) {
+            held.insert(results[k].cand);
+            held.insert(results[k - 1].cand);
+            pairs.insert(results[k].cand, results[k - 1].cand);
+        }
+    }
+    if results.len() < 3 {
+        return lex;
+    }
+    let by_cand: HashMap<usize, usize> = results.iter().enumerate().map(|(k, r)| (r.cand, k)).collect();
+    let run_of = |r: &SearchResult| (band_of(r.score), r.domain == "doc");
+    let run_at = |k: usize| {
+        let r = &results[k];
+        match pairs.get(&r.cand).and_then(|p| by_cand.get(p)) {
+            Some(&pk) => run_of(&results[pk]),
+            None => run_of(r),
+        }
+    };
+    let pair_at = |k: usize| k < results.len() && pairs.get(&results[k].cand) == Some(&results[k - 1].cand);
+    let end = FIT_PLACES.min(results.len());
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut i = 1;
+    while i < end {
+        let mut j = i;
+        while j < end && run_at(j) == run_at(i) {
+            j += 1;
+        }
+        if pair_at(j) {
+            j += 1;
+        }
+        runs.push((i, j));
+        i = j;
+    }
+    if !runs.iter().any(|(i, j)| j - i > 1) {
+        return lex;
+    }
+    let Some(w) = crate::commands::build::env::load_block_picker(cli_root) else { return lex };
+    let request = request_side_of(query, w);
+    let query_terms: HashSet<String> = terms_of(query).into_iter().filter(|t| !t.contains('_')).collect();
+    let named = |r: &SearchResult| -> bool {
+        held.contains(&r.cand) || {
+            let set: HashSet<String> = bwords(&r.name).iter().map(|x| stem_of(x)).filter(|x| query_terms.contains(x)).collect();
+            set.len() >= NAME_WORDS
+        }
+    };
+    let keys = fit_keys(all);
+    let side_of = |r: &SearchResult| {
+        if r.domain == "doc" {
+            if let Some(sec) = r.section.as_deref().filter(|s| !s.is_empty()) {
+                if let Some(&ci) = keys.get(&format!("doc:{}#{sec}", r.name)) {
+                    return doc_side_of(&fit_doc_text(&all[ci]), w);
+                }
+            }
+        }
+        match keys.get(&format!("{}:{}", r.domain, r.name)) {
+            Some(&ci) => doc_side_of(&fit_doc_text(&all[ci]), w),
+            None => {
+                let c = &all[r.cand];
+                let display = c.display_name.as_ref().filter(|d| !d.is_null()).map(super::cand::js_str).unwrap_or_default();
+                doc_side_of(&format!("{} {} {}", bwords(&r.name).join(" "), display, r.description), w)
+            }
+        }
+    };
+    let mut out = lex.results.clone();
+    for (i, j) in runs {
+        if j - i < 2 {
+            continue;
+        }
+        let run = &lex.results[i..j];
+        let fits: Vec<f64> = run.iter().map(|r| match_of(&request, &side_of(r), w)).collect();
+        let mut sorted = fits.clone();
+        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let n = sorted.len();
+        let median = if n % 2 == 1 { sorted[(n - 1) / 2] } else { (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0 };
+        if !(median > 0.0) {
+            continue;
+        }
+        let bar = FIT_BAR * median;
+        let kept: Vec<bool> = run.iter().enumerate().map(|(k, r)| fits[k] >= bar || named(r)).collect();
+        let moved: Vec<SearchResult> = run
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| kept[*k])
+            .chain(run.iter().enumerate().filter(|(k, _)| !kept[*k]))
+            .map(|(_, r)| r.clone())
+            .collect();
+        for (k, r) in moved.into_iter().enumerate() {
+            out[i + k] = r;
+        }
+    }
+    lex.results = out;
+    lex
 }
 
 // ── the searchers and the tree ──────────────────────────────────────
@@ -606,7 +849,7 @@ fn names_loosely(c: &Candidate, loose: &str) -> bool {
 }
 
 /// `rankWith(request, catalog, weights)`.
-pub fn rank_with(query: &str, limit: usize, catalog: &Catalog, data: &SearchData, weights: &SearcherWeights, table_fn: &dyn Fn() -> std::rc::Rc<EntryTable>) -> Lexical {
+pub fn rank_with(query: &str, limit: usize, catalog: &Catalog, data: &SearchData, weights: &SearcherWeights) -> Lexical {
     let term = lower(js_trim(query));
     let loose = loose_name(&term);
     if catalog.all.iter().any(|c| names_whole(c, &term) || names_loosely(c, &loose)) {
@@ -619,11 +862,25 @@ pub fn rank_with(query: &str, limit: usize, catalog: &Catalog, data: &SearchData
         let lexical = rank_lexical(query, usize::MAX, catalog);
         (t.join().unwrap(), lexical)
     });
-    let _ = table_fn;
     let route = classify(&data.router, &router_tokens(query));
     let rows = signals(&table, query, &lexical.results, &route);
     let order = rank(&table, &rows, weights);
-    order_matches(&table, &order, lexical, query, limit)
+    // Each family member's `domain:name`, mapped to its family.
+    let families: HashMap<String, String> = catalog
+        .all
+        .iter()
+        .filter_map(|c| c.family.as_ref().filter(|f| !f.is_empty()).map(|f| (format!("{}:{}", c.domain, c.name), f.clone())))
+        .collect();
+    // The fit pass reads the first FIT_PLACES results at every limit.
+    let ordered = with_fit_order(
+        order_matches(&table, &order, lexical, query, limit.max(FIT_PLACES), &families),
+        &catalog.all,
+        query,
+        &data.cli_root,
+    );
+    let mut out = ordered;
+    out.results.truncate(limit);
+    out
 }
 
 /// `runTree(SEARCH_TREE, ...)`: the root classifier, then the searcher.
@@ -637,7 +894,5 @@ pub fn run_tree(query: &str, limit: usize, catalog: &Catalog, data: &SearchData)
         "template" if p[best] >= 0.4 => &data.template,
         _ => &data.main,
     };
-    let cell: std::cell::OnceCell<std::rc::Rc<EntryTable>> = std::cell::OnceCell::new();
-    let table = || cell.get_or_init(|| std::rc::Rc::new(build_table(&catalog.all, &data.cards))).clone();
-    rank_with(query, limit, catalog, data, weights, &table)
+    rank_with(query, limit, catalog, data, weights)
 }

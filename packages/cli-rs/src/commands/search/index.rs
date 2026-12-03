@@ -57,15 +57,17 @@ pub fn rank_candidates(
     data: &SearchData,
 ) -> Result<Value, SearchError> {
     check_search_args(query, type_, limit)?;
-    let wanted: Vec<&Value> = candidates
-        .iter()
-        .filter(|c| type_.is_none() || c.get("domain").and_then(|d| d.as_str()) == type_)
-        .collect();
+    // Search's reading of the stored candidates (`searchView`).
+    let named: Vec<&Value> = candidates.iter().collect();
+    let viewed = super::view::without_other_names(candidates, &named);
+    let mut view: Vec<Candidate> = viewed.iter().map(Candidate::from_json).collect();
+    super::view::with_summarized(&mut view);
     let catalog = Catalog {
-        all: wanted.iter().map(|v| Candidate::from_json(v)).collect(),
+        all: view.into_iter().filter(|c| type_.is_none_or(|t| c.domain == t)).collect(),
         searched_components: true,
         outside: false,
         core_skipped,
+        own_evidence: true,
     };
     rank_catalog(query, &catalog, limit, data)
 }
@@ -79,7 +81,7 @@ pub fn rank_catalog(query: &str, catalog: &Catalog, limit: Option<f64>, data: &S
     if let Some(results) = resp.pointer_mut("/data/results").and_then(|r| r.as_array_mut()) {
         for (r, sr) in results.iter_mut().zip(&lex.results) {
             let c = &catalog.all[sr.cand];
-            if c.domain == "component" {
+            if c.domain == "component" || c.domain == "template" {
                 if let Some(d) = &c.display_description {
                     r["description"] = Value::String(d.clone());
                 }

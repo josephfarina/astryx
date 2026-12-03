@@ -91,7 +91,16 @@ pub struct Candidate {
     pub command_name: Option<String>,
     pub deprecated: Option<Value>,
     pub display_description: Option<String>,
+    /// The components a block's doc lists as used (`_uses`).
+    pub uses: Vec<String>,
+    /// An experimental guide search returns only where its folder may see it.
+    pub experimental_guide: bool,
+    /// In search's view, the docs beneath a doc that opens a level
+    /// (`_summarizes`, _named-keywords.mjs).
+    pub summarizes: Option<std::sync::Arc<Vec<Candidate>>>,
     // Derived.
+    /// Whether each keyword is a component the template uses (`used`).
+    pub kw_used: Vec<bool>,
     /// `[name, ...aliases.filter(Boolean)]` with forms.
     pub names: Vec<Word>,
     pub kws: Vec<Word>,
@@ -122,6 +131,13 @@ impl Candidate {
         let weak = str_list(v, "weakKeywords").unwrap_or_default();
         let weak_bound = str_list(v, "weakKeywordBound");
         let titles = str_list(v, "titles");
+        let uses = str_list(v, "_uses").unwrap_or_default();
+        let domain = opt_str(v, "domain").unwrap_or_default();
+        // A keyword that is a component the template uses (`_uses`).
+        let kw_used = keywords
+            .iter()
+            .map(|k| domain == "template" && !uses.is_empty() && uses.contains(k))
+            .collect();
         let names: Vec<Word> =
             std::iter::once(&name).chain(aliases.iter().filter(|a| !a.is_empty())).map(|n| Word::new(n)).collect();
         let joined_names = std::iter::once(&name).chain(aliases.iter()).map(|n| joined(n)).collect();
@@ -131,7 +147,11 @@ impl Candidate {
             .cloned()
             .collect();
         Candidate {
-            domain: opt_str(v, "domain").unwrap_or_default(),
+            experimental_guide: v.get("_experimentalGuide") == Some(&Value::Bool(true)),
+            summarizes: None,
+            kw_used,
+            uses,
+            domain,
             declared: str_list(v, "_declared").unwrap_or_default(),
             import: opt_str(v, "_import"),
             title: opt_str(v, "_title"),

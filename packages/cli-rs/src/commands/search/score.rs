@@ -75,12 +75,26 @@ impl Term {
     }
 
     /// `sameTermWord(t, w)` with the word's forms precomputed.
+    /// Every form of a word keeps its first letter (see someForm), so a
+    /// word that starts with another letter shares no form with the term.
     fn same_forms(&self, w: &str, w_forms: &[String]) -> bool {
-        w == self.term || w_forms.iter().any(|f| self.forms.contains(f))
+        w == self.term || (same_first_unit(w, &self.term) && w_forms.iter().any(|f| self.forms.contains(f)))
     }
 
     fn same_set(&self, w: &str, w_forms: &HashSet<String>) -> bool {
-        w == self.term || w_forms.iter().any(|f| self.forms.contains(f))
+        w == self.term || (same_first_unit(w, &self.term) && w_forms.iter().any(|f| self.forms.contains(f)))
+    }
+
+    /// `isATermWordOf(t, text)`.
+    pub fn is_a_word_of(&self, w: &Word) -> bool {
+        w.words.iter().zip(&w.words_forms).any(|(x, xf)| self.same_set(x, xf))
+    }
+
+    /// `isOrStartsAWordOf(t, text)`.
+    pub fn is_or_starts_a_word_of(&self, w: &Word) -> bool {
+        w.words.iter().zip(&w.words_forms).any(|(x, xf)| {
+            self.starts.iter().any(|f| x.starts_with(f.as_str())) || self.same_set(x, xf)
+        })
     }
 
     fn covers_half(&self, text_len: usize) -> bool {
@@ -135,6 +149,19 @@ pub struct Hit {
     pub score: i64,
     pub reason: String,
     pub alias: Alias,
+    /// Asked for with `mentions`: the hit is the term mentioned in text, or
+    /// a doc keyword its text gathers, not a name or a keyword of its own.
+    pub in_text: bool,
+    /// The hit is a component the template uses (`used`).
+    pub used: bool,
+    /// With `used`: the best hit on the candidate's own text.
+    pub own: i64,
+}
+
+impl Hit {
+    pub fn plain(score: i64, reason: String) -> Hit {
+        Hit { score, reason, alias: Alias::No, in_text: false, used: false, own: 0 }
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -143,11 +170,13 @@ pub struct Opts {
     pub joins: bool,
     pub part: bool,
     pub synonym: bool,
+    pub mentions: bool,
+    pub own_evidence: bool,
 }
 
 impl Opts {
     pub fn new() -> Opts {
-        Opts { fuzzy: true, joins: true, part: false, synonym: false }
+        Opts { fuzzy: true, joins: true, part: false, synonym: false, mentions: false, own_evidence: false }
     }
 }
 
@@ -219,63 +248,119 @@ fn weak_keyword_score(t: &Term, kw: &Word) -> i64 {
     }
 }
 
+/// The text after the last `/`.
+fn leaf_of(s: &str) -> &str {
+    &s[s.rfind('/').map(|i| i + 1).unwrap_or(0)..]
+}
+
+/// `mentionKeyword(candidate, lower)`: whether a doc's keyword is a word its
+/// text mentions rather than one it is named or declared by. Another
+/// domain's keywords are all its own.
+fn mention_keyword(c: &Candidate, lower_kw: &str) -> bool {
+    if c.domain != "doc" {
+        return false;
+    }
+    let topic = c.topic.clone().unwrap_or_default();
+    let leaves = [leaf_of(&c.name).to_string(), leaf_of(&topic).to_string()];
+    let mut own: Vec<String> = c.declared.clone();
+    own.extend(c.titles.iter().flatten().cloned());
+    own.push(c.name.clone());
+    own.extend(leaves.iter().cloned());
+    own.extend(leaves.iter().map(|l| l.replace('-', " ")));
+    !own.iter().any(|x| lower(x) == lower_kw)
+}
+
+/// `/^use(?=[A-Z])/` removed.
+fn without_use(name: &str) -> &str {
+    match name.strip_prefix("use") {
+        Some(rest) if rest.as_bytes().first().is_some_and(|c| c.is_ascii_uppercase()) => rest,
+        _ => name,
+    }
+}
+
 /// `scoreCandidate(term, candidate, opts)`.
 pub fn score_candidate(t: &Term, c: &Candidate, o: Opts) -> Option<Hit> {
     let term = t.term.as_str();
     let mut best = 0i64;
     let mut reason = String::new();
     let mut alias = Alias::No;
-    macro_rules! consider {
-        ($s:expr, $why:expr) => {
-            consider!($s, $why, Alias::No)
-        };
-        ($s:expr, $why:expr, $a:expr) => {{
-            let s: i64 = $s;
-            if s > best {
-                best = s;
-                reason = $why;
-                alias = $a;
-            }
-        }};
-    }
+    let mut in_text = false;
+    let mut by_use = false;
+    let mut best_own = 0i64;
+    // A doc that opens a level sums up the docs beneath it: a term its text
+    // mentions that one of them answers at least as strongly is that doc's
+    // evidence, not this page's.
+    let answered_below = |score: i64| -> bool {
+        c.summarizes.as_ref().is_some_and(|docs| {
+            let plain = Opts { mentions: false, own_evidence: false, ..o };
+            docs.iter().any(|d| score_candidate(t, d, plain).map_or(0, |h| h.score) >= score)
+        })
+    };
+    // consider(score, why, byAlias, mention, use, text)
+    let mut consider = |score: i64, why: &dyn Fn() -> String, by_alias: Alias, mention: bool, use_: bool, text: bool| {
+        if text && score > best && answered_below(score) {
+            return;
+        }
+        if !use_ && score > best_own {
+            best_own = score;
+        }
+        if score > best {
+            best = score;
+            reason = why();
+            alias = by_alias;
+            in_text = mention;
+            by_use = use_;
+        }
+    };
     let domain = c.domain.as_str();
     for nw in &c.names {
         let name_lower = nw.lower.as_str();
-        let leaf = &name_lower[name_lower.rfind('/').map(|i| i + 1).unwrap_or(0)..];
+        let leaf = leaf_of(name_lower);
         let spelled = domain != "doc" && !has_ws_us_dash(name_lower) && name_lower == t.nospace;
         if name_lower == term || leaf == term || spelled {
-            consider!(100, "exact name".into());
+            consider(100, &|| "exact name".into(), Alias::No, false, false, false);
         } else if o.joins
             && (domain == "component" || domain == "hook")
             && t.has_ws
             && name_lower.starts_with(t.nospace.as_str())
             && (jlen(&t.nospace) as f64) / (nw.u16.len() as f64) >= 0.75
         {
-            consider!(95, format!("name \"{}\" spelled", nw.orig), Alias::Partial);
-        } else if domain != "doc" && domain != "theme" && spells_out(t, nw, c) {
-            consider!(95, format!("name \"{}\" spelled out", nw.orig));
+            consider(95, &|| format!("name \"{}\" spelled", nw.orig), Alias::Partial, false, false, false);
+        } else if domain != "doc" && domain != "theme" && t.has_ws && spells_out(t, nw, c) {
+            consider(95, &|| format!("name \"{}\" spelled out", nw.orig), Alias::No, false, false, false);
         } else if plural_of(name_lower, term) || plural_of(term, name_lower) {
-            consider!(99, "plural of the name".into());
+            consider(99, &|| "plural of the name".into(), Alias::No, false, false, false);
         } else {
             if t.same_forms(name_lower, &nw.lower_forms) {
-                consider!(95, format!("name \"{}\"", nw.orig));
+                consider(95, &|| format!("name \"{}\"", nw.orig), Alias::No, false, false, false);
             } else if !o.part && domain != "doc" && domain != "theme" && head_of_letters(t, nw) {
-                consider!(90, format!("name \"{}\" ends in \"{}\"", nw.orig, term));
+                consider(90, &|| format!("name \"{}\" ends in \"{}\"", nw.orig, term), Alias::No, false, false, false);
             } else if t.starts_a_word_of(nw) {
-                consider!(60, format!("name contains \"{}\"", term));
+                consider(60, &|| format!("name contains \"{}\"", term), Alias::No, false, false, false);
+            } else if o.own_evidence
+                && !o.synonym
+                && (domain == "component" || domain == "hook")
+                && t.len >= 3
+                && {
+                    let text = if domain == "hook" { without_use(&nw.orig) } else { nw.orig.as_str() };
+                    words_of(text).iter().any(|w| t.same_forms(w, &forms_list(w)))
+                }
+            {
+                // In search's reading, a query word of 3+ letters that is a
+                // whole word of a component's or hook's name is a name hit
+                // however short against the name.
+                consider(60, &|| format!("name contains \"{}\"", term), Alias::No, false, false, false);
             }
             if o.fuzzy {
                 if let Some(d) = typo_distance(&t.term, &nw.lower, t.u16.len(), nw.u16.len()) {
-                    consider!(
-                        if d == 1 {
-                            80
-                        } else if d == 2 {
-                            40
-                        } else {
-                            20
-                        },
-                        format!("similar name (distance {d})")
-                    );
+                    let s = if d == 1 {
+                        80
+                    } else if d == 2 {
+                        40
+                    } else {
+                        20
+                    };
+                    consider(s, &|| format!("similar name (distance {d})"), Alias::No, false, false, false);
                 }
             }
         }
@@ -286,32 +371,53 @@ pub fn score_candidate(t: &Term, c: &Candidate, o: Opts) -> Option<Hit> {
             if c.family_index.unwrap_or(f64::INFINITY) < 3.0 {
                 let fl = lower(fam);
                 if term == fl || term == words_of(fam).join(" ") || t.nospace == fl {
-                    consider!(90, format!("member of {fam}"));
+                    consider(90, &|| format!("member of {fam}"), Alias::No, false, false, false);
                 }
             }
         }
     }
 
-    for kw in &c.kws {
+    // In search's reading, a template's used components match as its
+    // keywords do, after its own keywords.
+    let order: Vec<usize> = if o.own_evidence {
+        let mut v: Vec<usize> = (0..c.kws.len()).filter(|&i| !c.kw_used[i]).collect();
+        v.extend((0..c.kws.len()).filter(|&i| c.kw_used[i]));
+        v
+    } else {
+        (0..c.kws.len()).collect()
+    };
+    let summarized = c.summarizes.is_some();
+    for i in order {
+        let kw = &c.kws[i];
+        let used = o.own_evidence && c.kw_used[i];
+        let mention = o.mentions && mention_keyword(c, &kw.lower);
+        let by_text = summarized && mention_keyword(c, &kw.lower);
         if kw.lower == term {
-            consider!(90, format!("keyword \"{}\"", kw.orig));
+            consider(90, &|| format!("keyword \"{}\"", kw.orig), Alias::No, mention, used, by_text);
             continue;
         }
         if o.joins && domain != "doc" && t.has_ws && kw.orig == t.joined {
-            consider!(90, format!("keyword \"{}\"", kw.orig), Alias::Keyword);
+            consider(90, &|| format!("keyword \"{}\"", kw.orig), Alias::Keyword, mention, used, by_text);
             continue;
         }
         if t.same_forms(&kw.lower, &kw.lower_forms) {
-            consider!(88, format!("keyword \"{}\"", kw.orig));
+            consider(88, &|| format!("keyword \"{}\"", kw.orig), Alias::No, mention, used, by_text);
             continue;
         }
         if t.starts_a_word_of(kw) {
-            consider!(70, format!("keyword \"{}\"", kw.orig));
+            consider(70, &|| format!("keyword \"{}\"", kw.orig), Alias::No, mention, used, by_text);
         }
         if o.fuzzy {
             if let Some(d) = typo_distance(&t.term, &kw.lower, t.u16.len(), kw.u16.len()) {
                 if d <= 2 {
-                    consider!(if d == 1 { 70 } else { 30 }, format!("keyword \"{}\" (distance {d})", kw.orig));
+                    consider(
+                        if d == 1 { 70 } else { 30 },
+                        &|| format!("keyword \"{}\" (distance {d})", kw.orig),
+                        Alias::No,
+                        mention,
+                        used,
+                        by_text,
+                    );
                 }
             }
         }
@@ -325,19 +431,19 @@ pub fn score_candidate(t: &Term, c: &Candidate, o: Opts) -> Option<Hit> {
         for kw in &c.weak_words {
             let s = weak_keyword_score(t, kw);
             if s > 0 {
-                consider!(s, format!("renders {}", kw.orig));
+                consider(s, &|| format!("renders {}", kw.orig), Alias::No, false, false, false);
             }
         }
     }
 
     if t.len >= 3 {
         if !c.description.is_empty() && prose_match(&c.desc_lower, &t.roots) {
-            consider!(50, format!("description mentions \"{term}\""));
+            consider(50, &|| format!("description mentions \"{term}\""), Alias::No, true, false, false);
         } else {
             let mut matched_prose = false;
             for (blob, low) in c.prose.iter().zip(&c.prose_lower) {
                 if !blob.is_empty() && prose_match(low, &t.roots) {
-                    consider!(50, format!("docs mention \"{term}\""));
+                    consider(50, &|| format!("docs mention \"{term}\""), Alias::No, true, false, true);
                     matched_prose = true;
                     break;
                 }
@@ -345,7 +451,7 @@ pub fn score_candidate(t: &Term, c: &Candidate, o: Opts) -> Option<Hit> {
             if !matched_prose {
                 for (blob, low) in c.guidance.iter().zip(&c.guidance_lower) {
                     if !blob.is_empty() && prose_match(low, &t.roots) {
-                        consider!(45, format!("guidance mentions \"{term}\""));
+                        consider(45, &|| format!("guidance mentions \"{term}\""), Alias::No, true, false, true);
                         break;
                     }
                 }
@@ -353,7 +459,14 @@ pub fn score_candidate(t: &Term, c: &Candidate, o: Opts) -> Option<Hit> {
         }
     }
     if best > 0 {
-        Some(Hit { score: best, reason, alias })
+        Some(Hit {
+            score: best,
+            reason,
+            alias,
+            in_text: o.mentions && in_text,
+            used: by_use,
+            own: if by_use { best_own } else { 0 },
+        })
     } else {
         None
     }
@@ -369,22 +482,43 @@ pub fn js_round(x: f64) -> f64 {
     }
 }
 
-/// `bestForToken(tok, candidate, opts)`.
+/// `bestForToken(tok, candidate, opts, direct)`: the best score for a token,
+/// fanning out through synonyms (discounted, so a direct hit always wins).
 pub fn best_for_token(terms: &mut Terms, tok: &str, c: &Candidate, o: Opts) -> Option<Hit> {
     let t = terms.get(tok);
-    let mut best = score_candidate(&t, c, o);
+    let direct = score_candidate(&t, c, o);
+    best_for_token_from(terms, tok, c, o, direct)
+}
+
+pub fn best_for_token_from(terms: &mut Terms, tok: &str, c: &Candidate, o: Opts, direct: Option<Hit>) -> Option<Hit> {
+    let mut best = direct;
+    // The best hit on the candidate's own text, over the direct hit and every
+    // synonym hit.
+    let mut own = best.as_ref().map_or(0, |b| if b.used { b.own } else { b.score });
     if let Some(syns) = synonym_index().get(tok) {
         for s in syns {
             let st = terms.get(s);
             if let Some(h) = score_candidate(&st, c, Opts { synonym: true, ..o }) {
                 let score = js_round(h.score as f64 * 0.85) as i64;
+                let h_own = js_round((if h.used { h.own } else { h.score }) as f64 * 0.85) as i64;
+                if h_own > own {
+                    own = h_own;
+                }
                 if best.as_ref().is_none_or(|b| score > b.score) {
-                    best = Some(Hit { score, reason: format!("{} (~{tok})", h.reason), alias: Alias::No });
+                    let mut nb = Hit::plain(score, format!("{} (~{tok})", h.reason));
+                    nb.used = h.used;
+                    best = Some(nb);
                 }
             }
         }
     }
-    best
+    match best {
+        Some(mut b) if b.used => {
+            b.own = own;
+            Some(b)
+        }
+        other => other,
+    }
 }
 
 // ── _compound.mjs ──────────────────────────────────────────────────
@@ -511,6 +645,23 @@ pub fn heading_with_phrase<'a>(query: &[String], c: &'a Candidate) -> Option<&'a
     None
 }
 
+/// `heldTitle(query, titles, wordsOf)`: where the query words hold a title
+/// or heading of two words or more whole, in order and side by side.
+pub fn held_title(query: &[String], titles: &[String], words_of: &dyn Fn(&str) -> Vec<String>) -> Option<(usize, usize)> {
+    for title in titles {
+        let words = words_of(title);
+        if words.len() < 2 || words.len() > query.len() {
+            continue;
+        }
+        for i in 0..=query.len() - words.len() {
+            if words.iter().enumerate().all(|(j, w)| same_phrase_word(&query[i + j], w)) {
+                return Some((i, i + words.len()));
+            }
+        }
+    }
+    None
+}
+
 pub fn title_in_query<'a>(query: &[String], c: &'a Candidate) -> Option<&'a str> {
     let titles = c.titles.as_ref()?;
     let tw = c.title_words.as_ref()?;
@@ -555,6 +706,8 @@ pub struct QueryCtx {
     pub fuzzy: bool,
     pub phrase: bool,
     pub terms: Terms,
+    /// Search's reading (`ownEvidence`, _named-keywords.mjs).
+    pub own_evidence: bool,
 }
 
 impl QueryCtx {
@@ -571,18 +724,59 @@ impl QueryCtx {
             fuzzy,
             phrase,
             terms: Terms::default(),
+            own_evidence: false,
         }
     }
 }
 
+/// Each content token's `bestForToken` result (`part` set), as `scoreQuery`
+/// scored it, for `domainPriority` (`tokenHits`).
+pub type TokenHits = std::collections::HashMap<String, Option<Hit>>;
+
 /// `scoreQuery(term, tokens, candidate, words, {plain})`, with the compound
 /// hit it read (`compoundOf`).
 pub fn score_query(q: &mut QueryCtx, c: &Candidate, plain: bool) -> (Option<QueryHit>, Option<Compound>) {
+    score_query_with(q, c, plain, None, None)
+}
+
+/// Whether a query word is the candidate's own answer: a word of its own
+/// name, display name or title, or the start of one (`ownName`).
+fn own_name(q: &mut QueryCtx, c: &Candidate, tok: &str) -> bool {
+    let word = joined(tok);
+    let t = q.terms.get(tok);
+    let mut labels: Vec<String> = vec![c.name.clone()];
+    labels.extend(c.aliases.iter().cloned());
+    if let Some(d) = c.display_name.as_ref().filter(|d| !d.is_null()) {
+        labels.push(super::cand::js_str(d));
+    }
+    labels.extend(c.titles.iter().flatten().cloned());
+    labels.iter().any(|text| {
+        if t.is_or_starts_a_word_of(&Word::new(text)) {
+            return true;
+        }
+        phrase_words(text).iter().any(|w| same_phrase_word(w, &word))
+    })
+}
+
+/// `scoreQuery` with the query words that name an entry outright (`named`)
+/// and the token hits it records (`tokenHits`).
+pub fn score_query_with(
+    q: &mut QueryCtx,
+    c: &Candidate,
+    plain: bool,
+    named_words: Option<&HashSet<String>>,
+    mut token_hits: Option<&mut TokenHits>,
+) -> (Option<QueryHit>, Option<Compound>) {
     let total = q.tokens.len().max(1);
-    let as_full = |h: Hit| QueryHit { score: h.score, reason: h.reason, matched: total, total, alias: Alias::No, alias_words: 0 };
+    let as_full = |h: Hit| QueryHit { score: h.score, reason: h.reason, matched: total, total, alias: h.alias, alias_words: 0 };
     let fuzzy = q.fuzzy;
+    let own_evidence = q.own_evidence;
     let tt = q.terms.get(&q.term.clone());
-    let full = score_candidate(&tt, c, Opts { fuzzy, joins: !plain && !q.words.is_empty(), part: false, synonym: false });
+    let full = score_candidate(
+        &tt,
+        c,
+        Opts { fuzzy, joins: !plain && !q.words.is_empty(), own_evidence, ..Opts::new() },
+    );
     let mut compound = compound_hit(&q.runs, q.words.len(), c);
     let compound_seen = compound.clone();
     if plain && compound.as_ref().is_some_and(|x| x.alias != Alias::No) {
@@ -591,7 +785,12 @@ pub fn score_query(q: &mut QueryCtx, c: &Candidate, plain: bool) -> (Option<Quer
     let few_tokens = |q: &mut QueryCtx, full: Option<Hit>| -> Option<QueryHit> {
         let single = if q.tokens.len() == 1 {
             let tok = q.tokens[0].clone();
-            best_for_token(&mut q.terms, &tok, c, Opts { fuzzy, ..Opts::new() })
+            let o = Opts { fuzzy, own_evidence, ..Opts::new() };
+            if tok == q.term && !has_ws(&q.term) {
+                best_for_token_from(&mut q.terms, &tok, c, o, full.clone())
+            } else {
+                best_for_token(&mut q.terms, &tok, c, o)
+            }
         } else {
             None
         };
@@ -607,7 +806,7 @@ pub fn score_query(q: &mut QueryCtx, c: &Candidate, plain: bool) -> (Option<Quer
     }
     if let Some(f) = &full {
         if f.score >= 90 {
-            let mut h = as_full(Hit { score: f.score + 100, reason: f.reason.clone(), alias: Alias::No });
+            let mut h = as_full(Hit::plain(f.score + 100, f.reason.clone()));
             if f.alias != Alias::No {
                 h.alias = f.alias;
                 h.alias_words = q.words.len();
@@ -617,11 +816,7 @@ pub fn score_query(q: &mut QueryCtx, c: &Candidate, plain: bool) -> (Option<Quer
     }
     if let Some(heading) = heading_with_phrase(&q.term_phrase, c) {
         return (
-            Some(as_full(Hit {
-                score: TITLE_PHRASE_SCORE,
-                reason: format!("title \"{heading}\" holds the whole query"),
-                alias: Alias::No,
-            })),
+            Some(as_full(Hit::plain(TITLE_PHRASE_SCORE, format!("title \"{heading}\" holds the whole query")))),
             compound_seen,
         );
     }
@@ -629,6 +824,8 @@ pub fn score_query(q: &mut QueryCtx, c: &Candidate, plain: bool) -> (Option<Quer
         return (few_tokens(q, full), compound_seen);
     }
     let mut strongest = 0i64;
+    let mut strong_words: HashSet<String> = HashSet::new();
+    let mut own_matched = 0usize;
     let mut matched = 0usize;
     let mut token_sum = 0i64;
     let mut hit_terms: Vec<String> = Vec::new();
@@ -636,20 +833,33 @@ pub fn score_query(q: &mut QueryCtx, c: &Candidate, plain: bool) -> (Option<Quer
     let mut alias_words = 0usize;
     let tokens = q.tokens.clone();
     for tok in &tokens {
-        let mut h = best_for_token(&mut q.terms, tok, c, Opts { fuzzy, part: true, ..Opts::new() }).map(|h| (h.score, h.alias));
+        let bh = best_for_token(&mut q.terms, tok, c, Opts { fuzzy, part: true, own_evidence, ..Opts::new() });
+        if let Some(th) = token_hits.as_deref_mut() {
+            th.insert(tok.clone(), bh.clone());
+        }
+        // (score, used, own)
+        let mut h = bh.map(|h| (h.score, h.used, h.own));
         if let Some(cp) = &compound {
             if cp.covered.contains(&joined(tok)) && cp.score > h.map_or(0, |x| x.0) {
-                h = Some((cp.score, cp.alias));
+                h = Some((cp.score, false, 0));
                 if cp.alias != Alias::No && cp.score >= MIN_TOKEN_SCORE {
                     alias = if alias == Alias::Partial { alias } else { cp.alias };
                     alias_words = cp.alias_words;
                 }
             }
         }
-        if let Some((s, _)) = h {
+        if let Some((s, used, own)) = h {
             if s >= MIN_TOKEN_SCORE {
                 if s > strongest {
                     strongest = s;
+                }
+                let mut in_own: Option<bool> = None;
+                let mut own_of = |q: &mut QueryCtx| *in_own.get_or_insert_with(|| own_name(q, c, tok));
+                if s >= STRONG_TOKEN_SCORE || (own_evidence && own_of(q)) {
+                    strong_words.insert(joined(tok));
+                }
+                if !used || own >= MIN_TOKEN_SCORE || own_of(q) {
+                    own_matched += 1;
                 }
                 matched += 1;
                 hit_terms.push(tok.clone());
@@ -657,24 +867,49 @@ pub fn score_query(q: &mut QueryCtx, c: &Candidate, plain: bool) -> (Option<Quer
             }
         }
     }
-    if let Some(named) = title_in_query(&q.term_phrase, c) {
-        return (
-            Some(QueryHit {
-                score: TITLE_IN_QUERY_SCORE + matched.min(9) as i64,
-                reason: format!("the query names the title \"{named}\""),
-                matched,
-                total,
-                alias: Alias::No,
-                alias_words: 0,
-            }),
-            compound_seen,
-        );
+    let named = title_in_query(&q.term_phrase, c).map(|s| s.to_string());
+    let title_words: Vec<String> = named.as_deref().map(phrase_words).unwrap_or_default();
+    let in_title = |tok: &str| phrase_words(tok).iter().all(|w| title_words.iter().any(|t| same_phrase_word(t, w)));
+    let left_named = named.is_some()
+        && named_words.is_some_and(|nw| {
+            tokens.iter().any(|tok| !hit_terms.contains(tok) && !in_title(tok) && nw.contains(&joined(tok)))
+        });
+    if let Some(title) = named.as_deref() {
+        if !left_named {
+            return (
+                Some(QueryHit {
+                    score: TITLE_IN_QUERY_SCORE + matched.min(9) as i64,
+                    reason: format!("the query names the title \"{title}\""),
+                    matched,
+                    total,
+                    alias: Alias::No,
+                    alias_words: 0,
+                }),
+                compound_seen,
+            );
+        }
+        for tok in &tokens {
+            if !hit_terms.contains(tok) && in_title(tok) {
+                if STRONG_TOKEN_SCORE > strongest {
+                    strongest = STRONG_TOKEN_SCORE;
+                }
+                strong_words.insert(joined(tok));
+                matched += 1;
+                own_matched += 1;
+                hit_terms.push(tok.clone());
+                token_sum += STRONG_TOKEN_SCORE;
+            }
+        }
     }
     if matched == 0 {
         return (full.map(as_full), compound_seen);
     }
     let reason = format!("matches {}/{} terms: {}", matched, tokens.len(), hit_terms.join(", "));
-    if matched == tokens.len() && strongest >= STRONG_TOKEN_SCORE {
+    if matched == tokens.len()
+        && own_matched == tokens.len()
+        && strongest >= STRONG_TOKEN_SCORE
+        && (!own_evidence || c.domain == "doc" || strong_words.len() >= 2)
+    {
         let m = matched as i64;
         let bonus = ((token_sum - m * MIN_TOKEN_SCORE) as f64 / (m * 5) as f64).floor() as i64;
         return (
@@ -714,6 +949,18 @@ pub fn score_query(q: &mut QueryCtx, c: &Candidate, plain: bool) -> (Option<Quer
 
 /// `domainPriority(term, tokens, candidate, hit, words)`.
 pub fn domain_priority(q: &mut QueryCtx, c: &Candidate, hit: &QueryHit, compound: &Option<Compound>) -> u8 {
+    domain_priority_with(q, c, hit, compound, None)
+}
+
+/// `domainPriority(..., tokenHits)`: a token `scoreQuery` already scored as a
+/// part of the query is read from `token_hits`.
+pub fn domain_priority_with(
+    q: &mut QueryCtx,
+    c: &Candidate,
+    hit: &QueryHit,
+    compound: &Option<Compound>,
+    token_hits: Option<&TokenHits>,
+) -> u8 {
     let mut words: Vec<String> = vec![q.term.clone()];
     words.extend(q.tokens.iter().cloned());
     if c.domain == "doc" {
@@ -759,7 +1006,12 @@ pub fn domain_priority(q: &mut QueryCtx, c: &Candidate, hit: &QueryHit, compound
     let fuzzy = q.tokens.len() <= 1;
     let multi = q.tokens.len() > 1;
     for (i, w) in words.iter().enumerate() {
-        let h = best_for_token(&mut q.terms, w, c, Opts { fuzzy, part: i > 0 && multi, ..Opts::new() });
+        let part = i > 0 && multi;
+        let kept = if part { token_hits.and_then(|th| th.get(w)) } else { None };
+        let h = match kept {
+            Some(k) => k.clone(),
+            None => best_for_token(&mut q.terms, w, c, Opts { fuzzy, part, ..Opts::new() }),
+        };
         if h.map_or(0, |x| x.score) >= STRONG_TOKEN_SCORE {
             return 1;
         }

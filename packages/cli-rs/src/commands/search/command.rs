@@ -78,11 +78,28 @@ fn shell_word(v: &str) -> String {
     }
 }
 
-fn discover_hint(run: &str, query: &str, type_: Option<&str>) -> Vec<Block> {
-    if type_ == Some("hook") {
+/// Search reads only what is installed: point at `discover` for the packages
+/// that could add more, except for hooks, which no integration adds. A search
+/// kept to one kind points at discover kept to the same kind. When discover's
+/// saved copies say it would list no match (`addable == Some(false)`), the
+/// line is left out.
+fn discover_hint(run: &str, query: &str, type_: Option<&str>, addable: Option<bool>) -> Vec<Block> {
+    if type_ == Some("hook") || addable == Some(false) {
         return Vec::new();
     }
-    vec![text(&format!("More in packages you could add: {run} discover {}", shell_word(query)))]
+    let kind = type_.map(|t| format!(" --type {t}")).unwrap_or_default();
+    vec![text(&format!("More in packages you could add: {run} discover {}{kind}", shell_word(query)))]
+}
+
+/// Whether `astryx discover <query>` would list a match, read from the saved
+/// copies of the discover catalogs, or `None` when that is not known.
+// TEMP: replace with discover's `wouldAnswer` (src/commands/discover) once it
+// reads the kept saved-search record; until then nothing is known.
+fn discover_answers(_query: &str, type_: Option<&str>) -> Option<bool> {
+    if type_ == Some("hook") {
+        return None;
+    }
+    None
 }
 
 pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
@@ -138,7 +155,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
             "Try a broader term, or browse: {run} {}",
             if note.is_empty() { "component --list" } else { "docs" }
         )));
-        blocks.extend(discover_hint(&run, q, type_));
+        blocks.extend(discover_hint(&run, q, type_, discover_answers(&query, type_)));
         out.emit(&blocks);
         return Ok(());
     }
@@ -169,6 +186,16 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
                                 v.get("replacement").map(js_or_undefined).unwrap_or_else(|| "undefined".into()),
                                 v.get("description").map(js_or_undefined).unwrap_or_else(|| "undefined".into())
                             )),
+                            // The text view keeps a description's first
+                            // sentence; --verbose keeps it whole.
+                            "description" => {
+                                let d = crate::cli::format::js_string(v);
+                                Field::Str(doc_text(&if verbose { d } else { crate::text::string_utils::first_sentence(&d) }, &run))
+                            }
+                            // An unready template's kind reads `page (not ready)`.
+                            "kind" if r.get("isReady").and_then(|x| x.as_bool()) == Some(false) => {
+                                Field::Str(format!("{} (not ready)", crate::cli::format::js_string(v)))
+                            }
                             _ => Field::from_json(v),
                         }
                     };
@@ -184,9 +211,18 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
     };
     let mut blocks = vec![section(&heading, None), records(&items)];
     blocks.extend(note);
-    blocks.extend(discover_hint(&run, q, type_));
+    blocks.extend(discover_hint(&run, q, type_, discover_answers(&query, type_)));
     out.emit(&blocks);
     Ok(())
+}
+
+/// `docText(value)`: CLI commands in a doc's text, prefixed for the caller.
+fn doc_text(value: &str, run: &str) -> String {
+    if value.contains("astryx") {
+        crate::commands::docs::text::prefix_cli_commands(value, run, None)
+    } else {
+        value.to_string()
+    }
 }
 
 fn js_or_undefined(v: &Value) -> String {

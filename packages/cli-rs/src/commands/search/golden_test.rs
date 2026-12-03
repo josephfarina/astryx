@@ -34,6 +34,7 @@ fn goldens() {
                 searched_components: true,
                 outside: false,
                 core_skipped: None,
+                own_evidence: false,
             }
         });
         let got = super::index::check_search_args(q, type_, limit)
@@ -113,7 +114,7 @@ fn timing() {
     let t = std::time::Instant::now();
     let all: Vec<Candidate> = index["candidates"].as_array().unwrap().iter().map(Candidate::from_json).collect();
     eprintln!("candidates {:?}", t.elapsed());
-    let catalog = Catalog { all, searched_components: true, outside: false, core_skipped: None };
+    let catalog = Catalog { all, searched_components: true, outside: false, core_skipped: None, own_evidence: false };
     let t = std::time::Instant::now();
     let _ = super::collate::compare("a", "b");
     eprintln!("collator {:?}", t.elapsed());
