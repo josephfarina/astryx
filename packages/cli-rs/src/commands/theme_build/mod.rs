@@ -18,6 +18,7 @@ pub mod validate;
 pub mod watch;
 pub mod palette;
 pub mod source;
+pub mod stylesheets;
 pub mod keypath;
 pub mod input_fields;
 pub mod self_contained;

@@ -421,6 +421,8 @@ struct Loaded {
     others: Vec<String>,
     /// The keys of a default export that holds themes, not a theme.
     default_holds: Vec<String>,
+    /// The stylesheets the load met (`unbuiltStylesheets`, `importedStylesheets`).
+    stylesheets: crate::js::bundler_files::BundlerFiles,
 }
 
 /// Why a theme module gave no theme (`ThemeShapeError`, `ThemeNameError`,
@@ -660,9 +662,10 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
         extensions: Some(THEME_MODULE_EXTENSIONS.iter().map(|e| e.to_string()).collect()),
         ..Default::default()
     };
-    let ns = s
-        .import_jiti(Path::new(file), &crate::js::ImportOptions { jsx: true, fresh: virtual_id.is_none() }, &jiti)
-        .map_err(LoadFailure::Thrown)?;
+    let (ns, stylesheets) = crate::js::bundler_files::with_empty_stylesheets(true, || {
+        s.import_jiti(Path::new(file), &crate::js::ImportOptions { jsx: true, fresh: virtual_id.is_none() }, &jiti)
+    });
+    let ns = ns.map_err(LoadFailure::Thrown)?;
     let keys = own_keys(s, &ns);
     let color_modes = if s.has_own(&ns, "colorModes") {
         let v = s.get(&ns, "colorModes");
@@ -681,6 +684,7 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
         color_modes: cm.clone(),
         others: vec![],
         default_holds: vec![],
+        stylesheets: stylesheets.clone(),
     };
     if is_theme_object(s, &default_export) {
         return Ok(found(default_export, "default", &color_modes));
@@ -1070,6 +1074,7 @@ pub fn theme_build_internal(
 
     let mut color_modes: Option<String> = None;
     let mut left_out: (Vec<String>, Vec<String>) = (vec![], vec![]);
+    let mut loaded_stylesheets = crate::js::bundler_files::BundlerFiles::default();
     let (core, theme_js, theme, export_name, before, has_adapt, local) = with_live(|s| -> Result<(Core, JsValue, Value, String, String, bool, Option<FamilyLoad>), ApiError> {
         let core = select_core(s, cwd, cli_root)?;
 
@@ -1139,6 +1144,7 @@ pub fn theme_build_internal(
         }
         color_modes = loaded.color_modes.clone();
         left_out = (loaded.others.clone(), loaded.default_holds.clone());
+        loaded_stylesheets = loaded.stylesheets.clone();
         let theme_js: JsValue = loaded.theme.clone().into();
         let theme = s.to_value(&theme_js).map_err(|m| err(m, "ERR_THEME_LOAD"))?;
         Ok((core, theme_js, theme, loaded.export_name, before, has_adapt, local))
@@ -1630,6 +1636,28 @@ pub fn theme_build_internal(
         }
         None => nodepath::join(&[&nodepath::dirname(&file_path), &format!("{name}.css")]),
     };
+    // A stylesheet the source imports that is not there yet loads empty only
+    // when it is the stylesheet this build writes; a family member's are
+    // judged by the family build.
+    if family.is_none() {
+        super::stylesheets::refuse_missing_stylesheets(&file_path, &loaded_stylesheets.unbuilt, &out_path, cwd)?;
+    }
+    // A stylesheet the source imports for its side effect loads empty, and
+    // the outputs do not carry it: said, so the app imports it beside the
+    // theme's stylesheet.
+    for shown in super::stylesheets::carried_stylesheets(&file_path, &before, &loaded_stylesheets.imported, &out_path, cwd) {
+        let rel = |f: &str| {
+            let r = nodepath::relative(cwd, cwd, f);
+            if r.is_empty() { f.to_string() } else { r }
+        };
+        let w = format!(
+            "{} imports {shown}, which the built outputs do not carry (a theme's module and stylesheet hold only the theme): import it in your app beside {}.",
+            rel(&file_path),
+            rel(&out_path)
+        );
+        log.warn(&format!("Warning: {w}"));
+        warnings.push(w);
+    }
     // The header names the source and command from the project root of the
     // outputs, so a build from any folder writes the same bytes.
     let header_base = crate::discovery::paths::find_package_root(&nodepath::dirname(&out_path)).unwrap_or_else(|| nodepath::resolve(cwd, &[]));
