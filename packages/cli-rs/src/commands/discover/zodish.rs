@@ -164,6 +164,7 @@ pub fn check_catalog(value: &Value, icon_sets: bool) -> Result<(), Issue> {
                         other => expected(&ip, "number", Some(other))?,
                     }
                 }
+                opt_string(&child(&cpath, "license"), c.get("license"), 256)?;
                 if c.get("definitions").is_some() {
                     string_array(&child(&cpath, "definitions"), c.get("definitions"), 128, 2048, 0)?;
                 }

@@ -8,6 +8,7 @@ pub mod env;
 pub mod model;
 mod project;
 pub mod scan;
+pub mod search;
 pub mod sources;
 pub mod util;
 mod zodish;
@@ -19,7 +20,7 @@ use env::Env;
 use model::OFFICIAL_SOURCE_NAME;
 
 const MAX_ITEMS_SHOWN: usize = 10;
-const ITEM_FIELDS: [&str; 7] = ["components", "templates", "docs", "themes", "codemods", "agentDocs", "iconSets"];
+const ITEM_FIELDS: [&str; 8] = ["components", "templates", "docs", "themes", "codemods", "agentDocs", "skills", "iconSets"];
 
 fn kind_plural(kind: &str) -> String {
     match kind {
@@ -62,6 +63,14 @@ fn js_number(s: &str) -> f64 {
     t.parse::<f64>().unwrap_or(f64::NAN)
 }
 
+/// `/^@[^/\s]+\/[^/\s]+$/`: a whole scoped package name.
+fn is_scoped_name(word: &str) -> bool {
+    let Some(rest) = word.strip_prefix('@') else { return false };
+    let Some((scope, name)) = rest.split_once('/') else { return false };
+    let part = |p: &str| !p.is_empty() && !p.chars().any(|c| c == '/' || crate::discovery::paths::js_ws(c));
+    part(scope) && part(name)
+}
+
 /// What discover reads from the environment, through the discovery lane.
 fn build_env(inv: &Invocation, out: &mut Out) -> Result<Env, String> {
     use crate::discovery::{package_manager, release};
@@ -98,7 +107,11 @@ fn build_env(inv: &Invocation, out: &mut Out) -> Result<Env, String> {
 
 
 pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
-    let query = inv.arg(0);
+    // The query is variadic, as search's is: `astryx discover bar chart` is
+    // one query. A scoped package name and one word after it name an item.
+    let words = inv.arg_list(0);
+    let joined = (!words.is_empty()).then(|| words.join(if words.len() == 2 && is_scoped_name(&words[0]) { "/" } else { " " }));
+    let query = joined.as_deref();
     if query == Some("") {
         return out.cli_error(
             "Argument <query> is an empty string. An empty argument is not the same as an omitted one, and ignoring it would silently discard the rest of the command: pass a value, or leave <query> out of `astryx discover` entirely.",
@@ -127,13 +140,14 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
         Ok(e) => e,
         Err(message) => return out.cli_error(&message, ErrorOpts::code("ERR_UNKNOWN")),
     };
-    let result = match api::discover(&env, query, &options) {
+    let answer = match api::discover(&env, query, &options) {
         Ok(r) => r,
         Err(e) => {
             let s = e.suggestions.into_iter().map(|(n, r)| Suggestion::new(n, r)).collect();
             return out.cli_error(&e.message, ErrorOpts::code(e.code).suggestions(s));
         }
     };
+    let result = answer.response;
     if inv.json() {
         // A doc page carries the module's values: JSON.stringify drops
         // undefined and functions.
@@ -141,7 +155,7 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
         out.json_out_response(&result);
         return Ok(());
     }
-    let blocks = render(&env, &result, query, &options, queries, &inv.globals.detail);
+    let blocks = render(&env, &result, answer.coverage, query, &options, queries, &inv.globals.detail);
     out.emit(&blocks);
     Ok(())
 }
@@ -150,39 +164,128 @@ fn str_of<'a>(m: &'a Map<String, Value>, k: &str) -> Option<&'a str> {
     m.get(k).and_then(|v| v.as_str())
 }
 
-fn summary(names: &[Value]) -> String {
-    let all: Vec<String> = names.iter().map(crate::cli::format::js_string).collect();
-    let shown = all.iter().take(MAX_ITEMS_SHOWN).cloned().collect::<Vec<_>>().join(", ");
-    if all.len() > MAX_ITEMS_SHOWN {
-        format!("{shown}, +{} more", all.len() - MAX_ITEMS_SHOWN)
+/// JS `String(v)`.
+fn js_str(v: &Value) -> String {
+    crate::cli::format::js_string(v)
+}
+
+/// The formatters' `isEmpty`: null, undefined, "" and [].
+fn is_empty(v: &Value) -> bool {
+    match v {
+        Value::Null => true,
+        Value::String(s) => s.is_empty(),
+        Value::Array(a) => a.is_empty(),
+        _ => false,
+    }
+}
+
+/// The formatters' `renderValue`: arrays comma-joined, the rest `String()`'d.
+fn render_value(v: &Value) -> String {
+    match v {
+        Value::Array(a) => a.iter().map(js_str).collect::<Vec<_>>().join(", "),
+        other => js_str(other),
+    }
+}
+
+/// A record field's formatter: `format[k]` applied to a non-empty value.
+type Format<'a> = &'a dyn Fn(&str, &Value) -> Option<String>;
+
+/// `record(obj, {omit, format})`.
+fn record_of(obj: &Map<String, Value>, omit: &[&str], format: Format) -> Block {
+    let keys: Vec<(&String, &Value)> = obj.iter().filter(|(k, v)| !omit.contains(&k.as_str()) && !is_empty(v)).collect();
+    let fields: Fields = keys
+        .into_iter()
+        .map(|(k, v)| (k.clone(), Field::Str(format(k, v).unwrap_or_else(|| render_value(v)))))
+        .collect();
+    crate::cli::format::record(&fields)
+}
+
+/// `records(items, options)`.
+fn records_of(items: &[Value], omit: &[&str], format: Format) -> Block {
+    let blocks: Vec<String> = items
+        .iter()
+        .filter_map(|v| v.as_object())
+        .map(|o| record_of(o, omit, format).0)
+        .filter(|s| !s.is_empty())
+        .collect();
+    Block(blocks.join("\n\n"))
+}
+
+fn names_of(v: &Value) -> Vec<String> {
+    v.as_array().map(|a| a.iter().map(js_str).collect()).unwrap_or_default()
+}
+
+/// `itemListOptions(full)`'s summary: the first names, then "+N more".
+fn summary(names: &[String]) -> String {
+    let shown = names.iter().take(MAX_ITEMS_SHOWN).cloned().collect::<Vec<_>>().join(", ");
+    if names.len() > MAX_ITEMS_SHOWN {
+        format!("{shown}, +{} more", names.len() - MAX_ITEMS_SHOWN)
     } else {
         shown
     }
 }
 
-/// `record(obj, {omit, format: itemListOptions(full)})` as Fields.
-fn fields(obj: &Map<String, Value>, omit: &[&str], full: bool) -> Fields {
-    obj.iter()
-        .filter(|(k, _)| !omit.contains(&k.as_str()))
-        .map(|(k, v)| {
-            let f = match v {
-                Value::Array(a) if !full && ITEM_FIELDS.contains(&k.as_str()) => {
-                    if a.is_empty() {
-                        Field::Empty
-                    } else {
-                        Field::Str(summary(a))
-                    }
-                }
-                other => Field::from_json(other),
-            };
-            (k.clone(), f)
-        })
-        .collect()
+/// `itemListOptions(full).format[field]`, when it has one.
+fn item_list_format(full: bool, field: &str, v: &Value) -> Option<String> {
+    (!full && ITEM_FIELDS.contains(&field)).then(|| summary(&names_of(v)))
 }
 
-fn records_of(items: &[Value], full: bool) -> Block {
-    let fs: Vec<Fields> = items.iter().filter_map(|v| v.as_object()).map(|o| fields(o, &[], full)).collect();
-    crate::cli::format::records(&fs)
+/// `experimentalNames(names, shown)`: icon set names, marked experimental.
+fn experimental_names(names: String) -> String {
+    format!("{names} [experimental]")
+}
+
+/// `sectionReads(name, keys, run)`.
+fn section_reads(name: &str, keys: &[String], run: &str) -> Vec<String> {
+    keys.iter().map(|key| format!("{run} docs {name} {key}")).collect()
+}
+
+/// `withDocSections(entry, run)`: a doc that adds sections to another
+/// package's topic prints, beside the doc, the read that opens each.
+fn with_doc_sections(entry: &Map<String, Value>, run: &str) -> Map<String, Value> {
+    let mut rest = entry.clone();
+    let sections = rest.shift_remove("docSections");
+    let (Some(Value::Object(sections)), Some(docs)) = (sections, rest.get("docs").cloned()) else { return rest };
+    let Some(docs) = docs.as_array() else { return rest };
+    let shown: Vec<Value> = docs
+        .iter()
+        .map(|d| {
+            let name = js_str(d);
+            match sections.get(&name) {
+                Some(keys) if crate::discovery::paths::js_truthy(Some(keys)) => {
+                    Value::String(format!("{name} (read: {})", section_reads(&name, &names_of(keys), run).join("; ")))
+                }
+                _ => Value::String(name),
+            }
+        })
+        .collect();
+    rest.insert("docs".into(), Value::Array(shown));
+    rest
+}
+
+/// `withIconSetCoverage(data, coverage)`: the coverage, as `definitions`,
+/// before `installed`; the definitions themselves stay in the JSON.
+fn with_icon_set_coverage(data: Map<String, Value>, coverage: Option<(usize, usize)>) -> Map<String, Value> {
+    let Some((mapped, total)) = coverage else { return data };
+    let mut shown = Map::new();
+    for (k, v) in data {
+        if k == "definitions" {
+            continue;
+        }
+        if k == "installed" {
+            shown.insert("definitions".into(), Value::String(format!("{mapped}/{total}")));
+        }
+        shown.insert(k, v);
+    }
+    shown
+}
+
+/// `defaultVariantText(look)`.
+fn default_variant_text(look: Option<&Value>) -> Option<String> {
+    match look.and_then(|l| l.get("variant")) {
+        Some(Value::String(v)) if !v.is_empty() => Some(v.clone()),
+        _ => None,
+    }
 }
 
 fn source_notes(sources: &[Value]) -> Vec<Block> {
@@ -191,13 +294,11 @@ fn source_notes(sources: &[Value]) -> Vec<Block> {
         .filter_map(|s| s.as_object())
         .filter(|s| str_of(s, "status") != Some("fresh"))
         .map(|s| {
-            let from = str_of(s, "from").unwrap_or("");
-            let error = s.get("error").map(crate::cli::format::js_string).unwrap_or_else(|| "undefined".into());
+            let from = s.get("from").map(js_str).unwrap_or_else(|| "undefined".into());
+            let error = s.get("error").map(js_str).unwrap_or_else(|| "undefined".into());
             if str_of(s, "status") == Some("saved") {
-                text(&format!(
-                    "The discover source from {from} did not answer ({error}), so this uses the copy saved {}.",
-                    str_of(s, "savedAt").unwrap_or("")
-                ))
+                let saved = s.get("savedAt").map(js_str).unwrap_or_else(|| "undefined".into());
+                text(&format!("The discover source from {from} did not answer ({error}), so this uses the copy saved {saved}."))
             } else {
                 text(&format!("The discover source from {from} is unavailable: {error}"))
             }
@@ -216,10 +317,10 @@ fn source_subtitle(sources: &[Value]) -> Option<String> {
         answered
             .iter()
             .map(|s| {
-                let name = str_of(s, "name").unwrap_or("");
+                let name = s.get("name").map(js_str).unwrap_or_else(|| "undefined".into());
                 match str_of(s, "generatedAt").filter(|g| !g.is_empty()) {
                     Some(g) => format!("{name} ({})", util::slice16(g, 10)),
-                    None => name.to_string(),
+                    None => name,
                 }
             })
             .collect::<Vec<_>>()
@@ -244,7 +345,7 @@ fn version_lines(versions: &[Value], shown: Option<&str>, installed: Option<&str
             if shown.is_some() && ver == shown && ver != installed && ver != latest {
                 tags.push("shown".into());
             }
-            let status = v.get("status").map(crate::cli::format::js_string).unwrap_or_default();
+            let status = v.get("status").map(js_str).unwrap_or_default();
             if status != "ok" && !status.is_empty() {
                 tags.push(status);
             }
@@ -269,7 +370,6 @@ fn pin_note(install: &str, shown: Option<&str>, source: Option<&str>) -> Option<
     if source != Some(OFFICIAL_SOURCE_NAME) {
         return None;
     }
-    // /\S@([\d^~<>=*xXv][^"]*)"?$/u
     let pin = pin_of(install)?;
     if Some(pin.as_str()) == shown {
         return None;
@@ -281,9 +381,9 @@ fn pin_note(install: &str, shown: Option<&str>, source: Option<&str>) -> Option<
     })
 }
 
+/// `/\S@([\d^~<>=*xXv][^"]*)"?$/u.exec(install)?.[1]`
 fn pin_of(install: &str) -> Option<String> {
     let chars: Vec<char> = install.chars().collect();
-    // Leftmost match wins: scan for `\S@` followed by the class.
     for i in 1..chars.len() {
         if chars[i] != '@' || chars[i - 1].is_whitespace() {
             continue;
@@ -292,7 +392,6 @@ fn pin_of(install: &str) -> Option<String> {
         if !(first.is_ascii_digit() || "^~<>=*xXv".contains(first)) {
             continue;
         }
-        // [^"]* greedy, then "?$
         let mut j = i + 2;
         while j < chars.len() && chars[j] != '"' {
             j += 1;
@@ -305,10 +404,15 @@ fn pin_of(install: &str) -> Option<String> {
     None
 }
 
-fn add_blocks(install: &str, themes: &[String], adds_other: bool, run: &str, note: Option<String>) -> Vec<Block> {
+/// `addBlocks(install, themes, addsOther, run, note, iconSets)`.
+fn add_blocks(install: &str, themes: &[String], adds_other: bool, run: &str, note: Option<String>, icon_sets: &[String]) -> Vec<Block> {
     let mut b = vec![section("Add it", None), code(install)];
     if let Some(n) = note {
         b.push(text(&n));
+    }
+    if !icon_sets.is_empty() {
+        b.push(text("Then use its icon set:"));
+        b.push(code(&icon_sets.iter().map(|s| format!("{run} experimental icon use {s}")).collect::<Vec<_>>().join("\n")));
     }
     if !themes.is_empty() {
         b.push(text(if themes.len() == 1 { "Then use its theme:" } else { "Then use one of its themes:" }));
@@ -320,26 +424,52 @@ fn add_blocks(install: &str, themes: &[String], adds_other: bool, run: &str, not
     b
 }
 
-fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options, queries: bool, detail: &str) -> Vec<Block> {
+fn render(
+    env: &Env,
+    result: &Value,
+    coverage: Option<(usize, usize)>,
+    query: Option<&str>,
+    options: &api::Options,
+    queries: bool,
+    detail: &str,
+) -> Vec<Block> {
     let run = env.run.as_str();
     let kind = result.get("type").and_then(|v| v.as_str()).unwrap_or("");
     let empty = Map::new();
+    let first_sentence = |v: &Value| crate::text::string_utils::first_sentence(&js_str(v));
     match kind {
         "discover.list" => {
             let data = result["data"].as_array().cloned().unwrap_or_default();
             let meta = result.get("meta").and_then(|m| m.as_object()).unwrap_or(&empty);
+            // Discover always has a source, the official list, so the list
+            // always has an Available side.
             let available = meta.get("available").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let sources = meta.get("sources").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let full = options.components;
             let kind_p = options.type_.as_deref().map(kind_plural);
             let mut blocks = vec![];
             if !options.available {
                 blocks.push(section("Installed", None));
                 blocks.push(if !data.is_empty() {
-                    records_of(&data, options.components)
+                    let shown: Vec<Value> = data
+                        .iter()
+                        .filter_map(|e| e.as_object())
+                        .map(|e| Value::Object(with_doc_sections(e, run)))
+                        .collect();
+                    // A package's description shows its first sentence;
+                    // `--json` carries it whole.
+                    let format = |k: &str, v: &Value| {
+                        if k == "description" {
+                            Some(first_sentence(v))
+                        } else {
+                            item_list_format(full, k, v)
+                        }
+                    };
+                    records_of(&shown, &[], &format)
                 } else {
                     text(&match &kind_p {
                         Some(k) => format!("None of this project's integrations add {k}."),
-                        None if meta.get("configured") == Some(&Value::Bool(true)) => {
+                        None if meta.get("configured").is_some_and(|c| crate::discovery::paths::js_truthy(Some(c))) => {
                             "No external components found in configured integrations.".into()
                         }
                         None => "None yet.".into(),
@@ -350,7 +480,14 @@ fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options
                 let sub = source_subtitle(&sources);
                 blocks.push(section("Available", sub.as_deref()));
                 blocks.push(if !available.is_empty() {
-                    records_of(&available, options.components)
+                    let format = |k: &str, v: &Value| match k {
+                        "description" => Some(first_sentence(v)),
+                        "iconSets" => Some(experimental_names(
+                            item_list_format(full, k, v).unwrap_or_else(|| names_of(v).join(", ")),
+                        )),
+                        _ => item_list_format(full, k, v),
+                    };
+                    records_of(&available, &["experimentalFields"], &format)
                 } else {
                     let any = sources.iter().any(|s| s.get("status").and_then(|v| v.as_str()) != Some("failed"));
                     text(&if !any {
@@ -361,10 +498,27 @@ fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options
                         "Nothing new to add: this project has every integration its sources list.".to_string()
                     })
                 });
+                // `<package>/<set>`, so the command picks the set even when
+                // two packages ship one of that name.
+                let icon_sets: Vec<String> = available
+                    .iter()
+                    .filter_map(|e| {
+                        let pkg = e.get("package").map(js_str).unwrap_or_else(|| "undefined".into());
+                        e.get("iconSets").and_then(|s| s.as_array()).map(|a| (pkg, a.clone()))
+                    })
+                    .flat_map(|(pkg, sets)| sets.into_iter().map(move |s| format!("{pkg}/{}", js_str(&s))))
+                    .collect();
+                if let Some(first) = icon_sets.first() {
+                    blocks.push(text(&format!(
+                        "Then use an icon set it adds: {run} experimental icon use <set>, for example {run} experimental icon use {first}"
+                    )));
+                }
             }
             blocks.extend(source_notes(&sources));
             if !queries {
-                if let Some(q) = query.filter(|q| !q.trim().is_empty()) {
+                // This project loads no integration and has no discover
+                // source of its own, so every query returns this list.
+                if let Some(q) = query.filter(|q| !q.trim_matches(crate::discovery::paths::js_ws).is_empty()) {
                     blocks.push(text(&format!(
                         "This project loads no integration and has no discover source of its own, so discover lists everything instead of answering \"{q}\"."
                     )));
@@ -373,7 +527,7 @@ fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options
                     .iter()
                     .filter_map(|e| e.get("themes").and_then(|t| t.as_array()))
                     .flatten()
-                    .map(crate::cli::format::js_string)
+                    .map(js_str)
                     .collect();
                 let mut lines = vec!["To add a package, run its install command.".to_string()];
                 if let Some(t) = themes.first() {
@@ -395,12 +549,17 @@ fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options
         }
         "discover.detail" => {
             let d = result["data"].as_object().unwrap_or(&empty);
-            let mut blocks = vec![crate::cli::format::record(&fields(d, &["versions", "install"], true))];
+            let format = |k: &str, v: &Value| match k {
+                "description" => Some(first_sentence(v)),
+                "iconSets" => Some(experimental_names(names_of(v).join(", "))),
+                _ => None,
+            };
+            let mut blocks = vec![record_of(&with_doc_sections(d, run), &["versions", "install", "experimentalFields"], &format)];
             let versions = d.get("versions").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-            let name = str_of(d, "name").unwrap_or("");
+            let name = d.get("name").map(js_str).unwrap_or_else(|| "undefined".into());
             if !versions.is_empty() {
                 let shown = str_of(d, "version");
-                let installed = if d.get("installed") == Some(&Value::Bool(true)) {
+                let installed = if d.get("installed").is_some_and(|i| crate::discovery::paths::js_truthy(Some(i))) {
                     str_of(d, "installedVersion").or(shown)
                 } else {
                     None
@@ -420,23 +579,20 @@ fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options
                 }
             }
             if let Some(install) = str_of(d, "install").filter(|s| !s.is_empty()) {
-                let themes: Vec<String> = d
-                    .get("themes")
-                    .and_then(|t| t.as_array())
-                    .map(|a| a.iter().map(crate::cli::format::js_string).collect())
-                    .unwrap_or_default();
+                let themes = d.get("themes").map(names_of).unwrap_or_default();
                 blocks.extend(add_blocks(
                     install,
                     &themes,
                     adds_more_than_themes(d),
                     run,
                     pin_note(install, str_of(d, "version"), str_of(d, "source")),
+                    &[],
                 ));
             } else if let Some(a) = str_of(d, "installedAs").filter(|s| !s.is_empty()) {
                 blocks.push(text(&format!("This project already has this integration as {a}.")));
             }
             let has_components = d.get("components").and_then(|c| c.as_array()).map(|a| !a.is_empty()).unwrap_or(false);
-            blocks.push(text(&if d.get("installed") == Some(&Value::Bool(true)) && has_components {
+            blocks.push(text(&if d.get("installed").is_some_and(|i| crate::discovery::paths::js_truthy(Some(i))) && has_components {
                 format!("Usage: {run} discover {name}/<ComponentName>")
             } else {
                 format!("See one item: {run} discover {name}/<item>")
@@ -446,24 +602,52 @@ fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options
         "discover.detail.doc" => {
             use crate::commands::component::format::{format_brief, format_compact, format_full};
             let docs = &result["data"];
-            let name = docs.get("name").map(crate::cli::format::js_string).unwrap_or_default();
+            let name = docs.get("name").map(js_str).unwrap_or_default();
             let md = match detail {
                 "brief" => format_brief(docs, &name, Some(""), None),
                 "compact" => format_compact(docs, &name, Some(""), run),
                 _ => format_full(docs, None, None, run),
             };
-            let pkg = result.get("package").map(crate::cli::format::js_string).unwrap_or_default();
+            let pkg = result.get("package").map(js_str).unwrap_or_default();
             vec![crate::cli::format::record(&vec![("package".to_string(), Field::Str(pkg))]), code(&md)]
         }
         "discover.item" => {
             let d = result["data"].as_object().unwrap_or(&empty);
-            let mut blocks = vec![crate::cli::format::record(&fields(d, &["install"], true))];
-            if let Some(install) = str_of(d, "install").filter(|s| !s.is_empty()) {
-                let is_theme = str_of(d, "kind") == Some("theme");
-                let themes = if is_theme { vec![str_of(d, "name").unwrap_or("").to_string()] } else { vec![] };
-                blocks.extend(add_blocks(install, &themes, !is_theme, run, pin_note(install, str_of(d, "version"), str_of(d, "source"))));
+            let item_kind = str_of(d, "kind");
+            let mut shown = d.clone();
+            if item_kind == Some("icon-set") {
+                match default_variant_text(d.get("default")) {
+                    Some(v) => shown.insert("default".into(), Value::String(v)),
+                    None => shown.insert("default".into(), Value::Null),
+                };
             }
-            blocks.push(text(&format!("Its package: {run} discover {}", str_of(d, "package").unwrap_or(""))));
+            let experimental = d.get("experimental").is_some_and(|e| crate::discovery::paths::js_truthy(Some(e)));
+            // An icon set is experimental: its name carries the mark, as in
+            // the list.
+            let format = |k: &str, v: &Value| (experimental && k == "name").then(|| format!("{} [experimental]", js_str(v)));
+            let mut blocks = vec![record_of(&with_icon_set_coverage(shown, coverage), &["install", "experimental"], &format)];
+            let name = d.get("name").map(js_str).unwrap_or_else(|| "undefined".into());
+            if item_kind == Some("doc") {
+                if let Some(sections) = d.get("sections").filter(|s| crate::discovery::paths::js_truthy(Some(s))) {
+                    let reads = section_reads(&name, &names_of(sections), run);
+                    blocks.push(text(&reads.iter().map(|r| format!("Read: {r}")).collect::<Vec<_>>().join("\n")));
+                }
+            }
+            let package = d.get("package").map(js_str).unwrap_or_else(|| "undefined".into());
+            if let Some(install) = str_of(d, "install").filter(|s| !s.is_empty()) {
+                let is_theme = item_kind == Some("theme");
+                let themes = if is_theme { vec![name.clone()] } else { vec![] };
+                let icon_sets = if item_kind == Some("icon-set") { vec![format!("{package}/{name}")] } else { vec![] };
+                blocks.extend(add_blocks(
+                    install,
+                    &themes,
+                    !is_theme,
+                    run,
+                    pin_note(install, str_of(d, "version"), str_of(d, "source")),
+                    &icon_sets,
+                ));
+            }
+            blocks.push(text(&format!("Its package: {run} discover {package}")));
             blocks
         }
         "discover.search" => {
@@ -471,16 +655,19 @@ fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options
             let matches = d.get("matches").and_then(|m| m.as_array()).cloned().unwrap_or_default();
             let total = d.get("total").and_then(|t| t.as_f64());
             let count = total.map(|t| t as usize).unwrap_or(matches.len());
-            let q = str_of(d, "query").unwrap_or("");
+            let q = d.get("query").map(js_str).unwrap_or_default();
             let sub = total.map(|_| format!("showing the first {}", matches.len()));
             let lines: Vec<String> = matches
                 .iter()
                 .filter_map(|m| m.as_object())
                 .map(|m| {
                     let k = str_of(m, "kind").unwrap_or("");
-                    let pkg = str_of(m, "package").unwrap_or("");
-                    let target =
-                        if k == "package" { pkg.to_string() } else { format!("{pkg}/{}", str_of(m, "component").unwrap_or("")) };
+                    let pkg = m.get("package").map(js_str).unwrap_or_else(|| "undefined".into());
+                    let target = if k == "package" {
+                        pkg
+                    } else {
+                        format!("{pkg}/{}", m.get("component").map(js_str).unwrap_or_else(|| "undefined".into()))
+                    };
                     let mut tags = vec![];
                     if !k.is_empty() && k != "component" {
                         tags.push(k.to_string());
@@ -489,7 +676,12 @@ fn render(env: &Env, result: &Value, query: Option<&str>, options: &api::Options
                         tags.push("not installed".into());
                     }
                     let tail = if tags.is_empty() { String::new() } else { format!("  ({})", tags.join(", ")) };
-                    format!("{run} discover {target}{tail}")
+                    let mark = if m.get("experimental").is_some_and(|e| crate::discovery::paths::js_truthy(Some(e))) {
+                        " [experimental]"
+                    } else {
+                        ""
+                    };
+                    format!("{run} discover {target}{tail}{mark}")
                 })
                 .collect();
             vec![

@@ -51,6 +51,7 @@ pub struct Contribution {
     pub title: Option<String>,
     pub summary: Option<String>,
     pub keywords: Option<Vec<String>>,
+    pub license: Option<String>,
     pub icon_count: Option<f64>,
     pub definitions: Option<Vec<String>>,
 }
@@ -147,6 +148,9 @@ pub struct InstalledPackage {
     pub lists: Vec<(String, Vec<String>)>,
     pub icon_set_details: Vec<IconSetSummary>,
     pub withdrawn_icon_sets: Vec<(String, String)>,
+    /// The sections each doc adds to a doc another package owns.
+    pub doc_sections: Option<Vec<(String, Vec<String>)>>,
+    pub skills: Vec<String>,
     pub latest: Option<String>,
     pub declared_official: bool,
 }
@@ -181,6 +185,16 @@ pub fn to_entry(pkg: &InstalledPackage) -> Map<String, Value> {
                 e.insert((*field).into(), strs(v));
             }
         }
+    }
+    if let Some(sections) = &pkg.doc_sections {
+        let mut m = Map::new();
+        for (doc, keys) in sections {
+            m.insert(doc.clone(), strs(keys));
+        }
+        e.insert("docSections".into(), Value::Object(m));
+    }
+    if !pkg.skills.is_empty() {
+        e.insert("skills".into(), strs(&pkg.skills));
     }
     if let Some(l) = &pkg.latest {
         if !l.is_empty() {

@@ -162,15 +162,7 @@ pub fn official_list(env: &Env) -> OfficialList {
 fn official_list_inner(env: &Env) -> Result<Vec<CatalogPackage>, String> {
     let cli = env.cli_version().ok_or_else(|| "the CLI package names no version".to_string())?;
     let core = if env.project.is_none() { None } else { project_core(env) };
-    let file = env.cli_root.join("assets").join("discover").join("official-packages.json");
-    let text = std::fs::read_to_string(&file).map_err(|e| {
-        format!(
-            "ENOENT: no such file or directory, open '{}'{}",
-            file.display(),
-            if e.kind() == std::io::ErrorKind::NotFound { "" } else { "" }
-        )
-    })?;
-    let list: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let list = crate::discovery::official_list::read_official_list(&env.cli_root.to_string_lossy())?;
     let canary_cli = cli.contains("-canary.");
     let is_release = |v: &str| !v.contains('-');
     let mut rel: Vec<String> = [Some(cli.clone()), core.as_ref().and_then(|c| c.version.clone())]
@@ -260,6 +252,7 @@ pub fn contribution_from(c: &Value) -> Contribution {
             .get("keywords")
             .and_then(|v| v.as_array())
             .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()),
+        license: s("license"),
         icon_count: c.get("iconCount").and_then(|v| v.as_f64()),
         definitions: c
             .get("definitions")
@@ -342,12 +335,6 @@ pub fn call_sources(env: &Env, request: &Request, official: &OfficialList) -> Ca
             error: None,
         },
     });
-    if !opted_into_icon_sets(env) {
-        let kinds = read_kinds(env);
-        for p in &mut packages {
-            p.contributions.retain(|c| kinds.contains(&c.kind.as_str()));
-        }
-    }
     CatalogResult { sources, packages }
 }
 
@@ -357,18 +344,28 @@ fn call_own_sources(env: &Env, request: &Request) -> CatalogResult {
     let icon_sets = project.icon_sets;
     struct Origin<'a> {
         from: String,
+        key: String,
         source: Option<&'a dyn super::env::Source>,
         error: Option<String>,
     }
     let mut origins: Vec<Origin> = vec![];
     if let Some(s) = &project.config_discover {
-        origins.push(Origin { from: "astryx.config".into(), source: Some(s.as_ref()), error: None });
+        // A project's own source is the project's: its saved copies are kept
+        // per project root, so one project's catalog never answers for
+        // another's and every folder in a project reads the same copy.
+        let root = crate::discovery::nodepath::real_or_resolve(&project.root.to_string_lossy());
+        origins.push(Origin {
+            from: "astryx.config".into(),
+            key: format!("astryx.config\n{root}"),
+            source: Some(s.as_ref()),
+            error: None,
+        });
     }
     for i in &project.integrations {
         if let Some(e) = &i.discover_error {
-            origins.push(Origin { from: i.name.clone(), source: None, error: Some(e.clone()) });
+            origins.push(Origin { from: i.name.clone(), key: i.name.clone(), source: None, error: Some(e.clone()) });
         } else if let Some(s) = &i.discover {
-            origins.push(Origin { from: i.name.clone(), source: Some(s.as_ref()), error: None });
+            origins.push(Origin { from: i.name.clone(), key: i.name.clone(), source: Some(s.as_ref()), error: None });
         }
     }
     let mut called: HashSet<usize> = HashSet::new();
@@ -397,8 +394,8 @@ fn call_own_sources(env: &Env, request: &Request) -> CatalogResult {
             continue;
         }
         let label = format!("the discover source from {}", o.from);
-        let file = saved_copy_path(env, &o.from, request);
-        let answer = source.call(&ask).and_then(|v| parse_discover_catalog(&v, &label, icon_sets));
+        let file = saved_copy_path(env, &o.key, request);
+        let answer = source.call(&ask).and_then(|v| parse_catalog(&v, &label, icon_sets));
         let catalog = match answer {
             Ok(catalog) => {
                 write_saved_copy(&file, &catalog.raw);
@@ -478,7 +475,7 @@ fn read_saved_copy(file: &std::path::Path, label: &str, icon_sets: bool) -> Opti
     let saved: Value = serde_json::from_str(&text).ok()?;
     let saved_at = crate::cli::format::js_string(saved.get("savedAt").unwrap_or(&Value::Null));
     let saved_at = if saved.get("savedAt").is_none() { "undefined".to_string() } else { saved_at };
-    let catalog = parse_discover_catalog(saved.get("catalog").unwrap_or(&Value::Null), label, icon_sets).ok()?;
+    let catalog = parse_catalog(saved.get("catalog").unwrap_or(&Value::Null), label, icon_sets).ok()?;
     Some((saved_at, catalog))
 }
 
@@ -524,6 +521,17 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+/// `parseCatalog(value, label, iconSets)`: a catalog with its icon sets,
+/// which discover lists in every project. With icon features off, a
+/// malformed icon-set item never fails a source: the catalog is then read as
+/// a CLI without icon sets reads it.
+fn parse_catalog(value: &Value, label: &str, icon_sets: bool) -> Result<ParsedCatalog, String> {
+    if icon_sets {
+        return parse_discover_catalog(value, label, true);
+    }
+    parse_discover_catalog(value, label, true).or_else(|_| parse_discover_catalog(value, label, false))
+}
+
 /// `parseDiscoverCatalog(value, label, {iconSets})`.
 pub fn parse_discover_catalog(value: &Value, label: &str, icon_sets: bool) -> Result<ParsedCatalog, String> {
     let cleaned = drop_undefined(value);
@@ -564,13 +572,13 @@ pub fn parse_discover_catalog(value: &Value, label: &str, icon_sets: bool) -> Re
             n.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
         });
         let mut contributions: Vec<Contribution> = p["contributions"].as_array().unwrap().iter().map(contribution_from).collect();
-        if !icon_sets {
-            for c in &mut contributions {
-                c.icon_count = None;
-                c.definitions = None;
-            }
-        }
         contributions.retain(|c| known.contains(&c.kind.as_str()));
+        // The icon-set fields belong to the icon-set kind alone.
+        for c in contributions.iter_mut().filter(|c| c.kind != "icon-set") {
+            c.icon_count = None;
+            c.license = None;
+            c.definitions = None;
+        }
         let pkg = CatalogPackage {
             package: s("package").unwrap_or_default(),
             integration: s("integration").unwrap_or_default(),
@@ -629,6 +637,7 @@ fn catalog_package_json(p: &CatalogPackage) -> Value {
                     if let Some(n) = c.icon_count {
                         o.insert("iconCount".into(), crate::json::num(n));
                     }
+                    opt(&mut o, "license", &c.license);
                     if let Some(d) = &c.definitions {
                         o.insert("definitions".into(), strs(d));
                     }

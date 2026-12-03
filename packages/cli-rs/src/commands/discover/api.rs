@@ -3,8 +3,9 @@
 //! meta?}`), so `--json` and the text projection read the same value.
 
 use super::env::{nearest_manifest, Env};
+use super::search::{search, SearchItem};
 use super::model::*;
-use super::sources::{call_sources, has_sources, official_list, read_kinds, OfficialList, Request, DEPENDENCY_FIELDS};
+use super::sources::{call_sources, has_sources, official_list, opted_into_icon_sets, read_kinds, OfficialList, Request, DEPENDENCY_FIELDS};
 use super::util::{js_sort_by, levenshtein, locale_compare, lower, ord_to_num};
 use crate::json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -155,18 +156,55 @@ fn declared_dependencies(env: &Env) -> HashSet<String> {
     names
 }
 
-/// `addCommand(project, {official})`.
+/// `addCommand(project, {official})`. An Astryx package at one version is
+/// saved exactly in a project that pins its Core to one version; any other
+/// package is saved as the package manager saves it.
 fn add_command(env: &Env, name: &str, version: Option<&str>, official: Option<&[CatalogPackage]>) -> String {
-    let verb = &env.add_verb;
+    let cwd = env.project_cwd().to_string_lossy().to_string();
+    let verb = |version: Option<&str>| add_verb_for(&cwd, version.filter(|_| name.starts_with("@astryxdesign/")));
     if let Some(v) = version {
-        return format!("{verb} {name}@{v}");
+        return format!("{} {name}@{v}", verb(Some(v)));
     }
     let pin = official.and_then(|o| o.iter().find(|p| p.package == name)).and_then(|p| p.pin.clone());
     match pin {
-        None => format!("{verb} {name}"),
-        Some(pin) if super::util::is_valid_semver(&pin) => format!("{verb} {name}@{pin}"),
-        Some(pin) => format!("{verb} \"{name}@{pin}\""),
+        None => format!("{} {name}", verb(None)),
+        Some(pin) if super::util::is_valid_semver(&pin) => format!("{} {name}@{pin}", verb(Some(&pin))),
+        Some(pin) => format!("{} \"{name}@{pin}\"", verb(None)),
     }
+}
+
+// TEMP: replace with the shell lane's port of `addVerbFor` (foundation/release/notices).
+/// `addVerbFor(root, version)`: the package manager's add verb, with its
+/// save-exactly flag when `version` names one release and the project pins
+/// its Core (or, with no Core, its CLI) to one version.
+pub fn add_verb_for(root: &str, version: Option<&str>) -> String {
+    use crate::discovery::{package_manager, release};
+    let pm = package_manager::detect_package_manager(Some(root));
+    let add = match pm.as_str() {
+        "pnpm" => "pnpm add",
+        "yarn" => "yarn add",
+        "bun" => "bun add",
+        _ => "npm install",
+    };
+    let names_one_release = |v: Option<&str>| v == Some("latest") || pinned_version(v).is_some();
+    if !names_one_release(version) {
+        return add.to_string();
+    }
+    let facts = release::read_release_facts(root);
+    let declared = facts.declared_core_range.as_deref().or(facts.declared_cli_range.as_deref());
+    if pinned_version(declared).is_some() {
+        format!("{add} {}", if pm == "bun" { "--exact" } else { "-E" })
+    } else {
+        add.to_string()
+    }
+}
+
+/// `pinnedVersion(spec)` (foundation/release/choose).
+fn pinned_version(spec: Option<&str>) -> Option<String> {
+    let t = spec.unwrap_or("").trim_matches(crate::discovery::paths::js_ws);
+    let t = t.strip_prefix('=').unwrap_or(t);
+    let t = t.strip_prefix('v').unwrap_or(t);
+    crate::discovery::release::is_release_version(Some(t)).then(|| t.to_string())
 }
 
 fn official_first<T>(items: Vec<T>, official: &[CatalogPackage], name_of: impl Fn(&T) -> &str) -> Vec<T> {
@@ -219,6 +257,8 @@ fn describe_installed(env: &Env) -> (Vec<InstalledPackage>, bool) {
             ],
             icon_set_details: i.icon_sets.clone(),
             withdrawn_icon_sets: i.withdrawn_icon_sets.clone(),
+            doc_sections: None,
+            skills: vec![],
             latest: None,
             declared_official: false,
         });
@@ -318,10 +358,28 @@ fn catalog_entry(pkg: &CatalogPackage, version: Option<&str>, with_category: boo
             e.insert("description".into(), d.clone().into());
         }
     }
-    for (f, names) in item_lists(&pkg.contributions) {
+    let lists = item_lists(&pkg.contributions);
+    let icon_sets = lists.iter().any(|(f, _)| f == "iconSets");
+    for (f, names) in lists {
         e.insert(f, strs(&names));
     }
+    // Icon sets are experimental: the entry names the field that lists them,
+    // so a consumer can leave them out.
+    if icon_sets {
+        e.insert("experimentalFields".into(), serde_json::json!(["iconSets"]));
+    }
     e
+}
+
+/// `shownEntry(entry, {installed, iconSets})`: what a package's page shows.
+/// Where icon features are off, an installed package's icon sets are left
+/// out; one the project could add keeps them.
+fn shown_entry(entry: &CatalogPackage, installed: bool, icon_sets: bool) -> CatalogPackage {
+    let mut shown = entry.clone();
+    if installed && !icon_sets {
+        shown.contributions.retain(|c| c.kind != "icon-set");
+    }
+    shown
 }
 
 fn installed_names(pkgs: &[InstalledPackage]) -> HashSet<String> {
@@ -360,8 +418,22 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// What `discover()` answers: the response, and for an icon set's item page
+/// how many of this CLI's icon definitions it maps, of how many. The count
+/// never enters the JSON; the text view shows it.
+pub struct Answer {
+    pub response: Value,
+    pub coverage: Option<(usize, usize)>,
+}
+
+impl Answer {
+    fn of(response: Value) -> Answer {
+        Answer { response, coverage: None }
+    }
+}
+
 /// `discover(query, options)`.
-pub fn discover(env: &Env, query: Option<&str>, options: &Options) -> DResult<Value> {
+pub fn discover(env: &Env, query: Option<&str>, options: &Options) -> DResult<Answer> {
     check_options(options, &kinds_for_check(Some(env), options))?;
     let only = if options.installed {
         Some("installed")
@@ -394,23 +466,27 @@ pub fn discover(env: &Env, query: Option<&str>, options: &Options) -> DResult<Va
                 available.push(c);
             }
         }
-        return Ok(list(with_latest(packages, &catalog), configured, available, &catalog.sources, options.type_.as_deref(), only));
+        return Ok(Answer::of(list(with_latest(packages, &catalog), configured, available, &catalog.sources, options.type_.as_deref(), only)));
     }
     let query = query.unwrap();
     let target = split_target(query);
+    // A query of several words is free text, even when it starts with a
+    // scoped name: no package or item has a space in its name.
+    let package_shaped = !query.chars().any(crate::discovery::paths::js_ws);
 
-    let installed_pkg = ctx.integrations.iter().find(|p| p.name == target.name).cloned();
+    let installed_pkg = if package_shaped { ctx.integrations.iter().find(|p| p.name == target.name).cloned() } else { None };
     if let (Some(pkg), Some(item), None) = (&installed_pkg, &target.item, &target.version) {
         if let Some(found) = super::scan::find_component(std::slice::from_ref(pkg), item) {
-            return super::doc::doc_from_result(env, &found, options);
+            return super::doc::doc_from_result(env, &found, options).map(Answer::of);
         }
     }
-    if target.scoped {
+    if target.scoped && package_shaped {
         let catalog = ctx.catalog_for(&Request { package: Some(target.name.clone()), version: target.version.clone() });
         return package_view(&ctx, &target, &catalog, options);
     }
     let listing = ctx.catalog_for(&Request::default());
-    let is_package = installed_pkg.is_some() || listing.packages.iter().any(|p| p.package == target.name);
+    let is_package =
+        package_shaped && (installed_pkg.is_some() || listing.packages.iter().any(|p| p.package == target.name));
     if is_package && (target.version.is_some() || target.item.is_some() || target.name == query) {
         let catalog = ctx.catalog_for(&Request { package: Some(target.name.clone()), version: target.version.clone() });
         return package_view(&ctx, &target, &catalog, options);
@@ -418,7 +494,40 @@ pub fn discover(env: &Env, query: Option<&str>, options: &Options) -> DResult<Va
     let packages = ctx.installed_for(&listing);
     let items = search_items(&packages, &listing, &ctx.declared, Some(&ctx.declarations.any));
     let limit = options.limit.map(|n| n as usize).unwrap_or(DEFAULT_LIMIT);
-    search(&packages, query, items, options.type_.as_deref(), only, limit)
+    search(&packages, query, items, options.type_.as_deref(), only, Some(limit)).map(Answer::of).map_err(|err| {
+        if err.code == "ERR_NOT_FOUND" {
+            with_core_match(env, err, query)
+        } else {
+            err
+        }
+    })
+}
+
+/// `withCoreMatch(err, query, cwd)`: the not-found error with Core's match
+/// for the query after discover's own near names, when `astryx search`
+/// answers the whole query with a Core component or hook by a name or
+/// keyword. Unchanged when search gives no such entry, or fails.
+fn with_core_match(env: &Env, err: DiscoverError, query: &str) -> DiscoverError {
+    use crate::commands::search::score::{FULL_COVERAGE_SCORE, STRONG_TOKEN_SCORE};
+    use crate::commands::search::words::{spell_identifiers, tokenize_query};
+    let cwd = env.project_cwd();
+    let Ok(response) = crate::commands::search::api::search(query, &cwd, None, None, &env.cli_root) else { return err };
+    let results = response["data"]["results"].as_array().cloned().unwrap_or_default();
+    let core = results.iter().find(|r| {
+        let domain = r.get("domain").and_then(|d| d.as_str());
+        (domain == Some("component") || domain == Some("hook")) && r.get("package").and_then(|p| p.as_str()) == Some("@astryxdesign/core")
+    });
+    let strong = if tokenize_query(&spell_identifiers(query)).len() > 1 { FULL_COVERAGE_SCORE } else { STRONG_TOKEN_SCORE };
+    let Some(core) = core else { return err };
+    if core.get("score").and_then(|s| s.as_f64()).is_some_and(|score| score < strong as f64) {
+        return err;
+    }
+    let command = core.get("domain").and_then(|d| d.as_str()).unwrap_or("");
+    let name = core.get("name").map(crate::cli::format::js_string).unwrap_or_default();
+    let kind = if command == "hook" { "a hook" } else { "a component" };
+    let mut suggestions = err.suggestions;
+    suggestions.push((format!("astryx {command} {name}"), kind.to_string()));
+    DiscoverError::new(err.message, suggestions, err.code)
 }
 
 fn computer_available_entries(env: &Env, installed: &[InstalledPackage], declared: &HashSet<String>) -> Vec<Map<String, Value>> {
@@ -539,12 +648,15 @@ fn similar_items(entry: &CatalogPackage, wanted: &str) -> Vec<(String, String)> 
     picked.into_iter().map(|n| (format!("{}/{}", entry.package, n), "similar name".into())).collect()
 }
 
-fn package_view(ctx: &Ctx, target: &Target, catalog: &CatalogResult, options: &Options) -> DResult<Value> {
+fn package_view(ctx: &Ctx, target: &Target, catalog: &CatalogResult, options: &Options) -> DResult<Answer> {
     let packages = ctx.installed_for(catalog);
     let names = installed_names(&packages);
     let entry = catalog.packages.iter().find(|p| p.package == target.name);
     let installed_as = entry.and_then(|e| catalog_state(e, &names, &ctx.declared, Some(&ctx.declarations.any)).1);
     let is_integration = ctx.integrations.iter().any(|p| p.name == target.name);
+    // An entry only the official list supplies answers for what it lists.
+    // Any other version or item of that package keeps the answer discover
+    // gave before the list existed: ERR_UNKNOWN_PACKAGE.
     let official_only = entry.map(|e| e.official).unwrap_or(false) && !is_integration;
     if let (true, Some(v), Some(entry)) = (official_only, &target.version, entry) {
         let local = packages.iter().find(|p| p.name == target.name).and_then(|p| p.version.clone());
@@ -570,16 +682,20 @@ fn package_view(ctx: &Ctx, target: &Target, catalog: &CatalogResult, options: &O
             ));
         }
     }
+    // Only an entry the official list supplied gets a pinned version.
     let use_official = entry.map(|e| e.official).unwrap_or(false);
     let add = |name: &str, version: Option<&str>| {
         add_command(ctx.env, name, version, if use_official { Some(&ctx.official.packages) } else { None })
     };
+    let icon_sets = opted_into_icon_sets(ctx.env);
     let Some(item_name) = &target.item else {
-        return detail(&packages, &target.name, entry, target.version.as_deref(), &add, installed_as);
+        return detail(&packages, &target.name, entry, target.version.as_deref(), &add, installed_as, icon_sets).map(Answer::of);
     };
-    if let Some(found) = item(&packages, &target.name, item_name, entry, target.version.as_deref(), &add, installed_as.clone()) {
+    if let Some(found) = item(&packages, &target.name, item_name, entry, target.version.as_deref(), &add, installed_as.clone(), icon_sets) {
         return Ok(found);
     }
+    // An installed icon set that was withdrawn answers nothing; say why
+    // rather than that the package has no such item.
     if let Some((_, reason)) = packages
         .iter()
         .find(|p| p.name == target.name)
@@ -591,32 +707,41 @@ fn package_view(ctx: &Ctx, target: &Target, catalog: &CatalogResult, options: &O
             "ERR_UNKNOWN_COMPONENT",
         ));
     }
-    if official_only {
+    // Suggest only what the page itself would show.
+    let shown = entry.map(|e| {
+        shown_entry(e, packages.iter().any(|p| p.name == target.name) || installed_as.is_some(), icon_sets)
+    });
+    if let (true, Some(shown)) = (official_only, &shown) {
         return Err(DiscoverError::new(
             format!("\"{item_name}\" not found in {}", target.name),
-            similar_items(entry.unwrap(), item_name),
+            similar_items(shown, item_name),
             "ERR_UNKNOWN_PACKAGE",
         ));
     }
-    if let (Some(e), false) = (entry, is_integration) {
+    // Only an installed package has docs to fall back to. For one that is
+    // only in a source, the item is what is unknown, not the package.
+    if let (Some(shown), false) = (&shown, is_integration) {
         return Err(DiscoverError::new(
             format!("\"{item_name}\" not found in {}", target.name),
-            similar_items(e, item_name),
+            similar_items(shown, item_name),
             "ERR_UNKNOWN_COMPONENT",
         ));
     }
-    super::doc::doc(ctx.env, &ctx.integrations, &target.name, item_name, options)
+    super::doc::doc(ctx.env, &ctx.integrations, &target.name, item_name, options).map(Answer::of)
 }
 
 fn detail(
     packages: &[InstalledPackage],
     name: &str,
-    catalog: Option<&CatalogPackage>,
+    listed: Option<&CatalogPackage>,
     version: Option<&str>,
     add: &dyn Fn(&str, Option<&str>) -> String,
     installed_as: Option<String>,
+    icon_sets: bool,
 ) -> DResult<Value> {
     let pkg = packages.iter().find(|p| p.name == name);
+    let shown = listed.map(|l| shown_entry(l, pkg.is_some() || installed_as.is_some(), icon_sets));
+    let catalog = shown.as_ref();
     if pkg.is_none() && catalog.is_none() {
         return Err(DiscoverError::new(
             format!("Package \"{name}\" not found"),
@@ -690,6 +815,12 @@ fn detail(
     Ok(Value::Object(r))
 }
 
+/// The command that opens icons from one set.
+fn icon_command(package: &str, set: &str) -> String {
+    format!("astryx experimental icon <words> --set {package}/{set}")
+}
+
+#[allow(clippy::too_many_arguments)]
 fn item(
     packages: &[InstalledPackage],
     package_name: &str,
@@ -698,7 +829,8 @@ fn item(
     version: Option<&str>,
     add: &dyn Fn(&str, Option<&str>) -> String,
     installed_as: Option<String>,
-) -> Option<Value> {
+    icon_sets: bool,
+) -> Option<Answer> {
     let pkg = packages.iter().find(|p| p.name == package_name);
     let wrap = |data: Map<String, Value>| {
         let mut r = Map::new();
@@ -721,34 +853,34 @@ fn item(
                 }
                 d.insert("kind".into(), (*kind).into());
                 d.insert("name".into(), item_name.into());
-                if *kind == "icon-set" {
-                    if let Some(set) = p.icon_set_details.iter().find(|s| s.name == item_name) {
-                        d.insert("title".into(), set.display_name.clone().into());
-                        d.insert("summary".into(), set.description.clone().into());
-                        d.insert("license".into(), set.license.clone().into());
-                        d.insert("iconCount".into(), crate::json::num(set.icon_count));
-                        if let Some(def) = &set.default {
-                            d.insert("default".into(), def.clone());
-                        }
-                        d.insert("definitions".into(), strs(&set.definitions));
-                        d.insert(
-                            "command".into(),
-                            format!("astryx experimental icon <words> --set {package_name}/{item_name}").into(),
-                        );
+                let set = if *kind == "icon-set" { p.icon_set_details.iter().find(|s| s.name == item_name) } else { None };
+                if let Some(set) = set {
+                    d.insert("title".into(), set.display_name.clone().into());
+                    d.insert("summary".into(), set.description.clone().into());
+                    d.insert("license".into(), set.license.clone().into());
+                    d.insert("iconCount".into(), crate::json::num(set.icon_count));
+                    if let Some(def) = &set.default {
+                        d.insert("default".into(), def.clone());
+                    }
+                    d.insert("definitions".into(), strs(&set.definitions));
+                    d.insert("command".into(), icon_command(package_name, item_name).into());
+                    d.insert("experimental".into(), true.into());
+                } else if *kind == "doc" {
+                    // A doc that adds sections to another package's topic
+                    // names them, so a reader can open its own section.
+                    if let Some((_, keys)) = p.doc_sections.iter().flatten().find(|(doc, _)| doc == item_name) {
+                        d.insert("sections".into(), strs(keys));
                     }
                 }
                 d.insert("installed".into(), true.into());
-                return Some(wrap(d));
+                return Some(Answer::of(wrap(d)));
             }
         }
     }
     let catalog = catalog?;
+    let items = shown_entry(catalog, pkg.is_some() || installed_as.is_some(), icon_sets).contributions;
     let low = lower(item_name);
-    let found = catalog
-        .contributions
-        .iter()
-        .find(|c| c.name == item_name)
-        .or_else(|| catalog.contributions.iter().find(|c| lower(&c.name) == low))?;
+    let found = items.iter().find(|c| c.name == item_name).or_else(|| items.iter().find(|c| lower(&c.name) == low))?;
     let shown = version.map(String::from).or_else(|| default_version(catalog));
     let mut d = Map::new();
     d.insert("package".into(), package_name.into());
@@ -766,14 +898,20 @@ fn item(
     if let Some(k) = &found.keywords {
         d.insert("keywords".into(), strs(k));
     }
+    if let Some(l) = found.license.clone().filter(|l| !l.is_empty()) {
+        d.insert("license".into(), l.into());
+    }
     if let Some(n) = found.icon_count {
         d.insert("iconCount".into(), crate::json::num(n));
     }
-    if let Some(k) = &found.definitions {
+    if let (Some(k), true) = (&found.definitions, icon_sets) {
         d.insert("definitions".into(), strs(k));
     }
     if found.kind == "icon-set" && pkg.is_some() {
-        d.insert("command".into(), format!("astryx experimental icon <words> --set {package_name}/{}", found.name).into());
+        d.insert("command".into(), icon_command(package_name, &found.name).into());
+    }
+    if found.kind == "icon-set" {
+        d.insert("experimental".into(), true.into());
     }
     d.insert("installed".into(), pkg.is_some().into());
     if pkg.is_none() {
@@ -787,18 +925,16 @@ fn item(
         }
     }
     d.insert("source".into(), catalog.source.clone().into());
-    Some(wrap(d))
+    let coverage = found.definitions.as_ref().map(|defs| icon_set_coverage(defs));
+    Some(Answer { response: wrap(d), coverage })
 }
 
-pub struct SearchItem {
-    package: String,
-    kind: String,
-    name: String,
-    installed: bool,
-    title: Option<String>,
-    summary: Option<String>,
-    keywords: Option<Vec<String>>,
-    description: Option<String>,
+/// `iconSetCoverage(definitions)`: how many of the icon definitions this CLI
+/// ships a set's definitions cover, of how many.
+fn icon_set_coverage(definitions: &[String]) -> (usize, usize) {
+    let all = crate::discovery::icon_definition_discovery::astryx_icon_definitions().definitions;
+    let mapped = all.iter().filter(|d| definitions.iter().any(|n| n == d.name())).count();
+    (mapped, all.len())
 }
 
 fn search_items(
@@ -813,19 +949,19 @@ fn search_items(
         kind: kind.into(),
         name: name.into(),
         installed,
-        title: None,
-        summary: None,
-        keywords: None,
-        description: None,
+        ..Default::default()
     };
     for p in installed {
+        let description = p.description.clone().filter(|d| !d.is_empty());
         let mut it = mk(&p.name, "package", &p.name, true);
-        it.description = p.description.clone().filter(|d| !d.is_empty());
+        it.description = description.clone();
         items.push(it);
         for (kind, field) in KIND_FIELDS.iter().skip(1) {
             if let Some(names) = p.list(field) {
                 for n in names {
-                    items.push(mk(&p.name, kind, n, true));
+                    let mut it = mk(&p.name, kind, n, true);
+                    it.package_description = description.clone();
+                    items.push(it);
                 }
             }
         }
@@ -839,173 +975,20 @@ fn search_items(
         if !integrations.insert(pkg.integration.clone()) {
             continue;
         }
+        let description = pkg.description.clone().filter(|d| !d.is_empty());
         let mut it = mk(&pkg.package, "package", &pkg.package, false);
-        it.description = pkg.description.clone().filter(|d| !d.is_empty());
+        it.description = description.clone();
         items.push(it);
         for c in &pkg.contributions {
             let mut it = mk(&pkg.package, &c.kind, &c.name, false);
             it.title = c.title.clone().filter(|t| !t.is_empty());
             it.summary = c.summary.clone().filter(|t| !t.is_empty());
             it.keywords = c.keywords.clone();
+            it.package_description = description.clone();
             items.push(it);
         }
     }
     items
-}
-
-fn rank(item: &SearchItem, low: &str) -> Option<f64> {
-    let name = lower(&item.name);
-    if name == low {
-        return Some(0.0);
-    }
-    if name.starts_with(low) {
-        return Some(1.0);
-    }
-    if name.contains(low) {
-        return Some(2.0);
-    }
-    let dist = levenshtein(low, &name);
-    if (1..=3).contains(&dist) {
-        let min = [0, 5, 8, 11][dist];
-        if super::util::len16(low).min(super::util::len16(&name)) >= min {
-            return Some(3.0 + (dist as f64 - 1.0) / 10.0);
-        }
-    }
-    let mut parts: Vec<String> = vec![];
-    for s in [&item.title, &item.summary, &item.description].into_iter().flatten() {
-        if !s.is_empty() {
-            parts.push(s.clone());
-        }
-    }
-    for k in item.keywords.iter().flatten() {
-        if !k.is_empty() {
-            parts.push(k.clone());
-        }
-    }
-    if lower(&parts.join("\n")).contains(low) {
-        return Some(4.0);
-    }
-    None
-}
-
-fn kind_order(k: &str) -> f64 {
-    if k == "package" {
-        return 0.0;
-    }
-    match DISCOVER_KINDS.iter().position(|x| *x == k) {
-        Some(i) => (i + 1) as f64,
-        None => -1.0,
-    }
-}
-
-fn search(
-    packages: &[InstalledPackage],
-    query: &str,
-    items: Vec<SearchItem>,
-    type_: Option<&str>,
-    only: Option<&str>,
-    limit: usize,
-) -> DResult<Value> {
-    if query.trim().is_empty() {
-        return Err(DiscoverError::new(
-            "A search query is required",
-            vec![("astryx discover button".into(), "example".into())],
-            "ERR_INVALID_ARGUMENT",
-        ));
-    }
-    let low = lower(query);
-    let mut all: Vec<SearchItem> = vec![];
-    for p in packages {
-        for c in &p.components {
-            all.push(SearchItem {
-                package: p.name.clone(),
-                kind: "component".into(),
-                name: c.clone(),
-                installed: true,
-                title: None,
-                summary: None,
-                keywords: None,
-                description: None,
-            });
-        }
-    }
-    let installed_components: Vec<(String, String)> = all.iter().map(|i| (i.package.clone(), i.name.clone())).collect();
-    all.extend(items);
-    let mut ranked: Vec<(SearchItem, f64)> = all
-        .into_iter()
-        .filter(|i| type_.map(|t| i.kind == t).unwrap_or(true))
-        .filter(|i| match only {
-            Some("installed") => i.installed,
-            Some("available") => !i.installed,
-            _ => true,
-        })
-        .filter_map(|i| rank(&i, &low).map(|s| (i, s)))
-        .collect();
-    js_sort_by(&mut ranked, |(a, sa), (b, sb)| {
-        let d = sa - sb;
-        if d != 0.0 {
-            return d;
-        }
-        let d = (b.installed as i32 - a.installed as i32) as f64;
-        if d != 0.0 {
-            return d;
-        }
-        let d = kind_order(&a.kind) - kind_order(&b.kind);
-        if d != 0.0 {
-            return d;
-        }
-        let d = ord_to_num(locale_compare(&a.package, &b.package));
-        if d != 0.0 {
-            return d;
-        }
-        ord_to_num(locale_compare(&a.name, &b.name))
-    });
-    if !ranked.is_empty() {
-        let total = ranked.len();
-        let matches: Vec<Value> = ranked
-            .iter()
-            .take(limit)
-            .map(|(i, _)| {
-                let mut m = Map::new();
-                m.insert("package".into(), i.package.clone().into());
-                m.insert("component".into(), i.name.clone().into());
-                m.insert("kind".into(), i.kind.clone().into());
-                m.insert("installed".into(), i.installed.into());
-                opt(&mut m, "title", &i.title);
-                opt(&mut m, "summary", &i.summary);
-                Value::Object(m)
-            })
-            .collect();
-        let shown = matches.len();
-        let mut data = Map::new();
-        data.insert("query".into(), query.into());
-        data.insert("matches".into(), Value::Array(matches));
-        if shown < total {
-            data.insert("total".into(), crate::json::num(total as f64));
-        }
-        let mut r = Map::new();
-        r.insert("type".into(), "discover.search".into());
-        r.insert("data".into(), Value::Object(data));
-        return Ok(Value::Object(r));
-    }
-    let mut fuzzy: Vec<(String, String, usize)> = installed_components
-        .into_iter()
-        .map(|(p, n)| {
-            let d = levenshtein(&low, &lower(&n));
-            (p, n, d)
-        })
-        .filter(|x| x.2 <= 3)
-        .collect();
-    fuzzy.sort_by_key(|x| x.2);
-    fuzzy.truncate(5);
-    if !fuzzy.is_empty() {
-        return Err(DiscoverError::new(
-            format!("\"{query}\" not found"),
-            fuzzy.into_iter().map(|(p, n, _)| (format!("{p}/{n}"), "similar name".into())).collect(),
-            "ERR_NOT_FOUND",
-        ));
-    }
-    Err(DiscoverError::new(format!("\"{query}\" not found in any package"), vec![], "ERR_NOT_FOUND"))
 }
 
 /// The kinds `--type` may name: the stable kinds, or, for an experimental

@@ -31,6 +31,9 @@ pub struct Integration {
 
 pub struct Project {
     pub cwd: PathBuf,
+    /// `projectRoot(project)`: the folder that holds its config, or the
+    /// folder it loaded from when it has none.
+    pub root: PathBuf,
     pub config_discover: Option<Box<dyn Source>>,
     pub icon_sets: bool,
     pub integrations: Vec<Integration>,
