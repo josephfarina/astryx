@@ -1,12 +1,10 @@
 // Published npm packages some fixtures need (older Core releases, Yarn),
-// cached as tarballs under the conformance data folder. They come from the
-// public npm registry, whatever registry the machine's npm config names, so
-// every machine builds the same fixtures.
+// downloaded once with `npm pack` (the machine's own npm registry and proxy
+// settings) and cached as tarballs under the conformance data folder.
 import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-const REGISTRY = 'https://registry.npmjs.org/';
 export const YARN_VERSION = '4.5.0';
 
 /** The cache folder, under the conformance data folder. */
@@ -26,7 +24,7 @@ export function packedTarball(h, name, version) {
   const file = path.join(cache, `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`);
   if (fs.existsSync(file)) return file;
   fs.mkdirSync(cache, {recursive: true});
-  run('npm', ['pack', `${name}@${version}`, '--silent', '--registry', REGISTRY, '--pack-destination', cache]);
+  run('npm', ['pack', `${name}@${version}`, '--silent', '--pack-destination', cache]);
   if (!fs.existsSync(file)) throw new Error(`npm pack ${name}@${version} wrote no ${path.basename(file)}`);
   return file;
 }

@@ -17,6 +17,12 @@ The only normalization: the CLI package root of each binary is written as
 `<cli>`, because the two binaries live in different folders. Nothing else is
 normalized. A case passes only when all four are equal.
 
+The reference is the JS CLI in `packages/cli` of the same checkout, run on the
+Node release the repository pins in `.nvmrc` (the official nodejs.org build)
+with the npm that release ships. Where Node itself shapes the output (V8's
+`Math` functions and error messages, `Intl`, the zlib it bundles), the clone
+follows that release.
+
 "Input accurate" means the clone accepts exactly what the JS CLI accepts and
 rejects exactly what it rejects, with the same messages: unknown commands,
 unknown flags, missing arguments, bad values, `--help` everywhere.
