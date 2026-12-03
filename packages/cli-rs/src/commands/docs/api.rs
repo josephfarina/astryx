@@ -533,6 +533,44 @@ impl Docs {
         }
     }
 
+    /// `findOtherCommand(topic, {from: 'docs', ...})` over the project the
+    /// docs came from: the component, hook or template the unknown topic
+    /// names. A project that does not load gives no hint.
+    fn other_command(&self, topic: &str) -> Option<crate::suggest::Found> {
+        let cwd = if self.cwd.is_empty() { std::env::current_dir().ok()?.to_string_lossy().into_owned() } else { self.cwd.clone() };
+        let project = crate::discovery::project::Project::load(&cwd).ok()?;
+        let routes = |at: &std::path::Path, _: &[crate::discovery::integrations::Record]| -> Vec<String> {
+            let pm = super::doc_package_manager(at);
+            let docs = Docs::load_project(&pm, &at.to_string_lossy());
+            docs.tree.nodes.iter().filter(|n| !n.experimental()).map(|n| n.route().to_string()).collect()
+        };
+        let ctx = crate::suggest::HintContext {
+            from: Some(crate::suggest::Lookup::Docs),
+            cwd: std::path::Path::new(&cwd),
+            core_dir: project.core_dir().map(std::path::PathBuf::from),
+            integrations: Some(project.loaded_integrations.clone()),
+            docs_routes: Some(&routes),
+            tail: self.component_tail(topic),
+        };
+        crate::suggest::find_other_command(topic, &ctx)
+    }
+
+    /// `componentTail(topic, tailForms, tree, catalog)`: the names the typed
+    /// last segment may give a component or hook, unless it names a doc.
+    fn component_tail(&self, topic: &str) -> Vec<String> {
+        use crate::suggest::tail_forms;
+        let forms = tail_forms(topic);
+        let names_a_doc = self
+            .tree
+            .nodes
+            .iter()
+            .filter(|n| !n.experimental())
+            .map(|n| n.name().to_string())
+            .chain(self.topics.iter().map(|t| t.name().to_string()))
+            .any(|name| tail_forms(&name).iter().any(|f| forms.contains(f)));
+        if names_a_doc { Vec::new() } else { forms }
+    }
+
     fn unknown_topic_error(&self, topic: &str) -> DocsError {
         use crate::text::suggest_order::order_route_suggestions_from;
         let mut suggestions: Vec<(String, String)> = Vec::new();
@@ -576,8 +614,11 @@ impl Docs {
             }
         }
         let name_of = |s: &(String, String)| s.0.clone();
+        // A child the route names stays first, ahead of another command's entry.
+        let mut named_child = 0;
         if route_children {
             let by_route = order_route_suggestions_from(topic, &suggestions, &name_of, false, false, None);
+            named_child = usize::from(by_route.first().is_some_and(|(n, _)| names_route(topic, n)));
             let ordered = named_first(topic, &by_route, self.order_doc_pages(topic, &suggestions, false));
             suggestions = with_page_below(topic, &by_route, ordered, &deeper);
         } else {
@@ -595,10 +636,26 @@ impl Docs {
             s.extend(rest);
             return err(format!("Unknown topic \"{topic}\". It moved to \"{}\"{}", moved.route(), self.not_loaded_suffix), s, "ERR_UNKNOWN_TOPIC");
         }
-        // TEMP: replace with foundation/suggest/other-command's port, which
-        // puts another command's entry (a component, hook or template the
-        // argument names) in this list.
-        if !by_words.is_empty() {
+        if let Some(elsewhere) = self.other_command(topic) {
+            // Another command's entry leads; word matches never join its list.
+            let shares_a_word = !every_doc || suggestions.iter().any(|(n, _)| crate::text::suggest_order::carries_typed_word(topic, n));
+            let names_of = |s: &(String, String)| vec![s.0.clone()];
+            let keywords_of = |_: &(String, String)| Vec::new();
+            let options = crate::suggest::PlaceOptions {
+                from: crate::suggest::Lookup::Docs,
+                alone: !shares_a_word,
+                names_of: &names_of,
+                keywords_of: &keywords_of,
+                pinned: named_child,
+            };
+            suggestions = crate::suggest::with_other_command(&suggestions, Some(&elsewhere), topic, &options)
+                .into_iter()
+                .map(|p| match p {
+                    crate::suggest::Placed::Own(s) => s,
+                    crate::suggest::Placed::Hint(h) => (h.name, h.reason),
+                })
+                .collect();
+        } else if !by_words.is_empty() {
             suggestions = fewer_word_matches(topic, &suggestions, by_words, 0);
         }
         err(format!("Unknown topic \"{topic}\"{}", self.not_loaded_suffix), suggestions, "ERR_UNKNOWN_TOPIC")
