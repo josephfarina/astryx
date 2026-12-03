@@ -418,7 +418,7 @@ fn data_refine(data: &Value, issues: &mut Vec<Issue>) {
             if !camel {
                 issues.push(custom(
                     vec![key("map"), key(name)],
-                    format!("\"{name}\" is not an icon definition name: definitions are camelCase"),
+                    format!("\"{name}\" is not an icon meaning name: meanings are camelCase"),
                 ));
             }
             let id = id.as_str().unwrap_or("");
