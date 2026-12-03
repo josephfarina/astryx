@@ -309,7 +309,12 @@ pub fn project_docs(cwd: &str, pm: &str, force: bool) -> Option<Vec<Value>> {
 
     let cli_tree_dir = crate::cli::env::cli_root().join("assets").join("docs").join("tree");
     for node in &tree.nodes {
-        if node.flat_topic.is_some() || tree.is_experimental(node) {
+        if node.flat_topic.is_some() {
+            continue;
+        }
+        let experimental = tree.is_experimental(node);
+        // An experimental guide may still answer: read its doc to see.
+        if experimental && node.kind != "generic" {
             continue;
         }
         let mut path = ancestors_path(tree, node);
@@ -350,7 +355,15 @@ pub fn project_docs(cwd: &str, pm: &str, force: bool) -> Option<Vec<Value>> {
             let providers = linked.as_ref().map(|l| l.providers.clone()).unwrap_or_default();
             let sp = |key: &str| package_of(&packages, &providers, key).or_else(|| Some(package.clone()));
             let doc = linked.map(|l| l.doc);
-            out.extend(topic_candidates(
+            // Only the CLI's own experimental guides that set
+            // `searchable: true` answer (`isSearchableGuide`).
+            if experimental
+                && !(node.provider == CLI_PROVIDER
+                    && doc.as_ref().is_some_and(|d| d.get("searchable") == Some(&Value::Bool(true)) && is_experimental(d)))
+            {
+                continue;
+            }
+            let found = topic_candidates(
                 &node.route,
                 doc.as_ref(),
                 Some(&node.title),
@@ -359,7 +372,17 @@ pub fn project_docs(cwd: &str, pm: &str, force: bool) -> Option<Vec<Value>> {
                 parent_cmd.as_deref(),
                 Some(&package),
                 &sp,
-            ));
+            );
+            // A searchable experimental guide answers as one short entry,
+            // its topic, so its sections' text does not move other ranks.
+            if experimental {
+                if let Some(Value::Object(mut first)) = found.into_iter().next() {
+                    first.insert("_experimentalGuide".into(), Value::Bool(true));
+                    out.push(Value::Object(first));
+                }
+            } else {
+                out.extend(found);
+            }
             continue;
         }
         // A typed doc: the CLI's own are compiled; an integration's is read.

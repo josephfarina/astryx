@@ -629,6 +629,13 @@ fn template_candidate(t: &crate::commands::template::discovery::Template) -> Val
         m.insert("aliases".into(), Value::Array(vec![Value::String(name.clone())]));
         m.insert("titles".into(), Value::Array(vec![Value::String(name)]));
     }
+    // The components a block uses, as its doc lists them: search reads them
+    // as what the block renders, not as its own keywords.
+    if let Some(Value::Array(used)) = &t.components_used {
+        if !used.is_empty() {
+            m.insert("_uses".into(), Value::Array(used.clone()));
+        }
+    }
     m.insert("_displayName".into(), Value::String(t.name.clone()));
     m.insert("_package".into(), Value::String(t.pkg().to_string()));
     m.insert("_kind".into(), Value::String(t.kind.clone()));

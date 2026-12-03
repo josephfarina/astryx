@@ -178,7 +178,52 @@ pub fn search(query: &str, cwd: &Path, type_: Option<&str>, limit: Option<f64>, 
     let data = SearchData::load(cli_root);
     let limit = limit.map_or(20, to_limit);
     let lex = run_tree(query, limit, &g.catalog, &data);
-    Ok(response_json(&lex, &g.catalog, &lex.results))
+    let mut response = response_json(&lex, &g.catalog, &lex.results);
+    link_search_response(&mut response, cwd);
+    Ok(response)
+}
+
+/// `linkSearchResponse(response, cwd)`: every inline `{@link <target>}` in a
+/// component or template result's description resolved to the command that
+/// opens the doc it names, as `astryx component` and `astryx template` print
+/// it, and its doc tokens rendered.
+pub fn link_search_response(response: &mut Value, cwd: &Path) {
+    let Some(results) = response.pointer_mut("/data/results").and_then(|r| r.as_array_mut()) else { return };
+    let linkable = |r: &Value, domain: &str| {
+        r["domain"].as_str() == Some(domain) && r["description"].as_str().is_some_and(|d| d.contains("{@"))
+    };
+    if !results.iter().any(|r| linkable(r, "component") || linkable(r, "template")) {
+        return;
+    }
+    // Template descriptions (`linkOwnedTexts`).
+    let templates: Vec<usize> = (0..results.len()).filter(|&i| linkable(&results[i], "template")).collect();
+    let items: Vec<(String, String)> = templates
+        .iter()
+        .map(|&i| {
+            (
+                results[i]["description"].as_str().unwrap_or("").to_string(),
+                results[i]["package"].as_str().unwrap_or(crate::discovery::component_discovery::CORE_PACKAGE).to_string(),
+            )
+        })
+        .collect();
+    for (&i, text) in templates.iter().zip(crate::commands::component::links::link_owned_texts(&items, cwd)) {
+        results[i]["description"] = Value::String(text);
+    }
+    for r in results.iter_mut() {
+        if !linkable(r, "component") {
+            continue;
+        }
+        let package = r["package"].as_str().map(String::from);
+        let read = crate::commands::component::links::link_component_response(
+            crate::commands::component::api::Response::new(
+                "component.detail",
+                package.as_deref(),
+                serde_json::json!({ "description": r["description"].clone() }),
+            ),
+            cwd,
+        );
+        r["description"] = read.data["description"].clone();
+    }
 }
 
 fn to_limit(l: f64) -> usize {
