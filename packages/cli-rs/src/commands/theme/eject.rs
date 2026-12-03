@@ -299,17 +299,7 @@ fn assert_target_place(
     Ok(())
 }
 
-/// `fsErrorMessage(err, relative)`.
-fn fs_error_message(code: &str, relative: &str) -> Option<String> {
-    Some(match code {
-        "EISDIR" => format!("{relative} is a folder; give a file path."),
-        "ENOTDIR" => format!("A part of {relative} is a file, not a folder; give another path."),
-        "EEXIST" => format!("A file is in the way at {relative}, where a folder is needed; give another path."),
-        "ENAMETOOLONG" => "The path is too long for this file system; give a shorter name.".into(),
-        "EACCES" | "EPERM" | "EROFS" => format!("No permission to write {relative}."),
-        _ => return None,
-    })
-}
+use super::fs_error_message;
 
 struct Ejected {
     output_dir: String,
@@ -485,7 +475,7 @@ fn base_installed(cwd: &str, like: &str) -> bool {
 }
 
 /// `buildStep(invocation, words, file)`.
-fn build_step(run: &str, cwd: &str, file: &str) -> String {
+pub(crate) fn build_step(run: &str, cwd: &str, file: &str) -> String {
     let abs = fsutil::resolve(cwd, file);
     let rel = fsutil::relative(cwd, &abs);
     if !rel.starts_with("..") {

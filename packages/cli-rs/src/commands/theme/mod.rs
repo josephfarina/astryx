@@ -49,3 +49,15 @@ pub fn targets_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
 pub fn use_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     app::use_cmd(inv, out)
 }
+
+/// `fsErrorMessage(err, relative)` for an error's code.
+pub(crate) fn fs_error_message(code: &str, relative: &str) -> Option<String> {
+    Some(match code {
+        "EISDIR" => format!("{relative} is a folder; give a file path."),
+        "ENOTDIR" => format!("A part of {relative} is a file, not a folder; give another path."),
+        "EEXIST" => format!("A file is in the way at {relative}, where a folder is needed; give another path."),
+        "ENAMETOOLONG" => "The path is too long for this file system; give a shorter name.".into(),
+        "EACCES" | "EPERM" | "EROFS" => format!("No permission to write {relative}."),
+        _ => return None,
+    })
+}
