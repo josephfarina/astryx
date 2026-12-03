@@ -90,7 +90,7 @@ const CASES = [
   ['app', ['integration', 'add', 'component', 'useClipboard', '--type', 'block', '--json']],
   ['app', ['gap-report', '--category', 'Inputs', '--json']],
   ['app', ['blog']],
-  ['app', ['experimental', 'icon', 'map', '--json']],
+  ['app', ['mcp', '--help']],
   ['app', ['bogus']],
 ];
 
