@@ -11,6 +11,7 @@ pub mod kind;
 pub mod rank;
 pub mod signals;
 pub mod start;
+pub mod theme_wiring;
 pub mod vocab;
 pub mod weights;
 pub mod words;
@@ -135,7 +136,42 @@ enum Fmt {
     Plain,
     Command,
     FirstSentence,
+    Doc,
     Deprecation,
+}
+
+/// `docText(value)`: a doc text with its `astryx` commands run with the
+/// caller's invocation.
+fn doc_text(s: &str, cwd: &Path) -> String {
+    if !s.contains("astryx") {
+        return s.to_string();
+    }
+    let stem = crate::discovery::package_manager::get_cli_invocation(cwd.to_str());
+    crate::commands::docs::text::prefix_cli_commands(s, &stem, None)
+}
+
+/// `markNotReady(name, isReady)`.
+fn mark_not_ready(name: &str, ready: Option<&Value>) -> String {
+    if ready.and_then(|r| r.as_bool()) == Some(false) {
+        format!("{name} (not ready)")
+    } else {
+        name.to_string()
+    }
+}
+
+/// A template record names an unready template `<name> (not ready)`.
+fn tagged(item: &Value) -> Value {
+    let mut v = item.clone();
+    if item.get("isReady").and_then(|r| r.as_bool()) == Some(false) {
+        if let Some(m) = v.as_object_mut() {
+            m.insert("name".into(), Value::String(mark_not_ready(&st(item, "name"), item.get("isReady"))));
+        }
+    }
+    v
+}
+
+fn tagged_all(items: &[Value]) -> Vec<Value> {
+    items.iter().map(tagged).collect()
 }
 
 fn field_of(v: Option<&Value>, fmt: Fmt, cwd: &Path) -> Field {
@@ -152,7 +188,8 @@ fn field_of(v: Option<&Value>, fmt: Fmt, cwd: &Path) -> Field {
     let s = format::js_string(v);
     Field::Str(match fmt {
         Fmt::Command => fcc(cwd, &s),
-        Fmt::FirstSentence => answer::first_sentence(&s),
+        Fmt::FirstSentence => doc_text(&answer::first_sentence(&s), cwd),
+        Fmt::Doc => doc_text(&s, cwd),
         Fmt::Deprecation => {
             let g = |k: &str| v.get(k).map(format::js_string).unwrap_or_else(|| "undefined".into());
             format::format_deprecation(&g("replacement"), &g("description"))
@@ -211,7 +248,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
     let kind = inv.opt_str("type");
     let query = inv.arg(0);
     if query.map(|q| super::build::words::js_trim(q).is_empty()).unwrap_or(true) {
-        let result = help::build_help();
+        let result = help::build_help(&theme_wiring::app_theme_wiring(&inv.cli_root, &cwd.to_string_lossy()));
         point_to_search(out, &cwd, kind, json);
         if json {
             out.json_out_response(&result);
@@ -263,7 +300,7 @@ fn render_kit(out: &mut Out, d: &Value, verbose: bool, cwd: &Path) {
         ("score", Plain),
         ("reason", Plain),
         ("import", Plain),
-        ("description", Plain),
+        ("description", Doc),
         ("command", Command),
     ];
     let brief = |fields: &[&'static str]| -> Vec<(&'static str, Fmt)> {
@@ -291,24 +328,24 @@ fn render_kit(out: &mut Out, d: &Value, verbose: bool, cwd: &Path) {
     let mut o: Vec<Block> = vec![
         section(&format!("Build kit for \"{q}\""), None),
         text(if start.is_some() {
-            "Start from the TEMPLATE, fill it with BLOCKS, and use COMPONENTS only for what is left.\nChanging a page you already have? Keep it, and use only the blocks and components."
+            "Start from the TEMPLATE and build its parts with COMPONENTS. A BLOCK EXAMPLE shows how a part is built.\nChanging a page you already have? Keep it, and add components; read a block example when it helps."
         } else {
             "This kit is narrowed by --type, so it names no template."
         }),
     ];
     if let Some(start) = start {
         let tail = if st(start, "basis") == "fallback" {
-            "Scaffold it, then put blocks inside it."
+            "For a new page, scaffold it and build inside it."
         } else {
             "Scaffold it, then replace its content. Keep its layout and spacing."
         };
         o.push(section("TEMPLATE", Some(&format!("{} {}", st(start, "reason"), tail))));
         let fields: Vec<(&str, Fmt)> = if verbose {
-            vec![("name", Plain), ("package", Plain), ("displayName", Plain), ("description", Plain), ("command", Command)]
+            vec![("name", Plain), ("package", Plain), ("displayName", Plain), ("description", Doc), ("fit", Plain), ("command", Command)]
         } else {
             brief(&["name", "package", "description", "command"])
         };
-        o.push(format::record(&rec(start, &fields, cwd)));
+        o.push(format::record(&rec(&tagged(start), &fields, cwd)));
         for note in arr(start, "notes") {
             o.push(text(&format::js_string(&note)));
         }
@@ -322,49 +359,58 @@ fn render_kit(out: &mut Out, d: &Value, verbose: bool, cwd: &Path) {
                 )),
             ));
             let f = if verbose { full.to_vec() } else { brief(&["name", "package", "description", "command"]) };
-            o.push(recs(&alts, &f, cwd));
+            o.push(recs(&tagged_all(&alts), &f, cwd));
         }
     }
     let pages = arr(d, "pages");
     if !pages.is_empty() {
         if verbose {
             o.push(section("SEARCH MATCHES", Some("Page templates keyword search matched, best first.")));
-            o.push(recs(&pages, full, cwd));
+            o.push(recs(&tagged_all(&pages), full, cwd));
         } else {
-            let names: Vec<String> = pages.iter().map(|p| format!("{} ({})", st(p, "name"), st(p, "package"))).collect();
+            let names: Vec<String> = pages.iter().map(|p| format!("{} ({})", mark_not_ready(&st(p, "name"), p.get("isReady")), st(p, "package"))).collect();
             o.push(text(&format!("Keyword search matched these page templates: {}.", names.join(", "))));
         }
     }
     let blocks = arr(d, "blocks");
     if !blocks.is_empty() {
         o.push(section(
-            "BLOCKS",
+            "BLOCK EXAMPLES",
             Some(&format!(
-                "Ready-made sections for parts the template lacks{}. Print one: {}",
+                "Examples of parts like yours, for reference only{}. Read one: {}",
                 more(&blocks),
                 fcmd("template <name>")
             )),
         ));
         let f = if verbose { full.to_vec() } else { brief(&["name", "package", "description"]) };
-        o.push(recs(&shown(&blocks), &f, cwd));
+        o.push(recs(&shown(&tagged_all(&blocks)), &f, cwd));
     }
     let domain = arr(d, "domain");
-    o.push(section(
-        "COMPONENTS",
-        Some(&format!(
-            "For what the template and blocks do not cover{}. Read one: {}",
-            more(&domain),
-            fcmd("component <name>")
-        )),
-    ));
+    let frame = arr(d, "frame");
+    let foundation = arr(d, "foundation");
+    let mut component_lines: Vec<Block> = Vec::new();
     if !domain.is_empty() {
         let f = if verbose { full.to_vec() } else { brief(&["name", "package", "deprecated", "description"]) };
-        o.push(recs(&shown(&domain), &f, cwd));
+        component_lines.push(recs(&shown(&domain), &f, cwd));
     }
-    o.push(format::record(&[
-        ("frame".to_string(), Field::from_json(d.get("frame").unwrap_or(&Value::Null))),
-        ("foundation".to_string(), Field::from_json(d.get("foundation").unwrap_or(&Value::Null))),
-    ]));
+    if frame.len() + foundation.len() > 0 {
+        component_lines.push(format::record(&[
+            ("frame".to_string(), Field::from_json(d.get("frame").unwrap_or(&Value::Null))),
+            ("foundation".to_string(), Field::from_json(d.get("foundation").unwrap_or(&Value::Null))),
+        ]));
+    }
+    // A section with no lines under it is left out.
+    if !component_lines.is_empty() {
+        o.push(section(
+            "COMPONENTS",
+            Some(&format!(
+                "For the parts you build in the template{}. Read one: {}",
+                more(&domain),
+                fcmd("component <name>")
+            )),
+        ));
+        o.extend(component_lines);
+    }
     if let Some(hint) = d.get("hint").filter(|h| !h.is_null()) {
         let cmds: Vec<String> = arr(hint, "commands").iter().map(|c| fcmd(&format::js_string(c))).collect();
         o.push(section("FEW MATCHES", Some(&format!("{}\nBrowse instead:\n{}", st(hint, "reason"), cmds.join("\n")))));
