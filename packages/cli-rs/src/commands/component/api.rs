@@ -447,6 +447,130 @@ fn doc_view_for_search(p: &Path) -> Option<Value> {
     deps::read_docs_export(p)
 }
 
+/// `withExampleBlockPointer(error, dirName, {coreDir, cwd})`: for the
+/// unknown-component error of a name that is an example block, the same
+/// error with the commands that show the block in its message (`Ok`), else
+/// the error unchanged (`Err`).
+fn with_example_block_pointer(error: ApiError, dir_name: &str, core_dir: &Path, cwd: &Path) -> Result<ApiError, ApiError> {
+    if error.code != "ERR_UNKNOWN_COMPONENT" {
+        return Err(error);
+    }
+    let typed = dir_name.to_lowercase();
+    let cli_root = crate::cli::env::cli_root();
+    let templates = crate::commands::template::discovery::discover_all(&cli_root, &cwd.to_string_lossy());
+    let Some(block) = templates.into_iter().find(|t| t.kind == "block" && t.dir_name.to_lowercase() == typed) else {
+        return Err(error);
+    };
+    let listing = match listing_parent(&block, core_dir, cwd) {
+        Some(parent) => format!(", and astryx component {parent} --blocks lists it"),
+        None => String::new(),
+    };
+    let mut pointed = ApiError::new(
+        format!("{}. It is an example block: astryx template {} prints its source{listing}.", error.message, block.dir_name),
+        error.suggestions.clone(),
+        "ERR_UNKNOWN_COMPONENT",
+    );
+    pointed.keyword_match = error.keyword_match;
+    Ok(pointed)
+}
+
+/// `listingParent(block, coreDir, cwd)`: a component whose `--blocks` listing
+/// holds the block: one of the components the block uses, its own folder's
+/// component first, that resolves as a component and whose related blocks
+/// include the block.
+fn listing_parent(block: &crate::commands::template::discovery::Template, core_dir: &Path, cwd: &Path) -> Option<String> {
+    let used: Vec<String> = match &block.components_used {
+        Some(Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        _ => Vec::new(),
+    };
+    let folder = block.category.trim_end_matches('/').rsplit('/').next().unwrap_or("").to_string();
+    let candidates = used.iter().filter(|n| **n == folder).chain(used.iter().filter(|n| **n != folder));
+    for name in candidates {
+        if find_component_readme(core_dir, name).is_none() {
+            continue;
+        }
+        if super::templates::related_block_names(name, cwd).iter().any(|d| *d == block.dir_name) {
+            return Some(name.clone());
+        }
+    }
+    None
+}
+
+/// `withOtherCommandHint(error, dirName, context)`: the unknown-component
+/// error with the command that reads the entry the name matches (a hook,
+/// template or docs topic) among its suggestions, in the place the shared
+/// hint gives it.
+fn with_other_command_hint(error: ApiError, dir_name: &str, core_dir: &Path, cwd: &Path, cli_root: &Path) -> ApiError {
+    use crate::suggest::{find_other_command, tier, with_other_command, HintContext, Lookup, PlaceOptions, Placed};
+    if error.code != "ERR_UNKNOWN_COMPONENT" {
+        return error;
+    }
+    let records: Vec<crate::discovery::integrations::Record> =
+        crate::discovery::project::Project::load(&cwd.to_string_lossy()).map(|p| p.loaded_integrations).unwrap_or_default();
+    let routes = |at: &Path, _: &[crate::discovery::integrations::Record]| -> Vec<String> {
+        let pm = crate::commands::docs::doc_package_manager(at);
+        let docs = crate::commands::docs::api::Docs::load_project(&pm, &at.to_string_lossy());
+        docs.tree.nodes.iter().filter(|n| !n.experimental()).map(|n| n.route().to_string()).collect()
+    };
+    let ctx = HintContext {
+        from: Some(Lookup::Component),
+        cwd,
+        core_dir: Some(core_dir.to_path_buf()),
+        integrations: Some(records),
+        docs_routes: Some(&routes),
+        tail: Vec::new(),
+    };
+    let Some(found) = find_other_command(dir_name, &ctx) else { return error };
+    let suggestions = error.suggestions.clone().unwrap_or_default();
+    let declared = if found.tier >= tier::FOLDED { declared_names(&suggestions, core_dir, cwd, cli_root) } else { Default::default() };
+    let names_of = |s: &Suggestion| vec![s.name.clone()];
+    let keywords_of = |s: &Suggestion| declared.get(&s.name).cloned().unwrap_or_default();
+    let placed = with_other_command(
+        &suggestions,
+        Some(&found),
+        dir_name,
+        &PlaceOptions { from: Lookup::Component, alone: false, names_of: &names_of, keywords_of: &keywords_of, pinned: usize::from(error.keyword_match) },
+    );
+    let suggestions = placed
+        .into_iter()
+        .map(|p| match p {
+            Placed::Own(s) => s,
+            Placed::Hint(h) => Suggestion::new(h.name, h.reason),
+        })
+        .collect();
+    ApiError::new(error.message, Some(suggestions), "ERR_UNKNOWN_COMPONENT")
+}
+
+/// `declaredNames(suggestions, coreDir, loadedIntegrations)`: the keywords
+/// and synonyms each suggested component declares: a Core component's doc
+/// `keywords` and search card `synonyms`, or the `keywords` of an
+/// integration component's match view.
+fn declared_names(suggestions: &[Suggestion], core_dir: &Path, cwd: &Path, cli_root: &Path) -> std::collections::HashMap<String, Vec<String>> {
+    let cards = search_cards(cli_root);
+    let mut integration_views: Option<Vec<(String, Option<Value>)>> = None;
+    let mut declared = std::collections::HashMap::new();
+    let strings = |v: Option<&Value>| -> Vec<String> {
+        match v {
+            Some(Value::Array(a)) => a.iter().filter_map(|k| k.as_str().map(String::from)).collect(),
+            _ => Vec::new(),
+        }
+    };
+    for s in suggestions {
+        let doc = match find_component_readme(core_dir, &s.name) {
+            Some(p) => deps::read_docs_export(&p),
+            None => {
+                let views = integration_views
+                    .get_or_insert_with(|| deps::load_integrations_safely(cwd).iter().flat_map(integration_component_views).collect());
+                views.iter().find(|(n, _)| *n == s.name).and_then(|(_, v)| v.clone())
+            }
+        };
+        let mut names = strings(doc.as_ref().and_then(|d| d.get("keywords")));
+        names.extend(strings(cards.get(&s.name).and_then(|c| c.get("synonyms"))));
+        declared.insert(s.name.clone(), names);
+    }
+    declared
+}
+
 /// How far a clear match scores above every other Core match.
 const CLEAR_GAP: f64 = 20.0;
 
@@ -867,7 +991,14 @@ fn single(name: &str, opts: &Options, core_dir: &Path) -> Result<Response, ApiEr
     if opts.showcase {
         return component_detail_showcase(&dir_name, cwd, name, None, true, CORE_PACKAGE);
     }
-    let resolved = resolve_unscoped_doc(&dir_name, core_dir, cwd, name, &opts.cli_root)?;
+    let resolved = resolve_unscoped_doc(&dir_name, core_dir, cwd, name, &opts.cli_root).map_err(|error| {
+        let pointed = with_example_block_pointer(error, &dir_name, core_dir, cwd);
+        // A block's pointer already names `astryx template`.
+        match pointed {
+            Ok(pointed) => pointed,
+            Err(error) => with_other_command_hint(error, &dir_name, core_dir, cwd, &opts.cli_root),
+        }
+    })?;
     let docs = load_component_doc(&resolved.readme, zh, dense, lang)?;
     if opts.blocks {
         return Ok(component_detail_blocks(&dir_name, cwd, &resolved.owner_package));

@@ -86,3 +86,10 @@ pub fn component_detail_blocks(name: &str, cwd: &Path, owner_package: &str) -> R
     d.insert("related".into(), Value::Array(related));
     Response::new("component.detail.blocks", Some(owner_package), Value::Object(d))
 }
+
+/// `findRelatedBlocks(componentName, cwd)`: the names of the blocks that use
+/// the component.
+pub fn related_block_names(name: &str, cwd: &Path) -> Vec<String> {
+    let lc = name.to_lowercase();
+    all_blocks(cwd).into_iter().filter(|b| components_used(b).iter().any(|c| c.to_lowercase() == lc)).map(|b| b.dir_name).collect()
+}

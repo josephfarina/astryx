@@ -70,19 +70,7 @@ pub use crate::discovery::component_discovery::LoadedIntegration;
 
 /// One project integration record as the component reads take it.
 pub fn integration_of(r: &crate::discovery::integrations::Record) -> LoadedIntegration {
-    let st = |k: &str| r.get(k).and_then(|v| v.as_str()).map(String::from);
-    let defined = |k: &str| r.get(k).filter(|v| !crate::discovery::docmod::is_undefined(Some(v))).cloned();
-    LoadedIntegration {
-        name: st("name").unwrap_or_default(),
-        version: st("version"),
-        components: st("components").map(PathBuf::from),
-        issues_url: st("issuesUrl"),
-        package_dir: st("__packageDir").map(PathBuf::from),
-        package_exports: defined("__packageExports"),
-        provider_id: st("providerId"),
-        autolinked: r.get("__autolinked").and_then(|v| v.as_bool()).unwrap_or(false),
-        load_error: r.get("__loadError").is_some_and(|v| !crate::discovery::docmod::is_undefined(Some(v))),
-    }
+    LoadedIntegration::from_record(r)
 }
 
 /// `Project.load(cwd).loadedIntegrations`, empty on any failure.
