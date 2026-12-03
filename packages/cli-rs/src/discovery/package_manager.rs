@@ -319,7 +319,8 @@ pub fn set_cli_door(door: Option<String>) {
     DOOR.with(|d| *d.borrow_mut() = door);
 }
 
-fn cli_door() -> Option<String> {
+/// `cliDoor()`: the host's door when one started this run.
+pub fn cli_door() -> Option<String> {
     DOOR.with(|d| d.borrow().clone())
 }
 

@@ -79,6 +79,14 @@ fn provider_id_for_package(name: Option<&str>) -> Option<String> {
 }
 
 fn invalid_agent_doc_line(value: &str) -> Option<String> {
+    invalid_agent_doc_line_max(value, MAX_AGENT_DOC_LINE_CODE_POINTS)
+}
+
+/// The most code points one agent-docs line holds.
+const MAX_AGENT_DOC_LINE_CODE_POINTS: usize = 240;
+
+/// `invalidAgentDocLine(value, maxCodePoints)`.
+pub fn invalid_agent_doc_line_max(value: &str, max_code_points: usize) -> Option<String> {
     if value.is_empty() || value.trim_matches(paths::js_ws).is_empty() {
         return Some("must not be blank".into());
     }
@@ -101,8 +109,8 @@ fn invalid_agent_doc_line(value: &str) -> Option<String> {
         return Some("must not contain managed marker text".into());
     }
     let n = value.chars().count();
-    if n > 240 {
-        return Some(format!("must contain at most 240 Unicode code points (received {n})"));
+    if n > max_code_points {
+        return Some(format!("must contain at most {max_code_points} Unicode code points (received {n})"));
     }
     None
 }

@@ -324,14 +324,9 @@ fn opt_string(v: Option<&Value>) -> Option<String> {
 }
 
 /// `discoverIntegrationDocs(integration)`.
-pub fn discover_integration_docs(integration: &Record) -> IntegrationDocs {
-    let mut out = IntegrationDocs::default();
-    let Some(docs_dir) = integ::s(integration, "docs").filter(|d| !d.is_empty() && np::is_dir(d)).map(String::from) else {
-        return out;
-    };
-    let name = integ::s(integration, "name").unwrap_or("").to_string();
-    let provider_id = integ::s(integration, "providerId").map(String::from).unwrap_or_else(|| name.clone());
-    let mut files = Vec::new();
+/// `docsRootFiles(docsDir)`: every doc file under an integration's docs
+/// folder, sorted.
+pub fn docs_root_files(docs_dir: &str) -> Vec<String> {
     fn scan(dir: &str, files: &mut Vec<String>) {
         for e in np::list_dir_entries(dir).unwrap_or_default() {
             if e.name == "node_modules" || e.name == "__tests__" {
@@ -345,8 +340,22 @@ pub fn discover_integration_docs(integration: &Record) -> IntegrationDocs {
             }
         }
     }
-    scan(&docs_dir, &mut files);
+    let mut files = Vec::new();
+    if np::is_dir(docs_dir) {
+        scan(docs_dir, &mut files);
+    }
     super::jsort::sort_strings(&mut files);
+    files
+}
+
+pub fn discover_integration_docs(integration: &Record) -> IntegrationDocs {
+    let mut out = IntegrationDocs::default();
+    let Some(docs_dir) = integ::s(integration, "docs").filter(|d| !d.is_empty() && np::is_dir(d)).map(String::from) else {
+        return out;
+    };
+    let name = integ::s(integration, "name").unwrap_or("").to_string();
+    let provider_id = integ::s(integration, "providerId").map(String::from).unwrap_or_else(|| name.clone());
+    let files = docs_root_files(&docs_dir);
     let mut seen: Vec<(String, String)> = Vec::new();
     for file in files {
         let rel = np::relative(&docs_dir, &file);
