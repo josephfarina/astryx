@@ -485,6 +485,64 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
 
 const THEME_MODULE_EXTENSIONS: [&str; 10] = [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx", ".mjs", ".cjs", ".js", ".json"];
 
+/// `isDefinedTheme(theme)`: a theme object defineTheme() made carries the
+/// surface data it adds (the `__onDark` key) or a built module's mark, with
+/// its tokens. Any other object is raw input.
+fn is_defined_theme(s: &mut LiveSession, theme: &JsObject) -> bool {
+    if s.get(theme, "tokens").is_undefined() {
+        return false;
+    }
+    if s.has_own(theme, "__onDark") {
+        return true;
+    }
+    let built = s.get(theme, "__built");
+    built.as_boolean() == Some(true)
+}
+
+/// `defineThemeInput(theme, seen)`: a plain-object theme as defineTheme()
+/// input. A field given as undefined is a field not given, and a plain base
+/// it extends is made with defineTheme() first, its own base before it.
+fn define_theme_input(s: &mut LiveSession, theme: &JsObject, define: &JsValue, seen: &mut Vec<JsObject>) -> Result<JsValue, ApiError> {
+    let input = boa_engine::object::ObjectInitializer::new(s.ctx()).build();
+    for key in own_keys(s, theme) {
+        let value = s.get(theme, &key);
+        if value.is_undefined() {
+            continue;
+        }
+        let _ = input.set(boa_engine::JsString::from(key.as_str()), value, true, s.ctx());
+    }
+    let base = s.get(&input, "extends");
+    if let Some(base_obj) = base.as_object().map(|o| o.clone()) {
+        if !is_defined_theme(s, &base_obj) {
+            if seen.iter().any(|t| JsObject::equals(t, &base_obj)) {
+                let mut chain = seen.clone();
+                chain.push(base_obj.clone());
+                let names: Vec<String> = chain
+                    .iter()
+                    .map(|t| {
+                        let n = s.get(t, "name");
+                        if n.is_string() { format!("\"{}\"", s.string(&n)) } else { "a theme with no name".to_string() }
+                    })
+                    .collect();
+                return Err(err(
+                    format!(
+                        "The themes extend each other in a cycle ({}), so none has a base to build from. Give the cycle a theme that extends nothing.",
+                        names.join(" extends ")
+                    ),
+                    "ERR_THEME_INVALID",
+                ));
+            }
+            seen.push(base_obj.clone());
+            let base_input = define_theme_input(s, &base_obj, define, seen)?;
+            let made = s
+                .call(define, &[base_input])
+                .map_err(|e| err(s.error_message(&e).unwrap_or_else(|| "Theme normalization failed.".into()), "ERR_THEME_INVALID"))?;
+            let _ = input.set(boa_engine::JsString::from("extends"), made, true, s.ctx());
+        }
+    }
+    Ok(input.into())
+}
+
 const INPUT_ONLY_FIELDS: [&str; 9] = ["extends", "typography", "motion", "radius", "color", "syntax", "onDark", "onLight", "adaptations"];
 
 pub fn generated_header_pub(source: &str, lang: &str, command: &str, cli: &str, core: &str) -> String {
@@ -886,15 +944,15 @@ pub fn theme_build_internal(
     assert_cap(&theme)?;
     // Resolve through Core's defineTheme when the export is raw input.
     let (resolved_js, mut resolved) = with_live(|s| -> Result<(JsValue, Value), ApiError> {
-        let needs_resolution = INPUT_ONLY_FIELDS.iter().any(|f| !is_undef(theme.get(*f)))
+        let theme_obj = theme_js.as_object().map(|o| o.clone());
+        let resolved_already = theme_obj.as_ref().map(|o| is_defined_theme(s, o)).unwrap_or(false);
+        let needs_resolution = !resolved_already
+            || INPUT_ONLY_FIELDS.iter().any(|f| !is_undef(theme.get(*f)))
             || (theme.as_object().map(|m| m.contains_key("localTokens")).unwrap_or(false) && is_undef(theme.get("__localTokenLineage")));
-        let resolved_js: JsValue = if needs_resolution {
-            let object = s.global("Object");
-            let assign = object.as_object().map(|o| s.get(&o, "assign")).unwrap_or_default();
-            let empty = boa_engine::object::ObjectInitializer::new(s.ctx()).build();
-            let copy = s.call(&assign, &[empty.into(), theme_js.clone()]).unwrap_or_default();
+        let resolved_js: JsValue = if let (true, Some(obj)) = (needs_resolution, theme_obj.as_ref()) {
             let define = s.get(&core.ns, "defineTheme");
-            s.call(&define, &[copy]).map_err(|e| err(s.error_message(&e).unwrap_or_else(|| "Theme normalization failed.".into()), "ERR_THEME_INVALID"))?
+            let input = define_theme_input(s, obj, &define, &mut vec![obj.clone()])?;
+            s.call(&define, &[input]).map_err(|e| err(s.error_message(&e).unwrap_or_else(|| "Theme normalization failed.".into()), "ERR_THEME_INVALID"))?
         } else {
             theme_js.clone()
         };
