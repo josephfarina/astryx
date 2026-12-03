@@ -450,6 +450,35 @@ pub fn schema_doc_kind() -> Z {
     )
 }
 
+/// The kinds of name a command argument or option takes.
+const NAME_KINDS: [&str; 5] = ["component", "hook", "topic", "template", "theme"];
+
+/// `BaseStepSchema`: a step is named `<capability>.<step>`.
+fn base_step() -> Z {
+    Z::Custom(
+        |v| {
+            let Value::String(s) = v else { return false };
+            let Some((cap, step)) = s.split_once('.') else { return false };
+            !cap.is_empty()
+                && cap.bytes().all(|b| b.is_ascii_lowercase())
+                && !step.is_empty()
+                && step.bytes().all(|b| b.is_ascii_alphabetic())
+        },
+        "a step is named `<capability>.<step>`, such as `themes.compile`".into(),
+    )
+}
+
+/// A command pointer: the commands it names and the text it shows.
+fn pointer() -> Z {
+    object(
+        vec![
+            ("commands", array_min(non_empty(), 1)),
+            ("text", non_empty()),
+        ],
+        Mode::Strict,
+    )
+}
+
 /// `CommandDocKindSchema`.
 pub fn command_doc_kind() -> Z {
     object(
@@ -472,6 +501,11 @@ pub fn command_doc_kind() -> Z {
                             ("description", opt(string())),
                             ("required", opt(boolean())),
                             ("variadic", opt(boolean())),
+                            (
+                                "requires",
+                                opt(Z::Record { key: Box::new(string()), value: Box::new(array(base_step())), refines: vec![] }),
+                            ),
+                            ("names", opt(enum_(&NAME_KINDS))),
                         ],
                         Mode::Passthrough,
                     ))),
@@ -486,6 +520,9 @@ pub fn command_doc_kind() -> Z {
                             ("choices", opt(array(string()))),
                             ("default", opt(union(vec![string(), boolean(), array(string())]))),
                             ("cliOnly", opt(boolean())),
+                            ("requires", opt(array(base_step()))),
+                            ("names", opt(enum_(&NAME_KINDS))),
+                            ("pointers", opt(array(union(vec![non_empty(), pointer()])))),
                         ],
                         Mode::Passthrough,
                     ))),
@@ -500,6 +537,9 @@ pub fn command_doc_kind() -> Z {
                 ),
                 ("exitCodes", opt(array(object(vec![("code", number()), ("when", string())], Mode::Passthrough)))),
                 ("outsideProject", opt(enum_(&["same", "refuse", "own"]))),
+                ("replaces", opt(array(string()))),
+                ("requires", opt(array(base_step()))),
+                ("pointers", opt(array(pointer()))),
                 ("related", opt(array(string()))),
                 ("notes", opt(array(reference_content_block()))),
             ],
