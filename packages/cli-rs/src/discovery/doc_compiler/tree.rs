@@ -143,6 +143,8 @@ pub struct DocInput {
     pub placement: Option<Value>,
     pub topic_file: Option<String>,
     pub self_doc: Option<Value>,
+    /// The search keywords the doc declares.
+    pub keywords: Option<Vec<Value>>,
     pub rank: i64,
 }
 
@@ -156,6 +158,8 @@ pub struct TopicInput {
     pub category: Option<String>,
     pub source: String,
     pub aliases: Vec<String>,
+    /// The search keywords the topic declares.
+    pub keywords: Option<Vec<Value>>,
 }
 
 #[derive(Debug, Clone)]
@@ -193,6 +197,8 @@ pub struct TreeNode {
     pub slots: Vec<Slot>,
     pub source: String,
     pub guide_overlay: Option<GuideOverlay>,
+    /// The search keywords the node's own input declares.
+    pub keywords: Option<Vec<Value>>,
 }
 
 #[derive(Debug, Clone)]
@@ -522,6 +528,7 @@ pub fn build_docs_tree(namespaces: &[NamespaceInput], docs: &[DocInput], topics:
             slots,
             source: input.source.clone(),
             guide_overlay: None,
+            keywords: input.doc.get("keywords").and_then(|k| k.as_array()).cloned(),
         };
         if !add_node(node, &input.provider, &input.source, &mut nodes, &mut report) {
             route_of.insert(key.clone(), None);
@@ -606,6 +613,7 @@ pub fn build_docs_tree(namespaces: &[NamespaceInput], docs: &[DocInput], topics:
                             slots: vec![Slot { name: "items".into(), title: Value::from(title), children: vec![] }],
                             source: ns.source.clone(),
                             guide_overlay: None,
+                            keywords: None,
                         };
                         let (p, so) = (ns.provider.clone(), ns.source.clone());
                         add_node(node, &p, &so, &mut nodes, &mut report);
@@ -645,6 +653,7 @@ pub fn build_docs_tree(namespaces: &[NamespaceInput], docs: &[DocInput], topics:
             slots: vec![],
             source: doc.source.clone(),
             guide_overlay: None,
+            keywords: doc.keywords.clone(),
         };
         add_node(node, &doc.provider, &doc.source, &mut nodes, &mut report);
     }
@@ -673,6 +682,7 @@ pub fn build_docs_tree(namespaces: &[NamespaceInput], docs: &[DocInput], topics:
             slots: vec![Slot { name: "topics".into(), title: Value::from("Topics"), children: vec![] }],
             source: "generated".into(),
             guide_overlay: None,
+            keywords: None,
         };
         if !add_node(home, CLI_PROVIDER, "generated", &mut nodes, &mut report) {
             continue;
@@ -697,6 +707,7 @@ pub fn build_docs_tree(namespaces: &[NamespaceInput], docs: &[DocInput], topics:
                 slots: vec![],
                 source: t.source.clone(),
                 guide_overlay: None,
+                keywords: t.keywords.clone(),
             };
             add_node(node, &t.provider, &t.source, &mut nodes, &mut report);
         }
@@ -771,6 +782,13 @@ pub fn js_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 }
 
 impl TreeNode {
+    /// `declaredKeywords(node)`: the keywords the node's input declares,
+    /// then its self-doc's.
+    pub fn declared_keywords(&self) -> Vec<String> {
+        let own = self.keywords.iter().flatten();
+        let self_doc = self.self_doc.as_ref().and_then(|d| d.get("keywords")).and_then(|k| k.as_array()).into_iter().flatten();
+        own.chain(self_doc).filter_map(|k| k.as_str()).filter(|k| !k.is_empty()).map(String::from).collect()
+    }
     /// The node as the generator's model holds it, for the reads.
     pub fn to_model(&self, tree: &DocsTree, content: Option<Value>, related: Vec<String>) -> Value {
         let mut m = Map::new();
@@ -805,6 +823,7 @@ impl TreeNode {
         );
         m.insert("related".into(), Value::Array(related.into_iter().map(Value::from).collect()));
         m.insert("content".into(), content.unwrap_or(Value::Null));
+        m.insert("keywords".into(), Value::Array(self.declared_keywords().into_iter().map(Value::from).collect()));
         if let Some(r) = self.guide_overlay.as_ref().and_then(|o| o.replacement.as_ref()) {
             m.insert("replacementPackage".into(), r.get("package").cloned().unwrap_or(Value::Null));
             m.insert("replacedPackage".into(), Value::from(self.guide_overlay.as_ref().unwrap().replaced_package.clone().unwrap_or_else(|| self.provider.clone())));

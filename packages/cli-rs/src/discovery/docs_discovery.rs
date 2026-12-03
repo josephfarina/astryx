@@ -423,6 +423,9 @@ pub fn discover_integration_docs(integration: &Record) -> IntegrationDocs {
             m.insert("name".into(), doc.get("name").cloned().unwrap_or(Value::Null));
             m.insert("title".into(), doc.get("title").cloned().unwrap_or(Value::Null));
             m.insert("summary".into(), doc.get("description").cloned().unwrap_or(Value::Null));
+            if let Some(k) = doc.get("keywords").filter(|k| k.is_array()) {
+                m.insert("keywords".into(), k.clone());
+            }
             m.insert("group".into(), Value::Null);
             m.insert("placement".into(), doc.get("placement").cloned().unwrap_or(Value::Null));
             m.insert("ref".into(), serde_json::json!({"topicFile": file}));
