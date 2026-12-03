@@ -505,4 +505,18 @@ mod tests {
         assert_eq!(render_command_tokens("`{@command docs}` and {@command docs x}", "astryx", "npm", None), "`astryx docs` and `astryx docs x`");
         assert_eq!(render_command_tokens("{@pm-only npm \"why\" pkg set a=b}", "astryx", "pnpm", Some("sh")), "npm pkg set a=b  # only with npm: why");
     }
+
+    #[test]
+    fn pins_installs_to_the_project_release() {
+        let exact = |name: &str| (name == "@astryxdesign/core").then(|| (format!("{name}@1.2.3"), true));
+        let range = |name: &str| (name == "@astryxdesign/core").then(|| (format!("\"{name}@^1.2.0\""), false));
+        assert_eq!(render_command_tokens_pinned("{@pm install @astryxdesign/core react}", "astryx", "npm", Some(&exact), Some("bash")), "npm install @astryxdesign/core@1.2.3 react");
+        assert_eq!(render_command_tokens_pinned("{@pm install @astryxdesign/core}", "astryx", "npm", Some(&exact), Some("bash")), "npm install -E @astryxdesign/core@1.2.3");
+        assert_eq!(render_command_tokens_pinned("{@pm install --exact @astryxdesign/core}", "astryx", "npm", Some(&range), Some("bash")), "npm install \"@astryxdesign/core@^1.2.0\"");
+        // After a shell line changes folder, its steps take no release.
+        assert_eq!(
+            render_command_tokens_pinned("cd .. && {@pm install @astryxdesign/core}\n{@pm install @astryxdesign/core}", "astryx", "npm", Some(&exact), Some("bash")),
+            "cd .. && npm install @astryxdesign/core\nnpm install @astryxdesign/core"
+        );
+    }
 }
