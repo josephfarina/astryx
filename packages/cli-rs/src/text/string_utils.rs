@@ -108,14 +108,47 @@ fn doc_views(paths: Vec<Option<PathBuf>>, doc_view: &(dyn Fn(&Path) -> Option<Va
     slots.into_iter().map(|m| m.into_inner().unwrap()).collect()
 }
 
+/// The score of a component whose name is the typed name, ignoring case.
+pub const EXACT_NAME_SCORE: f64 = 100.0;
+/// The score of a component with a keyword that is the typed name.
+pub const EXACT_KEYWORD_SCORE: f64 = 90.0;
+
+/// `searchComponents(needle, coreDir, components, others)`. `core_names` are
+/// Core's components, whose docs `doc_view` reads; `others` are the
+/// components outside Core the same lookup reads, each with its match view
+/// ({@link component_match_view}). A name Core already has keeps Core's doc.
 pub fn search_components(
     needle: &str,
     core_dir: &Path,
-    all_names: &[String],
+    core_names: &[String],
+    others: &[(String, Option<Value>)],
     doc_view: &(dyn Fn(&Path) -> Option<Value> + Sync),
 ) -> Vec<ScoredMatch> {
     let term = js_lower(needle);
     let term_len = js_len(&term);
+    // The typed name without the separators between its words.
+    let term_joined: String = {
+        let mut out = String::new();
+        let mut in_sep = false;
+        for c in term.chars() {
+            let sep = crate::discovery::paths::js_ws(c) || matches!(c, '_' | '.' | '/' | '-');
+            if !sep {
+                out.push(c);
+            }
+            in_sep = sep;
+        }
+        let _ = in_sep;
+        out
+    };
+    let mut known: std::collections::HashSet<&String> = core_names.iter().collect();
+    let mut other_views: Vec<(&String, &Option<Value>)> = Vec::new();
+    for (name, view) in others {
+        if known.insert(name) {
+            other_views.push((name, view));
+        }
+    }
+    let all_names: Vec<String> = core_names.iter().cloned().chain(other_views.iter().map(|(n, _)| (*n).clone())).collect();
+    let all_names = &all_names[..];
     let mut order: Vec<String> = Vec::new();
     let mut scored: HashMap<String, ScoredMatch> = HashMap::new();
     let mut keyword_at: HashMap<String, usize> = HashMap::new();
@@ -156,7 +189,14 @@ pub fn search_components(
                 add(&mut scored, &mut order, comp, 60.0, format!("name contains \"{shorter}\""));
             }
         }
-        let dist = levenshtein_distance(&term, &lower);
+        // Two adjacent letters swapped are one slip. A name typed as words
+        // (`top navv` for TopNav) is one slip when its letters are.
+        let letter_dist = super::levenshtein_within(&term, &lower, 3, true);
+        let dist = if letter_dist > 1 && term_joined != term && super::levenshtein_within(&term_joined, &lower, 1, true) == 1 {
+            1
+        } else {
+            letter_dist
+        };
         match dist {
             1 => add(&mut scored, &mut order, comp, 80.0, format!("similar name (distance {dist})")),
             2 => add(&mut scored, &mut order, comp, 40.0, format!("similar name (distance {dist})")),
@@ -166,7 +206,8 @@ pub fn search_components(
     }
 
     let src_dir = core_dir.join("src");
-    let views = doc_views(all_names.iter().map(|c| doc_path_of(&src_dir, c)).collect(), doc_view);
+    let core_views = doc_views(core_names.iter().map(|c| doc_path_of(&src_dir, c)).collect(), doc_view);
+    let views = core_views.into_iter().map(|v| v.and_then(|d| component_match_view(&d))).chain(other_views.iter().map(|(_, v)| (*v).clone()));
     for (comp, view) in all_names.iter().zip(views) {
         let Some(docs) = view else { continue };
         if docs.is_null() {
@@ -261,7 +302,7 @@ pub fn search_components(
         b.score
             .partial_cmp(&a.score)
             .unwrap()
-            .then_with(|| locale_compare(&a.name, &b.name))
+            .then_with(|| crate::text::compare_text::compare_text(&a.name, &b.name))
     });
     results
 }
@@ -319,6 +360,48 @@ fn split_words(needle: &str) -> Vec<String> {
         .collect()
 }
 
+/// `insideQuote(text)`: the text ends inside a quote it opened (an odd count
+/// of straight double quotes, or more opening curly quotes than closing ones).
+fn inside_quote(text: &str) -> bool {
+    let count = |q: char| text.chars().filter(|&c| c == q).count();
+    count('"') % 2 == 1 || count('\u{201C}') > count('\u{201D}')
+}
+
+/// `componentMatchView(docs)`: the parts of a component doc the search
+/// scores (keywords, description, usage description and best practices).
+pub fn component_match_view(docs: &Value) -> Option<Value> {
+    let m = docs.as_object()?;
+    let defined = |v: Option<&Value>| v.filter(|x| !crate::discovery::docmod::is_undefined(Some(x))).cloned();
+    let empty = crate::json::Map::new();
+    let usage = m.get("usage").and_then(|u| u.as_object()).unwrap_or(&empty);
+    let mut u = crate::json::Map::new();
+    if let Some(d) = defined(usage.get("description")) {
+        u.insert("description".into(), d);
+    }
+    if let Some(Value::Array(bps)) = usage.get("bestPractices") {
+        let kept = bps
+            .iter()
+            .map(|bp| {
+                let mut e = crate::json::Map::new();
+                if let Some(d) = defined(bp.get("description")) {
+                    e.insert("description".into(), d);
+                }
+                Value::Object(e)
+            })
+            .collect();
+        u.insert("bestPractices".into(), Value::Array(kept));
+    }
+    let mut out = crate::json::Map::new();
+    if let Some(k) = defined(m.get("keywords")) {
+        out.insert("keywords".into(), k);
+    }
+    if let Some(d) = defined(m.get("description")) {
+        out.insert("description".into(), d);
+    }
+    out.insert("usage".into(), Value::Object(u));
+    Some(Value::Object(out))
+}
+
 /// `firstSentence(text)`.
 pub fn first_sentence(text: &str) -> String {
     let flat = text.split(crate::discovery::paths::js_ws).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
@@ -331,7 +414,7 @@ pub fn first_sentence(text: &str) -> String {
                 let k = before.len() - 3;
                 k == 0 || !is_word(b[k - 1] as u16)
             };
-            if !abbrev {
+            if !abbrev && !inside_quote(before) {
                 return flat[..=i].to_string();
             }
         }

@@ -510,7 +510,7 @@ fn order_groups(component_groups: Vec<(String, Option<String>)>) -> ComponentGro
     for n in ungrouped {
         entries.push((n.clone(), vec![n]));
     }
-    entries.sort_by(|a, b| locale_compare(&a.0, &b.0));
+    entries.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
     entries.into_iter().collect()
 }
 

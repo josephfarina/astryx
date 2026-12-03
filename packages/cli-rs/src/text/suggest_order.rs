@@ -8,6 +8,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 const NEAR_NAME_SCORE: f64 = 19.6;
 const SYNONYM_SCORE: f64 = 90.0;
 const SAME_WORDS_SCORE: f64 = 100.0;
+/// The score of a name that is some of the typed words in a row.
+const NAME_PART_SCORE: f64 = 71.0;
 
 fn singular(word: String) -> String {
     if js_len(&word) > 3 && word.ends_with('s') && !word.ends_with("ss") {
@@ -435,6 +437,35 @@ fn compound_match(typed: &[String], name: &str) -> Option<(f64, &'static str)> {
     None
 }
 
+/// `namePartMatch(typed, name)`: a score for a component whose whole name is
+/// some of the typed words in a row (`Toast` for `ToastProvider`). A name
+/// that covers more of the typed letters scores a little higher; names
+/// shorter than four letters do not count.
+fn name_part_match(typed: &[String], name: &str) -> Option<(f64, &'static str)> {
+    let words = name_words(name);
+    let letters = js_len(&words.concat());
+    if words.len() >= typed.len() || letters < 4 {
+        return None;
+    }
+    if !contains_run(typed, &words) {
+        return None;
+    }
+    let coverage = letters as f64 / js_len(&typed.concat()) as f64;
+    Some((NAME_PART_SCORE + coverage / 2.0, "name is part of the name typed"))
+}
+
+/// `containsRun(words, run)`: `run` sits in `words` as a contiguous run.
+pub fn contains_run(words: &[String], run: &[String]) -> bool {
+    let mut i = 0;
+    while i + run.len() <= words.len() {
+        if words[i..i + run.len()] == run[..] {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
 /// `rankComponentSuggestions(needle, results, allNames, synonyms)`.
 pub fn rank_component_suggestions(
     needle: &str,
@@ -488,6 +519,28 @@ pub fn rank_component_suggestions(
             set(&mut order, &mut by_name, Row { name: name.clone(), score, reason: reason.into(), keyword_at: f64::INFINITY });
         }
     }
+    // When a keyword only partly matched the typed name, a name that is some
+    // of the typed words outranks it: name evidence for a typed word beats
+    // keyword evidence for it.
+    let partial_keyword = results.iter().any(|r| r.keyword_at.is_some() && r.score < SYNONYM_SCORE);
+    for name in all_names.iter().filter(|_| partial_keyword) {
+        let Some((score, reason)) = name_part_match(&typed, name) else { continue };
+        let prior = by_name.get(name).map(|p| p.score);
+        if prior.map_or(true, |s| score > s) {
+            set(&mut order, &mut by_name, Row { name: name.clone(), score, reason: reason.into(), keyword_at: f64::INFINITY });
+        }
+    }
+    let typed_words: std::collections::HashSet<&String> = typed.iter().collect();
+    // How many words a name has beyond the typed ones, when it carries every
+    // typed word; names that miss a typed word all count the same.
+    let extra_words = |name: &str| -> f64 {
+        let words = name_words(name);
+        let have: std::collections::HashSet<&String> = words.iter().collect();
+        if !typed.iter().all(|w| have.contains(w)) {
+            return f64::INFINITY;
+        }
+        words.iter().filter(|w| !typed_words.contains(w)).count() as f64
+    };
     let term16: Vec<u16> = term.encode_utf16().collect();
     let lead = |name: &str| -> f64 {
         let lower: Vec<u16> = js_lower(name).encode_utf16().collect();
@@ -514,6 +567,7 @@ pub fn rank_component_suggestions(
         keyword_at: f64,
         synonym: f64,
         shared: f64,
+        extra: f64,
         distance: usize,
         lead: f64,
     }
@@ -528,6 +582,7 @@ pub fn rank_component_suggestions(
                 keyword_at: r.keyword_at,
                 synonym: if synonyms.contains(&r.name) { 1.0 } else { 0.0 },
                 shared: shared(&r.name),
+                extra: extra_words(&r.name),
                 distance: levenshtein_distance(&term, &js_lower(&r.name)),
                 lead: lead(&r.name),
             }
@@ -538,10 +593,11 @@ pub fn rank_component_suggestions(
         cmp_f(b.score, a.score)
             .then(cmp_f(b.synonym, a.synonym))
             .then(cmp_f(b.shared, a.shared))
+            .then(cmp_f(a.extra, b.extra))
             .then(cmp_f(a.keyword_at, b.keyword_at))
             .then(a.distance.cmp(&b.distance))
             .then(cmp_f(b.lead, a.lead))
-            .then_with(|| locale_compare(&a.name, &b.name))
+            .then_with(|| crate::text::compare_text::compare_text(&a.name, &b.name))
     });
     ranked
         .into_iter()

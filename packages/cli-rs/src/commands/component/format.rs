@@ -3,6 +3,7 @@
 
 use super::jsv::{arr, at, has_key, has_len, or_str, s, str_or_empty, tpl, truthy};
 use crate::json::Value;
+use crate::text::string_utils::first_sentence;
 use crate::text::{js_len, js_slice};
 
 fn target_key(target: &Value) -> String {
@@ -44,24 +45,118 @@ pub fn md_cell(v: Option<&Value>) -> String {
     str_or_empty(v).replace('|', "\\|")
 }
 
-fn format_props_table(props: Option<&Value>) -> String {
+/// `formatExample(ex, hashes)`: an optional heading and a code block. A setup
+/// example says so in its heading, because it does not run on its own.
+fn format_example(ex: &Value, hashes: &str) -> Vec<String> {
+    let mut lines = Vec::new();
+    if s(ex.get("kind")) == Some("setup") {
+        let label = match ex.get("label") {
+            None | Some(Value::Null) => "Setup".to_string(),
+            Some(v) if super::jsv::is_undef(v) => "Setup".to_string(),
+            Some(v) => tpl(Some(v)),
+        };
+        lines.push(format!("{hashes} {label} (setup, code only)\n"));
+    } else if truthy(ex.get("label")) {
+        lines.push(format!("{hashes} {}\n", tpl(ex.get("label"))));
+    }
+    lines.push(format!("```tsx\n{}\n```\n", tpl(ex.get("code"))));
+    lines
+}
+
+/// `formatPropsList(props, {whole})`: one prop per line, with its type,
+/// default, markers and description (whole, or its first sentence).
+fn format_props_list(props: Option<&Value>, whole: bool) -> String {
     let list = match props {
         Some(Value::Array(a)) if !a.is_empty() => a,
         _ => return String::new(),
     };
-    let mut lines = vec!["| Prop | Type | Default | Description |".to_string(), "|------|------|---------|-------------|".to_string()];
-    for p in list {
-        let def = if truthy(p.get("default")) { format!("`{}`", md_cell(p.get("default"))) } else { "-".into() };
-        let req = if truthy(p.get("required")) { " **(required)**" } else { "" };
-        let stab = if s(p.get("stability")) == Some("experimental") { " **(experimental)**" } else { "" };
-        lines.push(format!(
-            "| `{}` | `{}` | {def} | {}{req}{stab} |",
-            md_cell(p.get("name")),
-            md_cell(p.get("type")),
-            md_cell(p.get("description"))
-        ));
+    list.iter()
+        .map(|p| {
+            let def = if truthy(p.get("default")) { format!(" = `{}`", tpl(p.get("default"))) } else { String::new() };
+            let req = if truthy(p.get("required")) { " **(required)**" } else { "" };
+            let stab = if s(p.get("stability")) == Some("experimental") { " **(experimental)**" } else { "" };
+            let full = str_or_empty(p.get("description"));
+            let description = if whole { full } else { first_sentence(&full) };
+            let tail = if description.is_empty() { String::new() } else { format!(" - {description}") };
+            format!("- `{}`: `{}`{def}{req}{stab}{tail}", tpl(p.get("name")), str_or_empty(p.get("type")))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// JS `a === b` for two doc fields that hold strings (or are missing).
+fn same_field(a: Option<&Value>, b: Option<&Value>) -> bool {
+    let undef = |v: Option<&Value>| v.is_none_or(super::jsv::is_undef);
+    match (a, b) {
+        _ if undef(a) && undef(b) => true,
+        (Some(x), Some(y)) if !x.is_object() && !x.is_array() => x == y,
+        _ => false,
     }
-    lines.join("\n")
+}
+
+/// `isOwnEntry(docs, comp)`: the family entry is the read's own component.
+fn is_own_entry(docs: &Value, comp: &Value) -> bool {
+    has_key(docs, "props") && same_field(comp.get("name"), docs.get("name"))
+}
+
+/// `propsPlan(docs, propsCommand)`: whether a read prints prop descriptions
+/// whole, and the pointer line it prints when it cuts them.
+fn props_plan(docs: &Value, props_command: Option<&str>, run: &str) -> (bool, Vec<String>) {
+    let Some(cmd) = props_command else { return (true, Vec::new()) };
+    let mut props: Vec<&Value> = arr(docs.get("props")).iter().collect();
+    for c in arr(docs.get("components")) {
+        if !is_own_entry(docs, c) {
+            props.extend(arr(c.get("props")).iter());
+        }
+    }
+    let mut saved: i64 = 0;
+    for p in props {
+        let flat = collapse_ws(&str_or_empty(p.get("description")));
+        saved += js_len(&flat) as i64 - js_len(&first_sentence(&flat)) as i64;
+    }
+    let pointer = format!("Each prop description's first sentence; `{run} {cmd}` prints them whole.\n");
+    if saved > js_len(&pointer) as i64 { (false, vec![pointer]) } else { (true, Vec::new()) }
+}
+
+/// `text.replace(/\s+/g, ' ').trim()`.
+fn collapse_ws(text: &str) -> String {
+    let mut out = String::new();
+    let mut in_ws = false;
+    for c in text.chars() {
+        if crate::discovery::paths::js_ws(c) {
+            if !in_ws {
+                out.push(' ');
+            }
+            in_ws = true;
+        } else {
+            out.push(c);
+            in_ws = false;
+        }
+    }
+    out.trim_matches(' ').to_string()
+}
+
+/// `formatBestPractices(practices)`: runs of Do and Don't items, each run
+/// under its label line.
+pub fn format_best_practices(practices: Option<&Value>) -> Vec<String> {
+    if !has_len(practices) {
+        return Vec::new();
+    }
+    let mut lines = vec!["## Best Practices\n".to_string()];
+    let mut label = "";
+    for bp in arr(practices) {
+        let next = if truthy(bp.get("guidance")) { "Do:" } else { "Don't:" };
+        if next != label {
+            if !label.is_empty() {
+                lines.push(String::new());
+            }
+            lines.push(next.to_string());
+            label = next;
+        }
+        lines.push(format!("- {}", tpl(bp.get("description"))));
+    }
+    lines.push(String::new());
+    lines
 }
 
 /// `formatAccessibility(accessibility, heading)`.
@@ -78,18 +173,59 @@ pub fn format_accessibility(acc: Option<&Value>, heading: &str) -> Vec<String> {
     out
 }
 
-fn format_sub_component(comp: &Value, run: &str) -> Vec<String> {
+/// `formatSubComponent(comp, whole, ownProps)`.
+fn format_sub_component(comp: &Value, whole: bool, own_props: bool, run: &str) -> Vec<String> {
     let mut out = vec![format!("### {}\n", tpl(comp.get("name")))];
     if truthy(comp.get("description")) {
         out.push(format!("{}\n", tpl(comp.get("description"))));
     }
     out.extend(format_accessibility(at(comp, &["usage", "accessibility"]), "####"));
-    let table = format_props_table(comp.get("props"));
-    if !table.is_empty() {
-        out.push(format!("{table}\n"));
+    if own_props {
+        return out;
+    }
+    let list = format_props_list(comp.get("props"), whole);
+    if !list.is_empty() {
+        out.push(format!("{list}\n"));
     } else {
         out.push(format!("See `{run} component {}` for props and usage.\n", tpl(comp.get("name"))));
     }
+    out
+}
+
+/// `isBareReference(comp)`: the entry is only a name.
+fn is_bare_reference(comp: &Value) -> bool {
+    !truthy(comp.get("description"))
+        && !has_len(comp.get("props"))
+        && !has_len(at(comp, &["usage", "accessibility"]))
+        && !has_len(comp.get("examples"))
+}
+
+/// `formatSubComponents(components, exampleHashes, whole, docs)`.
+fn format_sub_components(components: &[Value], example_hashes: Option<&str>, whole: bool, docs: Option<&Value>, run: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut names: Vec<String> = Vec::new();
+    let flush = |out: &mut Vec<String>, names: &mut Vec<String>| {
+        if names.len() == 1 {
+            out.push(format!("See `{run} component {}` for its props and usage.\n", names[0]));
+        } else if names.len() > 1 {
+            out.push(format!("Read each with `{run} component <Name>`: {}.\n", names.join(", ")));
+        }
+        names.clear();
+    };
+    for comp in components {
+        if is_bare_reference(comp) {
+            names.push(tpl(comp.get("name")));
+            continue;
+        }
+        flush(&mut out, &mut names);
+        out.extend(format_sub_component(comp, whole, docs.is_some_and(|d| is_own_entry(d, comp)), run));
+        if let Some(h) = example_hashes {
+            for ex in arr(comp.get("examples")) {
+                out.extend(format_example(ex, h));
+            }
+        }
+    }
+    flush(&mut out, &mut names);
     out
 }
 
@@ -123,7 +259,7 @@ fn component_icon_slots(slots: &[Value]) -> String {
     let mut lines = vec![
         "**Component icon slots** - set in `defineTheme({componentIcons})` to a shared icon name, `null`, a partial `{icon, variant, size}` request, or a function of the slot state.\n".to_string(),
         "| Slot | State | Fallback | Role | `null` |".to_string(),
-        "|------|-------|----------|------|--------|".to_string(),
+        "|---|---|---|---|---|".to_string(),
     ];
     for slot in slots {
         let state = if has_len(slot.get("state")) {
@@ -146,7 +282,7 @@ fn component_icon_slots(slots: &[Value]) -> String {
     lines.join("\n") + "\n"
 }
 
-fn theme_variants<'a>(theme: Option<&'a Value>, key: &str) -> Vec<String> {
+fn theme_variants(theme: Option<&Value>, key: &str) -> Vec<String> {
     let v = theme.and_then(|t| t.get("variants")).and_then(|v| v.get(key));
     if truthy(v) { str_list(v) } else { Vec::new() }
 }
@@ -158,7 +294,7 @@ fn targets_table(docs: &Value, theme: Option<&Value>) -> String {
     }
     let mut lines = vec![
         "| Component class | Preferred data attributes | Props | States |".to_string(),
-        "|-----------------|---------------------------|-------|--------|".to_string(),
+        "|---|---|---|---|".to_string(),
     ];
     for t in targets {
         let core = target_variants(t, docs);
@@ -175,29 +311,13 @@ fn targets_table(docs: &Value, theme: Option<&Value>) -> String {
     lines.join("\n")
 }
 
-fn push_examples(sections: &mut Vec<String>, examples: &[Value], heading: &str) {
-    for ex in examples {
-        if truthy(ex.get("label")) {
-            sections.push(format!("{heading} {}\n", tpl(ex.get("label"))));
-        }
-        sections.push(format!("```tsx\n{}\n```\n", tpl(ex.get("code"))));
-    }
-}
-
-fn push_best_practices(sections: &mut Vec<String>, docs: &Value) {
-    let bps = at(docs, &["usage", "bestPractices"]);
-    if has_len(bps) {
-        sections.push("## Best Practices\n".into());
-        for bp in arr(bps) {
-            let badge = if truthy(bp.get("guidance")) { "**Do:**" } else { "**Don't:**" };
-            sections.push(format!("- {badge} {}", tpl(bp.get("description"))));
-        }
-        sections.push(String::new());
-    }
-}
-
-/// `formatFull(docs, {themeData, importHint})`.
+/// `formatFull(docs, {themeData, importHint})`, with no `propsCommand`.
 pub fn format_full(docs: &Value, theme: Option<&Value>, import_hint: Option<&str>, run: &str) -> String {
+    format_full_with(docs, theme, import_hint, None, run)
+}
+
+/// `formatFull(docs, {themeData, importHint, propsCommand})`.
+pub fn format_full_with(docs: &Value, theme: Option<&Value>, import_hint: Option<&str>, props_command: Option<&str>, run: &str) -> String {
     let mut sections: Vec<String> = Vec::new();
     sections.push(format!("# {}\n", tpl(docs.get("name"))));
     let desc = or_str(&[at(docs, &["usage", "description"]), docs.get("description")]);
@@ -209,31 +329,36 @@ pub fn format_full(docs: &Value, theme: Option<&Value>, import_hint: Option<&str
     if has_len(anatomy) {
         sections.push("## Anatomy\n".into());
         sections.push("| Element | Required | Description |".into());
-        sections.push("|---------|----------|-------------|".into());
+        sections.push("|---|---|---|".into());
         for el in arr(anatomy) {
             let req = if truthy(el.get("required")) { "Yes" } else { "No" };
             sections.push(format!("| {} | {req} | {} |", md_cell(el.get("name")), md_cell(el.get("description"))));
         }
         sections.push(String::new());
     }
-    push_best_practices(&mut sections, docs);
+    sections.extend(format_best_practices(at(docs, &["usage", "bestPractices"])));
     sections.extend(format_accessibility(at(docs, &["usage", "accessibility"]), "##"));
+    let (whole, mut pointer) = props_plan(docs, props_command, run);
     if has_key(docs, "props") {
         sections.push("## Props\n".into());
-        sections.push(format_props_table(docs.get("props")) + "\n");
+        sections.append(&mut pointer);
+        sections.push(format_props_list(docs.get("props"), whole) + "\n");
     }
     if has_key(docs, "components") {
         sections.push("## Components\n".into());
-        for comp in arr(docs.get("components")) {
-            sections.extend(format_sub_component(comp, run));
-            if has_len(comp.get("examples")) {
-                push_examples(&mut sections, arr(comp.get("examples")), "####");
-            }
+        let comps = arr(docs.get("components"));
+        if comps.iter().any(|c| has_len(c.get("props")) && !is_own_entry(docs, c)) {
+            sections.append(&mut pointer);
         }
+        sections.extend(format_sub_components(comps, Some("####"), whole, Some(docs), run));
     }
+    sections.extend(crate::commands::hook::format::format_hook_parameters(docs));
+    sections.extend(crate::commands::hook::format::format_hook_returns(docs));
     if has_len(docs.get("examples")) {
         sections.push("## Examples\n".into());
-        push_examples(&mut sections, arr(docs.get("examples")), "###");
+        for ex in arr(docs.get("examples")) {
+            sections.extend(format_example(ex, "###"));
+        }
     }
     if truthy(docs.get("theming")) {
         let theming = docs.get("theming").unwrap();
@@ -248,28 +373,21 @@ pub fn format_full(docs: &Value, theme: Option<&Value>, import_hint: Option<&str
                     sections.push(format!("_\\* = custom variant from {name} theme_\n"));
                 }
             }
-            let mut ex = vec!["Override in defineTheme:\n```ts\ncomponents: {".to_string()];
-            let root = &targets[0];
-            ex.push(format!("  '{}': {{", target_key(root)));
-            ex.push("    base: { /* CSS properties */ },".into());
-            if has_len(root.get("visualProps")) {
-                ex.push(format!("    '{}:value': {{ /* variant-specific */ }},", tpl(root.get("visualProps").unwrap().get(0))));
-            }
-            if has_len(root.get("states")) {
-                ex.push(format!("    '{}': {{ /* state-specific */ }},", tpl(root.get("states").unwrap().get(0))));
-            }
-            ex.push("  },".into());
-            if targets.len() > 1 {
-                let sub = &targets[1];
-                ex.push(format!("  '{}': {{", target_key(sub)));
-                ex.push("    base: { /* CSS properties */ },".into());
-                if has_len(sub.get("states")) {
-                    ex.push(format!("    '{}': {{ /* state-specific */ }},", tpl(sub.get("states").unwrap().get(0))));
+            let entry = |target: &Value, with_variant: bool| -> String {
+                let mut keys = vec!["base: {/* CSS properties */}".to_string()];
+                if with_variant && has_len(target.get("visualProps")) {
+                    keys.push(format!("'{}:value': {{/* variant-specific */}}", tpl(target.get("visualProps").and_then(|v| v.get(0)))));
                 }
-                ex.push("  },".into());
+                if has_len(target.get("states")) {
+                    keys.push(format!("'{}': {{/* state-specific */}}", tpl(target.get("states").and_then(|v| v.get(0)))));
+                }
+                format!("'{}': {{{}}}", target_key(target), keys.join(", "))
+            };
+            let mut entries = vec![entry(&targets[0], true)];
+            if targets.len() > 1 {
+                entries.push(entry(&targets[1], false));
             }
-            ex.push("}\n```\n".into());
-            sections.push(ex.join("\n"));
+            sections.push(format!("Override in defineTheme: `components: {{{}}}`\n", entries.join(", ")));
         }
         if has_len(theming.get("componentIcons")) {
             sections.push(component_icon_slots(arr(theming.get("componentIcons"))));
@@ -281,7 +399,7 @@ pub fn format_full(docs: &Value, theme: Option<&Value>, import_hint: Option<&str
             let public: Vec<&Value> = arr(theming.get("vars")).iter().filter(|v| !truthy(v.get("private")) && !truthy(v.get("derived"))).collect();
             if !public.is_empty() {
                 sections.push("**Themeable CSS variables** - additional properties that can be overridden in `defineTheme` component overrides.\n".into());
-                let mut vl = vec!["| CSS Variable | Default | Description |".to_string(), "|-------------|---------|-------------|".to_string()];
+                let mut vl = vec!["| CSS Variable | Default | Description |".to_string(), "|---|---|---|".to_string()];
                 for v in public {
                     vl.push(format!("| `{}` | `{}` | {} |", md_cell(v.get("name")), md_cell(v.get("default")), md_cell(v.get("description"))));
                 }
@@ -297,22 +415,17 @@ pub fn format_full(docs: &Value, theme: Option<&Value>, import_hint: Option<&str
                     String::new()
                 };
                 let derived = arr(theming.get("derived"));
-                let a = derived
-                    .iter()
-                    .filter(|d| has_len(d.get("vars")))
-                    .map(|d| format!("      {}: '...',", tpl(d.get("property"))))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let b = derived
-                    .iter()
-                    .filter(|d| s(d.get("expand")) == Some("container"))
-                    .map(|d| format!("      {}: '...',  // expands to container layout tokens", tpl(d.get("property"))))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let all = [a, b].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("\n");
+                let mut all: Vec<String> = derived.iter().filter(|d| has_len(d.get("vars"))).map(|d| format!("{}: '...'", tpl(d.get("property")))).collect();
+                all.extend(
+                    derived
+                        .iter()
+                        .filter(|d| s(d.get("expand")) == Some("container"))
+                        .map(|d| format!("{}: '...' /* expands to container layout tokens */", tpl(d.get("property")))),
+                );
                 if !all.is_empty() {
                     sections.push(format!(
-                        "Some properties are set via standard CSS in component overrides:\n```ts\ncomponents: {{\n  {vars_key}: {{\n    base: {{\n{all}\n    }},\n  }},\n}}\n```\n"
+                        "Some properties are set via standard CSS in component overrides: `components: {{{vars_key}: {{base: {{{}}}}}}}`\n",
+                        all.join(", ")
                     ));
                 }
             }
@@ -325,60 +438,158 @@ fn display_name(name: &str) -> &str {
     name.strip_prefix("XDS").unwrap_or(name)
 }
 
-/// `formatCompact(docs, componentName, importHint)`.
+/// Longest doc example the short answer prints; a longer one stays in `--detail full`.
+const SHORT_EXAMPLE_MAX_LINES: usize = 20;
+
+/// `String#trim` with JS whitespace.
+fn js_trim(text: &str) -> &str {
+    text.trim_matches(crate::discovery::paths::js_ws)
+}
+
+/// `shortUsage(docs, name)`: the common-use code for the short answer.
+pub fn short_usage(docs: &Value, name: &str) -> Option<String> {
+    let example = arr(docs.get("examples")).iter().find(|ex| s(ex.get("kind")) != Some("setup") && ex.get("code").is_some_and(|c| c.is_string()));
+    if let Some(ex) = example {
+        let code = js_trim(s(ex.get("code")).unwrap_or(""));
+        if code.split('\n').count() <= SHORT_EXAMPLE_MAX_LINES {
+            return Some(code.to_string());
+        }
+    }
+    let props = match docs.get("props") {
+        Some(Value::Array(a)) if name.starts_with(|c: char| c.is_ascii_uppercase()) => a,
+        _ => return None,
+    };
+    let mut attrs: Vec<String> = Vec::new();
+    let mut has_children = false;
+    for p in props {
+        if !truthy(p.get("required")) {
+            continue;
+        }
+        if s(p.get("name")) == Some("children") {
+            has_children = true;
+            continue;
+        }
+        let ty = str_or_empty(p.get("type"));
+        let ty = js_trim(&ty);
+        let text_value = ty.starts_with('\'') || ty == "string";
+        attrs.push(if text_value { format!("{}=\"...\"", tpl(p.get("name"))) } else { format!("{}={{...}}", tpl(p.get("name"))) });
+    }
+    if attrs.is_empty() && !has_children {
+        return None;
+    }
+    let mut open = vec![name.to_string()];
+    open.extend(attrs);
+    let open = open.join(" ");
+    Some(if has_children { format!("<{open}>...</{name}>") } else { format!("<{open} />") })
+}
+
+/// `desc.split(/\n\s*\n/)[0]`: the text before the first blank line.
+fn first_paragraph(desc: &str) -> &str {
+    for (i, c) in desc.char_indices() {
+        if c != '\n' {
+            continue;
+        }
+        for (j, d) in desc[i + 1..].char_indices() {
+            if d == '\n' {
+                let _ = j;
+                return &desc[..i];
+            }
+            if !crate::discovery::paths::js_ws(d) {
+                break;
+            }
+        }
+    }
+    desc
+}
+
+/// `formatCompact(docs, componentName, importHint)`, with no commands to name.
 pub fn format_compact(docs: &Value, component_name: &str, import_hint: Option<&str>, run: &str) -> String {
-    let dn = display_name(component_name);
+    format_compact_with(docs, component_name, import_hint, None, None, run)
+}
+
+/// `formatCompact(docs, componentName, importHint, {propsCommand, fullCommand})`:
+/// the short answer a component read prints by default.
+pub fn format_compact_with(docs: &Value, component_name: &str, import_hint: Option<&str>, props_command: Option<&str>, full_command: Option<&str>, run: &str) -> String {
+    let name = match docs.get("name") {
+        None | Some(Value::Null) => component_name.to_string(),
+        Some(v) if super::jsv::is_undef(v) => component_name.to_string(),
+        Some(v) => tpl(Some(v)),
+    };
     let mut sections: Vec<String> = Vec::new();
-    sections.push(format!("# {}\n", tpl(docs.get("name"))));
+    sections.push(format!("# {name}\n"));
     let desc = or_str(&[at(docs, &["usage", "description"]), docs.get("description")]);
-    sections.push(format!("{desc}\n"));
-    let anatomy = at(docs, &["usage", "anatomy"]);
-    if has_len(anatomy) {
-        let parts: Vec<String> = arr(anatomy)
-            .iter()
-            .map(|el| format!("{}{}", tpl(el.get("name")), if truthy(el.get("required")) { "" } else { " (optional)" }))
-            .collect();
-        sections.push(format!("Anatomy: {}\n", parts.join(", ")));
+    let para = js_trim(first_paragraph(&desc));
+    if !para.is_empty() {
+        sections.push(format!("{para}\n"));
     }
+    let dn = display_name(component_name);
     if let Some(hint) = import_hint.filter(|h| !h.is_empty()) {
-        sections.push("## Import\n".into());
-        sections.push(format!("```tsx\nimport {{ {dn} }} from '{hint}';\n```\n"));
+        sections.push(format!("**Import:** `import {{ {dn} }} from '{hint}';`\n"));
     }
-    push_best_practices(&mut sections, docs);
-    sections.extend(format_accessibility(at(docs, &["usage", "accessibility"]), "##"));
-    if has_key(docs, "props") {
-        sections.push("## Props\n".into());
-        sections.push(format_props_table(docs.get("props")) + "\n");
-    }
-    if has_key(docs, "components") {
-        for comp in arr(docs.get("components")) {
-            sections.extend(format_sub_component(comp, run));
-        }
-    }
-    let examples: Vec<Value> = arr(docs.get("examples")).iter().take(3).cloned().collect();
-    if !examples.is_empty() {
+    let setup: Vec<&Value> = arr(docs.get("examples"))
+        .iter()
+        .filter(|ex| s(ex.get("kind")) == Some("setup") && s(ex.get("code")).is_some_and(|c| js_trim(c).split('\n').count() <= SHORT_EXAMPLE_MAX_LINES))
+        .collect();
+    let usage = short_usage(docs, dn);
+    if !setup.is_empty() || usage.is_some() {
         sections.push("## Usage\n".into());
-        push_examples(&mut sections, &examples, "###");
-    }
-    let derived = at(docs, &["theming", "derived"]);
-    if has_len(derived) {
-        sections.push("## Derived Theme Properties\n".into());
-        sections.push("Standard CSS properties that also set internal vars:\n".into());
-        let mut pl = vec!["| CSS Property | Sets |".to_string(), "|-------------|------|".to_string()];
-        for d in arr(derived) {
-            let target = if s(d.get("expand")) == Some("container") {
-                "container layout tokens".to_string()
-            } else {
-                arr(d.get("vars")).iter().map(|v| format!("`{}`", md_cell(Some(v)))).collect::<Vec<_>>().join(", ")
-            };
-            pl.push(format!("| `{}` | {target} |", md_cell(d.get("property"))));
+        for ex in &setup {
+            sections.extend(format_example(ex, "###"));
         }
-        sections.push(pl.join("\n") + "\n");
+        if let Some(u) = &usage {
+            sections.push(format!("```tsx\n{u}\n```\n"));
+        }
     }
+    sections.extend(format_accessibility(at(docs, &["usage", "accessibility"]), "##"));
+    let (whole, _) = props_plan(docs, props_command, run);
+    if has_key(docs, "props") && has_len(docs.get("props")) {
+        sections.push("## Props\n".into());
+        sections.push(format_props_list(docs.get("props"), whole) + "\n");
+    }
+    if has_key(docs, "components") && has_len(docs.get("components")) {
+        let mut pieces: Vec<String> = Vec::new();
+        let mut bare: Vec<String> = Vec::new();
+        for comp in arr(docs.get("components")) {
+            if is_own_entry(docs, comp) {
+                continue;
+            }
+            if has_len(comp.get("props")) {
+                pieces.push(format!("### {}\n", tpl(comp.get("name"))));
+                pieces.push(format_props_list(comp.get("props"), whole) + "\n");
+            } else {
+                bare.push(tpl(comp.get("name")));
+            }
+        }
+        if !pieces.is_empty() || !bare.is_empty() {
+            sections.push("## Components\n".into());
+        }
+        sections.extend(pieces);
+        if !bare.is_empty() {
+            sections.push(format!(
+                "{}: read {} with `{run} component {}`.\n",
+                bare.join(", "),
+                if bare.len() == 1 { "it" } else { "them in one call" },
+                bare.join(" ")
+            ));
+        }
+    }
+    if has_len(docs.get("params")) {
+        sections.push("## Parameters\n".into());
+        sections.push(format_props_list(docs.get("params"), false) + "\n");
+    }
+    sections.extend(crate::commands::hook::format::format_hook_returns(docs));
     let icons = at(docs, &["theming", "componentIcons"]);
     if has_len(icons) {
         sections.push("## Component Icon Slots\n".into());
         sections.push(component_icon_slots(arr(icons)));
+    }
+    if let Some(cmd) = props_command.filter(|_| !whole) {
+        sections.push(format!("Each prop's whole description: `{run} {cmd}`\n"));
+    }
+    if let Some(cmd) = full_command {
+        sections.push(format!(
+            "Full output, with anatomy, best practices, examples and theming (classes, data attributes, CSS variables): `{run} {cmd}`\n"
+        ));
     }
     sections.join("\n")
 }
@@ -459,7 +670,14 @@ pub fn try_format_brief(docs: &Value, component_name: &str, import_hint: Option<
         }
     }
     let mut output: Vec<String> = Vec::new();
-    let sig = if sig_props.is_empty() { dn.to_string() } else { format!("{dn}({})", sig_props.join(", ")) };
+    // A hook's signature names what it returns, as `hook <name>` prints it.
+    let sig = if docs.get("returns").is_some_and(|r| r.is_array()) {
+        crate::commands::hook::format::build_signature_named(docs, dn)
+    } else if sig_props.is_empty() {
+        dn.to_string()
+    } else {
+        format!("{dn}({})", sig_props.join(", "))
+    };
     output.push(match import_hint.filter(|h| !h.is_empty()) {
         Some(h) => format!("{sig}  <- from '{h}'"),
         None => sig,
@@ -544,8 +762,10 @@ pub fn try_format_brief(docs: &Value, component_name: &str, import_hint: Option<
     if !other.is_empty() {
         output.push(format!("  {}", other.join(", ")));
     }
-    if !examples.is_empty() {
-        let code = tpl(examples[0].get("code"));
+    // A setup example does not show the component in use.
+    let usage_example = examples.iter().find(|ex| s(ex.get("kind")) != Some("setup")).or(examples.first());
+    if let Some(ex) = usage_example {
+        let code = tpl(ex.get("code"));
         let line = code
             .split('\n')
             .find(|l| l.trim().starts_with("<XDS"))
@@ -558,13 +778,13 @@ pub fn try_format_brief(docs: &Value, component_name: &str, import_hint: Option<
 /// `formatProps(docs, componentName)`.
 pub fn format_props(docs: &Value, component_name: &str) -> String {
     if has_key(docs, "props") {
-        return format!("## Props\n\n{}\n", format_props_table(docs.get("props")));
+        return format!("## Props\n\n{}\n", format_props_list(docs.get("props"), true));
     }
     if has_key(docs, "components") {
         let mut sections = Vec::new();
         for comp in arr(docs.get("components")) {
             sections.push(format!("### {} Props\n", tpl(comp.get("name"))));
-            sections.push(format_props_table(comp.get("props")) + "\n");
+            sections.push(format_props_list(comp.get("props"), true) + "\n");
         }
         return sections.join("\n");
     }

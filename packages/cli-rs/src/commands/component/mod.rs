@@ -23,12 +23,21 @@ fn pkg_record(pkg: &str) -> Block {
     record(&[("package".to_string(), Field::from(pkg))])
 }
 
+/// `code(source, {lang: 'markdown'})`: doc text, whose bare `astryx`
+/// commands show with the project's runner when emitted.
+fn markdown(run: &str, source: &str) -> Block {
+    if !source.contains("astryx") {
+        return code(source);
+    }
+    code(&crate::discovery::package_manager::prefix_cli_commands(source, run, None))
+}
+
 fn fields_of(v: &Value, keys: &[&str]) -> Fields {
     json_fields(v, Some(keys))
 }
 
 /// `componentDetailBlocks(result, requestedName, detail, themeData)`.
-fn detail_blocks(result: &Value, requested_name: &str, detail: &str, theme: Option<&Value>, run: &str) -> Result<Vec<Block>, Thrown> {
+fn detail_blocks(result: &Value, requested_name: &str, detail: &str, theme: Option<&Value>, scope_package: Option<&str>, run: &str) -> Result<Vec<Block>, Thrown> {
     let last = requested_name.rsplit('/').next().unwrap_or(requested_name);
     let requested = last.strip_prefix("XDS").unwrap_or(last).to_string();
     let kind = s(result.get("type")).unwrap_or("");
@@ -39,6 +48,11 @@ fn detail_blocks(result: &Value, requested_name: &str, detail: &str, theme: Opti
     } else {
         requested.clone()
     };
+    // The command that prints this read's props whole names the read's own
+    // selector and scope, so it resolves to the same component.
+    let scope = scope_package.filter(|p| !p.is_empty()).map(|p| format!(" --package {p}")).unwrap_or_default();
+    let props_command = (!requested_name.is_empty()).then(|| format!("component {requested_name}{scope} --props"));
+    let full_command = (!requested_name.is_empty()).then(|| format!("component {requested_name}{scope} --detail full"));
     match kind {
         "component.detail" => {
             let mut out = vec![pkg_record(&package)];
@@ -46,17 +60,17 @@ fn detail_blocks(result: &Value, requested_name: &str, detail: &str, theme: Opti
                 out.push(record(&fields_of(&data, &["parentDoc"])));
             }
             let import = s(data.get("import"));
-            out.push(code(&match detail {
+            out.push(markdown(run, &match detail {
                 "brief" => try_format_brief(&data, &resolved, import, theme)?,
-                "compact" => format_compact(&data, &resolved, import, run),
-                _ => format_full(&data, theme, import, run),
+                "compact" => format_compact_with(&data, &resolved, import, props_command.as_deref(), full_command.as_deref(), run),
+                _ => format_full_with(&data, theme, import, props_command.as_deref(), run),
             }));
             Ok(out)
         }
         "component.detail.props" => {
             let mut m = crate::json::Map::new();
             m.insert("props".into(), data.clone());
-            Ok(vec![pkg_record(&package), code(&format_props(&Value::Object(m), &resolved))])
+            Ok(vec![pkg_record(&package), markdown(run, &format_props(&Value::Object(m), &resolved))])
         }
         "component.detail.source" | "component.detail.showcase" => Ok(vec![code(&tpl(data.get("source")))]),
         "component.detail.blocks" => {
@@ -152,14 +166,17 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
     let category = inv.opt_str("category").map(String::from);
     let is_list = inv.flag("list") || category.as_deref().is_some_and(|c| !c.is_empty()) || names.is_empty();
     let mut detail = g.detail.clone();
-    if is_list && matches!(crate::commands::hook::inv_detail_source(inv), crate::cli::command::OptSource::Default) {
-        detail = "brief".into();
+    // A component read defaults to the short answer (compact), which names
+    // the commands that print the rest; list views default to brief.
+    if matches!(crate::commands::hook::inv_detail_source(inv), crate::cli::command::OptSource::Default) {
+        detail = if is_list { "brief" } else { "compact" }.into();
     }
     let json = g.json;
     if !["full", "compact", "brief"].contains(&detail.as_str()) {
         return out.cli_error(&format!("Invalid --detail value \"{detail}\". Valid levels: full, compact, brief"), ErrorOpts::code("ERR_INVALID_DETAIL"));
     }
     deps::warn_on_integration_issues(&inv.cwd, json, out);
+    let opts_package = inv.opt_str("package").map(String::from);
     let opts = Options {
         cwd: inv.cwd.clone(),
         cli_root: inv.cli_root.clone(),
@@ -219,7 +236,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
                         Ok(t) => t,
                         Err((n, m)) => return Err(out.fatal(&n, &m, None)),
                     };
-                    out.emit(&[code(&all)]);
+                    out.emit(&[markdown(&run, &all)]);
                 }
                 "compact" => {
                     let entries: Vec<(&String, &Value)> = groups.iter().collect();
@@ -296,7 +313,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
                     if rk == "component.detail.source" || rk == "component.detail.showcase" {
                         blocks.push(pkg_record(&tpl(r.get("package"))));
                     }
-                    match detail_blocks(&r, &selector, &detail, theme, &run) {
+                    match detail_blocks(&r, &selector, &detail, theme, opts_package.as_deref(), &run) {
                         Ok(b) => blocks.extend(b),
                         Err((n, m)) => return Err(out.fatal(&n, &m, None)),
                     }
@@ -320,7 +337,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
                 out.eprintln(&format!("package: {}", result.package.clone().unwrap_or_else(|| "undefined".into())));
             }
             let rv = result.to_json();
-            let blocks = match detail_blocks(&rv, name.as_deref().unwrap_or(""), &detail, theme, &run) {
+            let blocks = match detail_blocks(&rv, name.as_deref().unwrap_or(""), &detail, theme, opts_package.as_deref(), &run) {
                 Ok(b) => b,
                 Err((n, m)) => return Err(out.fatal(&n, &m, None)),
             };

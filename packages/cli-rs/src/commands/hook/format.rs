@@ -1,6 +1,6 @@
 //! Port of `clients/cli/lib/hook-format.mjs`.
 
-use crate::commands::component::format::{format_accessibility, md_cell};
+use crate::commands::component::format::{format_accessibility, format_best_practices, format_brief, format_compact_with, format_full, md_cell};
 use crate::commands::component::jsv::{arr, at, has_len, s, tpl, truthy};
 use crate::json::Value;
 use crate::text::{js_len, js_slice};
@@ -9,7 +9,22 @@ fn top_params(docs: &Value) -> Vec<&Value> {
     arr(docs.get("params")).iter().filter(|p| !tpl(p.get("name")).contains('.')).collect()
 }
 
+/// `isPropsShaped(docs)`: the hook documents its options as `props`, as a
+/// component doc does, with no `params` or `returns`.
+fn is_props_shaped(docs: &Value) -> bool {
+    docs.get("props").is_some_and(|p| p.is_array()) && !has_key(docs, "params") && !has_key(docs, "returns")
+}
+
+fn has_key(v: &Value, key: &str) -> bool {
+    crate::commands::component::jsv::has_key(v, key)
+}
+
 fn build_signature(docs: &Value) -> String {
+    build_signature_named(docs, &tpl(docs.get("name")))
+}
+
+/// `buildSignature({...docs, name})`.
+pub fn build_signature_named(docs: &Value, name: &str) -> String {
     let params = top_params(docs)
         .iter()
         .map(|p| format!("{}{}: {}", tpl(p.get("name")), if truthy(p.get("required")) { "" } else { "?" }, tpl(p.get("type"))))
@@ -23,7 +38,7 @@ fn build_signature(docs: &Value) -> String {
     } else {
         format!("{{ {} }}", returns.iter().map(|r| tpl(r.get("name"))).collect::<Vec<_>>().join(", "))
     };
-    format!("{}({params}): {ret}", tpl(docs.get("name")))
+    format!("{name}({params}): {ret}")
 }
 
 fn params_table(params: Option<&Value>) -> String {
@@ -31,7 +46,7 @@ fn params_table(params: Option<&Value>) -> String {
     if list.is_empty() {
         return String::new();
     }
-    let mut lines = vec!["| Param | Type | Default | Description |".to_string(), "|-------|------|---------|-------------|".to_string()];
+    let mut lines = vec!["| Param | Type | Default | Description |".to_string(), "|---|---|---|---|".to_string()];
     for p in list {
         let def = if truthy(p.get("default")) { format!("`{}`", md_cell(p.get("default"))) } else { "-".into() };
         let req = if truthy(p.get("required")) { " **(required)**" } else { "" };
@@ -45,7 +60,7 @@ fn returns_table(returns: Option<&Value>) -> String {
     if list.is_empty() {
         return String::new();
     }
-    let mut lines = vec!["| Field | Type | Description |".to_string(), "|-------|------|-------------|".to_string()];
+    let mut lines = vec!["| Field | Type | Description |".to_string(), "|---|---|---|".to_string()];
     for r in list {
         lines.push(format!("| `{}` | `{}` | {} |", md_cell(r.get("name")), md_cell(r.get("type")), md_cell(r.get("description"))));
     }
@@ -57,29 +72,47 @@ fn desc_of(docs: &Value) -> String {
     if truthy(d) { tpl(d) } else { String::new() }
 }
 
+/// `formatHookParameters(docs)`: the `## Parameters` section.
+pub fn format_hook_parameters(docs: &Value) -> Vec<String> {
+    if !has_len(docs.get("params")) {
+        return Vec::new();
+    }
+    vec!["## Parameters\n".into(), params_table(docs.get("params")) + "\n"]
+}
+
+/// `formatHookReturns(docs)`: the `## Returns` section.
+pub fn format_hook_returns(docs: &Value) -> Vec<String> {
+    if !has_len(docs.get("returns")) {
+        return Vec::new();
+    }
+    vec!["## Returns\n".into(), returns_table(docs.get("returns")) + "\n"]
+}
+
 fn push_common(sections: &mut Vec<String>, docs: &Value) {
-    let bps = at(docs, &["usage", "bestPractices"]);
-    if has_len(bps) {
-        sections.push("## Best Practices\n".into());
-        for bp in arr(bps) {
-            let badge = if truthy(bp.get("guidance")) { "**Do:**" } else { "**Don't:**" };
-            sections.push(format!("- {badge} {}", tpl(bp.get("description"))));
-        }
-        sections.push(String::new());
-    }
+    sections.extend(format_best_practices(at(docs, &["usage", "bestPractices"])));
     sections.extend(format_accessibility(at(docs, &["usage", "accessibility"]), "##"));
-    if has_len(docs.get("params")) {
-        sections.push("## Parameters\n".into());
-        sections.push(params_table(docs.get("params")) + "\n");
-    }
-    if has_len(docs.get("returns")) {
-        sections.push("## Returns\n".into());
-        sections.push(returns_table(docs.get("returns")) + "\n");
-    }
+    sections.extend(format_hook_parameters(docs));
+    sections.extend(format_hook_returns(docs));
 }
 
 /// `formatHookFull(docs)`.
-pub fn format_hook_full(docs: &Value) -> String {
+pub fn format_hook_full(docs: &Value, run: &str) -> String {
+    if is_props_shaped(docs) {
+        // The component read prints the usage text in place of the
+        // description; the whole hook read prints both, description first.
+        let usage = at(docs, &["usage", "description"]);
+        let description = docs.get("description");
+        if truthy(usage) && truthy(description) && usage != description {
+            let mut both = docs.clone();
+            let mut u = docs.get("usage").and_then(|u| u.as_object()).cloned().unwrap_or_default();
+            u.insert("description".into(), Value::String(format!("{}\n\n{}", tpl(description), tpl(usage))));
+            if let Some(m) = both.as_object_mut() {
+                m.insert("usage".into(), Value::Object(u));
+            }
+            return format_full(&both, None, None, run);
+        }
+        return format_full(docs, None, None, run);
+    }
     let mut sections = vec![format!("# {}\n", tpl(docs.get("name")))];
     let desc = desc_of(docs);
     if !desc.is_empty() {
@@ -90,7 +123,13 @@ pub fn format_hook_full(docs: &Value) -> String {
 }
 
 /// `formatHookCompact(docs, importPath)`.
-pub fn format_hook_compact(docs: &Value, import_path: Option<&str>) -> String {
+pub fn format_hook_compact(docs: &Value, import_path: Option<&str>, commands: Option<(&str, &str)>, run: &str) -> String {
+    // The caller's fallback import names the hooks entry point, which a hook
+    // documented with a component is not exported from.
+    if is_props_shaped(docs) {
+        let own = docs.get("importPath").filter(|v| truthy(Some(v))).map(|v| tpl(Some(v)));
+        return format_compact_with(docs, &tpl(docs.get("name")), own.as_deref(), commands.map(|c| c.0), commands.map(|c| c.1), run);
+    }
     let mut sections = vec![format!("# {}\n", tpl(docs.get("name")))];
     let desc = desc_of(docs);
     if !desc.is_empty() {
@@ -127,6 +166,10 @@ pub fn join_values(v: Option<&Value>) -> String {
 
 /// `formatHookBrief(docs)`.
 pub fn format_hook_brief(docs: &Value) -> String {
+    if is_props_shaped(docs) {
+        let own = docs.get("importPath").filter(|v| truthy(Some(v))).map(|v| tpl(Some(v)));
+        return format_brief(docs, &tpl(docs.get("name")), own.as_deref(), None);
+    }
     let mut output = Vec::new();
     let sig = build_signature(docs);
     let imp = docs.get("importPath").filter(|v| truthy(Some(v)));

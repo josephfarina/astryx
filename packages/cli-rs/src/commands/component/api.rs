@@ -15,7 +15,7 @@ use crate::discovery::component_replacement::{resolve_component_replacements, Ac
 use crate::json::{Map, Value};
 use crate::text::levenshtein_distance;
 use crate::text::locale_compare;
-use crate::text::string_utils::search_components;
+use crate::text::string_utils::{component_match_view, search_components, ScoredMatch, EXACT_KEYWORD_SCORE, EXACT_NAME_SCORE};
 use crate::text::suggest_order::{rank_component_suggestions, synonym_matches};
 use std::path::{Path, PathBuf};
 
@@ -30,11 +30,14 @@ pub struct ApiError {
     pub suggestions: Option<Vec<Suggestion>>,
     pub code: String,
     pub candidates: Option<Vec<Value>>,
+    /// The typed name is a component's keyword: that component leads the
+    /// suggestions (`KeywordMatchError`).
+    pub keyword_match: bool,
 }
 
 impl ApiError {
     pub fn new(message: impl Into<String>, suggestions: Option<Vec<Suggestion>>, code: &str) -> Self {
-        ApiError { message: message.into(), suggestions, code: code.into(), candidates: None }
+        ApiError { message: message.into(), suggestions, code: code.into(), candidates: None, keyword_match: false }
     }
 }
 
@@ -401,6 +404,37 @@ fn doc_view_for_search(p: &Path) -> Option<Value> {
     deps::read_docs_export(p)
 }
 
+/// How far a clear match scores above every other Core match.
+const CLEAR_GAP: f64 = 20.0;
+
+/// `clearCoreMatch(coreResults)`: the one Core match that scores above every
+/// other Core match by at least {@link CLEAR_GAP}.
+fn clear_core_match<'a>(core_results: &[&'a ScoredMatch]) -> Option<&'a ScoredMatch> {
+    let first = core_results.first()?;
+    let second = core_results.get(1).map(|r| r.score).unwrap_or(0.0);
+    (first.score - second >= CLEAR_GAP).then_some(*first)
+}
+
+/// `integrationComponentViews(integration)`: each component the integration
+/// documents, with the match view of its doc (a member's family entry), or
+/// none when the doc does not load.
+pub fn integration_component_views(integration: &LoadedIntegration) -> Vec<(String, Option<Value>)> {
+    crate::discovery::component_discovery::discover_integration_components(integration, true)
+        .into_iter()
+        .map(|record| {
+            let view = load_docs(&record.doc_path, false, None).ok().and_then(|doc| {
+                if crate::discovery::component_discovery::is_integration_member(&record.name, Some(&record.doc_path)) {
+                    crate::discovery::component_discovery::integration_member_entry(&doc, &record.name, &record.doc_path)
+                        .and_then(component_match_view)
+                } else {
+                    component_match_view(&doc)
+                }
+            });
+            (record.name, view)
+        })
+        .collect()
+}
+
 fn resolve_unscoped_doc(dir_name: &str, core_dir: &Path, cwd: &Path, name: &str, cli_root: &Path) -> Result<Resolved, ApiError> {
     let mut readme = find_component_readme(core_dir, dir_name);
     let mut resolved_name = dir_name.to_string();
@@ -417,24 +451,40 @@ fn resolve_unscoped_doc(dir_name: &str, core_dir: &Path, cwd: &Path, name: &str,
         }
     }
     if readme.is_none() {
-        let all: Vec<String> = discover_components(core_dir).into_values().flatten().collect();
-        let results = search_components(dir_name, core_dir, &all, &doc_view_for_search);
+        let core_names: Vec<String> = discover_components(core_dir).into_values().flatten().collect();
+        let integration_views: Vec<(String, Option<Value>)> =
+            deps::load_integrations_safely(cwd).iter().flat_map(integration_component_views).collect();
+        let results = search_components(dir_name, core_dir, &core_names, &integration_views, &doc_view_for_search);
         if results.is_empty() {
             return Err(ApiError::new(format!("No component named \"{name}\""), None, "ERR_UNKNOWN_COMPONENT"));
         }
-        let top = results[0].score;
-        let tied: Vec<_> = results.iter().filter(|r| r.score == top).collect();
-        let second = if results.len() > tied.len() { results[tied.len()].score } else { 0.0 };
-        if top >= 90.0 && tied.len() == 1 && top - second >= 20.0 {
-            resolved_name = tied[0].name.clone();
+        let core_set: std::collections::HashSet<&String> = core_names.iter().collect();
+        let core_results: Vec<&ScoredMatch> = results.iter().filter(|r| core_set.contains(&r.name)).collect();
+        let clear = clear_core_match(&core_results);
+        if let Some(c) = clear.filter(|c| c.score == EXACT_NAME_SCORE) {
+            resolved_name = c.name.clone();
             readme = find_component_readme(core_dir, &resolved_name);
             owner_package = CORE_PACKAGE.into();
             source_path = find_component_source(core_dir, &resolved_name);
         } else {
-            let threshold = (top - 20.0).max(1.0);
+            // A keyword is a word to find a component by, not another name
+            // for it: a clear exact-keyword match never opens. It goes first
+            // in the suggestions instead.
+            let pinned = clear.filter(|c| c.score == EXACT_KEYWORD_SCORE).map(|c| c.name.clone());
+            // How many to suggest: the near-top results, at most five and at
+            // least two.
+            let threshold = (results[0].score - 20.0).max(1.0);
             let count = results.iter().filter(|r| r.score >= threshold).take(5).count().max(results.len().min(2));
             let synonyms = synonym_matches(dir_name, &search_cards(cli_root));
-            let candidates: Vec<_> = rank_component_suggestions(dir_name, &results, &all, &synonyms).into_iter().take(count).collect();
+            let all_names: Vec<String> = core_names.iter().cloned().chain(integration_views.iter().map(|(n, _)| n.clone())).collect();
+            let ranked = rank_component_suggestions(dir_name, &results, &all_names, &synonyms);
+            let ordered: Vec<ScoredMatch> = match &pinned {
+                Some(p) => ranked.iter().filter(|c| &c.name == p).chain(ranked.iter().filter(|c| &c.name != p)).cloned().collect(),
+                None => ranked,
+            };
+            let candidates: Vec<ScoredMatch> = ordered.into_iter().take(count).collect();
+            // Past the first two suggestions, only the ones about as close as
+            // the first, or a close spelling of the whole typed name.
             let typed = dir_name.to_lowercase();
             let first = candidates.first().map(|c| c.score).unwrap_or(0.0);
             let near: Vec<Suggestion> = candidates
@@ -443,7 +493,9 @@ fn resolve_unscoped_doc(dir_name: &str, core_dir: &Path, cwd: &Path, name: &str,
                 .filter(|(i, c)| *i < 2 || c.score >= first - NEAR_FIRST || levenshtein_distance(&c.name.to_lowercase(), &typed) <= 2)
                 .map(|(_, c)| Suggestion::new(c.name.clone(), c.reason.clone()))
                 .collect();
-            return Err(ApiError::new(format!("No component named \"{name}\""), Some(near), "ERR_UNKNOWN_COMPONENT"));
+            let mut e = ApiError::new(format!("No component named \"{name}\""), Some(near), "ERR_UNKNOWN_COMPONENT");
+            e.keyword_match = pinned.is_some();
+            return Err(e);
         }
     }
     let readme = readme.filter(|r| r.to_string_lossy().ends_with(".doc.mjs")).ok_or_else(|| {
@@ -794,7 +846,7 @@ fn single(name: &str, opts: &Options, core_dir: &Path) -> Result<Response, ApiEr
 
 // Shared with list.rs.
 pub(crate) fn sort_by_locale(v: &mut [Value]) {
-    v.sort_by(|a, b| locale_compare(s(a.get("name")).unwrap_or(""), s(b.get("name")).unwrap_or("")));
+    v.sort_by(|a, b| crate::text::compare_text::compare_text(s(a.get("name")).unwrap_or(""), s(b.get("name")).unwrap_or("")));
 }
 
 pub(crate) fn family_member_of<'a>(docs: &'a Value, name: &str) -> Option<&'a Value> {

@@ -203,7 +203,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
                                 .iter()
                                 .map(|item| {
                                     let imp = item.get("importPath").filter(|v| truthy(Some(v))).and_then(|v| v.as_str()).unwrap_or(DEFAULT_IMPORT).to_string();
-                                    format_hook_compact(item, Some(&imp))
+                                    format_hook_compact(item, Some(&imp), None, &run)
                                 })
                                 .collect::<Vec<_>>()
                                 .join("\n");
@@ -253,11 +253,18 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
                 "brief" => format_hook_brief(&result.data),
                 "compact" => {
                     let imp = result.data.get("importPath").filter(|v| truthy(Some(v))).and_then(|v| v.as_str()).unwrap_or(DEFAULT_IMPORT).to_string();
-                    format_hook_compact(&result.data, Some(&imp))
+                    let hook_name = crate::commands::component::jsv::tpl(result.data.get("name"));
+                    let props_command = format!("component {hook_name} --props");
+                    let full_command = format!("hook {hook_name} --detail full");
+                    format_hook_compact(&result.data, Some(&imp), Some((&props_command, &full_command)), &run)
                 }
-                _ => format_hook_full(&result.data),
+                _ => format_hook_full(&result.data, &run),
             };
-            let mut blocks = vec![package_record(&pkg), code(&doc)];
+            let mut blocks = vec![package_record(&pkg)];
+            if crate::commands::component::jsv::has_key(&result.data, "subComponentOf") {
+                blocks.push(crate::cli::format::record(&crate::cli::format::json_fields(&result.data, Some(&["subComponentOf"]))));
+            }
+            blocks.push(code(&doc));
             let related = result.data.get("relatedComponents");
             if crate::commands::component::jsv::has_len(related) && related.is_some_and(|r| r.is_array()) {
                 blocks.push(text(&format!("Block templates: {run} component <name> --blocks for {}", join_values(related))));

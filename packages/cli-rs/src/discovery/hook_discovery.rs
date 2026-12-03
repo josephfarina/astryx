@@ -160,7 +160,7 @@ pub fn discover_hooks(core_dir: &Path) -> HookGroups {
         } else if b.0 == "Other" {
             std::cmp::Ordering::Less
         } else {
-            locale_compare(&a.0, &b.0)
+            crate::text::compare_text::compare_text(&a.0, &b.0)
         }
     });
     entries.into_iter().collect()
