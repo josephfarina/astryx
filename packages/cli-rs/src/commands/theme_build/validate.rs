@@ -377,14 +377,15 @@ pub fn adaptation_enrollment_errors(theme: &Value, cli_root: &str) -> Vec<String
 
 /// `radiusInputProblems(radius)` (`radius-values.mjs`): each problem of a
 /// theme's own radius scale, by its path.
-pub fn radius_input_problems(radius: &Value) -> Vec<(Vec<String>, String)> {
+pub fn radius_input_problems(radius: &Value, partial: bool) -> Vec<(Vec<String>, String)> {
     let mut out = Vec::new();
     let field_help = |f: &str| match f {
         "base" => "the step in pixels, such as radius: {base: 4, multiplier: …}",
         _ => "how far each step is scaled, such as radius: {base: …, multiplier: 1}",
     };
     let text = |v: &Value| crate::json::stringify(v, 0);
-    if radius.is_null() || crate::commands::theme_build::build_impl::is_undef(Some(radius)) {
+    use crate::commands::theme_build::input_fields::is_unread;
+    if radius.is_null() || crate::commands::theme_build::build_impl::is_undef(Some(radius)) || is_unread(radius) {
         return out;
     }
     let falsy = match radius {
@@ -403,7 +404,11 @@ pub fn radius_input_problems(radius: &Value) -> Vec<(Vec<String>, String)> {
     };
     for field in ["base", "multiplier"] {
         let value = r.get(field).filter(|v| !crate::commands::theme_build::build_impl::is_undef(Some(v)));
+        if value.is_some_and(is_unread) {
+            continue;
+        }
         match value {
+            None if partial => {}
             None => out.push((
                 vec!["radius".into()],
                 format!("the radius scale is given no {field}, and Core builds each corner from the base and the multiplier together, so every scaled corner is NaNpx, which the browser drops (the corners go square): add {}", field_help(field)),

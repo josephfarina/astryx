@@ -353,6 +353,8 @@ pub fn core_unavailable_message(cwd: &str, import_error: Option<&str>) -> String
 pub struct Core {
     pub ns: JsObject,
     pub dir: Option<String>,
+    /// The file Core's theme entry resolves to (`_coreThemeFile`).
+    pub theme_file: Option<String>,
 }
 
 /// `selectCore` + the import: the project's installed Core, else the Core the
@@ -362,7 +364,7 @@ fn select_core(s: &mut LiveSession, cwd: &str, cli_root: &str) -> Result<Core, A
     let carried = if installed.is_none() { crate::discovery::paths::find_carried_core_dir(cwd, false) } else { None };
     let dir = installed.clone().or(carried.clone());
     let theme_file = dir.as_deref().and_then(|d| import_target(d, "./theme"));
-    if let (Some(dir), Some(file)) = (dir.clone(), theme_file) {
+    if let (Some(dir), Some(file)) = (dir.clone(), theme_file.clone()) {
         let ns = s.import(Path::new(&file), &crate::js::ImportOptions::default()).map_err(|e| {
             let message = if installed.is_none() {
                 format!("Could not load the @astryxdesign/core this CLI release carries, at {dir}.\n  Import error: {}", e.message)
@@ -387,7 +389,7 @@ fn select_core(s: &mut LiveSession, cwd: &str, cli_root: &str) -> Result<Core, A
                 "ERR_CORE_INCOMPATIBLE",
             ));
         }
-        return Ok(Core { ns, dir: Some(dir) });
+        return Ok(Core { ns, dir: Some(dir), theme_file });
     }
     // The CLI's own Core: the one its own package resolves.
     let own = crate::discovery::paths::find_installed_package(cli_root, "@astryxdesign/core", usize::MAX);
@@ -397,7 +399,7 @@ fn select_core(s: &mut LiveSession, cwd: &str, cli_root: &str) -> Result<Core, A
             let ns = s
                 .import(Path::new(&file), &crate::js::ImportOptions::default())
                 .map_err(|e| err(core_unavailable_message(cwd, Some(&e.message)), "ERR_CORE_NOT_FOUND"))?;
-            Ok(Core { ns, dir: own })
+            Ok(Core { ns, dir: own, theme_file: Some(file) })
         }
         None => {
             let from = nodepath::join(&[cli_root, "api/theme/build/build.mjs"]);
@@ -1162,7 +1164,7 @@ pub fn theme_build_internal(
     let rec: Option<&FamilyLoad> = family.as_deref().or(local.as_ref());
     // `interception.inputOf(themeDef)`, `isDefinedTheme(themeDef)` and
     // whether the theme has a base (`themeDef.extends ?? parentOf`).
-    let (rec_input_radius, theme_is_defined, has_parent) = with_live(|s| {
+    let (rec_input_radius, theme_is_defined, has_parent, loaded_input) = with_live(|s| {
         let obj = theme_js.as_object().map(|o| o.clone());
         let defined = obj.as_ref().map(|o| is_defined_theme(s, o)).unwrap_or(false);
         let input = match (rec, &obj) {
@@ -1172,7 +1174,12 @@ pub fn theme_build_internal(
         let radius = input.as_ref().map(|i| s.get(i, "radius")).filter(|v| !v.is_undefined() && !v.is_null()).and_then(|v| s.to_value(&v).ok());
         let own_extends = obj.as_ref().map(|o| !s.get(o, "extends").is_undefined()).unwrap_or(false);
         let input_extends = input.as_ref().map(|i| s.has_own(i, "extends") && !s.get(i, "extends").is_undefined()).unwrap_or(false);
-        (radius, defined, own_extends || input_extends)
+        let loaded_input = match &input {
+            Some(i) => s.to_value(&i.clone().into()).ok(),
+            None if !defined => Some(theme.clone()),
+            None => None,
+        };
+        (radius, defined, own_extends || input_extends, loaded_input)
     });
     let degradation = ic::Degradation {
         top_level_await: rec.is_some() && ic::has_top_level_await(&file_path),
@@ -1287,13 +1294,19 @@ pub fn theme_build_internal(
     // is ported; until then a defined theme without a recorded input is not
     // judged.
     let radius_input = match rec_input_radius {
-        Some(v) => Some(v),
-        None if !theme_is_defined => theme.get("radius").cloned().filter(|v| !is_undef(Some(v))),
-        None => None,
+        Some(v) => Some((v, false)),
+        None => match (!theme_is_defined).then(|| theme.get("radius").cloned().filter(|v| !is_undef(Some(v)) && !v.is_null())).flatten() {
+            Some(v) => Some((v, false)),
+            None => match super::input_fields::source_input_field(&before, &file_path, "radius") {
+                Some(super::input_fields::Plain::Value(v)) => Some((v, false)),
+                Some(super::input_fields::Plain::Partial(m)) => Some((Value::Object(m), true)),
+                None => None,
+            },
+        },
     };
-    if let Some(r) = &radius_input {
-        let keys = super::keypath::key_path_index(&before, &file_path);
-        for (path, why) in super::validate::radius_input_problems(r) {
+    let keys = super::keypath::key_path_index(&before, &file_path);
+    if let Some((r, partial)) = &radius_input {
+        for (path, why) in super::validate::radius_input_problems(r, *partial) {
             let line = keys.line(&path).or_else(|| keys.line(&["radius".to_string()]));
             let at = match line {
                 Some(l) => format!(" (line {l})"),
@@ -1303,6 +1316,38 @@ pub fn theme_build_internal(
                 ),
             };
             more.push(format!("{}{at}: {why}", path.join(".")));
+        }
+    }
+    // defineTheme() drops a field it does not take, so only the source shows
+    // a misspelled one.
+    if let Some(fields) = core.theme_file.as_deref().and_then(super::input_fields::core_input_fields) {
+        let load = |from: &str, spec: &str| {
+            let f = super::icon_imports::resolve_module(spec, from)?;
+            let src = std::fs::read_to_string(&f).ok()?;
+            Some((f, src))
+        };
+        let mut placed: Vec<String> = Vec::new();
+        for f in super::input_fields::source_field_problems(&file_path, &before, &fields, &load) {
+            placed.push(f.path.join("."));
+            let at = if f.file == file_path {
+                f.line.map(|l| format!(" (line {l})")).unwrap_or_default()
+            } else {
+                match f.line {
+                    Some(l) => {
+                        let r = nodepath::relative(cwd, cwd, &f.file);
+                        format!(" (in {}, line {l})", if r.is_empty() { &f.file } else { &r })
+                    }
+                    None => String::new(),
+                }
+            };
+            more.push(format!("{}{at}: {}", f.path.join("."), f.why));
+        }
+        if let Some(input) = &loaded_input {
+            for (path, why) in super::input_fields::input_field_problems(input, &fields) {
+                if !placed.contains(&path.join(".")) {
+                    more.push(format!("{}: {why}", path.join(".")));
+                }
+            }
         }
     }
     for w in more {

@@ -498,7 +498,7 @@ const THEME_MODULE_EXTENSIONS: [&str; 10] = [".ts", ".tsx", ".mts", ".cts", ".mt
 
 /// jiti's resolution of a relative theme import with the build's extension
 /// order.
-fn resolve_module(spec: &str, from: &str) -> Option<String> {
+pub fn resolve_module(spec: &str, from: &str) -> Option<String> {
     let base = nodepath::resolve(&nodepath::dirname(from), &[spec]);
     let is_file = |p: &str| std::path::Path::new(p).is_file();
     if is_file(&base) {
