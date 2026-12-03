@@ -23,43 +23,13 @@ pub fn handler(name: &str) -> Option<Handler> {
     })
 }
 
-/// The JS CLI's own Levenshtein distance (gap above 5 counts as 999).
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a: Vec<u16> = a.encode_utf16().collect();
-    let b: Vec<u16> = b.encode_utf16().collect();
-    let (m, n) = (a.len(), b.len());
-    if m.abs_diff(n) > 5 {
-        return 999;
-    }
-    let mut dp = vec![vec![0usize; n + 1]; m + 1];
-    for (i, row) in dp.iter_mut().enumerate() {
-        row[0] = i;
-    }
-    for j in 0..=n {
-        dp[0][j] = j;
-    }
-    for i in 1..=m {
-        for j in 1..=n {
-            dp[i][j] = if a[i - 1] == b[j - 1] { dp[i - 1][j - 1] } else { 1 + dp[i - 1][j].min(dp[i][j - 1]).min(dp[i - 1][j - 1]) };
-        }
-    }
-    dp[m][n]
-}
-
 fn root(inv: &Invocation, out: &mut Out) -> CmdResult {
     let program = program::root();
     if let Some(unknown) = inv.all_args.first() {
-        let known: Vec<&str> = program.commands.iter().filter(|c| !c.hidden && c.name != "help").map(|c| c.name.as_str()).collect();
-        let lower = unknown.to_lowercase();
-        let mut close: Vec<(&str, usize)> = known.iter().map(|n| (*n, levenshtein(&lower, &n.to_lowercase()))).filter(|(_, d)| *d <= 3).collect();
-        close.sort_by_key(|(_, d)| *d);
-        close.truncate(3);
-        let suggestions: Vec<Suggestion> = if !close.is_empty() {
-            close.iter().map(|(n, _)| Suggestion::new(*n, "did you mean this?")).collect()
-        } else {
-            known.iter().map(|n| Suggestion::new(*n, "available command")).collect()
-        };
-        return out.cli_error(&format!("unknown command '{unknown}'"), ErrorOpts::code("ERR_UNKNOWN_COMMAND").suggestions(suggestions));
+        let answer = crate::cli::unknown_command::answer_here(&inv.argv, &inv.cwd);
+        let message = answer.as_ref().map(|a| a.message.clone()).unwrap_or_else(|| format!("unknown command '{unknown}'"));
+        let suggestions = answer.map(|a| a.suggestions.into_iter().map(|(n, r)| Suggestion::new(n, r)).collect()).unwrap_or_default();
+        return out.cli_error(&message, ErrorOpts::code("ERR_UNKNOWN_COMMAND").suggestions(suggestions));
     }
     if inv.globals.json {
         out.json_handled = true;
@@ -146,7 +116,20 @@ fn doctor_integration_group(inv: &Invocation, out: &mut Out) -> CmdResult {
     Ok(())
 }
 
-const CLI_LAYER_RESPONSE_TYPES: &[(&str, &str)] = &[("manifest", "manifest"), ("theme build", "theme.build.batch"), ("theme add", "theme.list")];
+/// Response types the CLI layer adds to a command's own (`CLI_LAYER_RESPONSE_TYPES`).
+const CLI_LAYER_RESPONSE_TYPES: &[(&str, &str)] = &[
+    ("manifest", "manifest"),
+    ("theme build", "theme.build.batch"),
+    ("theme add", "theme.list"),
+    ("experimental theme", "help"),
+    ("experimental theme editor", "help"),
+    ("experimental theme preview", "help"),
+    ("experimental icon add", "icon.search"),
+    ("experimental icon map", "icon.search"),
+    ("experimental icon use", "icon.search"),
+    ("experimental icon new-set", "icon.search"),
+    ("experimental icon new-definition", "icon.search"),
+];
 
 const GLOBAL_MODE_SUMMARY: &str = "In a folder that belongs to a project, the project's own CLI answers: this copy hands the run to it. In a project with no CLI of its own, and outside any project, this copy answers. A copy installed for the computer checks the registry for a newer release once a day in the background, and keeps one agent skill file in the home folder.";
 

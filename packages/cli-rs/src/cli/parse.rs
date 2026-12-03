@@ -565,6 +565,36 @@ impl Run {
     fn answer_stray_option(&mut self, e: &CommanderError, rejected: &'static Node) -> i32 {
         let words = self.argv.clone();
         let message = strip_error_prefix(&e.message);
+        if rejected.full_name.is_empty() {
+            use crate::cli::unknown_command::{answer_here, first_word};
+            let stray = crate::cli::stray::unknown_option_word(&e.message).unwrap_or_default();
+            let before = match words.iter().position(|w| *w == stray) {
+                Some(at) => &words[..at],
+                None => &words[..],
+            };
+            let first = first_word(before, rejected);
+            let cleaned = crate::cli::stray::without_stray(&words, &stray, &rejected.options);
+            if first.filter(|f| !rejected.commands.iter().any(|c| c.name == f.word)).is_some() {
+                let with_run = |a: Option<crate::cli::unknown_command::Answer>| {
+                    a.filter(|a| !a.fallback && a.suggestions.iter().any(|(n, _)| !a.near.as_ref().map(|near| near.contains(n)).unwrap_or(false)))
+                };
+                let answer = with_run(answer_here(&words, &self.cwd)).or_else(|| answer_here(&cleaned, &self.cwd));
+                let read = answer.map(|a| {
+                    let near = a.near.clone().unwrap_or_default();
+                    let mut suggestions: Vec<Suggestion> = a
+                        .suggestions
+                        .iter()
+                        .filter(|(n, _)| !near.contains(n))
+                        .map(|(n, r)| Suggestion::new(if n.starts_with("astryx ") { crate::cli::env::format_cli_command_at(&self.cwd, n) } else { n.clone() }, r.clone()))
+                        .collect();
+                    if a.near.is_some() {
+                        suggestions.push(Suggestion::new(crate::cli::env::format_cli_command_at(&self.cwd, &a.help.0), a.help.1.clone()));
+                    }
+                    crate::cli::stray::Answer { message: a.message.clone(), suggestions }
+                });
+                return self.finish_parse_error(e, e.code, read, Some("ERR_UNKNOWN_COMMAND"));
+            }
+        }
         let answer = crate::cli::stray::stray_option_answer(rejected, &message, &words, &self.cwd);
         self.finish_parse_error(e, e.code, answer, None)
     }
@@ -696,11 +726,15 @@ fn strip_error_prefix(m: &str) -> String {
     }
 }
 
+/// A group given a word that is none of its subcommands.
+const UNKNOWN_SUBCOMMAND: &str = "astryx.unknownSubcommand";
+
 fn commander_code_to_error_code(code: &str, message: &str) -> &'static str {
     match code {
         "commander.unknownCommand" => "ERR_UNKNOWN_COMMAND",
         "commander.unknownOption" => "ERR_INVALID_OPTION",
-        "commander.missingArgument" | "commander.missingMandatoryOptionValue" => "ERR_MISSING_ARGUMENT",
+        UNKNOWN_SUBCOMMAND => "ERR_UNKNOWN_SUBCOMMAND",
+        "commander.missingArgument" | "commander.optionMissingArgument" | "commander.missingMandatoryOptionValue" => "ERR_MISSING_ARGUMENT",
         "commander.excessArguments" => "ERR_INVALID_ARGUMENT",
         "commander.invalidArgument" | "commander.invalidOptionArgument" => {
             if has_word_flag(message, "--lang") {

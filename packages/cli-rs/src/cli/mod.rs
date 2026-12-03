@@ -16,6 +16,7 @@ pub mod parse;
 pub mod program;
 pub mod release;
 pub mod stray;
+pub mod unknown_command;
 
 
 /// Exit code the clone uses for a command it does not implement yet. The JS

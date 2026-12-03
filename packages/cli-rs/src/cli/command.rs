@@ -433,11 +433,7 @@ impl Out {
         if !opts.suggestions.is_empty() {
             self.eprintln("");
             for s in &opts.suggestions {
-                let name = if s.name == "astryx" || s.name.starts_with("astryx ") || s.name.starts_with("astryx\t") {
-                    crate::cli::env::format_cli_command_at(&self.cwd, s.name.trim_start_matches("astryx").trim_start())
-                } else {
-                    s.name.clone()
-                };
+                let name = shown_command(&self.cwd, &s.name);
                 match &s.reason {
                     Some(r) if !r.is_empty() => self.eprintln(&format!("  {name}  ({r})")),
                     _ => self.eprintln(&format!("  {name}")),
@@ -485,6 +481,61 @@ impl Out {
         self.print_json(&env);
         Exit(1)
     }
+}
+
+/// `/^astryx(\s|$)/`.
+fn starts_with_astryx(name: &str) -> bool {
+    name.strip_prefix("astryx").map(|rest| rest.is_empty() || rest.starts_with(crate::cli::format::js_ws)).unwrap_or(false)
+}
+
+/// `shownCommand(name)`: an `astryx …` run as this project runs the CLI,
+/// also after a `cd <folder> &&`.
+pub fn shown_command(cwd: &std::path::Path, name: &str) -> String {
+    if let Some((dir, command)) = split_command_in_folder(name) {
+        if starts_with_astryx(&command) {
+            let lead = &name[..name.len() - command.len()];
+            return format!("{lead}{}", crate::discovery::package_manager::format_cli_command(&command, Some(&dir)));
+        }
+    }
+    if starts_with_astryx(name) {
+        crate::cli::env::format_cli_command_at(cwd, name)
+    } else {
+        name.to_string()
+    }
+}
+
+/// `splitCommandInFolder(line)`: the folder and the command of a
+/// `cd <folder> && <command>` line (POSIX or PowerShell form).
+pub fn split_command_in_folder(line: &str) -> Option<(String, String)> {
+    let posix = regress::Regex::with_flags(r"^cd ('(?:[^']|'\\'')*'|[^\s']+) && (.*)$", "su").expect("pattern");
+    if let Some(m) = posix.find(line) {
+        let folder = &line[m.group(1)?];
+        let command = line[m.group(2)?].to_string();
+        let dir = if folder.starts_with('\'') { folder[1..folder.len() - 1].replace("'\\''", "'") } else { folder.to_string() };
+        return Some((dir, command));
+    }
+    let ps = regress::Regex::with_flags(r"^cd -LiteralPath ('(?:[^']|'')*'|\S+) -ErrorAction Stop; (.*)$", "su").expect("pattern");
+    if let Some(m) = ps.find(line) {
+        let folder = &line[m.group(1)?];
+        let command = line[m.group(2)?].to_string();
+        let dir = if folder.starts_with('\'') {
+            let inner = &folder[1..folder.len() - 1];
+            let quotes = ['\'', '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}'];
+            let mut out = String::new();
+            let mut chars = inner.chars().peekable();
+            while let Some(c) = chars.next() {
+                out.push(c);
+                if quotes.contains(&c) && chars.peek() == Some(&c) {
+                    chars.next();
+                }
+            }
+            out
+        } else {
+            folder.to_string()
+        };
+        return Some((dir, command));
+    }
+    None
 }
 
 /// `toErrorEnvelope`: `{apiVersion: 1, error, code, suggestions?, receipt?}`.
