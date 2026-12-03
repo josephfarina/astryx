@@ -14,10 +14,7 @@ pub const SKILLS_ROUTE: &str = "skills";
 /// The package that ships the project and computer skills.
 const CLI_PACKAGE: &str = "@astryxdesign/cli";
 
-// TEMP: replace with src/commands/init's port of agent-docs/skill-places.
-const PROJECT_SKILL_NAME: &str = "astryx-project";
-const PROJECT_SKILL_DESCRIPTION: &str = "This project builds its UI with Astryx, a design system and UI library, through the astryx command; use it whenever you build or change a page or any UI here (components, layout, styling, theming, a doctor finding), even when the request never says Astryx.";
-const COMPUTER_SKILL_NAME: &str = "astryx";
+use crate::commands::init::places::{COMPUTER_SKILL_NAME, PROJECT_SKILL_DESCRIPTION, PROJECT_SKILL_NAME};
 
 const MAX_SKILL_NAME: usize = 64;
 const MAX_SKILL_DESCRIPTION: usize = 1024;
