@@ -17,8 +17,7 @@ fn oracle() -> Option<Value> {
 
 /// Point the clone at the JS CLI root the oracles ran against.
 fn use_js_cli_root() {
-    let root = format!("{}/rustcli/astryx/packages/cli", np::homedir());
-    std::env::set_var("ASTRYX_RS_CLI_ROOT", root);
+    std::env::set_var("ASTRYX_RS_CLI_ROOT", js_cli_root());
 }
 
 /// `v` with every path in the checkout that holds the CLI root `root`
@@ -58,8 +57,10 @@ fn stale(cases: &[Value], test: &str) -> bool {
     false
 }
 
+/// `packages/cli` beside this crate: the JS CLI the oracles record.
 fn js_cli_root() -> String {
-    format!("{}/rustcli/astryx/packages/cli", np::homedir())
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../cli");
+    root.canonicalize().unwrap().to_string_lossy().into_owned()
 }
 
 fn opt(v: Option<String>) -> Value {
