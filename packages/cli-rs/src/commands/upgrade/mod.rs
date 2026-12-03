@@ -50,11 +50,12 @@ pub struct ApiError {
     pub message: String,
     pub code: String,
     pub receipt: Option<Value>,
+    pub suggestions: Vec<crate::cli::command::Suggestion>,
 }
 
 impl ApiError {
     pub fn new(message: impl Into<String>, code: &str) -> ApiError {
-        ApiError { message: message.into(), code: code.into(), receipt: None }
+        ApiError { message: message.into(), code: code.into(), receipt: None, suggestions: vec![] }
     }
 }
 
@@ -319,7 +320,13 @@ pub fn upgrade_api(ui: &mut Ui, opts: &Opts, cwd: &Path, cli_root: &Path) -> Res
             ignored.push("--install-deps");
         }
         if !ignored.is_empty() {
-            return abort(ui, format!("`--list` cannot be combined with {}: it lists available codemods and does not run a migration.", ignored.join(", ")), "ERR_INVALID_ARGUMENT");
+            use crate::cli::command::Suggestion;
+            let mut suggestions = vec![Suggestion::new("astryx upgrade --list", "list the codemods")];
+            if let Some(f) = opts.from.as_deref().filter(|f| !f.is_empty()) {
+                suggestions.push(Suggestion::new(format!("astryx upgrade --from {}", crate::discovery::package_manager::quote_command_argument(f)), "show what a migration from that version changes"));
+            }
+            let err = abort(ui, format!("`--list` cannot be combined with {}: it lists available codemods and does not run a migration.", ignored.join(", ")), "ERR_INVALID_ARGUMENT");
+            return err.map_err(|e| ApiError { suggestions, ..e });
         }
     }
     if opts.registry {
@@ -352,7 +359,7 @@ pub fn upgrade_api(ui: &mut Ui, opts: &Opts, cwd: &Path, cli_root: &Path) -> Res
     let from = opts.from.clone().unwrap_or_default();
     if !opts.list && from.is_empty() {
         let msg = if crate::discovery::release::is_outside_project(&s(cwd)) {
-            "Missing required --from. This folder is outside a project; upgrade migrates the code of an app project that installs @astryxdesign/core.".to_string()
+            "This folder is outside a project, so there is no code to upgrade. Run upgrade with `--from <old version>` in the folder of the app that installs @astryxdesign/core.".to_string()
         } else {
             format!("Missing required --from. Install the target version first, then run `{} upgrade --from <old-version>`.", crate::discovery::package_manager::get_cli_invocation(None))
         };
@@ -420,10 +427,13 @@ pub fn run_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
                 return Ok(());
             }
             if json {
-                return Err(out.json_error(&e.message, &[], &e.code, e.receipt.as_ref()));
+                return Err(out.json_error(&e.message, &e.suggestions, &e.code, e.receipt.as_ref()));
             }
             if is_list {
                 out.eprintln(&e.message);
+            }
+            for sg in &e.suggestions {
+                out.eprintln(&format!("  {}  ({})", crate::cli::env::format_cli_command(&sg.name), sg.reason.clone().unwrap_or_else(|| "undefined".into())));
             }
             out.exit_code = 1;
             return Ok(());

@@ -715,7 +715,7 @@ fn status_config_fixable(ui: &mut Ui, from: &str, to: &str, config_error: &str, 
 
 /// An API failure that carries a receipt.
 fn fail_with_receipt(message: String, code: &str, receipt: Value) -> ApiError {
-    ApiError { message, code: code.into(), receipt: Some(receipt) }
+    ApiError { message, code: code.into(), receipt: Some(receipt), suggestions: vec![] }
 }
 
 pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root: &Path) -> Result<Response, ApiError> {
