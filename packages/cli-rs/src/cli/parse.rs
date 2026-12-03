@@ -942,6 +942,39 @@ fn load_project_unless_recorded(cwd: &std::path::Path) {
     let _ = crate::discovery::project::Project::load(&c);
 }
 
+/// `commandsForArgs(program, argv)` is empty: `scanRootArgs` reads only
+/// root options, none unknown, no operand, and `--version` among them.
+fn prints_version_only(argv: &[String], options: &[program::OptSpec]) -> bool {
+    let mut version = false;
+    let mut i = 0;
+    while i < argv.len() {
+        let arg = &argv[i];
+        if arg.encode_utf16().count() < 2 || !arg.starts_with('-') {
+            return false;
+        }
+        let equals = if arg.starts_with("--") { arg.find('=') } else { None };
+        let flag = equals.map_or(arg.as_str(), |e| &arg[..e]);
+        let Some(option) = options.iter().find(|o| o.long.as_deref() == Some(flag) || o.short.as_deref() == Some(flag)) else { return false };
+        let takes_value = option.required || option.optional;
+        if equals.is_some() && !takes_value {
+            return false;
+        }
+        let next = argv.get(i + 1);
+        if equals.is_none() {
+            if option.required && next.is_some() {
+                i += 1;
+            } else if option.optional && next.is_some_and(|n| !(n.encode_utf16().count() > 1 && n.starts_with('-'))) {
+                i += 1;
+            }
+        }
+        if option.long.as_deref() == Some("--version") {
+            version = true;
+        }
+        i += 1;
+    }
+    version
+}
+
 /// `loadProjectDebugHandler()`: load the project before parsing when its
 /// config mentions `debug` or `integrations`.
 fn load_project_debug_handler(cwd: &std::path::Path) {
@@ -1148,6 +1181,12 @@ pub fn run_live(argv: Vec<String>, cwd: PathBuf, live: bool) -> (Out, i32) {
     load_project_debug_handler(&run.cwd);
     let help = argv.iter().any(|a| a == "--help" || a == "-h") || argv.first().map(|a| a == "help").unwrap_or(false);
     if help {
+        load_project_unless_recorded(&run.cwd);
+    }
+    // `readsCore()`: every run but one that only prints the version loads
+    // the project where an integration can load, to see which base it reads;
+    // so a parse error's suggestions use the `cliCommand` it declares too.
+    if !prints_version_only(&argv, &program::root().options) && crate::cli::env::may_have_integrations(&run.cwd) {
         load_project_unless_recorded(&run.cwd);
     }
     // `--version --json` answers before Commander parses.
