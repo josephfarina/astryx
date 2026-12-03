@@ -855,6 +855,6 @@ mod tests {
         let docs = tools.iter().find(|t| t.name == "docs").unwrap();
         let line = command_line(docs, Some(&serde_json::json!({"topic": "tokens"})), Path::new("/")).unwrap();
         assert_eq!(line.argv, vec!["docs", "--json", "--", "tokens"]);
-        assert!(command_line(docs, Some(&serde_json::json!({"nope": 1})), Path::new("/")).unwrap_err().contains("takes no \"nope\" on this server"));
+        assert!(command_line(docs, Some(&serde_json::json!({"nope": 1})), Path::new("/")).err().expect("an unknown input is an error").contains("takes no \"nope\" on this server"));
     }
 }
