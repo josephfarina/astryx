@@ -362,7 +362,7 @@ pub fn add_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         let cwd = fsutil::path_str(&inv.cwd);
         let themes: Vec<Theme> = discovery::available(&inv.cli_root, &cwd, false)
             .into_iter()
-            .filter(|t| package.as_deref().map_or(true, |p| t.package == p))
+            .filter(|t| package.as_deref().map_or(true, |p| t.package == p || t.import_package() == p))
             .collect();
         super::warn_theme_integration_issues(inv, out);
         if inv.json() {
@@ -448,7 +448,7 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     let themes = discovery::available(&inv.cli_root, &cwd, true);
     let rows: Vec<(Theme, bool, bool)> = themes
         .into_iter()
-        .filter(|t| package.as_deref().map_or(true, |p| t.package == p))
+        .filter(|t| package.as_deref().map_or(true, |p| t.package == p || t.import_package() == p))
         .map(|t| {
             let added = st.as_ref().map_or(false, |s| s.themes.get(&t.slug).map(|o| o.as_str()) == Some(t.import_package()));
             let default = added && st.as_ref().and_then(|s| s.default_slug.as_deref()) == Some(t.slug.as_str());
@@ -471,6 +471,8 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
                 m.insert("added".into(), Value::Bool(*a));
                 m.insert("default".into(), Value::Bool(*d));
                 m.insert("source".into(), sv(&t.source));
+                m.insert("owner".into(), sv(t.import_package()));
+                m.insert("installed".into(), Value::Bool(super::imports::theme_owner_installed(t, &project_dir)));
                 Value::Object(m)
             })
             .collect();
@@ -516,6 +518,8 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
                     ("maintained".into(), yn(t.maintained)),
                     ("package".into(), f(&t.package)),
                     ("source".into(), f(&t.source)),
+                    ("owner".into(), f(t.import_package())),
+                    ("installed".into(), yn(super::imports::theme_owner_installed(t, &project_dir))),
                     ("added".into(), yn(*a)),
                     ("default".into(), yn(*d)),
                 ]

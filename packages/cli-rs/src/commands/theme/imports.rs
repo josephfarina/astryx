@@ -112,13 +112,24 @@ fn module_exports(file: &str, name: &str) -> bool {
     crate::discovery::module_exports::module_exports_name(Path::new(file), name)
 }
 
+/// `themePackageDir`: the folder the app imports a package theme's built
+/// output from, or None when the package that holds it is not installed.
+pub fn theme_package_dir(theme: &Theme, cwd: &str) -> Option<String> {
+    theme.package_dir.clone().or_else(|| crate::discovery::paths::find_installed_package(cwd, theme.import_package(), 6))
+}
+
+/// `themeOwnerInstalled`.
+pub fn theme_owner_installed(theme: &Theme, project_dir: &str) -> bool {
+    theme.source == "local" || theme_package_dir(theme, project_dir).is_some()
+}
+
 /// `resolveThemeImports`. Err carries the ThemeImportError message.
 pub fn resolve(theme: &Theme, cwd: &str, owner_count: usize) -> Result<Entry, String> {
     if theme.source == "local" || state::is_local_owner(&theme.package) {
         return resolve_local(theme, cwd);
     }
     let import_package = theme.import_package().to_string();
-    let Some(dir) = theme.package_dir.clone().or_else(|| crate::discovery::paths::find_installed_package(cwd, &import_package, 6)) else {
+    let Some(dir) = theme_package_dir(theme, cwd) else {
         return Err(format!(
             "Theme package \"{import_package}\" is not installed. Run `npm install {import_package}` (or yarn/pnpm/bun), then run `{}`.",
             fmt_cmd_at(&format!("theme add {}", theme.slug), cwd)
