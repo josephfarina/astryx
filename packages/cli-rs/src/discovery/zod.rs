@@ -71,6 +71,8 @@ pub enum Z {
     Unknown,
     Literal(Value),
     Enum(Vec<&'static str>),
+    /// `z.enum(values, {error: issue => ...})`: the message names the input.
+    EnumMsg(Vec<&'static str>, fn(&Value) -> String),
     Array { item: Box<Z>, min: Option<usize>, min_msg: Option<String>, max: Option<(usize, Option<String>)> },
     /// `z.custom(fn, {message})`.
     Custom(fn(&Value) -> bool, String),
@@ -480,6 +482,12 @@ fn parse(z: &Z, v: &Value, path: &[Seg], issues: &mut Vec<Issue>) -> Value {
                     },
                     false,
                 ));
+            }
+            v.clone()
+        }
+        Z::EnumMsg(opts, msg) => {
+            if !matches!(v, Value::String(s) if opts.contains(&s.as_str())) {
+                issues.push(issue("invalid_value", path, msg(v), false));
             }
             v.clone()
         }

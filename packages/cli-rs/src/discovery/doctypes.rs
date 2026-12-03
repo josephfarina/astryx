@@ -274,7 +274,7 @@ pub fn component_doc_kind() -> Z {
             ("type", lit("component")),
             ("theming", opt(unknown())),
             ("playground", opt(unknown())),
-            ("examples", opt(array(unknown()))),
+            ("examples", opt(array(component_example()))),
             ("replaces", opt(Z::Str { checks: vec![StrCheck::Min(1, None)], type_msg: None })),
             ("deprecated", opt(deprecation())),
         ],
@@ -285,7 +285,10 @@ pub fn component_doc_kind() -> Z {
             ("props", opt(array(prop()))),
             (
                 "components",
-                opt(array(object(vec![("name", string_min(1, "component name is required"))], Mode::Passthrough))),
+                opt(array(object(
+                    vec![("name", string_min(1, "component name is required")), ("examples", opt(array(component_example())))],
+                    Mode::Passthrough,
+                ))),
             ),
         ],
     );
@@ -300,6 +303,33 @@ pub fn component_doc_kind() -> Z {
 }
 
 /// `FunctionDocKindSchema`.
+/// `ExampleKindSchema`: the message names both kinds and what each does.
+fn example_kind() -> Z {
+    Z::EnumMsg(vec!["demo", "setup"], |input| {
+        format!(
+            "unknown example kind {}; use 'demo' (may render as a live preview) or 'setup' (code only)",
+            crate::json::stringify(input, 0)
+        )
+    })
+}
+
+/// `ComponentExampleSchema`: only `kind` is checked.
+fn component_example() -> Z {
+    object(vec![("kind", opt(example_kind()))], Mode::Passthrough)
+}
+
+/// `DocExampleKindsSchema`: the example fields of any doc, checked before
+/// the legacy union so a bad `kind` fails with its own message.
+fn doc_example_kinds() -> Z {
+    object(
+        vec![
+            ("examples", opt(array(component_example()))),
+            ("components", opt(array(object(vec![("examples", opt(array(component_example())))], Mode::Passthrough)))),
+        ],
+        Mode::Passthrough,
+    )
+}
+
 pub fn function_doc_kind() -> Z {
     let ret_fn = object(
         vec![
@@ -312,7 +342,23 @@ pub fn function_doc_kind() -> Z {
     object(
         with(
             base_doc_fields(),
-            vec![("type", lit("function")), ("params", array(param())), ("returns", array(ret_fn))],
+            vec![
+                ("type", lit("function")),
+                ("params", array(param())),
+                ("returns", array(ret_fn)),
+                (
+                    "examples",
+                    opt(array(object(
+                        vec![
+                            ("label", opt(string())),
+                            ("code", string()),
+                            ("result", opt(string())),
+                            ("kind", opt(example_kind())),
+                        ],
+                        Mode::Passthrough,
+                    ))),
+                ),
+            ],
         ),
         Mode::Passthrough,
     )
@@ -530,6 +576,7 @@ pub fn namespace_doc_kind() -> Z {
                 ("title", ne()),
                 ("summary", ne()),
                 ("keywords", opt(array(ne()))),
+                ("describes", opt(lit("cli"))),
                 ("slots", slots),
                 (
                     "adopts",
@@ -920,6 +967,7 @@ pub fn parse_icon_definition(input: &Value, label: &str) -> Result<Value, String
 }
 /// `parseLegacyDoc`.
 pub fn parse_legacy(input: &Value, label: &str) -> Result<Value, String> {
+    run(&doc_example_kinds(), input, label)?;
     run(&legacy_doc(), input, label)
 }
 
