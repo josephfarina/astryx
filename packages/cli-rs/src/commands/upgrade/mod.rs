@@ -24,7 +24,7 @@ mod fixtures_test;
 mod project_tests;
 
 use crate::cli::command::{CmdResult, Exit, Invocation, OptSource, Out};
-use crate::cli::format::{json_fields, records, section, Block};
+use crate::cli::format::{records_inline, section, Block, Field, Fields, InlineOpts};
 use crate::json::{Map, Value};
 use fsutil::s;
 use std::path::{Path, PathBuf};
@@ -238,6 +238,49 @@ fn list(ui: &mut Ui) -> ApiResponse {
     ApiResponse { kind: "upgrade.list".into(), data }
 }
 
+/// The codemod list as text: a heading with the count (and the package
+/// when every codemod shares one), then each version with one line per
+/// codemod. With more than one package, every line names its package.
+fn codemod_list_blocks(codemods: &[Value]) -> Vec<Block> {
+    let field = |c: &Value, k: &str| c.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let mut packages: Vec<String> = vec![];
+    for c in codemods {
+        let p = field(c, "package");
+        if !packages.contains(&p) {
+            packages.push(p);
+        }
+    }
+    let shared = if packages.len() == 1 { Some(packages[0].clone()) } else { None };
+    let mut by_version: Vec<(String, Vec<&Value>)> = vec![];
+    for c in codemods {
+        let v = field(c, "version");
+        match by_version.iter_mut().find(|(k, _)| *k == v) {
+            Some((_, g)) => g.push(c),
+            None => by_version.push((v, vec![c])),
+        }
+    }
+    let count = format!("{} codemod{}", codemods.len(), if codemods.len() == 1 { "" } else { "s" });
+    let subtitle = format!("{}{}, oldest first", count, shared.as_ref().map(|p| format!(" from {}", p)).unwrap_or_default());
+    let mut blocks = vec![section("Available codemods", Some(&subtitle))];
+    for (version, group) in by_version {
+        blocks.push(section(&version, None));
+        let items: Vec<Fields> = group
+            .iter()
+            .map(|c| {
+                let optional = c.get("optional").and_then(|v| v.as_bool()).unwrap_or(false);
+                vec![
+                    ("name".to_string(), Field::from(field(c, "name"))),
+                    ("title".to_string(), Field::from(field(c, "title"))),
+                    ("optional".to_string(), if optional { Field::from("(optional)") } else { Field::Empty }),
+                    ("package".to_string(), if shared.is_some() { Field::Empty } else { Field::from(field(c, "package")) }),
+                ]
+            })
+            .collect();
+        blocks.push(records_inline(&items, &InlineOpts::default()));
+    }
+    blocks
+}
+
 /// `upgrade(options, {cwd})` (api/upgrade/upgrade.mjs)
 pub fn upgrade_api(ui: &mut Ui, opts: &Opts, cwd: &Path, cli_root: &Path) -> Result<ApiResponse, ApiError> {
     ui.log("\nUpgrade");
@@ -390,9 +433,7 @@ pub fn run_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         out.json_out(&result.kind, None, result.data.clone(), None);
     } else if result.kind == "upgrade.list" {
         let rows: Vec<Value> = result.data.as_array().cloned().unwrap_or_default();
-        let items: Vec<_> = rows.iter().map(|r| json_fields(r, Some(&["name", "package", "title", "version", "optional"]))).collect();
-        let blocks: Vec<Block> = vec![section("Available codemods", None), records(&items)];
-        out.emit(&blocks);
+        out.emit(&codemod_list_blocks(&rows));
     }
     let registry_summary = match result.kind.as_str() {
         "upgrade.registry" => Some(result.data.clone()),
