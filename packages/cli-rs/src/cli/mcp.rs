@@ -345,6 +345,7 @@ fn input_get<'a>(given: &'a Value, key: &str) -> Option<&'a Value> {
 }
 
 /// A run of one tool: its words and the folder.
+#[derive(Debug)]
 struct CommandLine {
     argv: Vec<String>,
     cwd: PathBuf,

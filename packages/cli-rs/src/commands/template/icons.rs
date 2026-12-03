@@ -53,19 +53,19 @@ fn sv(s: &str) -> Value {
 
 /// A source icon: what an imported icon means.
 #[derive(Clone)]
-struct SourceIcon {
+pub(crate) struct SourceIcon {
     /// The installed set it comes from; None for an icon only the template
     /// declares.
-    set_name: Option<String>,
-    set: Option<usize>,
-    id: String,
-    export: String,
-    variant: Option<String>,
-    definitions: Vec<String>,
+    pub(crate) set_name: Option<String>,
+    pub(crate) set: Option<usize>,
+    pub(crate) id: String,
+    pub(crate) export: String,
+    pub(crate) variant: Option<String>,
+    pub(crate) definitions: Vec<String>,
 }
 
 /// `indexSets(sets)`: every installed set's exports, `<module>\0<export>`.
-fn index_sets(sets: &[DiscoveredIconSet]) -> HashMap<String, SourceIcon> {
+pub(crate) fn index_sets(sets: &[DiscoveredIconSet]) -> HashMap<String, SourceIcon> {
     let astryx: HashSet<String> =
         crate::discovery::icon_definition_discovery::astryx_definitions_by_name().into_iter().map(|(n, _)| n).collect();
     let mut index: HashMap<String, SourceIcon> = HashMap::new();
@@ -135,7 +135,7 @@ fn reviewed_match<'a>(source: &SourceIcon, target: &'a DiscoveredIconSet, confid
 
 /// `matchIcon(source, target)`: a reviewed `exact` or `strong` match, then the
 /// icon the set's `map` names for a definition the source draws.
-fn match_icon<'a>(source: &SourceIcon, target: &'a DiscoveredIconSet) -> Option<(&'a Value, &'static str)> {
+pub(crate) fn match_icon<'a>(source: &SourceIcon, target: &'a DiscoveredIconSet) -> Option<(&'a Value, &'static str)> {
     if source.set_name.is_some() {
         if let Some(r) = reviewed_match(source, target, &["exact", "strong"]) {
             return Some((r, "match"));
@@ -158,7 +158,7 @@ fn has_look(icon: &Value, set: &DiscoveredIconSet, variant: &str) -> bool {
 
 /// `wrappedIcon(set, module, imported, read)`: the icon of a set whose export
 /// re-exports a library export, read from the set's generated module.
-fn wrapped_icon<'a>(
+pub(crate) fn wrapped_icon<'a>(
     set: &'a DiscoveredIconSet,
     set_idx: usize,
     module: &str,
@@ -186,13 +186,13 @@ fn wrapped_icon<'a>(
 }
 
 /// `isAstryxModule(module)`.
-fn is_astryx_module(module: &str) -> bool {
+pub(crate) fn is_astryx_module(module: &str) -> bool {
     module.starts_with("@astryxdesign/")
 }
 
 /// `wrapsModule(set, module)`: the module is the library the set wraps, or a
 /// subpath of it.
-fn wraps_module(set: &DiscoveredIconSet, module: &str) -> bool {
+pub(crate) fn wraps_module(set: &DiscoveredIconSet, module: &str) -> bool {
     match set.data.get("source").and_then(|s| vs(s, "package")) {
         Some(library) => module == library || module.starts_with(&format!("{library}/")),
         None => false,
@@ -234,7 +234,7 @@ pub fn placeholder_note(definitions: &[String]) -> String {
 }
 
 /// `placeholderFixes(definitions, main, backups, variant)`.
-fn placeholder_fixes(definitions: &[String], main: &str, backups: &[String], variant: Option<&str>) -> Vec<String> {
+pub(crate) fn placeholder_fixes(definitions: &[String], main: &str, backups: &[String], variant: Option<&str>) -> Vec<String> {
     let mut with_new: Vec<String> = backups.to_vec();
     with_new.push("<set>".into());
     vec![
