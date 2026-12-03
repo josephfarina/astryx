@@ -169,6 +169,23 @@ impl Tree {
     }
 }
 
+fn is_spelling_separator(c: char) -> bool {
+    crate::cli::format::js_ws(c) || "/._-".contains(c)
+}
+
+/// `spellingKey(text)`: a route's or name's words, lowercase and sorted.
+fn spelling_key(text: &str) -> String {
+    let lower = text.to_lowercase();
+    let mut words: Vec<String> = lower.split(is_spelling_separator).filter(|w| !w.is_empty()).map(String::from).collect();
+    crate::discovery::jsort::sort_strings(&mut words);
+    words.join(" ")
+}
+
+/// `letterCount(text)`: the UTF-16 units of a text that are not separators.
+fn letter_count(text: &str) -> usize {
+    text.chars().filter(|c| !is_spelling_separator(*c)).map(|c| c.len_utf16()).sum()
+}
+
 /// The most docs a miss suggests for the words its argument shares with them.
 const WORD_MATCH_SUGGESTIONS: usize = 5;
 
@@ -413,9 +430,31 @@ impl Docs {
         if topic.is_empty() {
             return None;
         }
-        match self.name_owner(topic)? {
+        match self.name_owner(topic).or_else(|| self.spelled_owner(topic))? {
             Owner::Node(n) if n.kind() == "generic" => Some(Owner::Topic(Self::guide_entry(n))),
             other => Some(other),
+        }
+    }
+
+    /// `spelledOwner(tree, catalog, topic)`: the doc a reader names in
+    /// another spelling of its own route, or of a child's name: only the
+    /// separators and the word order differ.
+    fn spelled_owner(&self, topic: &str) -> Option<Owner<'_>> {
+        let wanted = spelling_key(topic);
+        if wanted.is_empty() {
+            return None;
+        }
+        let size = letter_count(topic);
+        let spells = |text: &str| letter_count(text) == size && spelling_key(text) == wanted;
+        let routes: Vec<&Node> = self.tree.nodes.iter().filter(|n| spells(n.route()) && !n.experimental()).collect();
+        if !routes.is_empty() {
+            return if routes.len() == 1 { self.name_owner(routes[0].route()) } else { None };
+        }
+        let names: Vec<&Node> = self.tree.nodes.iter().filter(|n| n.flat_topic().is_none() && n.route().contains('/') && spells(n.name()) && !n.experimental()).collect();
+        if names.len() == 1 {
+            Some(Owner::Node(names[0]))
+        } else {
+            None
         }
     }
 
