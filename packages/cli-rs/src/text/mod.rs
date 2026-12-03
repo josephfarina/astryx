@@ -2,6 +2,7 @@
 //! search and suggestion order, plus the JS string comparisons they rely on.
 
 pub mod collate;
+pub mod compare_text;
 pub mod levenshtein;
 pub mod string_utils;
 pub mod suggest_order;

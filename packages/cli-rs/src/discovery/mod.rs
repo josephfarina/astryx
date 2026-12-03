@@ -74,6 +74,7 @@ pub mod integration_warnings;
 pub mod integrations;
 pub mod jsort;
 pub mod listing_cache;
+pub mod official_list;
 pub mod module_exports;
 pub mod module_origins;
 pub mod nodepath;
