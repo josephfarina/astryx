@@ -49,11 +49,11 @@ pub fn display_home_path(file: &str, home: &str) -> String {
     }
 }
 
-fn skill_file(home: &str) -> String {
+pub fn computer_skill_file(home: &str) -> String {
     p::join(&[home, ".agents/skills/astryx", "SKILL.md"])
 }
 
-fn skill_links(home: &str) -> Vec<(String, bool, bool)> {
+pub fn computer_skill_links(home: &str) -> Vec<(String, bool, bool)> {
     SKILL_LINKS
         .iter()
         .map(|(skills, when, copy)| (p::join(&[home, skills, "astryx"]), when.map(|w| p::exists(&p::join2(home, w))).unwrap_or(true), *copy))
@@ -78,7 +78,7 @@ fn own_install_step() -> Option<String> {
 /// `computerInstallStep({home, for})`: `judge` prefers the step the skill
 /// file records, `write` this copy's own; npm's when neither names one.
 fn install_step(home: &str, judge: bool) -> String {
-    let recorded = || p::read_to_string(&skill_file(home)).and_then(|c| skill_install_step_of(&c));
+    let recorded = || p::read_to_string(&computer_skill_file(home)).and_then(|c| skill_install_step_of(&c));
     let found = if judge { recorded().or_else(own_install_step) } else { own_install_step().or_else(recorded) };
     found.unwrap_or_else(|| COMPUTER_INSTALL_STEP.into())
 }
@@ -114,70 +114,21 @@ pub fn render_computer_skill_body() -> String {
     body_lines(&computer_agent_command(), &install_step(&homedir(), false)).join("\n")
 }
 
-fn sha256(s: &str) -> String {
-    use sha2::Digest;
-    let d = sha2::Sha256::digest(s.as_bytes());
-    d.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-fn with_hash(text: &str) -> String {
-    let Some(at) = text.find(MARKER_START) else { return text.to_string() };
-    let cut = text[at..].find('\n').map(|i| at + i + 1).unwrap_or(text.len());
-    format!("{}<!-- astryx-managed sha256:{} -->\n{}", &text[..cut], sha256(text), &text[cut..])
-}
-
+/// `renderComputerAgentText({command, install})`.
 pub fn render(command: &str, install: &str) -> String {
-    let mut lines = vec![
-        "---".to_string(),
-        "name: astryx".into(),
-        format!("description: {}", crate::json::stringify(&Value::String(SKILL_DESCRIPTION.into()), 0)),
-        "---".into(),
-        String::new(),
-        MARKER_START.into(),
-    ];
-    lines.extend(body_lines(command, install));
-    lines.push(MARKER_END.into());
-    lines.push(String::new());
-    with_hash(&lines.join("\n"))
+    let mut block = vec![MARKER_START.to_string()];
+    block.extend(body_lines(command, install));
+    block.push(MARKER_END.into());
+    super::places::render_skill_file("astryx", SKILL_DESCRIPTION, &block.join("\n")).unwrap_or_default()
 }
 
-fn hash_line_re() -> Regex {
-    Regex::with_flags(r"^<!-- astryx-managed sha256:([0-9a-f]{64}) -->\n", "mu").unwrap()
+/// `computerSkillText(command)`: the computer-level skill, for a folder
+/// outside any project.
+pub fn computer_skill_text(command: &str) -> String {
+    render(command, &install_step(&homedir(), false))
 }
 
-fn is_unedited(content: &str) -> bool {
-    let re = hash_line_re();
-    let Some(m) = re.find(content) else { return false };
-    let without = format!("{}{}", &content[..m.start()], &content[m.end()..]);
-    sha256(&without) == content[m.group(1).unwrap()]
-}
-
-fn has_markers(c: &str) -> bool {
-    match c.find(MARKER_START) {
-        Some(s) => c[s..].contains(MARKER_END),
-        None => false,
-    }
-}
-
-fn state_of(file: &str, expected: &str) -> &'static str {
-    let Ok(meta) = std::fs::symlink_metadata(file) else { return "absent" };
-    if !meta.is_file() {
-        return "foreign";
-    }
-    let Ok(bytes) = std::fs::read(file) else { return "foreign" };
-    let content = String::from_utf8_lossy(&bytes);
-    if !has_markers(&content) {
-        return "foreign";
-    }
-    if content == expected {
-        return "current";
-    }
-    if is_unedited(&content) {
-        "differs"
-    } else {
-        "edited"
-    }
-}
+use super::places::{kept_reason, managed_file_state as state_of, write_no_follow};
 
 fn real_path(x: &str) -> String {
     match p::realpath(x) {
@@ -208,7 +159,7 @@ fn points_at(at: &str, folder: &str) -> Option<&'static str> {
     }
 }
 
-fn copy_state_of(at: &str, expected: &str) -> &'static str {
+pub fn copy_state_of(at: &str, expected: &str) -> &'static str {
     let Ok(meta) = std::fs::symlink_metadata(at) else { return "absent" };
     if !meta.is_dir() {
         return "foreign";
@@ -253,24 +204,6 @@ fn link_state_of(at: &str, folder: &str) -> &'static str {
     }
 }
 
-fn write_no_follow(file: &str, content: &str) -> std::io::Result<()> {
-    use std::io::Write;
-    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o644).custom_flags(libc_o_nofollow()).open(file)?;
-    f.write_all(content.as_bytes())
-}
-
-fn libc_o_nofollow() -> i32 {
-    0o400000
-}
-
-fn kept_reason(state: &str) -> &'static str {
-    if state == "edited" {
-        "edited"
-    } else {
-        "not-astryx"
-    }
-}
-
 fn remove_file(file: &str) {
     let _ = std::fs::remove_file(file);
     let _ = std::fs::remove_dir(p::dirname(file));
@@ -302,7 +235,7 @@ fn write_copy(at: &str, expected: &str) -> Row {
 
 fn write_text(home: &str, command: &str) -> (Vec<Row>, Vec<String>) {
     let judged = render(command, &install_step(home, true));
-    let file = skill_file(home);
+    let file = computer_skill_file(home);
     let folder = p::dirname(&file);
     let mut rows = Vec::new();
     let state = state_of(&file, &judged);
@@ -317,7 +250,7 @@ fn write_text(home: &str, command: &str) -> (Vec<Row>, Vec<String>) {
         rows.push(row(&file, "written"));
     }
     let mut links = Vec::new();
-    for (at, wanted, copy) in skill_links(home) {
+    for (at, wanted, copy) in computer_skill_links(home) {
         if !wanted {
             continue;
         }
@@ -353,7 +286,7 @@ fn write_text(home: &str, command: &str) -> (Vec<Row>, Vec<String>) {
 }
 
 fn remove_text(home: &str, links: &[String]) -> Vec<Row> {
-    let file = skill_file(home);
+    let file = computer_skill_file(home);
     let folder = p::dirname(&file);
     let mut rows = Vec::new();
     for at in links {
@@ -366,7 +299,7 @@ fn remove_text(home: &str, links: &[String]) -> Vec<Row> {
             Err(_) => rows.push(kept(at, "not-astryx")),
         }
     }
-    for (at, _, _) in skill_links(home) {
+    for (at, _, _) in computer_skill_links(home) {
         if copy_state_of(&at, "") != "differs" {
             continue;
         }
@@ -440,7 +373,7 @@ fn astryx_on_search_path() -> bool {
 /// `user({remove})`: (log lines (stderr?, text), receipt data).
 pub fn user(remove: bool) -> (Vec<(bool, String)>, Value) {
     let home = homedir();
-    let command = COMPUTER_COMMAND.to_string();
+    let command = computer_agent_command();
     let recorded = recorded_links();
     let files = if remove {
         let rows = remove_text(&home, &recorded);

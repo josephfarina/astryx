@@ -61,6 +61,10 @@ fn read(path: &str) -> Option<String> {
 pub fn js_trim(s: &str) -> &str {
     s.trim_matches(crate::cli::format::js_ws)
 }
+pub fn js_trim_end_pub(s: &str) -> &str {
+    js_trim_end(s)
+}
+
 fn js_trim_end(s: &str) -> &str {
     s.trim_end_matches(crate::cli::format::js_ws)
 }
@@ -342,7 +346,8 @@ fn semver_parts(v: &str) -> Option<(u64, u64, u64)> {
     Some((a, b, c))
 }
 
-fn has_built_check(version: &str) -> bool {
+/// `isReleaseSince(version, since)`: a prerelease of `since` itself is below it.
+fn is_release_since(version: &str, since: &str) -> bool {
     // isValidSemver: x.y.z with optional -prerelease / +build.
     let re = Regex::new(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$").unwrap();
     if re.find(version).is_none() {
@@ -352,12 +357,12 @@ fn has_built_check(version: &str) -> bool {
     let release = sp.next().unwrap_or("");
     let prerelease = sp.next();
     let release = release.split('+').next().unwrap_or("");
-    if prerelease.is_some() && release == "0.7.4" {
+    if prerelease.is_some() && release == since {
         return false;
     }
-    match semver_parts(release) {
-        Some(r) => r >= (0, 7, 4),
-        None => false,
+    match (semver_parts(release), semver_parts(since)) {
+        (Some(r), Some(s)) => r >= s,
+        _ => false,
     }
 }
 
@@ -365,12 +370,48 @@ fn find_installed_package(dir: &str, name: &str) -> Option<String> {
     crate::discovery::paths::find_installed_package(dir, name, 6)
 }
 
+/// The first release whose `doctor` takes `--built`.
+const BUILT_CHECK_SINCE: &str = "0.7.4";
+/// The first release whose CLI has `experimental export`.
+const EXPORT_SINCE: &str = "0.7.17";
+
 pub fn project_has_built_check(dir: &str) -> bool {
+    installed_cli_has(dir, BUILT_CHECK_SINCE)
+}
+
+pub fn project_has_export(dir: &str) -> bool {
+    installed_cli_has(dir, EXPORT_SINCE)
+}
+
+/// Whether the CLI the project at `dir` installs is release `since` or later.
+fn installed_cli_has(dir: &str, since: &str) -> bool {
     let Some(inst) = find_installed_package(dir, "@astryxdesign/cli") else { return false };
     read(&p::join2(&inst, "package.json"))
         .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(has_built_check))
+        .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(|v| is_release_since(v, since)))
         .unwrap_or(false)
+}
+
+/// The block's last line: how an agent removes the block.
+pub const REMOVE_LINE: &str = "To remove this block, run `astryx init --remove-agents`, which removes it from the agent files at the project root and in the folder you run it in; from any other file it leaves, delete everything from ASTRYX:START to ASTRYX:END.";
+
+/// How to share a page as one file, for a share ask only.
+const SHARE_LINE: &str = "When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back.";
+
+/// The agent-block line that sends an agent to the icon finder.
+pub const ICON_FINDER_LINE: &str = "Need an icon? Run `astryx experimental icon <what it means>` and paste the import it prints, instead of copying one from a template or other code.";
+
+/// One integration skill the block points to.
+#[derive(Clone)]
+pub struct SkillPointer {
+    pub package: String,
+    pub name: String,
+    pub description: String,
+}
+
+/// `skillPointerLine(skill)`.
+pub fn skill_pointer_line(s: &SkillPointer) -> String {
+    format!("- `{}` skill `{}`: {} Read it with `astryx docs skills/{}`.", s.package, s.name, s.description, s.name)
 }
 
 pub struct IntegrationDocs {
@@ -385,6 +426,9 @@ pub struct IndexOptions<'a> {
     pub topics: Option<Vec<String>>,
     pub agent_docs: Vec<IntegrationDocs>,
     pub built_check: bool,
+    pub export_check: bool,
+    pub icon_features: bool,
+    pub skills: Vec<SkillPointer>,
 }
 
 /// The number of components `discoverComponents(coreDir)` finds.
@@ -409,6 +453,9 @@ pub fn generate_compressed_index(version: &str, o: &IndexOptions) -> Result<Stri
     }
     lines.push(format!("Astryx v{version} · {count} components"));
     lines.push(format!("CLI: run every command as `{run} <cmd>` (shown below as `astryx ...`)."));
+    if o.icon_features {
+        lines.push(ICON_FINDER_LINE.into());
+    }
     lines.push(String::new());
     lines.push("SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:".into());
     lines.push("  import \"@astryxdesign/core/reset.css\";".into());
@@ -419,6 +466,9 @@ pub fn generate_compressed_index(version: &str, o: &IndexOptions) -> Result<Stri
     lines.push("Changing an existing page? Keep it: skip step 2 and add components inside its sections; read a block example when it helps.".into());
     if o.built_check {
         lines.push("Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails.".into());
+    }
+    if o.export_check {
+        lines.push(SHARE_LINE.into());
     }
     lines.push(String::new());
     lines.push("RULES:".into());
@@ -454,7 +504,7 @@ pub fn generate_compressed_index(version: &str, o: &IndexOptions) -> Result<Stri
     lines.push("  docs cli           commands and API reference".into());
     lines.push("  docs authoring     build an integration package, and every field it holds".into());
     lines.push("  upgrade --from <old version> --apply   run after a dependency bump".into());
-    if total > 0 {
+    if total > 0 || !o.skills.is_empty() {
         lines.push(String::new());
         lines.push("INTEGRATIONS:".into());
         for c in &o.agent_docs {
@@ -462,7 +512,11 @@ pub fn generate_compressed_index(version: &str, o: &IndexOptions) -> Result<Stri
                 lines.push(format!("- `{}`: {l}", c.package));
             }
         }
+        for each in &o.skills {
+            lines.push(skill_pointer_line(each));
+        }
     }
+    lines.push(REMOVE_LINE.into());
     lines.push(MARKER_END.into());
     Ok(lines.join("\n"))
 }
@@ -482,16 +536,25 @@ pub fn get_xds_version(core_dir: Option<&str>, cli_root: &str) -> Result<String,
     ver(&p::join2(cli_root, "package.json"))
 }
 
-/// `renderAgentDocsBlock(targetDir)`.
+/// `renderProjectAgentDocsBlock(targetDir)`: the block, pointing to the
+/// integration skills the project's docs tree keeps.
 pub fn render_agent_docs_block(target: &str, cli_root: &str) -> Result<String, String> {
     let core_dir = crate::commands::init::shared::find_core_dir(target);
     let version = get_xds_version(core_dir.as_deref(), cli_root)?;
+    let skills = crate::commands::docs::skills::project_integration_skills(target).0;
     let project = crate::commands::init::shared::load_project(target)?;
+    let skills = skills
+        .into_iter()
+        .map(|s| Ok(SkillPointer { package: crate::commands::init::shared::validate_integration_label(&s.package)?, name: s.name, description: s.description }))
+        .collect::<Result<Vec<_>, String>>()?;
     generate_compressed_index(
         &version,
         &IndexOptions {
             core_dir: core_dir.as_deref(),
             built_check: project_has_built_check(target),
+            export_check: project_has_export(target),
+            icon_features: project.icon_features,
+            skills,
             invocation: crate::discovery::package_manager::get_cli_invocation(Some(target)),
             styling: detect_styling_system(target),
             topics: Some(project.topics),
@@ -863,7 +926,7 @@ fn preset_paths(agent: &str) -> Option<&'static [&'static str]> {
     })
 }
 
-fn resolve_agent_paths(target: &str, agent: &str) -> (Vec<String>, Vec<String>) {
+pub fn resolve_agent_paths(target: &str, agent: &str) -> (Vec<String>, Vec<String>) {
     if agent == "all" {
         let existing: Vec<String> = discover_agent_docs(target).into_iter().filter(|r| *r != GEMINI_MD).map(String::from).collect();
         if !existing.is_empty() {
@@ -1074,19 +1137,40 @@ pub struct Inspection {
 
 /// `inspectAgentDocs(targetDir, installedVersion, expectedBlock)`.
 pub fn inspect_agent_docs(target: &str, installed_version: &str, expected_block: Option<&str>) -> Inspection {
+    inspect_agent_docs_in(target, installed_version, expected_block, None)
+}
+
+/// `inspectAgentDocs(..., {paths})`: `paths` are the files to read in place
+/// of the agent docs found there; a named file without the block keeps the
+/// set from being current.
+pub fn inspect_agent_docs_in(target: &str, installed_version: &str, expected_block: Option<&str>, paths: Option<&[String]>) -> Inspection {
     let mut files = Vec::new();
-    for r in discover_agent_docs(target) {
-        let Some(c) = read(&p::join2(target, r)) else { continue };
+    let mut named_without_block = 0;
+    let rels: Vec<String> = match paths {
+        Some(v) => v.to_vec(),
+        None => discover_agent_docs(target).into_iter().map(String::from).collect(),
+    };
+    for r in &rels {
+        let r = r.as_str();
+        let Some(c) = read(&p::join2(target, r)) else {
+            if paths.is_some() {
+                named_without_block += 1;
+            }
+            continue;
+        };
         let has_new = c.contains(MARKER_START);
         let has_legacy = c.contains(LEGACY_MARKER_START);
         if !has_new && !has_legacy {
+            if paths.is_some() {
+                named_without_block += 1;
+            }
             continue;
         }
         if is_agents_import_block(r, &c) {
             continue;
         }
         let legacy = !has_new && has_legacy;
-        let bv = parse_block_version(&c);
+        let bv = managed_block_version(&c);
         let matches = match expected_block {
             None => true,
             Some(exp) => matches!(find_managed_block(&c), Ok(Some((s, e))) if &c[s..e] == exp),
@@ -1105,7 +1189,7 @@ pub fn inspect_agent_docs(target: &str, installed_version: &str, expected_block:
     }
     let status = if files.is_empty() {
         "missing"
-    } else if !stale_files.is_empty() {
+    } else if !stale_files.is_empty() || named_without_block > 0 {
         "stale"
     } else {
         "current"
@@ -1134,8 +1218,65 @@ pub fn holds_astryx_block(content: &str) -> bool {
     false
 }
 
+/// `isAstryxInitialized(dir)`: an agent doc holds an Astryx block, or a
+/// project skills folder or a folder place saved in astryx.config holds the
+/// Astryx project skill.
 pub fn is_astryx_initialized(dir: &str) -> bool {
-    discover_agent_docs(dir).iter().any(|r| read(&p::join2(dir, r)).map(|c| holds_astryx_block(&c)).unwrap_or(false))
+    if discover_agent_docs(dir).iter().any(|r| read(&p::join2(dir, r)).map(|c| holds_astryx_block(&c)).unwrap_or(false)) {
+        return true;
+    }
+    let mut skill_files: Vec<String> =
+        super::places::PROJECT_SKILL_FOLDERS.iter().map(|f| p::join(&[dir, f, super::places::PROJECT_SKILL_NAME, "SKILL.md"])).collect();
+    skill_files.extend(saved_folder_skill_files(dir));
+    skill_files.iter().any(|f| read(f).map(|c| c.contains(MARKER_START)).unwrap_or(false))
+}
+
+/// `savedFolderSkillFiles(root)`: the project skill file of each `'./<path>'`
+/// string the config names, read as text.
+fn saved_folder_skill_files(root: &str) -> Vec<String> {
+    for name in crate::discovery::project::CONFIG_BASENAMES {
+        let Some(source) = read(&p::join2(root, name)) else { continue };
+        let re = Regex::with_flags(r#"(['"`])\.(?:\/([^'"`\n]*?))?\1"#, "u").unwrap();
+        let mut files = Vec::new();
+        for m in re.find_iter(&source) {
+            let rel = m.group(2).map(|g| &source[g]).unwrap_or("");
+            if rel.split(['\\', '/']).any(|s| s == "..") {
+                continue;
+            }
+            files.push(p::join(&[root, rel, super::places::PROJECT_SKILL_NAME, "SKILL.md"]));
+        }
+        return files;
+    }
+    vec![]
+}
+
+/// `readAgentDocTexts(dir, rels)`.
+pub fn read_agent_doc_texts(dir: &str, rels: &[String]) -> Vec<(String, Option<String>)> {
+    rels.iter().map(|r| (r.clone(), read(&p::join2(dir, r)))).collect()
+}
+
+/// `managedBlockVersion(content)`.
+pub fn managed_block_version(content: &str) -> Option<String> {
+    match find_managed_block(content) {
+        Ok(Some((s, e))) => parse_block_version(&content[s..e]),
+        _ => None,
+    }
+}
+
+/// `agentDocChange(before, after)`: (change, from, to).
+pub fn agent_doc_change(before: Option<&str>, after: Option<&str>) -> (&'static str, Option<String>, Option<String>) {
+    let had = before.map(holds_astryx_block).unwrap_or(false);
+    let has = after.map(holds_astryx_block).unwrap_or(false);
+    let change = if had && !has {
+        "removed"
+    } else if before.is_none() {
+        "created"
+    } else if before == after {
+        "unchanged"
+    } else {
+        "updated"
+    };
+    (change, if had { managed_block_version(before.unwrap()) } else { None }, if has { managed_block_version(after.unwrap()) } else { None })
 }
 
 /// `isAstryxPromptInReach(startDir)`: an Astryx block in an agent doc at or

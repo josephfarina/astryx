@@ -51,6 +51,7 @@ pub fn cli_root_namespace_names() -> Vec<String> {
 pub struct ProjectInfo {
     pub topics: Vec<String>,
     pub agent_docs: Vec<IntegrationDocs>,
+    pub icon_features: bool,
 }
 
 /// `Project.load(targetDir)` as the agent-docs block reads it: the topics,
@@ -98,11 +99,12 @@ pub fn load_project(target: &str) -> Result<ProjectInfo, String> {
             topics.push(crate::discovery::paths::js_string(doc.and_then(|d| d.get("name"))));
         }
     }
-    Ok(ProjectInfo { topics, agent_docs })
+    let icon_features = crate::discovery::icon_set_discovery::icon_feature_gate(&project);
+    Ok(ProjectInfo { topics, agent_docs, icon_features })
 }
 
 /// `validateIntegrationLabel`.
-fn validate_integration_label(v: &str) -> Result<String, String> {
+pub fn validate_integration_label(v: &str) -> Result<String, String> {
     let bad = || Err("Integration package name is not safe to render in agent docs.".to_string());
     if v.is_empty() || v != crate::commands::init::agent_docs::js_trim(v) {
         return bad();
