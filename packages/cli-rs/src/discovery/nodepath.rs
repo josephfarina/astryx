@@ -332,6 +332,17 @@ pub fn homedir() -> String {
     }
 }
 
+/// `os.tmpdir()` on POSIX: `$TMPDIR`, `$TMP` or `$TEMP`, else `/tmp`, without
+/// a trailing separator.
+pub fn tmpdir() -> String {
+    let set = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    let mut dir = set("TMPDIR").or_else(|| set("TMP")).or_else(|| set("TEMP")).unwrap_or_else(|| "/tmp".into());
+    if dir.len() > 1 && dir.ends_with('/') {
+        dir.pop();
+    }
+    dir
+}
+
 /// A `Path` view.
 pub fn p(s: &str) -> &Path {
     Path::new(s)
