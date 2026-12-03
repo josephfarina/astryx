@@ -199,7 +199,12 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
             true,
             true,
         );
-        let sugg = ordered.iter().map(|t| Suggestion::new(t.dir_name.clone(), format!("{} template", t.kind))).collect();
+        let sugg: Vec<Suggestion> = ordered.iter().map(|t| Suggestion::new(t.dir_name.clone(), format!("{} template", t.kind))).collect();
+        let names_of = |s: &Suggestion| match ordered.iter().find(|t| t.dir_name == s.name) {
+            Some(t) => vec![t.dir_name.clone(), t.name.clone()],
+            None => vec![s.name.clone()],
+        };
+        let sugg = with_other_command_hint(&n, sugg, &inv.cwd, &names_of);
         return fail(out, ApiError::with(&format!("Unknown template \"{n}\""), sugg, "ERR_UNKNOWN_TEMPLATE"));
     }
     if name_given && candidates.len() > 1 {
@@ -266,6 +271,38 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let replaced = templates.iter().any(|t| t.replaces.as_deref() == Some(m.dir_name.as_str()) && !t.replacement_rejected);
     let ask = super::destination::Ask { command: &command, overwrite, replaced };
     copy(inv, out, json, m, target.as_deref().unwrap_or(""), &ask)
+}
+
+/// `withOtherCommandHint(name, suggestions, cwd, namesOf)`: the
+/// unknown-template suggestions with the command that reads a component, hook
+/// or docs topic matching that name, in the place the shared hint gives it.
+fn with_other_command_hint(
+    name: &str,
+    suggestions: Vec<Suggestion>,
+    cwd: &std::path::Path,
+    names_of: &dyn Fn(&Suggestion) -> Vec<String>,
+) -> Vec<Suggestion> {
+    use crate::suggest::{find_other_command, with_other_command, HintContext, Lookup, PlaceOptions, Placed};
+    let routes = |at: &std::path::Path, _: &[crate::discovery::integrations::Record]| -> Vec<String> {
+        let pm = crate::commands::docs::doc_package_manager(at);
+        let docs = crate::commands::docs::api::Docs::load_project(&pm, &at.to_string_lossy());
+        docs.tree.nodes.iter().filter(|n| !n.experimental()).map(|n| n.route().to_string()).collect()
+    };
+    let ctx = HintContext { from: Some(Lookup::Template), cwd, core_dir: None, integrations: None, docs_routes: Some(&routes), tail: Vec::new() };
+    let Some(found) = find_other_command(name, &ctx) else { return suggestions };
+    let keywords_of = |_: &Suggestion| Vec::new();
+    with_other_command(
+        &suggestions,
+        Some(&found),
+        name,
+        &PlaceOptions { from: Lookup::Template, alone: false, names_of, keywords_of: &keywords_of, pinned: 0 },
+    )
+    .into_iter()
+    .map(|p| match p {
+        Placed::Own(s) => s,
+        Placed::Hint(h) => Suggestion::new(h.name, h.reason),
+    })
+    .collect()
 }
 
 /// `eachAlone(mode, name, targetPath, packageFilter)`: the runs a refused
