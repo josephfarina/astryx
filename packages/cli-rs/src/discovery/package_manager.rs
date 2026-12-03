@@ -271,6 +271,7 @@ pub struct DeclaredCliCommand {
 
 thread_local! {
     static DECLARED: RefCell<HashMap<String, Vec<DeclaredCliCommand>>> = RefCell::new(HashMap::new());
+    static DECLARED_GUIDANCE: RefCell<HashMap<String, Vec<(String, String)>>> = RefCell::new(HashMap::new());
     static DOOR: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
@@ -292,6 +293,29 @@ fn project_key(dir: &str) -> String {
 /// `recordDeclaredCliCommands(projectDir, ...)`; Project.load calls it.
 pub fn record_declared_cli_commands(project_dir: &str, declared: Vec<DeclaredCliCommand>) {
     DECLARED.with(|d| d.borrow_mut().insert(project_key(project_dir), declared));
+}
+
+/// Record each loaded integration's `installGuidance` (`recordDeclaredSettings`);
+/// `(package, value)`.
+pub fn record_declared_install_guidance(project_dir: &str, declared: Vec<(String, String)>) {
+    DECLARED_GUIDANCE.with(|d| d.borrow_mut().insert(project_key(project_dir), declared));
+}
+
+/// `installGuidanceFor(packages, targetDir)`: the one line the loaded
+/// integrations give, with `{packages}` filled in; None when none gives one,
+/// two give different lines, or the project was not loaded.
+pub fn install_guidance_for(packages: &[String], target: &str) -> Option<String> {
+    let declared = DECLARED_GUIDANCE.with(|d| d.borrow().get(&project_key(target)).cloned().unwrap_or_default());
+    let mut values: Vec<&str> = Vec::new();
+    for (_, v) in &declared {
+        if !values.contains(&v.as_str()) {
+            values.push(v);
+        }
+    }
+    if values.len() != 1 {
+        return None;
+    }
+    Some(values[0].replace("{packages}", &packages.join(" ")))
 }
 
 /// `hasRecordedProject(targetDir)`.

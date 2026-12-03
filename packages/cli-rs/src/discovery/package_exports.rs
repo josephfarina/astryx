@@ -27,12 +27,25 @@ struct Selected<'a> {
 }
 
 fn subpath_value<'a>(map: &'a crate::json::Map<String, Value>, subpath: &str) -> Selected<'a> {
+    subpath_value_from(map, subpath, "./")
+}
+
+/// `patternKeyCompare(a, b)`: the longer part before the `*` first, then the
+/// longer key.
+fn pattern_key_compare(a: &str, b: &str) -> std::cmp::Ordering {
+    let star = |s: &str| s.find('*').map(|i| s[..i].encode_utf16().count() as i64).unwrap_or(-1);
+    let len = |s: &str| s.encode_utf16().count() as i64;
+    let d = star(b) - star(a);
+    let d = if d != 0 { d } else { len(b) - len(a) };
+    d.cmp(&0)
+}
+
+fn subpath_value_from<'a>(map: &'a crate::json::Map<String, Value>, subpath: &str, key_start: &str) -> Selected<'a> {
     if let Some(v) = map.get(subpath) {
         return Selected { found: !v.is_null(), value: Some(v), wildcard: String::new() };
     }
-    let mut patterns: Vec<&String> = map.keys().filter(|k| k.starts_with("./") && k.matches('*').count() == 1).collect();
-    // Stable sort, longest first.
-    patterns.sort_by(|a, b| b.encode_utf16().count().cmp(&a.encode_utf16().count()));
+    let mut patterns: Vec<&String> = map.keys().filter(|k| k.starts_with(key_start) && k.matches('*').count() == 1).collect();
+    patterns.sort_by(|a, b| pattern_key_compare(a, b));
     for p in patterns {
         let star = p.find('*').unwrap();
         let (prefix, suffix) = (&p[..star], &p[star + 1..]);
@@ -46,6 +59,54 @@ fn subpath_value<'a>(map: &'a crate::json::Map<String, Value>, subpath: &str) ->
         }
     }
     Selected { found: false, value: None, wildcard: String::new() }
+}
+
+/// `conditionTarget(value, conditions)`: one string target, conditions matched
+/// in the order the object lists them; `default` always matches.
+fn condition_target(value: &Value, conditions: &[&str]) -> Option<String> {
+    match value {
+        Value::String(s) => Some(s.clone()),
+        Value::Array(a) => a.iter().find_map(|i| condition_target(i, conditions).filter(|s| !s.is_empty())),
+        Value::Object(m) => m
+            .iter()
+            .filter(|(k, _)| k.as_str() == "default" || conditions.contains(&k.as_str()))
+            .find_map(|(_, v)| condition_target(v, conditions).filter(|s| !s.is_empty())),
+        _ => None,
+    }
+}
+
+/// `conditionalExportTarget(exportsField, subpath, conditions)`.
+pub fn conditional_export_target(exports: Option<&Value>, subpath: &str, conditions: &[&str]) -> Option<String> {
+    let field = exports.filter(|v| !v.is_null())?;
+    let (value, wildcard) = match field {
+        Value::Object(map) if map.keys().any(|k| k.starts_with('.')) => {
+            let sel = subpath_value(map, subpath);
+            if !sel.found {
+                return None;
+            }
+            (sel.value?, sel.wildcard)
+        }
+        other => {
+            if subpath != "." {
+                return None;
+            }
+            (other, String::new())
+        }
+    };
+    condition_target(value, conditions).map(|t| t.replace('*', &wildcard))
+}
+
+/// `packageImportTarget(importsField, specifier, conditions)`.
+pub fn package_import_target(imports: Option<&Value>, specifier: &str, conditions: &[&str]) -> Option<String> {
+    let Some(Value::Object(map)) = imports else { return None };
+    if !specifier.starts_with('#') {
+        return None;
+    }
+    let sel = subpath_value_from(map, specifier, "#");
+    if !sel.found {
+        return None;
+    }
+    condition_target(sel.value?, conditions).map(|t| t.replace('*', &sel.wildcard))
 }
 
 struct ExportValue {

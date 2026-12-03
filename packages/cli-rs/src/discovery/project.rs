@@ -353,6 +353,18 @@ impl Project {
             })
             .collect();
         super::package_manager::record_declared_cli_commands(&project_dir, declared);
+        let guidance: Vec<(String, String)> = res
+            .integrations
+            .iter()
+            .filter(|r| !integ::has(r, "__loadError") && !integ::has(r, "__providerConflict"))
+            .filter_map(|r| {
+                Some((
+                    integ::s(r, "name").or(integ::s(r, "__spec")).unwrap_or("(unnamed)").to_string(),
+                    integ::s(r, "installGuidance")?.to_string(),
+                ))
+            })
+            .collect();
+        super::package_manager::record_declared_install_guidance(&project_dir, guidance);
         Ok(Project {
             cwd: cwd.to_string(),
             project_dir,
