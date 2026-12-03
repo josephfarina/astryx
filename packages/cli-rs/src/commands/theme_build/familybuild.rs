@@ -113,8 +113,9 @@ fn resolve_family(prepared: Vec<Prepared>) -> Result<Vec<Member>, String> {
     }
     // Parents, by the exact source object each member extends.
     let mut parents: Vec<Option<String>> = Vec::new();
+    let mut unselected: Vec<Option<String>> = vec![None; prepared.len()];
     with_live_logger(|s| -> Result<(), String> {
-        for p in &prepared {
+        for (i, p) in prepared.iter().enumerate() {
             let parent = &p.source_parent;
             if parent.is_undefined() {
                 parents.push(None);
@@ -126,8 +127,12 @@ fn resolve_family(prepared: Vec<Prepared>) -> Result<Vec<Member>, String> {
                 return Err(format!("Theme \"{}\" has an invalid normalized parent.", theme_name(&p.theme)));
             }
             let pname = s.string(&pname.unwrap());
+            // A member whose base is not selected is a root: the family's one
+            // root may extend a base of its own (a package theme).
             let Some(idx) = names.iter().position(|n| *n == pname) else {
-                return Err(format!("Theme \"{}\" is missing selected ancestor \"{pname}\".", theme_name(&p.theme)));
+                parents.push(None);
+                unselected[i] = Some(pname);
+                continue;
             };
             if !parent.strict_equals(&prepared[idx].source_theme) {
                 return Err(format!("Theme \"{}\" does not extend the selected \"{pname}\" source.", theme_name(&p.theme)));
@@ -159,6 +164,14 @@ fn resolve_family(prepared: Vec<Prepared>) -> Result<Vec<Member>, String> {
     }
     let roots = parents.iter().filter(|p| p.is_none()).count();
     if roots != 1 {
+        // A member whose base is not selected, beside another root, misses
+        // that ancestor: named so, with the base it extends.
+        if roots > 1 {
+            if let Some((i, base)) = unselected.iter().enumerate().find_map(|(i, b)| b.as_ref().map(|b| (i, b))) {
+                let name = &names[i];
+                return Err(format!("Theme \"{name}\" is missing selected ancestor \"{base}\": a family has one root, and only the root may extend a theme the family does not select. Select \"{base}\" too, or build \"{name}\" on its own."));
+            }
+        }
         return Err(format!("A theme family must have exactly one selected root; found {roots}."));
     }
     let mut items: Vec<Option<Member>> = prepared
@@ -341,8 +354,11 @@ pub fn theme_build_family(
     }
     let rels: Vec<String> = members.iter().map(|m| m.p.source_relative.clone()).collect();
     let source_relative = rels.join(", ");
-    let inv = crate::cli::env::format_cli_command_at(Path::new(cwd), "");
-    let build_command = format!("{inv} theme build --family {} --family-key {family_key}", rels.join(" "));
+    let inv = "astryx".to_string();
+    let rebuild_command = format!("{} theme build --family {} --family-key {family_key}", crate::discovery::package_manager::get_cli_invocation(None), rels.join(" "));
+    let header_base = crate::discovery::paths::find_package_root(&out_dir).unwrap_or_else(|| nodepath::resolve(cwd, &[]));
+    let header_sources: Vec<String> = members.iter().map(|m| nodepath::relative(cwd, &header_base, &m.p.file_path)).collect();
+    let build_command = format!("astryx theme build --family {} --family-key {family_key}", header_sources.join(" "));
     let mut used: std::collections::HashMap<String, usize> = Default::default();
     let bindings: Vec<String> = members
         .iter()
@@ -444,7 +460,8 @@ pub fn theme_build_family(
         }
     }
     let augmentations = augs.join("\n");
-    let header = |lang: &str| super::build_impl::generated_header_pub(&source_relative, lang, &build_command, &root.p.cli_version, &root.p.core_version);
+    let header_source = header_sources.join(", ");
+    let header = |lang: &str| super::build_impl::generated_header_pub(&header_source, lang, &build_command, &root.p.cli_version, &root.p.core_version);
     let writes = vec![
         (out_path.clone(), header("css") + &css, false),
         (css_dts.clone(), header("ts") + "export {};\n", true),
@@ -497,7 +514,7 @@ pub fn theme_build_family(
             arg_paths.extend(paths.iter().cloned());
             match super::build_impl::outside_check_remedy(&dests, &paths, cwd, &arg_paths, &extra) {
                 Some(lines) => log.warn(&format!("\n  {}", lines.join("\n  "))),
-                None => log.warn(&format!("\n  Rebuild with: {build_command}")),
+                None => log.warn(&format!("\n  Rebuild with: {rebuild_command}")),
             }
         }
         let checked: Vec<Value> = writes.iter().filter(|w| !w.2 || Path::new(&w.0).exists()).map(|w| Value::String(rel(&w.0))).collect();

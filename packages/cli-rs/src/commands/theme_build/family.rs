@@ -277,7 +277,12 @@ fn complete_member_rules(members: &[FMember], field: &str) -> Vec<String> {
 fn factor_rules(members: &[FMember], field: &str) -> Result<Vec<String>, String> {
     let mut seqs: Vec<Vec<RuleEntry>> = Vec::new();
     for m in members {
-        seqs.push(rule_entries(if field == "prose" { &m.css.prose } else { &m.css.component })?);
+        // A rule this reader cannot split is no rule to share: each member
+        // keeps its own rules whole, as its single build writes them.
+        match rule_entries(if field == "prose" { &m.css.prose } else { &m.css.component }) {
+            Ok(seq) => seqs.push(seq),
+            Err(_) => return Ok(complete_member_rules(members, field)),
+        }
     }
     let maps: Vec<HashMap<String, RuleEntry>> = seqs.iter().map(|s| s.iter().map(|e| (e.key.clone(), e.clone())).collect()).collect();
     let Some(rule_order) = ordered_keys(&seqs.iter().map(|s| s.iter().map(|e| e.key.clone()).collect()).collect::<Vec<_>>()) else {
@@ -288,7 +293,10 @@ fn factor_rules(members: &[FMember], field: &str) -> Result<Vec<String>, String>
         let mut decls: Vec<Vec<DeclEntry>> = Vec::new();
         for map in &maps {
             decls.push(match map.get(&rk) {
-                Some(r) => declaration_entries(&r.rule)?,
+                Some(r) => match declaration_entries(&r.rule) {
+                    Ok(d) => d,
+                    Err(_) => return Ok(complete_member_rules(members, field)),
+                },
                 None => vec![],
             });
         }
@@ -409,9 +417,10 @@ fn color_scheme_sections(members: &[FMember]) -> (Vec<String>, Vec<String>) {
         let ids = family_scope_selector(&names);
         let top = format!("{ids}:not(:where([data-astryx-theme] [data-astryx-theme]))");
         let active = |sel: &str| format!("{sel}{ids},\n{sel}:where(:not([data-astryx-theme])):has({top})");
-        base.push(format!("@scope ({ids}) to ({THEME_SCOPE_TO}) {{\n  :where(:scope:not([data-theme]):not(html[data-theme] *)) {{ color-scheme: light dark; }}\n  :where(:scope:not([data-theme]):is(html[data-theme=\"light\"] *)) {{ color-scheme: light; }}\n  :where(:scope:not([data-theme]):is(html[data-theme=\"dark\"] *)) {{ color-scheme: dark; }}\n}}"));
+        // A member follows the page's scheme, as a standalone theme does:
+        // only a mode the page forces on html pins it.
+        base.push(format!("@scope ({ids}) to ({THEME_SCOPE_TO}) {{\n  :where(:scope:not([data-theme]):is(html[data-theme=\"light\"] *)) {{ color-scheme: light; }}\n  :where(:scope:not([data-theme]):is(html[data-theme=\"dark\"] *)) {{ color-scheme: dark; }}\n}}"));
         let t = css
-            .replacen(":root", &active(":root"), 1)
             .replacen("html[data-theme=\"light\"]", &active("html[data-theme=\"light\"]"), 1)
             .replacen("html[data-theme=\"dark\"]", &active("html[data-theme=\"dark\"]"), 1);
         themed.push(t);

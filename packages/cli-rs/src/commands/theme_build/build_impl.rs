@@ -1002,7 +1002,7 @@ pub fn theme_build_internal(
             crate::js::to_json_data(&Value::Array(list)).map(|v| json::stringify(&v, 0)).unwrap_or_default()
         };
         let color_scheme = if own_values.contains("light-dark(") || adapt_component.contains("light-dark(") {
-            "  :root { color-scheme: light dark; }\n  html[data-theme=\"light\"] { color-scheme: light; }\n  html[data-theme=\"dark\"] { color-scheme: dark; }\n\n"
+            "  html[data-theme=\"light\"] { color-scheme: light; }\n  html[data-theme=\"dark\"] { color-scheme: dark; }\n\n"
         } else {
             ""
         };
@@ -1063,14 +1063,74 @@ pub fn theme_build_internal(
     css_parts.insert(0, "@layer reset, astryx-base, astryx-theme;".into());
     let css = css_parts.join("\n\n") + "\n";
 
-    let out_rel = opts.out.as_ref().map(|o| nodepath::relative(cwd, cwd, &nodepath::resolve(cwd, &[o])));
-    let build_command = format!("astryx theme build {rel_source}{}", out_rel.as_ref().map(|o| format!(" --out {o}")).unwrap_or_default());
     let cli_version = read_pkg_version(Some(cli_root));
     let core_version = read_pkg_version(crate::discovery::paths::find_core_dir(cwd).as_deref());
 
     let out_path = match &opts.out {
         Some(o) => {
-            let p = nodepath::resolve(cwd, &[o]);
+            // A leading ~ reaches the build only when the shell did not
+            // expand it: it names a folder called ~ in the project.
+            if o == "~" || o.starts_with("~/") || o.starts_with("~\\") {
+                let rest = o[1..].trim_start_matches(['/', '\\']);
+                let home = std::env::var("HOME").unwrap_or_default();
+                let w = format!(
+                    "--out {o} starts with \"~\", which is not your home folder here: a shell expands ~ only when it is not quoted, so the build writes in a folder named ~ in the project ({}). To write in the home folder, give it in full ({}).",
+                    nodepath::join(&[cwd, "~", rest]),
+                    nodepath::join(&[&home, rest])
+                );
+                log.warn(&format!("Warning: {w}"));
+                warnings.push(w);
+            }
+            let mut p = nodepath::resolve(cwd, &[o]);
+            // A folder, or a path that ends in a separator, names where the
+            // outputs go.
+            if o.ends_with('/') || o.ends_with('\\') || std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false) {
+                p = nodepath::join(&[&p, &format!("{name}.css")]);
+            }
+            let file = nodepath::basename(&p);
+            let lower = file.to_lowercase();
+            let decl = regress::Regex::new(r"\.d\.[cm]?ts$").expect("regex");
+            let other: Option<(regress::Regex, &str)> = if decl.find(&lower).is_some() {
+                Some((regress::Regex::new(r"(?:\.css)?\.d\.[cm]?ts$").expect("regex"), "a TypeScript declaration file, where a build writes types"))
+            } else if lower.ends_with(".css.map") {
+                Some((regress::Regex::new(r"\.css\.map$").expect("regex"), "a stylesheet's source map, which bundlers and devtools read as JSON"))
+            } else {
+                None
+            };
+            if let Some((suffix, what)) = other {
+                let stem = match suffix.find(&lower) {
+                    Some(m) => file[..m.start()].to_string(),
+                    None => file.clone(),
+                };
+                let fixed = nodepath::join(&[&nodepath::dirname(o), &format!("{}.css", if stem.is_empty() { name.as_str() } else { &stem })]);
+                let mode = super::source::BuildMode { check: false, out: Some(fixed.clone()), icons_specifier: opts.icons_specifier.clone() };
+                return Err(err(
+                    format!("--out {o} names {what}, not the stylesheet. --out names the .css file, such as {fixed}. Nothing was written."),
+                    "ERR_INVALID_ARGUMENT",
+                )
+                .with(vec![crate::cli::command::Suggestion::new(
+                    super::source::build_one(&nodepath::relative(cwd, cwd, &file_path), &mode, cwd),
+                    "the same build, naming the stylesheet",
+                )]));
+            }
+            let dot = file.rfind('.');
+            let ext = dot.map(|d| file[d..].to_lowercase()).unwrap_or_default();
+            let stem0 = match dot {
+                Some(d) => &file[..d],
+                None => file.as_str(),
+            };
+            let stem0 = stem0.strip_suffix(".d").unwrap_or(stem0);
+            let stem = if stem0.to_lowercase().ends_with(".css") { &stem0[..stem0.len() - 4] } else { stem0 };
+            if ext != ".css" || stem.is_empty() {
+                let fixed = nodepath::join(&[&nodepath::dirname(o), &format!("{}.css", if stem.is_empty() { name.as_str() } else { stem })]);
+                let w = if !stem.is_empty() {
+                    format!("--out names the stylesheet, which is CSS; give it a .css name such as {fixed}.")
+                } else {
+                    format!("--out names a stylesheet with no name before .css, which writes hidden files; give it a name such as {fixed}.")
+                };
+                log.warn(&format!("Warning: {w}"));
+                warnings.push(w);
+            }
             if !opts.check || !o.starts_with('/') {
                 confine_output(&p, cwd, OUT_REMEDY, o)?;
             }
@@ -1078,6 +1138,14 @@ pub fn theme_build_internal(
         }
         None => nodepath::join(&[&nodepath::dirname(&file_path), &format!("{name}.css")]),
     };
+    // The header names the source and command from the project root of the
+    // outputs, so a build from any folder writes the same bytes.
+    let header_base = crate::discovery::paths::find_package_root(&nodepath::dirname(&out_path)).unwrap_or_else(|| nodepath::resolve(cwd, &[]));
+    let header_source = nodepath::relative(cwd, &header_base, &file_path);
+    let build_command = format!(
+        "astryx theme build {header_source}{}",
+        if opts.out.is_some() { format!(" --out {}", nodepath::relative(cwd, &header_base, &out_path)) } else { String::new() }
+    );
     let display = &resolved;
     let token_count = key_count(display.get("tokens")) + key_count(display.get("localTokens"));
     let component_count = key_count(display.get("components"));
@@ -1091,10 +1159,10 @@ pub fn theme_build_internal(
     let variant_decl = super::module::variant_declarations(&resolved, cli_root);
     let variants_file = variant_decl.as_ref().map(|_| format!("{name}.variants.d.ts"));
     let variant_path = variants_file.as_ref().map(|f| nodepath::join(&[&out_dir, f]));
-    let header = |lang: &str| generated_header(&rel_source, lang, &build_command, &cli_version, &core_version);
+    let header = |lang: &str| generated_header(&header_source, lang, &build_command, &cli_version, &core_version);
     let css_content = header("css") + &css;
     let css_dts_content = header("ts") + "export {};\n";
-    let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, &format_cli_command(cwd, ""), icon_info.as_ref(), opts.icons_specifier.as_deref(), component_icon_info.as_ref())? };
+    let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, "astryx", icon_info.as_ref(), opts.icons_specifier.as_deref(), component_icon_info.as_ref())? };
     let dts_content = header("ts") + &super::module::built_types(&resolved, icon_info.as_ref(), variants_file.as_deref());
 
     let mut unloaded = super::fonts::collect_unloaded_fonts(&resolved);
