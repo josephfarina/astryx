@@ -46,12 +46,36 @@ pub fn with_node_options<R>(value: Option<&str>, f: impl FnOnce() -> R) -> R {
 
 /// The `.pnp.cjs` a PnP process loaded: the first `--require`/`-r` in
 /// `NODE_OPTIONS` naming a `.pnp.cjs` or `.pnp.js` file, as a real path.
+///
+/// A CLI started without the project's runtime runs again with it, as Yarn
+/// starts a command (`foundation/release/handoff.mjs` `startRun`, with
+/// `pnp-runtime.mjs` `runtimeToPreload`): the `NODE_OPTIONS` read here are
+/// the ones that run gets.
 pub fn pnp_process_runtime() -> Option<String> {
     let opts = match NODE_OPTIONS_OVERRIDE.with(|o| o.borrow().clone()) {
-        Some(v) => v?,
-        None => std::env::var("NODE_OPTIONS").ok()?,
-    };
-    let words = split_node_options(&opts);
+        Some(v) => v,
+        None if CHECKING_HANDOFF.with(|c| c.get()) => std::env::var("NODE_OPTIONS").ok(),
+        None => {
+            // The run's options are settled once, when it starts.
+            static RUN_OPTIONS: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+            RUN_OPTIONS
+                .get_or_init(|| {
+                    let env = std::env::var("NODE_OPTIONS").ok();
+                    let cwd = std::env::current_dir().ok().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+                    match runtime_to_preload(&cwd, env.as_deref()) {
+                        Some(runtime) => Some(with_pnp_runtime(env.as_deref(), &runtime)),
+                        None => env,
+                    }
+                })
+                .clone()
+        }
+    }?;
+    preloaded_runtime(&opts)
+}
+
+/// The PnP runtime a `NODE_OPTIONS` value preloads.
+fn preloaded_runtime(opts: &str) -> Option<String> {
+    let words = split_node_options(opts);
     let mut i = 0;
     while i < words.len() {
         let w = &words[i];
@@ -72,6 +96,91 @@ pub fn pnp_process_runtime() -> Option<String> {
         }
     }
     None
+}
+
+thread_local! {
+    /// Set while the handoff check reads the project's release facts: that
+    /// read is the first run's, which no PnP runtime serves.
+    static CHECKING_HANDOFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// One Plug'n'Play runtime: Yarn's `.pnp.cjs` and its ES module loader.
+#[derive(Debug, Clone)]
+pub struct PnpRuntime {
+    pub file: String,
+    pub loader: Option<String>,
+}
+
+/// `findPnpRuntime(dir)`: the `.pnp.cjs` in `dir` or a folder above it,
+/// within the repository that holds `dir`; the home folder counts only as
+/// the start.
+pub fn find_pnp_runtime(dir: &str) -> Option<PnpRuntime> {
+    let home = np::resolve1(&np::homedir());
+    let start = np::resolve1(dir);
+    let mut current = start.clone();
+    loop {
+        let file = np::join2(&current, ".pnp.cjs");
+        if (current != home || current == start) && np::exists(&file) {
+            let loader = np::join2(&current, ".pnp.loader.mjs");
+            return Some(PnpRuntime { file, loader: np::exists(&loader).then_some(loader) });
+        }
+        if super::paths::REPOSITORY_MARKERS.iter().any(|m| np::exists(&np::join2(&current, m))) {
+            return None;
+        }
+        let parent = np::dirname(&current);
+        if parent == current {
+            return None;
+        }
+        current = parent;
+    }
+}
+
+/// `nodeOptionValue(value)`: a value with whitespace, quoted.
+fn node_option_value(value: &str) -> String {
+    if value.chars().any(char::is_whitespace) {
+        crate::json::stringify(&Value::String(value.to_string()), 0)
+    } else {
+        value.to_string()
+    }
+}
+
+/// `runtimeToPreload(cwd, nodeOptions)`: the runtime a run started in `cwd`
+/// must preload to see the project's packages, or none: in a PnP process
+/// already, with no runtime, with one `NODE_OPTIONS` names, or when the
+/// project's CLI or Core is installed where the run can see it, or the
+/// declaring package is outside the runtime's folder.
+pub fn runtime_to_preload(cwd: &str, node_options: Option<&str>) -> Option<PnpRuntime> {
+    if CHECKING_HANDOFF.with(|c| c.get()) || node_options.and_then(preloaded_runtime).is_some() {
+        return None;
+    }
+    let runtime = find_pnp_runtime(cwd)?;
+    let text = node_options.unwrap_or("");
+    if text.contains(&runtime.file) || text.contains(&node_option_value(&runtime.file)) {
+        return None;
+    }
+    CHECKING_HANDOFF.with(|c| c.set(true));
+    let facts = super::release::read_release_facts(cwd);
+    CHECKING_HANDOFF.with(|c| c.set(false));
+    let declaring = facts.declaring_dir.as_ref()?;
+    if facts.cli.is_some() || facts.core.is_some() {
+        return None;
+    }
+    let relative = np::relative(&np::dirname(&runtime.file), declaring);
+    if relative.starts_with("..") || relative.starts_with('/') {
+        return None;
+    }
+    Some(runtime)
+}
+
+/// `withPnpRuntime(env, runtime).NODE_OPTIONS`.
+fn with_pnp_runtime(existing: Option<&str>, runtime: &PnpRuntime) -> String {
+    let mut options = vec![format!("--require {}", node_option_value(&runtime.file))];
+    if let Some(loader) = &runtime.loader {
+        let href = format!("file://{}", loader);
+        options.push(format!("--experimental-loader {}", node_option_value(&href)));
+    }
+    let existing = existing.map(|e| e.trim().to_string()).filter(|e| !e.is_empty());
+    existing.into_iter().chain(options).collect::<Vec<_>>().join(" ")
 }
 
 /// `NODE_OPTIONS` words, as Node splits them (spaces, double quotes, `\`).
