@@ -700,7 +700,20 @@ fn resolve_registry(spec: &str, parent: &str, common_js: bool) -> Result<Option<
         }
     } else if spec.starts_with('.') {
         let no_query = spec.split(['?', '#']).next().unwrap_or(spec);
-        nodepath::resolve(&nodepath::dirname(parent), &[no_query])
+        let written = nodepath::resolve(&nodepath::dirname(parent), &[no_query]);
+        // A relative import as written, else as the single build's loader
+        // reads it: with a module extension or a folder's index.
+        if Path::new(&written).is_file() {
+            written
+        } else {
+            const EXTENSIONS: [&str; 13] = [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx", ".mjs", ".cjs", ".js", ".jsx", ".json", ".mts", ".cts"];
+            EXTENSIONS
+                .iter()
+                .map(|e| format!("{written}{e}"))
+                .chain(EXTENSIONS.iter().map(|e| nodepath::join(&[&written, &format!("index{e}")])))
+                .find(|c| Path::new(c).is_file())
+                .unwrap_or(written)
+        }
     } else {
         spec.to_string()
     };
