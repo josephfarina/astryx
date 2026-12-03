@@ -252,7 +252,18 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     if !target_given {
         return show(inv, out, json, m);
     }
-    copy(inv, out, json, m, target.as_deref().unwrap_or(""), overwrite)
+    // The command as typed selects the same template again, an integration
+    // replacement included.
+    let command = format!(
+        "astryx template {n}{}{}",
+        type_.as_deref().filter(|x| !x.is_empty()).map(|t| format!(" --type {t}")).unwrap_or_default(),
+        package.as_deref().filter(|x| !x.is_empty()).map(|p| format!(" --package {p}")).unwrap_or_default(),
+    );
+    // An integration that replaces this id, even when the Core original is
+    // asked for by package.
+    let replaced = templates.iter().any(|t| t.replaces.as_deref() == Some(m.dir_name.as_str()) && !t.replacement_rejected);
+    let ask = super::destination::Ask { command: &command, overwrite, replaced };
+    copy(inv, out, json, m, target.as_deref().unwrap_or(""), &ask)
 }
 
 fn read_source(m: &Template) -> Result<String, ApiError> {
@@ -354,24 +365,22 @@ fn show(inv: &Invocation, out: &mut Out, json: bool, m: &Template) -> CmdResult 
     Ok(())
 }
 
-fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str, overwrite: bool) -> CmdResult {
+fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str, ask: &super::destination::Ask) -> CmdResult {
     let cwd = fsutil::path_str(&inv.cwd);
+    let overwrite = ask.overwrite;
     if !std::path::Path::new(&m.file_path).exists() {
         return fail(out, ApiError::new(&format!("No source file found for template \"{}\"", m.dir_name), "ERR_NO_SOURCE"));
     }
-    let file_target = if fsutil::is_file_path_arg(target) {
-        target.to_string()
-    } else {
-        fsutil::join(target, &if m.kind == "block" { fsutil::basename(&m.file_path) } else { "page.tsx".into() })
-    };
-    let output_file = match fsutil::assert_within(&file_target, &cwd, "template target path") {
-        Ok(p) => p,
-        Err(e) => return fail(out, ApiError::from_path(e)),
+    let super::destination::Destination { file: output_file, scratch } = match super::destination::resolve(m, target, &cwd, ask) {
+        Ok(d) => d,
+        Err(e) => return fail(out, e),
     };
     let output_dir = fsutil::dirname(&output_file);
     let file_name = fsutil::basename(&output_file);
     if !overwrite && std::path::Path::new(&output_file).exists() {
-        let rel = {
+        let rel = if scratch {
+            output_file.clone()
+        } else {
             let r = fsutil::relative(&cwd, &output_file);
             if r.is_empty() { output_file.clone() } else { r }
         };
@@ -399,10 +408,13 @@ fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str,
     let needs = super::needs::analyze(inv, &output_source, &cwd);
     let lookup = super::components::load_component_lookup(&inv.cwd, &inv.cli_root);
     let components = super::components::answered_components_in_source(&output_source, &lookup);
-    let rel_out = {
+    let rel_out = if scratch {
+        output_dir.clone()
+    } else {
         let r = fsutil::relative(&cwd, &output_dir);
         if r.is_empty() { ".".to_string() } else { r }
     };
+    let given_path = (crate::discovery::nodepath::is_absolute(target) && !scratch).then(|| target.to_string());
     if json {
         let mut d = Map::new();
         d.insert("template".into(), s(&m.dir_name));
@@ -415,6 +427,9 @@ fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str,
         d.insert("missingPackages".into(), Value::Array(needs.missing.iter().map(|n| s(n)).collect()));
         d.insert("installCommand".into(), needs.install_command.as_deref().map(s).unwrap_or(Value::Null));
         d.insert("components".into(), Value::Array(components.iter().map(|c| s(c)).collect()));
+        if let Some(g) = &given_path {
+            d.insert("givenPath".into(), s(g));
+        }
         if let Some(i) = &icons {
             d.insert("icons".into(), i.clone());
         }
@@ -431,6 +446,14 @@ fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str,
     })];
     if let Some(line) = components_line(&run, &components) {
         blocks.push(text(&line));
+    }
+    if let Some(g) = &given_path {
+        let given_relative = if crate::discovery::path_safety::is_file_path_arg(g) {
+            crate::discovery::nodepath::join2(&rel_out, &file_name)
+        } else {
+            rel_out.clone()
+        };
+        blocks.push(text(&format!("{g} is inside the project, so it was written as its relative path, {given_relative}.")));
     }
     blocks.push(record(&[("package".to_string(), Field::from(m.pkg()))]));
     if media > 0 {

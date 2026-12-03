@@ -5,6 +5,7 @@ pub mod cdn;
 pub mod cmd;
 pub mod components;
 pub mod demo_content;
+pub mod destination;
 pub mod discovery;
 pub mod fsutil;
 pub mod icons;
