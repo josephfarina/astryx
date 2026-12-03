@@ -10,7 +10,7 @@ import {spawn} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {ensureDirs, goldenPath, HERE_REPORT, loadCases, pool, runCase} from './lib.mjs';
+import {ensureDirs, goldenPath, HERE_REPORT, isIgnored, loadCases, pool, runCase} from './lib.mjs';
 import {caseFixtureHash, fixtureHashes, setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
@@ -70,6 +70,8 @@ for (const [command, cases] of Object.entries(all)) {
       continue;
     }
     const golden = JSON.parse(fs.readFileSync(g, 'utf8'));
+    // A golden recorded before a path joined the ignored set still lists it.
+    golden.files = golden.files.filter(f => !isIgnored(f.path));
     if (golden.fixtureHash !== caseFixtureHash(c, hashes)) stale[c.fixture ?? 'app'] = (stale[c.fixture ?? 'app'] ?? 0) + 1;
     items.push({command, c, golden});
   }

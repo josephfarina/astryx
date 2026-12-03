@@ -22,10 +22,19 @@ const GID = process.getgid();
 const INLINE_LIMIT = 256 * 1024;
 // Folders whose contents are scratch, never part of a case's result: $TMPDIR,
 // and npm's own cache and logs (npm pack runs under some commands).
-const IGNORED = new Set(['tmp', 'home/.npm']);
+// The JS CLI's own copies of the code jiti transpiles for it (its per-user
+// `transpiled` cache folder): an artifact of the JS implementation's module
+// loader, like jiti's cache below; the clone loads modules without jiti.
+const IGNORED = new Set(['tmp', 'home/.npm', 'home/.cache/astryx/transpiled']);
 // jiti's transpile cache, which the JS CLI writes when it loads TS/ESM modules
 // through jiti: an artifact of the JS implementation, at any depth.
 const IGNORED_SUFFIX = 'node_modules/.cache/jiti';
+
+/** Whether a path (relative to the work root) is outside what a case compares. */
+export function isIgnored(rel) {
+  for (const dir of IGNORED) if (rel === dir || rel.startsWith(`${dir}/`)) return true;
+  return rel === IGNORED_SUFFIX || rel.endsWith(`/${IGNORED_SUFFIX}`) || rel.includes(`/${IGNORED_SUFFIX}/`) || rel.startsWith(`${IGNORED_SUFFIX}/`);
+}
 
 export const SHIM = path.join(BIN_DIR, 'fixedtime.so');
 
@@ -180,7 +189,7 @@ function diffUpper(upper, replace, rel = '', files = []) {
   }
   for (const e of entries) {
     const r = rel ? `${rel}/${e.name}` : e.name;
-    if (IGNORED.has(r) || r === IGNORED_SUFFIX || r.endsWith(`/${IGNORED_SUFFIX}`)) continue;
+    if (isIgnored(r)) continue;
     const abs = path.join(upper, r);
     const lower = path.join(FIXTURES, r);
     if (e.isCharacterDevice()) {
