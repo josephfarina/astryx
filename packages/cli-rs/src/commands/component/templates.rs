@@ -60,6 +60,7 @@ fn entry(b: &Template) -> Value {
     m.insert("description".into(), Value::String(b.description.clone()));
     m.insert("isShowcase".into(), Value::Bool(b.is_showcase.unwrap_or(false)));
     m.insert("category".into(), Value::String(b.category.clone()));
+    m.insert("isReady".into(), Value::Bool(b.is_ready));
     Value::Object(m)
 }
 

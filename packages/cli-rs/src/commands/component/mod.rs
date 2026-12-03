@@ -84,7 +84,7 @@ fn detail_blocks(result: &Value, requested_name: &str, detail: &str, theme: Opti
             let related = jsv::arr(data.get("related"));
             if let Some(sc) = showcase {
                 let mut m = sc.as_object().cloned().unwrap_or_default();
-                m.insert("displayName".into(), Value::String(owned(sc, tpl(sc.get("displayName")))));
+                m.insert("displayName".into(), Value::String(owned(sc, mark_not_ready(tpl(sc.get("displayName")), sc))));
                 out.push(section("Showcase", None));
                 out.push(record(&fields_of(&Value::Object(m), &["displayName", "description"])));
             }
@@ -94,7 +94,7 @@ fn detail_blocks(result: &Value, requested_name: &str, detail: &str, theme: Opti
                     .iter()
                     .map(|b| {
                         let mut m = b.as_object().cloned().unwrap_or_default();
-                        m.insert("name".into(), Value::String(owned(b, tpl(b.get("name")))));
+                        m.insert("name".into(), Value::String(owned(b, mark_not_ready(tpl(b.get("name")), b))));
                         fields_of(&Value::Object(m), &["name", "description"])
                     })
                     .collect();
@@ -102,7 +102,7 @@ fn detail_blocks(result: &Value, requested_name: &str, detail: &str, theme: Opti
             }
             if !related.is_empty() {
                 out.push(section(&format!("Related: {} blocks that use {}", related.len(), tpl(data.get("component"))), None));
-                let items: Vec<String> = related.iter().map(|b| owned(b, tpl(b.get("name")))).collect();
+                let items: Vec<String> = related.iter().map(|b| owned(b, mark_not_ready(tpl(b.get("name")), b))).collect();
                 out.push(list_block(&items));
             }
             if showcase.is_none() && examples.is_empty() && related.is_empty() {
@@ -347,4 +347,10 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
         _ => {}
     }
     Ok(())
+}
+
+/// `markNotReady(name, block.isReady)`: a block its doc marks unready reads
+/// `<name> (not ready)`.
+fn mark_not_ready(name: String, block: &Value) -> String {
+    if block.get("isReady") == Some(&Value::Bool(false)) { format!("{name} (not ready)") } else { name }
 }
