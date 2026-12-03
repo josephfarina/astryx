@@ -9,7 +9,7 @@ use std::os::unix::fs::OpenOptionsExt;
 
 pub const COMPUTER_COMMAND: &str = "astryx";
 pub const COMPUTER_INSTALL_STEP: &str = "npm i -g @astryxdesign/cli";
-const SKILL_DESCRIPTION: &str = "Astryx, a design system and UI library, is available on this computer through the astryx command; use it when building or changing UI, choosing components, layout, styling or theming, working with a design system, or in any project that depends on @astryxdesign packages or mentions Astryx.";
+pub const SKILL_DESCRIPTION: &str = "Astryx, a design system and UI library, is available on this computer through the astryx command; use it when building or changing UI, choosing components, layout, styling or theming, working with a design system, or in any project that depends on @astryxdesign packages or mentions Astryx.";
 
 /// (skills folder, condition folder, copy?)
 const SKILL_LINKS: &[(&str, Option<&str>, bool)] = &[
@@ -86,19 +86,32 @@ fn install_step(home: &str, judge: bool) -> String {
 fn body_lines(run: &str, install: &str) -> Vec<String> {
     let mut v = vec![
         "Astryx, a design system and UI library, is available on this computer.".to_string(),
+        "Inside a project that has its own Astryx text (an `astryx-project` skill, or an Astryx block in AGENTS.md or CLAUDE.md), follow that text: it knows the project's version and setup.".into(),
         "Use it when you build or change UI, pick components, or style or theme an app.".into(),
-        format!("Its docs, components, templates, and themes are all reachable through `{run}`. Start with `{run} search '<what you need>'`."),
+        format!("Its docs, components, templates, and themes are all reachable through `{run}`. To make a page, run `{run} build \"<what the page is for>\"` first, as the WORKFLOW below says. Start with `{run} search '<what you need>'` for anything else."),
         format!("Then read `{run} component <Name>` or `{run} docs <topic>`, not the package's files."),
         "In a project, the project's version of Astryx answers automatically.".into(),
-        format!("To build UI, work in a project folder (create one if there is none). Add `@astryxdesign/core` and `@astryxdesign/cli` to a new project or one without `@astryxdesign/core`; to a project that already has `@astryxdesign/core`, add `@astryxdesign/cli` at the same version. Run `{run} init` there and follow the agent docs it writes."),
+        format!("To build UI, work in a project folder (create one if there is none). In a new project, add `@astryxdesign/core` and `@astryxdesign/cli`; in an existing app that doesn't use Astryx, keep its current UI stack unless the user asks for Astryx, and then add both. To a project that already has `@astryxdesign/core`, add `@astryxdesign/cli` at the same version, pinned exactly when Core is (no `^` or `~`). In a project that has or adds Astryx, run `{run} init` and follow the agent docs it writes; the WORKFLOW below is for that project."),
         WORKFLOW_TITLE.into(),
     ];
     v.extend(WORKFLOW_STEPS.iter().map(|s| s.replace("`astryx ", &format!("`{run} "))));
-    v.push(format!("Before you deliver, re-read each file; {SELF_CHECK_CSS}. Then build the project and deliver that build, not a description of it."));
+    v.push(format!("Before you deliver an Astryx page, re-read each file; {SELF_CHECK_CSS}. Then build the project and deliver that build, not a description of it."));
     if run == COMPUTER_COMMAND {
         v.push(format!("If `{COMPUTER_COMMAND}` is not found, run `{install}` first."));
     }
     v
+}
+
+/// `computerAgentCommand()`: the host's door when one started this run,
+/// else `astryx`.
+pub fn computer_agent_command() -> String {
+    crate::discovery::package_manager::cli_door().unwrap_or_else(|| COMPUTER_COMMAND.to_string())
+}
+
+/// `renderComputerSkillBody()`: the skill's text without its frontmatter
+/// and markers, as `astryx docs skills/astryx` prints it.
+pub fn render_computer_skill_body() -> String {
+    body_lines(&computer_agent_command(), &install_step(&homedir(), false)).join("\n")
 }
 
 fn sha256(s: &str) -> String {
