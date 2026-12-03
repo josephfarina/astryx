@@ -73,6 +73,16 @@ impl OSet {
     }
 }
 
+/// `writtenStatement(statement, marked)`: an adapted icon's call marked
+/// pure, and any other statement with the marks it was read with.
+fn written_statement(statement: &str, marked: &[(String, String)]) -> String {
+    let adapted = format!("= {ADAPTER_LOCAL}(");
+    if statement.starts_with("export const ") && statement.contains(&adapted) {
+        return statement.replacen(&adapted, &format!("= {}{ADAPTER_LOCAL}(", w::PURE), 1);
+    }
+    marked.iter().find(|(k, _)| k == statement).map(|(_, v)| v.clone()).unwrap_or_else(|| statement.to_string())
+}
+
 /// `generatedModuleText(packageDir, generated, before, data, icons, remove)`.
 pub fn generated_module_text(package_dir: &str, generated: &str, before: Option<&str>, data: &Value, icons: &[GeneratedIcon], remove: &[String]) -> Result<(String, Option<String>), IconError> {
     let file = np::join2(package_dir, generated);
@@ -85,9 +95,27 @@ pub fn generated_module_text(package_dir: &str, generated: &str, before: Option<
         if r.starts_with('.') { r } else { format!("./{r}") }
     };
     let theme_name = if data.get("themeMap").and_then(|v| v.as_str()) == Some(THEME_MAP_NAME) { Some(THEME_MAP_NAME) } else { None };
+    // Every theme map the module may hold, one per declared look, so a look's
+    // map no icon draws any more is dropped as well.
+    let default_variant = data.get("default").and_then(|d| d.get("variant")).and_then(|v| v.as_str());
+    let theme_names: Vec<String> = std::iter::once(THEME_MAP_NAME.to_string())
+        .chain(
+            data.get("variants")
+                .and_then(|v| v.as_array())
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str())
+                .filter(|v| Some(*v) != default_variant)
+                .map(crate::discovery::icon_set_theme_maps::variant_theme_map_name),
+        )
+        .collect();
     let lines = match before {
         None => vec![],
         Some(b) => generated_statements(b, generated)?,
+    };
+    let marked: Vec<(String, String)> = match before {
+        None => vec![],
+        Some(b) => w::marked_statements(b, generated).map_err(|m| ierr(m, vec![], "ERR_INVALID_ARGUMENT"))?,
     };
     let line_set: HashSet<&String> = lines.iter().collect();
     let removed: HashSet<&String> = remove.iter().collect();
@@ -106,7 +134,7 @@ pub fn generated_module_text(package_dir: &str, generated: &str, before: Option<
                 return true;
             }
         }
-        line == REACT_IMPORT || theme_import(line) || theme_name.is_some_and(|t| line.starts_with(&format!("export const {t} = ")))
+        line == REACT_IMPORT || theme_import(line) || (theme_name.is_some() && theme_names.iter().any(|t| line.starts_with(&format!("export const {t} = "))))
     };
     let mut imports = OSet::default();
     let mut exports = OSet::default();
@@ -176,25 +204,52 @@ pub fn generated_module_text(package_dir: &str, generated: &str, before: Option<
     }
     let mut theme: Vec<String> = vec![];
     let mut theme_imports = OSet::default();
+    let with_generated = {
+        let mut d = data.clone();
+        if let Value::Object(m) = &mut d {
+            m.insert("generated".into(), Value::String(generated.to_string()));
+        }
+        d
+    };
+    let look_maps = if theme_name.is_some() { crate::discovery::icon_set_theme_maps::variant_theme_maps(&with_generated) } else { vec![] };
+    let mut looks: Vec<(String, Vec<String>)> = look_maps.iter().map(|(_, name)| (name.clone(), vec![])).collect();
+    // A theme-map entry for one built-in definition, and the import that
+    // gives a re-exported icon its local name.
+    let mut theme_entry = |name: &str, export_name: &str, theme_imports: &mut OSet| -> String {
+        if let Some(line) = exported.get(export_name) {
+            if line.starts_with("export {") {
+                theme_imports.add(format!("import{}", &line["export".len()..]));
+            }
+        }
+        format!("  {name}: {}createElement({export_name}, {THEME_ELEMENT_PROPS}),", w::PURE)
+    };
     if theme_name.is_some() {
         let built_in = built_in_names();
         let icons_data = data.get("icons").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-        let by_id = |id: &str| -> Option<String> {
+        let by_id = |id: &str| -> Option<Value> {
             // Map semantics: the last icon with an id wins.
-            icons_data.iter().rev().find(|i| i.get("id").and_then(|v| v.as_str()) == Some(id)).and_then(|i| i.get("export").and_then(|v| v.as_str()).map(String::from))
+            icons_data.iter().rev().find(|i| i.get("id").and_then(|v| v.as_str()) == Some(id)).cloned()
         };
         let map = data.get("map").and_then(|m| m.as_object()).cloned().unwrap_or_default();
         let mut keys: Vec<String> = map.keys().cloned().collect();
         js_sort(&mut keys);
         for name in keys {
-            let Some(export_name) = map.get(&name).and_then(|v| v.as_str()).and_then(by_id) else { continue };
-            if built_in.contains(&name) {
-                theme.push(format!("  {name}: createElement({export_name}, {THEME_ELEMENT_PROPS}),"));
-                if let Some(line) = exported.get(&export_name) {
-                    if line.starts_with("export {") {
-                        theme_imports.add(format!("import{}", &line["export".len()..]));
-                    }
-                }
+            let Some(icon) = map.get(&name).and_then(|v| v.as_str()).and_then(by_id) else { continue };
+            if !built_in.contains(&name) {
+                continue;
+            }
+            let own_export = icon.get("export").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            theme.push(theme_entry(&name, &own_export, &mut theme_imports));
+            for (index, (variant, _)) in look_maps.iter().enumerate() {
+                let look_export = icon
+                    .get("variants")
+                    .and_then(|v| v.as_array())
+                    .and_then(|a| a.iter().find(|e| e.get("variant").and_then(|x| x.as_str()) == Some(variant.as_str())))
+                    .and_then(|e| e.get("export").and_then(|x| x.as_str()))
+                    .map(String::from)
+                    .unwrap_or_else(|| own_export.clone());
+                let entry = theme_entry(&name, &look_export, &mut theme_imports);
+                looks[index].1.push(entry);
             }
         }
     }
@@ -216,7 +271,7 @@ pub fn generated_module_text(package_dir: &str, generated: &str, before: Option<
     body.extend(im);
     let mut ex = exports.0.clone();
     js_sort(&mut ex);
-    body.extend(ex);
+    body.extend(ex.iter().map(|l| written_statement(l, &marked)));
     let mut js: Vec<String> = GENERATED_HEADER.iter().map(|s| s.to_string()).collect();
     js.extend(body.iter().map(|l| terminated(l)));
     if let Some(t) = theme_name {
@@ -225,6 +280,15 @@ pub fn generated_module_text(package_dir: &str, generated: &str, before: Option<
         } else {
             js.push(format!("export const {t} = {{"));
             js.extend(theme);
+            js.push("};".into());
+        }
+    }
+    for (name, entries) in looks {
+        if entries.is_empty() {
+            js.push(format!("export const {name} = {{}};"));
+        } else {
+            js.push(format!("export const {name} = {{"));
+            js.extend(entries);
             js.push("};".into());
         }
     }

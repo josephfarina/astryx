@@ -504,87 +504,68 @@ pub fn map_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     let definition = inv.arg(0);
     let icon = inv.arg(1);
     let remove = inv.flag("remove");
-    let pairs = inv.opt_str("pairs");
-    let r = (|| -> Result<Value, IconError> {
+    let pairs = inv.opt_list("pairs");
+    let call = (|| -> Result<(String, Value), IconError> {
         api::refuse_outside_project(&cwd, "experimental icon map", "the icon-set package")?;
+        // `--pairs` names every entry itself, and `--remove` names no icon.
         refuse_ignored_pairs(
-            &[
-                ("a definition", passed(definition)),
-                ("an icon", passed(icon)),
-                ("--remove", remove),
-                ("--pairs", passed(pairs)),
-            ],
+            &[("a definition", passed(definition)), ("an icon", passed(icon)), ("--remove", remove), ("--pairs", pairs.is_some())],
             &[("--pairs", "a definition"), ("--pairs", "an icon"), ("--pairs", "--remove"), ("--remove", "an icon")],
         )?;
-        if let Some(p) = pairs {
-            return writer::icon_map_many(&cwd, set_of(inv).as_deref(), p);
+        if let Some(p) = &pairs {
+            let d = writer::icon_map_many(&cwd, set_of(inv).as_deref(), p)?;
+            return Ok(("icon.mapMany".into(), writer::with_template_meanings(d, &cwd)));
         }
-        if definition.is_none_or(|d| d.trim().is_empty()) {
-            return Err(ierr(
-                "Name the icon definition to map",
-                vec![Suggestion::new("astryx docs cli/experimental/icon-definitions", "every icon definition")],
-                "ERR_MISSING_ARGUMENT",
-            ));
-        }
-        if !remove && icon.is_none_or(|d| d.trim().is_empty()) {
-            return Err(ierr("Name the icon id to map it to, or pass --remove", vec![], "ERR_MISSING_ARGUMENT"));
-        }
-        writer::icon_map(&cwd, set_of(inv).as_deref(), definition.unwrap(), icon, remove)
+        let d = writer::icon_map(&cwd, set_of(inv).as_deref(), definition, icon, remove)?;
+        Ok(("icon.map".into(), writer::with_template_meanings(d, &cwd)))
     })();
-    match r {
-        Ok(d) => {
-            let many = d.get("entries").is_some();
-            if inv.json() {
-                out.json_out(if many { "icon.mapMany" } else { "icon.map" }, None, d, None);
-                return Ok(());
-            }
-            let st = |k: &str| d.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let changed = d.get("changed").and_then(|v| v.as_bool()) == Some(true);
-            if many {
-                let entries = d["entries"].as_array().cloned().unwrap_or_default();
-                let n = entries.iter().filter(|e| e["changed"] == Value::Bool(true)).count();
-                let lines: Vec<String> = entries
-                    .iter()
-                    .map(|e| {
-                        let icon = e["icon"].as_str().unwrap_or("");
-                        let was = match e["previous"].as_str() {
-                            Some(p) if !p.is_empty() && p != icon => format!(" (was \"{p}\")"),
-                            _ => String::new(),
-                        };
-                        format!("{} = \"{icon}\"{was}", e["definition"].as_str().unwrap_or(""))
-                    })
-                    .collect();
-                out.emit(&[
-                    crate::cli::format::text(&format!("[ok] {n} of {} map entries changed in {}.", entries.len(), st("file"))),
-                    crate::cli::format::list(&lines),
-                ]);
-            } else {
-                let def = st("definition");
-                let file = st("file");
-                let prev = d.get("previous").and_then(|v| v.as_str()).map(String::from);
-                let line = match d.get("icon").and_then(|v| v.as_str()) {
-                    None => {
-                        if changed {
-                            format!("[ok] Removed map.{def} (was \"{}\") from {file}.", prev.unwrap_or_default())
-                        } else {
-                            format!("[ok] {file} has no map.{def}.")
-                        }
+    let cwd_p = inv.cwd.clone();
+    run_authoring(inv, out, call, &move |out, kind, data| {
+        let mut blocks: Vec<Block> = Vec::new();
+        if kind == "icon.mapMany" {
+            let entries = data["entries"].as_array().cloned().unwrap_or_default();
+            let n = entries.iter().filter(|e| e["changed"] == Value::Bool(true)).count();
+            let lines: Vec<String> = entries
+                .iter()
+                .map(|e| {
+                    let icon = st(e, "icon");
+                    let was = match e["previous"].as_str() {
+                        Some(p) if p == icon => " (unchanged)".to_string(),
+                        Some(p) if !p.is_empty() => format!(" (was \"{p}\")"),
+                        _ => " (was not mapped)".to_string(),
+                    };
+                    format!("{} = \"{icon}\"{was}", st(e, "definition"))
+                })
+                .collect();
+            blocks.push(text(&format!("[ok] {n} of {} map entries changed in {}.", entries.len(), st(data, "file"))));
+            blocks.push(list(&lines));
+        } else {
+            // The entry line reads `previous` and `icon`: a write can come
+            // from a package rename alone.
+            let def = st(data, "definition");
+            let file = st(data, "file");
+            let prev = data.get("previous").and_then(|v| v.as_str()).map(String::from);
+            let line = match data.get("icon").and_then(|v| v.as_str()) {
+                None => match prev {
+                    Some(p) => format!("[ok] Removed map.{def} (was \"{p}\") from {file}."),
+                    None => format!("[ok] {file} has no map.{def}."),
+                },
+                Some(icon) => {
+                    if prev.as_deref() != Some(icon) {
+                        let was = prev.filter(|p| !p.is_empty()).map(|p| format!(" (was \"{p}\")")).unwrap_or_default();
+                        format!("[ok] map.{def} = \"{icon}\" in {file}{was}.")
+                    } else {
+                        format!("[ok] map.{def} is already \"{icon}\".")
                     }
-                    Some(icon) => {
-                        if changed {
-                            let was = prev.filter(|p| !p.is_empty()).map(|p| format!(" (was \"{p}\")")).unwrap_or_default();
-                            format!("[ok] map.{def} = \"{icon}\" in {file}{was}.")
-                        } else {
-                            format!("[ok] map.{def} is already \"{icon}\".")
-                        }
-                    }
-                };
-                out.emit(&[crate::cli::format::text(&line)]);
-            }
-            Ok(())
+                }
+            };
+            blocks.push(text(&line));
         }
-        Err(e) => fail(out, e),
-    }
+        blocks.extend(module_update_lines(data));
+        blocks.extend(replaced_key_lines(data));
+        blocks.extend(template_meanings_lines(&cwd_p, data, &st(data, "set")));
+        out.emit(&blocks);
+    })
 }
 
 /// `definitionNameFromInput`: a lower-kebab name becomes camelCase.
@@ -744,7 +725,7 @@ pub fn new_set_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     let cwd = cwd_of(inv);
     let name = inv.arg(0).unwrap_or("");
     let from = inv.opt_str("from");
-    let r = (|| -> Result<Value, IconError> {
+    let call = (|| -> Result<(String, Value), IconError> {
         api::refuse_outside_project(&cwd, "experimental icon new-set", "the integration package")?;
         // variantOptions
         let variants: Vec<String> = {
@@ -792,6 +773,7 @@ pub fn new_set_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         if !exclude.is_empty() && from.is_none() {
             return Err(ierr("--exclude names library exports to leave out, so it needs --from.", vec![], "ERR_INVALID_OPTION"));
         }
+        let adapter = authoring::adapter_option(inv.opt_str("adapter"))?;
         if !kebab(name) {
             return Err(ierr(
                 format!("Invalid icon set name \"{name}\": use lowercase kebab-case starting with a letter."),
@@ -809,7 +791,7 @@ pub fn new_set_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
             let default = if named { chosen.clone().unwrap() } else { variants[0].clone() };
             Some((variants.clone(), default, named))
         };
-        authoring::add_icon_set(
+        let data = writer::all_or_nothing(|| authoring::add_icon_set(
             name,
             &authoring::NewSetOptions {
                 dry_run: inv.flag("dryRun"),
@@ -818,45 +800,63 @@ pub fn new_set_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
                 looks,
                 display_name: inv.opt_str("displayName").map(String::from),
                 description: inv.opt_str("description").map(String::from),
+                adapter,
             },
             &cwd,
-        )
-    })();
-    match r {
-        Ok(data) => {
-            if inv.json() {
-                out.json_out("icon.newSet", None, data, None);
-            } else {
-                print_new(out, "icon set", &data);
+        ))?;
+        // A dry run writes nothing, so the set's map is not yet what it says.
+        let data = match (data.get("dryRun") == Some(&Value::Bool(true)), writer::template_meanings_of(&cwd, Some(name))) {
+            (false, Some(tm)) => {
+                let mut d = data;
+                if let Value::Object(m) = &mut d {
+                    m.insert("templateMeanings".into(), tm);
+                }
+                d
             }
-            Ok(())
-        }
-        Err(e) => fail(out, e),
-    }
+            (_, _) => data,
+        };
+        Ok(("icon.newSet".to_string(), data))
+    })();
+    run_authoring(inv, out, call, &|out, _, data| print_new(out, "icon set", data))
 }
 
-/// `printNew(what)`: a new-set or new-definition receipt.
+/// `printNew(what)`: a new-set or new-definition receipt: what it wrote and
+/// where.
 fn print_new(out: &mut Out, what: &str, data: &Value) {
     let b = |k: &str| data.get(k).and_then(|v| v.as_bool()) == Some(true);
     let (dry, written, refreshed, updated) = (b("dryRun"), b("written"), b("refreshed"), b("updated"));
-    let files: Vec<String> = data
-        .get("files")
-        .and_then(|v| v.as_array())
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-        .unwrap_or_default();
-    let state = if dry { "plan" } else if written { "ok" } else { "unchanged" };
+    let files: Vec<String> = data.get("files").and_then(|v| v.as_array()).map(|a| a.iter().map(crate::cli::format::js_string).collect()).unwrap_or_default();
+    let state = if dry {
+        "plan"
+    } else if written {
+        "ok"
+    } else {
+        "unchanged"
+    };
     let up = {
         let mut c = what.chars();
-        let f = c.next().unwrap().to_uppercase().collect::<String>();
+        let f = c.next().map(|f| f.to_uppercase().collect::<String>()).unwrap_or_default();
         format!("{f}{}", c.as_str())
     };
     let heading = if refreshed {
-        if dry { format!("Refresh {what} plan") } else { format!("{up} refreshed") }
+        if dry {
+            format!("Refresh {what} plan")
+        } else {
+            format!("{up} refreshed")
+        }
     } else if updated {
         if dry {
             format!("{up} update plan")
         } else if written && !files.is_empty() {
             format!("{up} updated")
+        } else {
+            format!("{up} unchanged")
+        }
+    } else if what == "icon set" {
+        if dry {
+            format!("{up} plan: it would be created")
+        } else if written {
+            format!("{up} created")
         } else {
             format!("{up} unchanged")
         }
@@ -867,12 +867,14 @@ fn print_new(out: &mut Out, what: &str, data: &Value) {
     } else {
         format!("New {what} unchanged")
     };
-    let name = data.get("name").and_then(|v| v.as_str()).unwrap_or("");
-    let manifest = data.get("manifest").and_then(|v| v.as_str()).unwrap_or("");
+    let name = st(data, "name");
+    let manifest = st(data, "manifest");
+    // What the command did (or, in a dry run, would do): never a step left
+    // for the author.
     let root_line = match data.get("root").filter(|r| r.is_object()) {
         Some(root) => {
-            let path = root.get("path").and_then(|v| v.as_str()).unwrap_or("");
-            if root.get("created").and_then(|v| v.as_bool()) == Some(true) {
+            let path = st(root, "path");
+            if root.get("created") == Some(&Value::Bool(true)) {
                 format!("{} the experimental.iconSets root {path} in {manifest}.", if dry { "Would declare" } else { "Declared" })
             } else {
                 format!("The experimental.iconSets root {path} in {manifest} is unchanged.")
@@ -881,54 +883,53 @@ fn print_new(out: &mut Out, what: &str, data: &Value) {
         None => format!("{} {manifest}.", if dry { "Would update" } else { "Updated" }),
     };
     let mut blocks = vec![section(&heading, None), text(&format!("[{state}] {name}")), text(&root_line)];
+    blocks.extend(module_update_lines(data));
     if !files.is_empty() {
         blocks.push(list(&files));
     }
+    // What to do next comes before the long lists, so it never scrolls away.
     for n in data.get("notes").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
-        blocks.push(text(&format!("[next] {}", n.as_str().unwrap_or(""))));
+        blocks.push(text(&format!("[next] {}", crate::cli::format::js_string(&n))));
     }
     let mapped = data.get("mapped").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     if !mapped.is_empty() {
         blocks.push(section(&format!("Mapped by name ({}, check each)", mapped.len()), None));
-        blocks.push(list(
-            &mapped
-                .iter()
-                .map(|m| format!("{} = {}", m["definition"].as_str().unwrap_or(""), m["icon"].as_str().unwrap_or("")))
-                .collect::<Vec<_>>(),
-        ));
+        blocks.push(list(&mapped.iter().map(|m| format!("{} = {}", st(m, "definition"), st(m, "icon"))).collect::<Vec<_>>()));
     }
     let sugg = data.get("suggestions").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     if !sugg.is_empty() {
-        let mut defs: Vec<&str> = Vec::new();
+        let mut defs: Vec<String> = Vec::new();
         for s in &sugg {
-            let d = s["definition"].as_str().unwrap_or("");
+            let d = st(s, "definition");
             if !defs.contains(&d) {
                 defs.push(d);
             }
         }
-        blocks.push(section(&format!("Suggestions ({} for {} definitions, not written)", sugg.len(), defs.len()), None));
+        let cwd = out.cwd.clone();
+        blocks.push(section(&format!("Suggestions ({} for {} meanings, not written)", sugg.len(), defs.len()), None));
         blocks.push(list(
             &sugg
                 .iter()
                 .map(|s| {
-                    let (d, i, w) = (s["definition"].as_str().unwrap_or(""), s["icon"].as_str().unwrap_or(""), s["word"].as_str().unwrap_or(""));
-                    format!(
-                        "{d} -> {i} ({w}): {}",
-                        format_cli_command_at(&out.cwd.clone(), &format!("experimental icon map {d} {i} --set {name}"))
-                    )
+                    let (d, i, w) = (st(s, "definition"), st(s, "icon"), st(s, "word"));
+                    format!("{d} -> {i} ({w}): {}", format_cli_command_at(&cwd, &format!("astryx experimental icon map {d} {i} --set {name}")))
                 })
                 .collect::<Vec<_>>(),
         ));
     }
+    // Last, so the author sees which template meanings still show a
+    // placeholder.
+    let cwd = out.cwd.clone();
+    blocks.extend(template_meanings_lines(&cwd, data, &name));
     out.emit(&blocks);
 }
 
 pub fn new_definition_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     let cwd = cwd_of(inv);
     let words: Option<Vec<String>> = inv.opt_str("words").map(|w| w.split(',').map(String::from).collect());
-    let r = (|| -> Result<Value, IconError> {
+    let call = (|| -> Result<(String, Value), IconError> {
         api::refuse_outside_project(&cwd, "experimental icon new-definition", "the icon-set package")?;
-        writer::add_icon_definition(
+        let d = writer::add_icon_definition(
             &cwd,
             set_of(inv).as_deref(),
             inv.arg(0).unwrap_or(""),
@@ -936,20 +937,8 @@ pub fn new_definition_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
             words.as_deref(),
             inv.opt_str("icon"),
             inv.flag("dryRun"),
-        )
+        )?;
+        Ok(("icon.newDefinition".into(), d))
     })();
-    match r {
-        Ok(data) => {
-            if inv.json() {
-                out.json_out("icon.newDefinition", None, data, None);
-            } else {
-                print_new(out, "icon definition", &data);
-            }
-            Ok(())
-        }
-        Err(e) => fail(out, e),
-    }
+    run_authoring(inv, out, call, &|out, _, data| print_new(out, "icon meaning", data))
 }
-
-#[allow(dead_code)]
-fn unused(_: Map<String, Value>) {}

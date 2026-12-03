@@ -760,7 +760,7 @@ fn add_one(cwd: &str, export_name: Option<&str>, o: &AddOptions, new_definition:
     let set = &local.set;
     let package_dir = local.package_dir.clone();
     let known = wr::mappable_definitions(set, &[]);
-    let definition = o.definition.map(|d| wr::definition_name_of(d, &known));
+    let definition = o.definition.map(|d| wr::definition_name_of(d, &known, Some(set)));
     let source = resolve_icon_source(from, &local)?;
     let source_export = if o.use_default { "default".to_string() } else { export_name.to_string() };
     assert_icon_export(&source.file, &source.module, &source_export)?;

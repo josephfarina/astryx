@@ -48,6 +48,11 @@ pub fn journal_file(file: &str) {
 
 /// `authoring(step)`: all or nothing.
 pub fn all_or_nothing<T>(step: impl FnOnce() -> Result<T, IconError>) -> Result<T, IconError> {
+    // A step inside a command that already keeps a journal writes to that
+    // journal: the command's failure puts every file back.
+    if JOURNAL.with(|j| j.borrow().is_some()) {
+        return step();
+    }
     JOURNAL.with(|j| *j.borrow_mut() = Some(Journal::default()));
     let r = step();
     let journal = JOURNAL.with(|j| j.borrow_mut().take()).unwrap_or_default();
@@ -230,13 +235,25 @@ pub fn mappable_definitions(set: &DiscoveredIconSet, extra: &[String]) -> Vec<St
     out
 }
 
-/// `definitionNameOf(name, known)`.
-pub fn definition_name_of(name: &str, known: &[String]) -> String {
+/// `definitionNameOf(name, known, set)`: the definition a name means, its
+/// kebab id or a name one of its definitions replaced read as the current
+/// name.
+pub fn definition_name_of(name: &str, known: &[String], set: Option<&DiscoveredIconSet>) -> String {
     if known.iter().any(|k| k == name) {
         return name.to_string();
     }
     let camel = re_replace(r"-([a-z0-9])", name, &|m, t| t[m.group(1).unwrap()].to_uppercase());
-    if known.contains(&camel) { camel } else { name.to_string() }
+    if known.contains(&camel) {
+        return camel;
+    }
+    let current = match set {
+        Some(set) => crate::discovery::icon_definition_discovery::current_definition_name_in(&camel, &set.definitions, Some(&set.definition_aliases)),
+        None => crate::discovery::icon_definition_discovery::current_definition_name(&camel),
+    };
+    match current {
+        Some(c) if known.contains(&c) => c,
+        _ => name.to_string(),
+    }
 }
 
 // ---- the local set ----
@@ -247,6 +264,61 @@ pub struct LocalSet {
     pub root: String,
     pub set: DiscoveredIconSet,
     pub sets: Vec<DiscoveredIconSet>,
+    /// The data file's old `module` and the name it has now, when the
+    /// package was renamed: a command then writes the data file even when
+    /// nothing else changes.
+    pub module_update: Option<(String, String)>,
+}
+
+impl LocalSet {
+    /// `moduleRenamed`.
+    pub fn module_renamed(&self) -> bool {
+        self.module_update.is_some()
+    }
+}
+
+/// The `moduleUpdate` receipt field.
+pub fn module_update_json(update: &Option<(String, String)>) -> Option<Value> {
+    update.as_ref().map(|(previous, module)| {
+        let mut m = Map::new();
+        m.insert("previous".into(), Value::String(previous.clone()));
+        m.insert("module".into(), Value::String(module.clone()));
+        Value::Object(m)
+    })
+}
+
+/// The `replacedKeys` receipt field.
+pub fn replaced_keys_json(set: &DiscoveredIconSet) -> Option<Value> {
+    if set.replaced_keys.is_empty() {
+        return None;
+    }
+    Some(Value::Array(
+        set.replaced_keys
+            .iter()
+            .map(|(key, definition)| {
+                let mut m = Map::new();
+                m.insert("key".into(), Value::String(key.clone()));
+                m.insert("definition".into(), Value::String(definition.clone()));
+                Value::Object(m)
+            })
+            .collect(),
+    ))
+}
+
+/// `moduleInPackage(module, name)`: the data file's `module` in the package
+/// as it is named now. A ./ path, or a package with no name, is left as it
+/// is.
+fn module_in_package(module: &str, name: Option<&str>) -> String {
+    let Some(name) = name.filter(|n| !n.is_empty()) else { return module.to_string() };
+    if module.starts_with('.') {
+        return module.to_string();
+    }
+    let owner = super::generated::icon_module_package(module);
+    if owner == name {
+        module.to_string()
+    } else {
+        format!("{name}{}", &module[owner.len()..])
+    }
 }
 
 /// `findLocalIconSet(cwd, selector)`.
@@ -288,7 +360,15 @@ pub fn find_local_icon_set(cwd: &str, selector: Option<&str>) -> Result<LocalSet
     if named.len() == 1 {
         let mut set = named[0].clone();
         set.package_dir = Some(package_dir.clone());
-        return Ok(LocalSet { package_dir, pkg, root, set, sets: sets.clone() });
+        let current = s(&set.data, "module").to_string();
+        let module = module_in_package(&current, pkg.get("name").and_then(|v| v.as_str()));
+        let module_update = if module != current { Some((current, module.clone())) } else { None };
+        if module_update.is_some() {
+            if let Value::Object(d) = &mut set.data {
+                d.insert("module".into(), Value::String(module));
+            }
+        }
+        return Ok(LocalSet { package_dir, pkg, root, set, sets: sets.clone(), module_update });
     }
     if let Some(sel) = selector {
         if let Some((_, msg)) = errors.iter().find(|(n, _)| n == sel) {
@@ -353,13 +433,13 @@ pub fn write_icon_set_data(set: &DiscoveredIconSet, next: &Value, extra: &[Strin
         for name in map.keys() {
             if !known.contains(name) {
                 let mut sug: Vec<Suggestion> =
-                    closest_names(name, &known, 5).into_iter().map(|n| Suggestion::new(n, "a known icon definition")).collect();
+                    closest_names(name, &known, 5).into_iter().map(|n| Suggestion::new(n, "a known icon meaning")).collect();
                 sug.push(Suggestion::new(
                     format!("astryx experimental icon new-definition {name} --set {}", set.name),
-                    "add it as your own definition",
+                    "add it as your own meaning",
                 ));
                 return Err(ierr(
-                    format!("\"{name}\" is not an icon definition. Use an Astryx icon definition (astryx docs cli/experimental/icon-definitions), or add your own."),
+                    format!("\"{name}\" is not an icon meaning. Use an Astryx icon meaning (astryx docs cli/experimental/icon-definitions), or add your own."),
                     sug,
                     "ERR_INVALID_ARGUMENT",
                 ));
@@ -393,27 +473,53 @@ fn write_map(local: &LocalSet, next: &Value) -> Result<Vec<String>, IconError> {
     Ok(files)
 }
 
-/// `iconMap(definition, icon, options)` after the argument checks.
-pub fn icon_map(cwd: &str, selector: Option<&str>, definition: &str, icon: Option<&str>, remove: bool) -> Result<Value, IconError> {
+/// The map receipt's common fields after `file`.
+fn map_receipt_tail(d: &mut Map<String, Value>, local: &LocalSet, files: Vec<String>) {
+    if let Some(u) = module_update_json(&local.module_update) {
+        d.insert("moduleUpdate".into(), u);
+    }
+    if let Some(r) = replaced_keys_json(&local.set) {
+        d.insert("replacedKeys".into(), r);
+    }
+    if !files.is_empty() {
+        d.insert("files".into(), Value::Array(files.into_iter().map(Value::String).collect()));
+    }
+}
+
+/// `iconMap(definition, icon, options)` after the option checks.
+pub fn icon_map(cwd: &str, selector: Option<&str>, definition: Option<&str>, icon: Option<&str>, remove: bool) -> Result<Value, IconError> {
     all_or_nothing(|| {
+        let definition = definition.unwrap_or("");
+        if crate::commands::gap_report::api::js_trim(definition).is_empty() {
+            return Err(ierr(
+                "Name the icon meaning to map",
+                vec![Suggestion::new("astryx docs cli/experimental/icon-definitions", "every icon meaning")],
+                "ERR_MISSING_ARGUMENT",
+            ));
+        }
+        if !remove && icon.is_none_or(|i| crate::commands::gap_report::api::js_trim(i).is_empty()) {
+            return Err(ierr("Name the icon id to map it to, or pass --remove", vec![], "ERR_MISSING_ARGUMENT"));
+        }
         let local = find_local_icon_set(cwd, selector)?;
         let set = &local.set;
+        // The docs' kebab id names the same definition, and a library's
+        // other name for an icon names the same icon.
         let known = mappable_definitions(set, &[]);
-        let definition = definition_name_of(definition, &known);
+        let definition = definition_name_of(definition, &known, Some(set));
         let icon = if remove { None } else { icon.map(|i| icon_id_in(set, i).unwrap_or_else(|| i.to_string())) };
         let mut map = set.data.get("map").and_then(|m| m.as_object()).cloned().unwrap_or_default();
         let previous = map.get(&definition).and_then(|v| v.as_str()).map(String::from);
         if remove {
-            map.remove(&definition);
+            map.shift_remove(&definition);
         } else {
             if !known.contains(&definition) {
                 let mut sug: Vec<Suggestion> =
-                    closest_names(&definition, &known, 5).into_iter().map(|n| Suggestion::new(n, "a known icon definition")).collect();
+                    closest_names(&definition, &known, 5).into_iter().map(|n| Suggestion::new(n, "a known icon meaning")).collect();
                 sug.push(Suggestion::new(
                     format!("astryx experimental icon new-definition {definition} --set {}", set.name),
-                    "add it as your own definition",
+                    "add it as your own meaning",
                 ));
-                return Err(ierr(format!("\"{definition}\" is not an icon definition."), sug, "ERR_NOT_FOUND"));
+                return Err(ierr(format!("\"{definition}\" is not an icon meaning."), sug, "ERR_NOT_FOUND"));
             }
             let ids = icon_ids(set);
             let i = icon.clone().unwrap_or_default();
@@ -426,7 +532,11 @@ pub fn icon_map(cwd: &str, selector: Option<&str>, definition: &str, icon: Optio
             }
             map.insert(definition.clone(), Value::String(i));
         }
-        let changed = if remove { previous.is_some() } else { previous.as_deref() != icon.as_deref() };
+        // A key that names a replaced definition is written under its
+        // successor's name, as discovery reads it.
+        let changed = (if remove { previous.is_some() } else { previous.as_deref() != icon.as_deref() })
+            || local.module_renamed()
+            || !set.replaced_keys.is_empty();
         let mut files = vec![];
         if changed {
             let mut next = set.data.clone();
@@ -441,38 +551,40 @@ pub fn icon_map(cwd: &str, selector: Option<&str>, definition: &str, icon: Optio
         d.insert("icon".into(), icon.map(Value::String).unwrap_or(Value::Null));
         d.insert("previous".into(), previous.map(Value::String).unwrap_or(Value::Null));
         d.insert("changed".into(), Value::Bool(changed));
-        if !files.is_empty() {
-            d.insert("files".into(), Value::Array(files.into_iter().map(Value::String).collect()));
-        }
+        map_receipt_tail(&mut d, &local, files);
         Ok(Value::Object(d))
     })
 }
 
 /// `mapMany({cwd, selector, pairs})`.
-pub fn icon_map_many(cwd: &str, selector: Option<&str>, pairs: &str) -> Result<Value, IconError> {
-    let items: Vec<&str> = pairs.split(|c: char| c == ',' || c.is_whitespace()).filter(|x| !x.is_empty()).collect();
-    if items.is_empty() {
-        return Err(ierr("Pass --pairs with <definition>=<icon> entries, such as close=x-mark,search=magnifying-glass.", vec![], "ERR_MISSING_ARGUMENT"));
-    }
+pub fn icon_map_many(cwd: &str, selector: Option<&str>, pairs: &[String]) -> Result<Value, IconError> {
     all_or_nothing(|| {
+        let items: Vec<&str> = pairs
+            .iter()
+            .flat_map(|p| p.split(|c: char| c == ',' || crate::discovery::paths::js_ws(c)))
+            .filter(|x| !x.is_empty())
+            .collect();
+        if items.is_empty() {
+            return Err(ierr("Pass --pairs with <definition>=<icon> entries, such as close=x-mark,search=magnifying-glass.", vec![], "ERR_MISSING_ARGUMENT"));
+        }
         let local = find_local_icon_set(cwd, selector)?;
         let set = &local.set;
         let known = mappable_definitions(set, &[]);
         let ids = icon_ids(set);
         let mut map = set.data.get("map").and_then(|m| m.as_object()).cloned().unwrap_or_default();
         let mut entries = vec![];
-        let pair_re = regress::Regex::new(r"^([^=]+)=([^=]+)$").unwrap();
+        let pair_re = regress::Regex::with_flags(r"^([^=]+)=([^=]+)$", "u").unwrap();
         for item in items {
             let Some(m) = pair_re.find(item) else {
                 return Err(ierr(format!("\"{item}\" is not a <definition>=<icon> pair."), vec![], "ERR_INVALID_ARGUMENT"));
             };
-            let name = definition_name_of(&item[m.group(1).unwrap()], &known);
+            let name = definition_name_of(&item[m.group(1).unwrap()], &known, Some(set));
             let raw_id = &item[m.group(2).unwrap()];
             let id = icon_id_in(set, raw_id).unwrap_or_else(|| raw_id.to_string());
             if !known.contains(&name) {
                 return Err(ierr(
-                    format!("\"{name}\" is not an icon definition. Nothing was written."),
-                    closest_names(&name, &known, 5).into_iter().map(|n| Suggestion::new(n, "a known icon definition")).collect(),
+                    format!("\"{name}\" is not an icon meaning. Nothing was written."),
+                    closest_names(&name, &known, 5).into_iter().map(|n| Suggestion::new(n, "a known icon meaning")).collect(),
                     "ERR_NOT_FOUND",
                 ));
             }
@@ -490,14 +602,13 @@ pub fn icon_map_many(cwd: &str, selector: Option<&str>, pairs: &str) -> Result<V
             e.insert("icon".into(), Value::String(id.clone()));
             e.insert("changed".into(), Value::Bool(previous.as_deref() != Some(id.as_str())));
             e.insert("previous".into(), previous.map(Value::String).unwrap_or(Value::Null));
-            // key order: definition, icon, previous, changed
             let mut ordered = Map::new();
             for k in ["definition", "icon", "previous", "changed"] {
                 ordered.insert(k.into(), e[k].clone());
             }
             entries.push(Value::Object(ordered));
         }
-        let changed = entries.iter().any(|e| e["changed"] == Value::Bool(true));
+        let changed = entries.iter().any(|e| e["changed"] == Value::Bool(true)) || local.module_renamed() || !set.replaced_keys.is_empty();
         let mut files = vec![];
         if changed {
             let mut next = set.data.clone();
@@ -510,11 +621,29 @@ pub fn icon_map_many(cwd: &str, selector: Option<&str>, pairs: &str) -> Result<V
         d.insert("file".into(), Value::String(data_file(&local)));
         d.insert("entries".into(), Value::Array(entries));
         d.insert("changed".into(), Value::Bool(changed));
-        if !files.is_empty() {
-            d.insert("files".into(), Value::Array(files.into_iter().map(Value::String).collect()));
-        }
+        map_receipt_tail(&mut d, &local, files);
         Ok(Value::Object(d))
     })
+}
+
+/// `templateMeaningsOf(cwd, selector)`: the template meanings a set of the
+/// local icon-set package leaves unmapped, read from its files as they are
+/// now; None when the package has no such set.
+pub fn template_meanings_of(cwd: &str, selector: Option<&str>) -> Option<Value> {
+    let local = find_local_icon_set(cwd, selector).ok()?;
+    let unmapped = super::meanings::unmapped_template_meanings(&super::meanings::template_icon_meanings(), local.set.data.get("map"));
+    Some(super::meanings::template_meanings_json(&unmapped))
+}
+
+/// `withTemplateMeanings(result, cwd)`.
+pub fn with_template_meanings(mut data: Value, cwd: &str) -> Value {
+    let set = data.get("set").and_then(|v| v.as_str()).map(String::from);
+    if let Some(tm) = template_meanings_of(cwd, set.as_deref()) {
+        if let Value::Object(d) = &mut data {
+            d.insert("templateMeanings".into(), tm);
+        }
+    }
+    data
 }
 
 // ---- new-definition ----
@@ -539,15 +668,15 @@ pub fn check_new_definition(name: &str, description: Option<&str>, words: Option
     let name = definition_name_from_input(name);
     if regress::Regex::new(r"^[a-z][a-zA-Z0-9]*$").unwrap().find(&name).is_none() {
         return Err(ierr(
-            format!("Invalid icon definition name \"{name}\": use camelCase (aiHelper) or kebab-case (ai-helper), starting with a lower-case letter."),
+            format!("Invalid icon meaning name \"{name}\": use camelCase (aiHelper) or kebab-case (ai-helper), starting with a lower-case letter."),
             vec![],
             "ERR_INVALID_ARGUMENT",
         ));
     }
     if crate::discovery::icon_definition_discovery::astryx_definitions_by_name().iter().any(|(n, _)| *n == name) {
         return Err(ierr(
-            format!("Astryx already has the icon definition \"{name}\"; map to it instead of adding your own."),
-            vec![Suggestion::new(format!("--definition {name}"), "use Astryx's definition")],
+            format!("Astryx already has the icon meaning \"{name}\"; map to it instead of adding your own."),
+            vec![Suggestion::new(format!("--definition {name}"), "use Astryx's meaning")],
             "ERR_INVALID_ARGUMENT",
         ));
     }
@@ -561,7 +690,7 @@ pub fn check_new_definition(name: &str, description: Option<&str>, words: Option
     }
     if description.is_empty() || ws.is_empty() {
         return Err(ierr(
-            "A new icon definition needs --description and --words: one sentence on what the icon is for, and the words people search for.",
+            "A new icon meaning needs --description and --words: one sentence on what the icon is for, and the words people search for.",
             vec![],
             "ERR_MISSING_ARGUMENT",
         ));
@@ -647,6 +776,13 @@ pub fn add_icon_definition(cwd: &str, selector: Option<&str>, name: &str, descri
             &files,
             dry_run,
         );
-        Ok(r.get("data").cloned().unwrap_or(r))
+        let mut data = r.get("data").cloned().unwrap_or(r);
+        // Only a new definition with an icon writes the data file.
+        if icon.is_some() {
+            if let (Some(u), Value::Object(d)) = (module_update_json(&local.module_update), &mut data) {
+                d.insert("moduleUpdate".into(), u);
+            }
+        }
+        Ok(data)
     })
 }

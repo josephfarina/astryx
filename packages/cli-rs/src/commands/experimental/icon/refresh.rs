@@ -120,6 +120,7 @@ pub struct RefreshArgs<'a> {
     pub from: &'a str,
     pub exclude: &'a [String],
     pub looks: Option<&'a super::looks::Looks>,
+    pub adapter: Option<&'a Value>,
     pub display_name: Option<&'a str>,
     pub description: Option<&'a str>,
     pub root_path: &'a str,
@@ -129,10 +130,19 @@ pub struct RefreshArgs<'a> {
 /// `refreshIconSet(name, ...)`.
 pub fn refresh_icon_set(a: &RefreshArgs) -> Result<Value, IconError> {
     let name = a.name;
-    let local = wr::find_local_icon_set(a.cwd, Some(name))?;
+    let mut local = wr::find_local_icon_set(a.cwd, Some(name))?;
+    // A given adapter replaces the declared one before the library is read,
+    // so its data exports become icons through it.
+    if let (Some(adapter), Value::Object(d)) = (a.adapter, &mut local.set.data) {
+        d.insert("adapter".into(), adapter.clone());
+    }
+    let local = local;
     let set = &local.set;
     let package_dir = local.package_dir.clone();
     let set_icons: Vec<Value> = set.data.get("icons").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    // Wrapping a library into a set with no icons yet creates its icons: the
+    // receipt says so, not that it refreshed them.
+    let had_icons = !set_icons.is_empty();
     let set_module = s(&set.data, "module");
     let current = set.data.get("default").and_then(|d| d.get("variant")).and_then(|v| v.as_str()).map(String::from);
     let source = resolve_icon_source(a.from, &local)?;
@@ -417,7 +427,12 @@ pub fn refresh_icon_set(a: &RefreshArgs) -> Result<Value, IconError> {
     let r = crate::commands::integration::add_helpers::receipt("icon-set", name, Some((a.root_path.to_string(), false)), a.manifest_path, &files, a.dry_run);
     let mut d = r.get("data").and_then(|v| v.as_object()).cloned().unwrap_or_default();
     d.insert("icons".into(), Value::from(icons.len()));
-    d.insert("refreshed".into(), Value::Bool(true));
+    if had_icons {
+        d.insert("refreshed".into(), Value::Bool(true));
+    }
+    if let Some(u) = wr::module_update_json(&local.module_update) {
+        d.insert("moduleUpdate".into(), u);
+    }
     let by_name: Vec<(String, Value)> = map
         .iter()
         .filter(|(def, id)| !kept.contains_key(*def) || id.as_str() == Some(super::authoring::definition_id_pub(def).as_str()))
@@ -520,13 +535,9 @@ pub fn refresh_icon_set(a: &RefreshArgs) -> Result<Value, IconError> {
             moved_icons.iter().map(|m| m.0.clone()).collect::<Vec<_>>().join(", ")
         ));
     }
-    if !by_name.is_empty() {
-        notes.push(format!("{} icon definitions were mapped because an icon has their exact name (listed under Mapped by name). A library can draw another meaning under the same name, such as a backspace key named delete: check each, and remap with `astryx experimental icon map <definition> <icon> --set {name}`.", by_name.len()));
-    }
-    if !suggestions.is_empty() {
-        let defs = uniq(suggestions.iter().map(|x| x.0.clone()));
-        notes.push(format!("{} unmapped icon definitions have possible icons (listed under Suggestions; nothing was written for them). Check each meaning, then map the ones that fit: `astryx experimental icon map <definition> <icon> --set {name}`.", defs.len()));
-    }
+    let by_name_map: Map<String, Value> = by_name.iter().cloned().collect();
+    notes.extend(super::authoring::mapped_notes(&by_name_map, name));
+    notes.extend(super::authoring::suggestion_notes(&suggestions, name));
     if !gone_missing.is_empty() {
         notes.push(format!(
             "{} icons the library no longer exports were removed from the set: {}.",
@@ -555,7 +566,7 @@ pub fn refresh_icon_set(a: &RefreshArgs) -> Result<Value, IconError> {
         ));
     }
     let all_mapped = crate::discovery::icon_definition_discovery::astryx_icon_definitions().definitions.iter().all(|x| map.get(x.name()).is_some_and(|v| v.as_str().is_some_and(|s| !s.is_empty())));
-    notes.push(if all_mapped { "Every Astryx icon definition is mapped.".into() } else { "Run `astryx integration check` to see the icon definitions still to map.".into() });
+    notes.push(if all_mapped { "Every Astryx icon meaning is mapped.".into() } else { "Run `astryx integration check` to see the icon meanings still to map.".into() });
     d.insert("notes".into(), Value::Array(notes.into_iter().map(Value::String).collect()));
     let _ = shell_arg;
     let _ = add::split_look;
