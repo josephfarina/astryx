@@ -209,10 +209,17 @@ pub fn doc_pm(cwd: &Path) -> String {
 pub fn fill_stem(s: &str, cwd: &Path) -> String {
     let mut out = s.to_string();
     if out.contains(EARLY_STEM) {
-        // Computed before any project loads: the guess, never a declared
-        // `cliCommand`.
-        let guess = crate::discovery::package_manager::guess_cli_invocation(Some(&cwd.to_string_lossy()));
-        out = out.replace(EARLY_STEM, &guess);
+        // Computed while the program is assembled. Where an integration can
+        // load, the JS CLI loads the project first to learn which base the
+        // run reads, so a declared `cliCommand` applies; elsewhere no project
+        // has loaded yet: the guess.
+        let early = if crate::cli::env::may_have_integrations(cwd) {
+            let _ = crate::discovery::project::Project::load(&cwd.to_string_lossy());
+            crate::cli::env::cli_invocation(cwd)
+        } else {
+            crate::discovery::package_manager::guess_cli_invocation(Some(&cwd.to_string_lossy()))
+        };
+        out = out.replace(EARLY_STEM, &early);
     }
     if out.contains(STEM) {
         out = out.replace(STEM, &crate::cli::env::cli_invocation(cwd));

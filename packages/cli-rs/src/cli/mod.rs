@@ -12,6 +12,7 @@ pub mod command;
 pub mod env;
 pub mod error_codes;
 pub mod format;
+pub mod group_words;
 pub mod nudge;
 pub mod parse;
 pub mod program;

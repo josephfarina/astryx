@@ -16,6 +16,8 @@ pub struct Run {
     /// Option values per command node (by full name), as `_optionValues`.
     pub values: IndexMap<String, IndexMap<String, OptValue>>,
     pub sources: IndexMap<String, IndexMap<String, OptSource>>,
+    /// Each command's `args` (its operands, then the unknown words).
+    pub command_args: IndexMap<String, Vec<String>>,
 }
 
 /// A Commander error on its way to `handleCommanderError`.
@@ -63,7 +65,7 @@ fn json_to_opt(v: &Value) -> OptValue {
 impl Run {
     pub fn new(argv: Vec<String>, cwd: PathBuf) -> Run {
         let out = Out::new(false, cwd.clone());
-        Run { argv, cwd, out, values: IndexMap::new(), sources: IndexMap::new() }
+        Run { argv, cwd, out, values: IndexMap::new(), sources: IndexMap::new(), command_args: IndexMap::new() }
     }
 
     fn argv_has_json(&self) -> bool {
@@ -246,6 +248,7 @@ impl Run {
         let unknown = unk;
         let mut all_args = operands.clone();
         all_args.extend(unknown.iter().cloned());
+        self.command_args.insert(node.full_name.clone(), all_args.clone());
 
         if let Some(first) = operands.first() {
             if let Some(sub) = node.find_command(first) {
@@ -574,11 +577,136 @@ impl Run {
         }
         let rejected: Option<&'static Node> = e.rejected.as_deref().and_then(|n| program::root().at(n));
         if e.code == "commander.unknownOption" {
+            if let Some(group) = rejected {
+                let chain = crate::cli::stray::path_of(group);
+                if !group.commands.is_empty() && chain.len() >= 2 && chain[..2].join(" ") == "experimental theme" {
+                    if let Some(code) = self.experimental_theme_group_option(&e, group, &chain) {
+                        return code;
+                    }
+                }
+            }
             if let Some(node) = rejected {
                 return self.answer_stray_option(&e, node);
             }
         }
+        if e.code == "commander.missingArgument" {
+            if let Some(node) = rejected {
+                if let Some(answer) = crate::cli::stray::parent_of(node).and_then(|p| bare_subcommand_of(&p.full_name)) {
+                    return self.answer_bare_missing_argument(&e, node, answer);
+                }
+            }
+        }
         self.finish_parse_error(&e, e.code, None, None)
+    }
+
+    /// `calledBare(cmd)`: no arguments, and no options given except the
+    /// program's own.
+    fn called_bare(&self, cmd: &Node) -> bool {
+        let words = self.command_args.get(&cmd.full_name).map(|a| a.is_empty()).unwrap_or(true);
+        if !words {
+            return false;
+        }
+        let mut node = Some(cmd);
+        while let Some(n) = node.filter(|n| !n.full_name.is_empty()) {
+            let given = self.sources.get(&n.full_name).map(|m| m.values().any(|s| *s == OptSource::Cli)).unwrap_or(false);
+            if given {
+                return false;
+            }
+            node = crate::cli::stray::parent_of(n);
+        }
+        true
+    }
+
+    /// `answerBareMissingArgument`: when the subcommand was called bare and
+    /// its group answers in its place, that answer is the run's result and
+    /// the run succeeds; else the error, with the group's suggestion.
+    fn answer_bare_missing_argument(&mut self, e: &CommanderError, cmd: &'static Node, answer: crate::cli::command::BareSubcommand) -> i32 {
+        let refuses = cmd.outside_project.as_ref().and_then(|v| v.as_str()) == Some("refuse") && is_outside_any_package(&self.cwd);
+        if !self.called_bare(cmd) || refuses {
+            return self.finish_parse_error(e, e.code, None, None);
+        }
+        let json = self.json_active();
+        self.out.json_mode = self.out.json_mode || self.root_json() || self.argv_has_json();
+        match answer(cmd, &self.cwd.clone(), json, &mut self.out) {
+            crate::cli::command::BareAnswer::Result => 0,
+            crate::cli::command::BareAnswer::Suggestion(s) => {
+                let mut suggestions = self.usage_suggestion(e, e.code).unwrap_or_default();
+                suggestions.push(if json { s } else { Suggestion { name: crate::cli::env::format_cli_command_at(&self.cwd, &s.name), reason: s.reason } });
+                let read = crate::cli::stray::Answer { message: strip_error_prefix(&e.message), suggestions };
+                self.finish_parse_error(e, e.code, Some(read), None)
+            }
+        }
+    }
+
+    /// An experimental theme group given options: typed before one of its
+    /// subcommands, typed with no subcommand, or after a word it does not
+    /// have. None when the words are none of these.
+    fn experimental_theme_group_option(&mut self, e: &CommanderError, group: &'static Node, chain: &[String]) -> Option<i32> {
+        use crate::cli::group_words::{options_before_subcommand, options_without_subcommand, unknown_group_word};
+        let argv = self.argv.clone();
+        let inv = crate::cli::env::cli_invocation(&self.cwd);
+        if let Some(early) = options_before_subcommand(group, &argv, &inv) {
+            let help = format!("{inv} {} --help", early.sub);
+            let message = if !early.dropped.is_empty() {
+                format!("{} {} typed before {}, which takes no such option.", early.dropped.join(", "), if early.dropped.len() > 1 { "are" } else { "is" }, early.sub)
+            } else {
+                format!(
+                    "{} {} after the subcommand: {} takes {} there.",
+                    early.moved.join(", "),
+                    if early.moved.len() > 1 { "go" } else { "goes" },
+                    early.sub,
+                    if early.moved.len() > 1 { "them" } else { "it" }
+                )
+            };
+            let reason = if !early.dropped.is_empty() {
+                let with = if early.moved.is_empty() { String::new() } else { format!(", with {} after the subcommand", early.moved.join(", ")) };
+                format!("do this instead: without {}{with}", early.dropped.join(", "))
+            } else {
+                "do this instead: the options after the subcommand".to_string()
+            };
+            let answer = crate::cli::stray::Answer { message, suggestions: vec![Suggestion::new(early.line, reason), Suggestion::new(help, "the options it takes")] };
+            return Some(self.finish_parse_error(e, e.code, Some(answer), None));
+        }
+        if let Some(bare) = options_without_subcommand(group, &argv) {
+            let these = bare.typed.join(" ");
+            let many = bare.typed.len() > 1;
+            let message = if !bare.takers.is_empty() {
+                let names: Vec<&str> = bare.takers.iter().map(|c| c.name.as_str()).collect();
+                format!(
+                    "{} {} typed with no subcommand of {}; {} {} {}.",
+                    bare.typed.join(", "),
+                    if many { "are" } else { "is" },
+                    bare.group,
+                    names.join(", "),
+                    if bare.takers.len() > 1 { "take" } else { "takes" },
+                    if many { "them" } else { "it" }
+                )
+            } else {
+                format!("{} needs a subcommand, and none of its subcommands takes {}.", bare.group, bare.typed.join(", "))
+            };
+            let mut suggestions: Vec<Suggestion> = bare
+                .takers
+                .iter()
+                .take(3)
+                .map(|c| {
+                    if c.args.iter().any(|a| a.required) {
+                        Suggestion::new(format!("{inv} {} {} --help", bare.group, c.name), format!("{} takes {these}; what else it needs", c.name))
+                    } else {
+                        Suggestion::new(format!("{inv} {} {} {these}", bare.group, c.name), format!("do this instead: {} with {these}", c.name))
+                    }
+                })
+                .collect();
+            suggestions.push(Suggestion::new(format!("{inv} {} --help", bare.group), "its subcommands"));
+            return Some(self.finish_parse_error(e, e.code, Some(crate::cli::stray::Answer { message, suggestions }), None));
+        }
+        if let Some(word) = unknown_group_word(group, &argv) {
+            let names: Vec<String> = crate::cli::bases::served_subcommands(group).iter().map(|c| c.name.clone()).collect();
+            let joined = chain.join(" ");
+            let suggestions = crate::cli::cli_error::unknown_subcommand_suggestions(&format!("{inv} {joined}"), &word, &names, Vec::new());
+            let answer = crate::cli::stray::Answer { message: format!("unknown subcommand '{joined} {word}'"), suggestions };
+            return Some(self.finish_parse_error(e, UNKNOWN_SUBCOMMAND, Some(answer), None));
+        }
+        None
     }
 
     /// `answerStrayOption`: the answer to an option a command does not take.
@@ -749,6 +877,20 @@ fn strip_error_prefix(m: &str) -> String {
 /// Old names of renamed commands (`RENAMED_PATHS`): they answer --json
 /// with the moved error's envelope.
 const RENAMED_PATHS: &[&str] = &["experimental render"];
+
+/// The answer a group registers for its subcommands called bare.
+fn bare_subcommand_of(group: &str) -> Option<crate::cli::command::BareSubcommand> {
+    crate::commands::BARE_SUBCOMMANDS.iter().find(|(g, _)| *g == group).map(|(_, a)| *a)
+}
+
+/// `isOutsideAnyPackage(cwd)`: outside a project, with no package.json in
+/// the folder or above it.
+fn is_outside_any_package(cwd: &std::path::Path) -> bool {
+    if !crate::discovery::release::is_outside_project(&cwd.to_string_lossy()) {
+        return false;
+    }
+    !cwd.ancestors().any(|d| d.join("package.json").exists())
+}
 
 /// A group given a word that is none of its subcommands.
 const UNKNOWN_SUBCOMMAND: &str = "astryx.unknownSubcommand";

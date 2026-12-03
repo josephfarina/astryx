@@ -483,6 +483,18 @@ impl Out {
     }
 }
 
+/// What a group answers when one of its subcommands is called bare and fails
+/// (`BareSubcommandAnswer`): the group answered in its place (its result is
+/// already written), or one suggestion to add to the subcommand's error.
+pub enum BareAnswer {
+    Result,
+    Suggestion(Suggestion),
+}
+
+/// A group's answer for one of its subcommands called bare: the subcommand,
+/// the run's folder, whether the run is in JSON mode, and the output.
+pub type BareSubcommand = fn(sub: &crate::cli::program::Node, cwd: &std::path::Path, json: bool, out: &mut Out) -> BareAnswer;
+
 /// `/^astryx(\s|$)/`.
 fn starts_with_astryx(name: &str) -> bool {
     name.strip_prefix("astryx").map(|rest| rest.is_empty() || rest.starts_with(crate::cli::format::js_ws)).unwrap_or(false)
