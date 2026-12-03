@@ -281,7 +281,7 @@ fn validate_at_package_dir(package_dir: &str, name: &str, version: Option<Value>
     let icon = if opts.icon_sets { manifest.get("experimental").and_then(|e| e.get("iconSets")).cloned() } else { None };
     let icon_root = resolve_root(&mut r, icon.as_ref(), "experimental.iconSets");
     rec.insert("iconSets".into(), icon_root.map(Value::String).unwrap_or(Value::Null));
-    for (k, src) in [("issuesUrl", "issuesUrl"), ("agentDocs", "agentDocs"), ("cliCommand", "cliCommand")] {
+    for (k, src) in [("issuesUrl", "issuesUrl"), ("logo", "logo"), ("agentDocs", "agentDocs"), ("cliCommand", "cliCommand"), ("installGuidance", "installGuidance")] {
         rec.insert(k.into(), manifest.get(src).cloned().unwrap_or(Value::Null));
     }
     rec.insert("__cliCommandError".into(), loaded.cli_command_error.clone().map(Value::String).unwrap_or(Value::Null));
@@ -592,6 +592,15 @@ fn count_docs(dir: &str) -> usize {
     n
 }
 
+/// `{status: 'checked', findings: [], unchecked}`.
+fn checked_with(unchecked: Vec<Value>) -> Value {
+    let mut m = Map::new();
+    m.insert("status".into(), Value::String("checked".into()));
+    m.insert("findings".into(), Value::Array(vec![]));
+    m.insert("unchecked".into(), Value::Array(unchecked));
+    Value::Object(m)
+}
+
 fn empty_checked() -> Value {
     let mut m = Map::new();
     m.insert("status".into(), Value::String("checked".into()));
@@ -637,7 +646,13 @@ pub fn validate_integration(pkg: Option<&str>, cwd: &str) -> Value {
     d.insert("issues".into(), Value::Array(issues));
     let mut notes: Vec<Value> = Vec::new();
     if r.found {
-        notes.extend(r.notes.iter().cloned());
+        for n in &r.notes {
+            let mut m = n.as_object().cloned().unwrap_or_default();
+            if matches!(m.get("code").and_then(|c| c.as_str()), Some("invalid_cli_command" | "invalid_install_guidance")) {
+                m.insert("next".into(), Value::Bool(true));
+            }
+            notes.push(Value::Object(m));
+        }
         for l in &r.listed {
             let mut m = Map::new();
             m.insert("code".into(), l.get("code").cloned().unwrap_or(Value::Null));
@@ -656,6 +671,19 @@ pub fn validate_integration(pkg: Option<&str>, cwd: &str) -> Value {
     let examples = r.integration.as_ref().filter(|_| r.found).map(super::examples::component_examples_check);
     if let Some(ex) = &examples {
         notes.extend(ex.notes.iter().cloned());
+    }
+    let found_rec = r.integration.as_ref().filter(|_| r.found).and_then(|i| i.as_object());
+    let example_code = found_rec.map(super::example_code::example_code_check);
+    if let Some(ec) = &example_code {
+        for n in &ec.notes {
+            let mut m = n.as_object().cloned().unwrap_or_default();
+            m.insert("next".into(), Value::Bool(true));
+            notes.push(Value::Object(m));
+        }
+    }
+    let listing = found_rec.map(|rec| super::listing::package_listing_check(rec, examples.as_ref().and_then(|e| e.examples)));
+    if let Some((listing_notes, _)) = &listing {
+        notes.extend(listing_notes.iter().cloned());
     }
     if let Some(integ) = r.integration.as_ref().filter(|_| r.found) {
         if let (Some(rec), true) = (integ.as_object(), !crate::commands::doctor::util::nullish(integ.get("docs"))) {
@@ -697,17 +725,20 @@ pub fn validate_integration(pkg: Option<&str>, cwd: &str) -> Value {
     if r.found && !r.older_cli_notes.is_empty() {
         d.insert("olderCliNotes".into(), Value::Array(r.older_cli_notes.clone()));
     }
-    if let Some(ex) = examples.filter(|e| !e.unchecked.is_empty()) {
-        let mut m = Map::new();
-        m.insert("status".into(), Value::String("checked".into()));
-        m.insert("findings".into(), Value::Array(vec![]));
-        m.insert("unchecked".into(), Value::Array(ex.unchecked));
-        d.insert("exampleAssets".into(), Value::Object(m));
+    let mut assets_unchecked: Vec<Value> = examples.map(|e| e.unchecked).unwrap_or_default();
+    if let Some((_, u)) = listing {
+        assets_unchecked.extend(u);
+    }
+    if !assets_unchecked.is_empty() {
+        d.insert("exampleAssets".into(), checked_with(assets_unchecked));
     }
     if r.found {
         if let Some(p) = &r.public_imports {
             d.insert("publicImports".into(), p.clone());
         }
+    }
+    if let Some(ec) = example_code.filter(|ec| !ec.unchecked.is_empty()) {
+        d.insert("exampleCode".into(), checked_with(ec.unchecked));
     }
     envelope("integration.validate", d)
 }

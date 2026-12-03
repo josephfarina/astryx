@@ -604,13 +604,23 @@ fn targets_of(package_dir: &str, d: &Declaration) -> (Vec<String>, bool) {
     (files, present)
 }
 
+/// `declaredTargets(packageDir, declaration).files`.
+pub fn declared_files(package_dir: &str, d: &Declaration) -> Vec<String> {
+    targets_of(package_dir, d).0
+}
+
 fn existing_targets(package_dir: &str, d: &Declaration) -> Vec<String> {
     targets_of(package_dir, d).0
 }
 
 fn subpath_for(ctx: &Ctx, file: &str) -> Option<String> {
-    let map = ctx.exports.as_ref()?.as_object()?;
-    let wanted = format!("./{}", rel(&ctx.package_dir, file));
+    subpath_in(ctx.exports.as_ref(), &ctx.package_dir, file)
+}
+
+/// `subpathFor(exportsField, packageDir, file)`.
+pub fn subpath_in(exports: Option<&Value>, package_dir: &str, file: &str) -> Option<String> {
+    let map = exports?.as_object()?;
+    let wanted = format!("./{}", rel(package_dir, file));
     for (key, value) in map {
         if !key.starts_with('.') || !importable(value) {
             continue;

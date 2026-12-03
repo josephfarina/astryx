@@ -3,7 +3,9 @@
 //! their printers in `clients/cli/commands/doctor.mjs`. The integration lane
 //! calls these for `integration check`.
 
+pub mod example_code;
 pub mod examples;
+pub mod listing;
 pub mod packlist;
 pub mod names_check;
 pub mod public_imports;

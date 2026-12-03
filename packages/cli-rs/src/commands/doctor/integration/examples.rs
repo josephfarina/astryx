@@ -9,7 +9,7 @@ use crate::discovery::nodepath as np;
 use crate::discovery::validate_contributions as vc;
 use crate::json::{Map, Value};
 
-const NODE_BUILTINS: &[&str] = &[
+pub(super) const NODE_BUILTINS: &[&str] = &[
     "_http_agent", "_http_client", "_http_common", "_http_incoming", "_http_outgoing", "_http_server", "_stream_duplex",
     "_stream_passthrough", "_stream_readable", "_stream_transform", "_stream_wrap", "_stream_writable", "_tls_common",
     "_tls_wrap", "assert", "assert/strict", "async_hooks", "buffer", "child_process", "cluster", "console", "constants",
@@ -326,7 +326,7 @@ fn ignore_fix(base: &str, template: &str, asset: &str, nested_only: bool) -> Str
     format!("{template}: loads {asset}, which npm leaves out of the package because an ignore file drops it, so the template breaks once installed. Fix: remove the line in {file} (or another ignore file on its path) that matches {asset}, and confirm with `npm pack --dry-run`.")
 }
 
-fn ignore_files_for(base: &str, rel: &str) -> Vec<String> {
+pub(super) fn ignore_files_for(base: &str, rel: &str) -> Vec<String> {
     let folders: Vec<&str> = rel.split('/').collect();
     let folders = &folders[..folders.len().saturating_sub(1)];
     let mut found = Vec::new();
@@ -342,12 +342,15 @@ fn ignore_files_for(base: &str, rel: &str) -> Vec<String> {
 pub struct ExampleReport {
     pub notes: Vec<Value>,
     pub unchecked: Vec<Value>,
+    /// (components that need an example and have none, whether any block
+    /// template is a showcase); None when the check could not read them.
+    pub examples: Option<(usize, bool)>,
 }
 
 pub fn component_examples_check(integration: &Value) -> ExampleReport {
     let mut notes = Vec::new();
     let mut unchecked: Vec<Value> = Vec::new();
-    let Some(rec) = integration.as_object() else { return ExampleReport { notes, unchecked } };
+    let Some(rec) = integration.as_object() else { return ExampleReport { notes, unchecked, examples: None } };
     let s = |k: &str| rec.get(k).and_then(|v| v.as_str()).map(String::from);
     let base = s("__packageDir").or_else(|| s("components")).unwrap_or_default();
     let root = s("templates");
@@ -474,9 +477,10 @@ pub fn component_examples_check(integration: &Value) -> ExampleReport {
             notes.push(note("template_asset_not_packed", message));
         }
     }
-    let Some(components) = s("components") else { return ExampleReport { notes, unchecked } };
+    let summary = |needed: usize| Some((needed, !shown.is_empty()));
+    let Some(components) = s("components") else { return ExampleReport { notes, unchecked, examples: summary(0) } };
     if vc::root_problem(&components).is_some() {
-        return ExampleReport { notes, unchecked };
+        return ExampleReport { notes, unchecked, examples: summary(0) };
     }
     let li = vc::loaded_integration(rec);
     let records = cd::discover_integration_components(&li, true);
@@ -513,6 +517,7 @@ pub fn component_examples_check(integration: &Value) -> ExampleReport {
     }
     let owner = |i: usize| owner_of.iter().find(|(j, _)| *j == i).map(|(_, o)| o.clone());
     let mut claimed: Vec<usize> = Vec::new();
+    let mut needed = 0;
     for r in &records {
         if cd::is_integration_member(&r.name, Some(&r.doc_path)) || shown.contains(&r.name) {
             continue;
@@ -524,6 +529,7 @@ pub fn component_examples_check(integration: &Value) -> ExampleReport {
         if doc.get("category").and_then(|v| v.as_str()) == Some("Utility") {
             continue;
         }
+        needed += 1;
         let name = &r.name;
         let stem = format!("{}-showcase", kebab(name));
         let doc_rel = rel(&r.doc_path.to_string_lossy());
@@ -605,7 +611,7 @@ pub fn component_examples_check(integration: &Value) -> ExampleReport {
             ),
         ));
     }
-    ExampleReport { notes, unchecked }
+    ExampleReport { notes, unchecked, examples: summary(needed) }
 }
 
 /// The notes alone (validate's `notes`).
