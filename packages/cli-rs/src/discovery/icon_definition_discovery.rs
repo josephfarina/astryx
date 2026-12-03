@@ -88,8 +88,87 @@ fn read_definition_value(file: &str, label: &str) -> Result<Value, String> {
     crate::commands::theme::descriptor::read_static_descriptor_value(file, label, "IconDefinitionDoc", true)
 }
 
+/// One folder's definitions after `replaces`: the current ones, the ones a
+/// later definition replaced, and the old names that now answer with a
+/// current definition.
+#[derive(Debug, Clone, Default)]
+pub struct IconDefinitionFolder {
+    pub definitions: Vec<DiscoveredIconDefinition>,
+    pub replaced: Vec<DiscoveredIconDefinition>,
+    pub aliases: super::replacement_aliases::ReplacementAliases,
+    /// (file, message)
+    pub errors: Vec<(String, String)>,
+}
+
+/// `withReplacements(read, others)`: apply each definition's `replaces` to
+/// one folder's definitions. `others` names another folder's definitions
+/// that this folder never replaces.
+pub fn with_replacements(read: &DefinitionsRead, others: &std::collections::HashSet<String>) -> IconDefinitionFolder {
+    let mut problems = read.errors.clone();
+    let by_name = |name: &str| read.definitions.iter().find(|d| d.name() == name);
+    let mut successors: indexmap::IndexMap<String, String> = indexmap::IndexMap::new();
+    for d in &read.definitions {
+        let Some(old) = d.doc.get("replaces").and_then(|v| v.as_str()) else { continue };
+        let name = d.name();
+        if let Some(earlier) = successors.get(old) {
+            problems.push((
+                d.file.clone(),
+                format!("Icon meaning \"{name}\" replaces \"{old}\", which \"{earlier}\" already replaces. A name has one successor."),
+            ));
+        } else if others.contains(old) {
+            problems.push((
+                d.file.clone(),
+                format!("Icon meaning \"{name}\" replaces \"{old}\", an Astryx icon meaning. A set's own meaning replaces only another of the set's own."),
+            ));
+        } else if by_name(old).is_some_and(|o| o.built_in()) {
+            problems.push((
+                d.file.clone(),
+                format!("Icon meaning \"{name}\" replaces the built-in meaning \"{old}\". A built-in meaning is a name Core renders, so nothing replaces it."),
+            ));
+        } else {
+            successors.insert(old.to_string(), name.to_string());
+        }
+    }
+    let mut aliases = super::replacement_aliases::ReplacementAliases::default();
+    for (old, next) in &successors {
+        aliases.record(old, next);
+    }
+    let current: Vec<DiscoveredIconDefinition> =
+        read.definitions.iter().filter(|d| !successors.contains_key(d.name())).cloned().collect();
+    let current_names: std::collections::HashSet<&str> = current.iter().map(|d| d.name()).collect();
+    for (old, next) in &successors {
+        if aliases.resolve(old, |n| current_names.contains(n)).is_none() {
+            problems.push((
+                by_name(next).map(|d| d.file.clone()).unwrap_or_default(),
+                format!("Icon meaning \"{next}\" replaces \"{old}\", but the chain of replacements from \"{old}\" never reaches a current meaning."),
+            ));
+        }
+    }
+    IconDefinitionFolder {
+        replaced: read.definitions.iter().filter(|d| successors.contains_key(d.name())).cloned().collect(),
+        definitions: current,
+        aliases,
+        errors: problems,
+    }
+}
+
 thread_local! {
     static ASTRYX: std::cell::OnceCell<DefinitionsRead> = const { std::cell::OnceCell::new() };
+    static ASTRYX_FOLDER: std::cell::OnceCell<IconDefinitionFolder> = const { std::cell::OnceCell::new() };
+}
+
+/// Astryx's own definitions after `replaces` (`astryxIconDefinitions()`).
+pub fn astryx_definition_folder() -> IconDefinitionFolder {
+    ASTRYX_FOLDER.with(|c| c.get_or_init(|| with_replacements(&astryx_icon_definitions(), &Default::default())).clone())
+}
+
+/// `currentDefinitionName(name)` over Astryx's definitions: the name itself
+/// when it is a current definition, else the definition that replaced it,
+/// following the chain.
+pub fn current_definition_name(name: &str) -> Option<String> {
+    let folder = astryx_definition_folder();
+    let names: std::collections::HashSet<&str> = folder.definitions.iter().map(|d| d.name()).collect();
+    folder.aliases.resolve(name, |n| names.contains(n))
 }
 
 /// `astryxIconDefinitions()`.
@@ -105,5 +184,5 @@ pub fn astryx_icon_definitions() -> DefinitionsRead {
 
 /// `astryxDefinitionsByName()`: (name, doc) in file order.
 pub fn astryx_definitions_by_name() -> Vec<(String, Value)> {
-    astryx_icon_definitions().definitions.into_iter().map(|d| (d.name().to_string(), d.doc)).collect()
+    astryx_definition_folder().definitions.into_iter().map(|d| (d.name().to_string(), d.doc)).collect()
 }

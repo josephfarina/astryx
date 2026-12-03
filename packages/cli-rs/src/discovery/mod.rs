@@ -86,6 +86,7 @@ pub mod paths;
 pub mod pnp;
 pub mod project;
 pub mod release;
+pub mod replacement_aliases;
 pub mod runner_commands;
 pub mod search_path;
 pub mod semver;

@@ -50,8 +50,118 @@ pub struct WithdrawnIconSet {
 pub struct IconSetChoice {
     pub status: &'static str,
     pub set: Option<usize>,
+    /// The main set's selector, as the list writes it.
     pub configured: Option<String>,
+    /// Each backup the list names after the main set, resolved.
+    pub backups: Vec<IconSetBackup>,
+    /// The main set and each installed backup, in lookup order; empty when no
+    /// main set is resolved.
+    pub order: Vec<usize>,
+    /// The look the project's icons draw (`experimental.iconVariant`).
+    pub variant: Option<String>,
     pub reason: String,
+}
+
+/// A backup set the project's list names.
+#[derive(Debug, Clone)]
+pub struct IconSetBackup {
+    pub selector: String,
+    pub status: &'static str,
+    pub set: Option<usize>,
+    pub reason: String,
+}
+
+/// `iconUseCommand(main, backups, variant)`: the command that sets the
+/// project's list and look.
+pub fn icon_use_command(main: &str, backups: &[String], variant: Option<&str>) -> String {
+    format!(
+        "astryx experimental icon use {main}{}{}",
+        backups.iter().map(|b| format!(" --backup {b}")).collect::<String>(),
+        variant.filter(|v| !v.is_empty()).map(|v| format!(" --variant {v}")).unwrap_or_default()
+    )
+}
+
+fn str_field(v: &Value, k: &str) -> Option<String> {
+    v.get(k).and_then(|x| x.as_str()).map(String::from)
+}
+
+fn default_variant(set: &DiscoveredIconSet) -> Option<String> {
+    set.data.get("default").and_then(|d| str_field(d, "variant"))
+}
+
+/// `iconLookExport(icon, set, variant)`: the module and export that draw an
+/// icon in a look, else in the set's default look.
+pub fn icon_look_export(icon: &Value, set: &DiscoveredIconSet, variant: Option<&str>) -> (String, String) {
+    let module = str_field(icon, "module").or_else(|| str_field(&set.data, "module")).unwrap_or_default();
+    if let Some(v) = variant.filter(|v| !v.is_empty()) {
+        if Some(v) != default_variant(set).as_deref() {
+            let entry = icon.get("variants").and_then(|a| a.as_array()).and_then(|a| a.iter().find(|e| e.get("variant").and_then(|x| x.as_str()) == Some(v)));
+            if let Some(e) = entry {
+                return (str_field(e, "module").unwrap_or(module), str_field(e, "export").unwrap_or_default());
+            }
+        }
+    }
+    (module, str_field(icon, "export").unwrap_or_default())
+}
+
+/// `missingIconLook(icon, set, variant)`: the look asked for and the look
+/// used, when the icon does not have the look asked for.
+pub fn missing_icon_look(icon: &Value, set: &DiscoveredIconSet, variant: Option<&str>) -> Option<(String, Option<String>)> {
+    let variant = variant.filter(|v| !v.is_empty())?;
+    let fallback = default_variant(set);
+    if Some(variant) == fallback.as_deref() {
+        return None;
+    }
+    let has = icon.get("variants").and_then(|a| a.as_array()).is_some_and(|a| a.iter().any(|e| e.get("variant").and_then(|x| x.as_str()) == Some(variant)));
+    if has {
+        return None;
+    }
+    Some((variant.to_string(), fallback))
+}
+
+/// `iconSetList(configured)`: the main set's selector, then each backup's.
+pub fn icon_set_list(configured: Option<&Value>) -> Vec<String> {
+    match configured {
+        Some(Value::String(s)) => vec![s.clone()],
+        Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(String::from)).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `resolveSelector(sets, selector, withdrawn)`: (status, set, reason).
+fn resolve_selector(sets: &[DiscoveredIconSet], selector: &str, withdrawn: &[WithdrawnIconSet]) -> (&'static str, Option<usize>, String) {
+    let exact: Vec<usize> = (0..sets.len()).filter(|&i| sets[i].key() == selector).collect();
+    let by_name: Vec<usize> = if !exact.is_empty() { exact } else { (0..sets.len()).filter(|&i| sets[i].name == selector).collect() };
+    if by_name.len() == 1 {
+        return ("selected", Some(by_name[0]), format!("experimental.iconSet names \"{selector}\"."));
+    }
+    if by_name.len() > 1 {
+        return (
+            "ambiguous",
+            None,
+            format!(
+                "experimental.iconSet \"{selector}\" names a set in {}; write it as \"<package>/<set>\".",
+                by_name.iter().map(|&i| sets[i].package.clone()).collect::<Vec<_>>().join(" and ")
+            ),
+        );
+    }
+    let gone = withdrawn_named(withdrawn, selector);
+    if !gone.is_empty() {
+        return (
+            "withdrawn",
+            None,
+            format!(
+                "experimental.iconSet names \"{selector}\", which is installed but withdrawn: {}",
+                gone.iter().map(|w| w.reason.clone()).collect::<Vec<_>>().join(" ")
+            ),
+        );
+    }
+    let installed = if sets.is_empty() {
+        String::new()
+    } else {
+        format!(" (installed: {})", sets.iter().map(|s| s.key()).collect::<Vec<_>>().join(", "))
+    };
+    ("missing", None, format!("experimental.iconSet names \"{selector}\", but no installed set has that name{installed}."))
 }
 
 fn is_kebab(s: &str) -> bool {
@@ -594,80 +704,79 @@ pub fn withdrawn_named<'a>(withdrawn: &'a [WithdrawnIconSet], selector: &str) ->
     }
 }
 
-/// `chooseProjectIconSet(sets, configured, withdrawn)`.
-pub fn choose_project_icon_set(sets: &[DiscoveredIconSet], configured: Option<&str>, withdrawn: &[WithdrawnIconSet]) -> IconSetChoice {
-    if let Some(c) = configured.filter(|c| !c.is_empty()) {
-        let exact: Vec<usize> = (0..sets.len()).filter(|&i| sets[i].key() == c).collect();
-        let by_name: Vec<usize> =
-            if !exact.is_empty() { exact } else { (0..sets.len()).filter(|&i| sets[i].name == c).collect() };
-        let configured = Some(c.to_string());
-        if by_name.len() == 1 {
-            return IconSetChoice { status: "selected", set: Some(by_name[0]), configured, reason: format!("experimental.iconSet names \"{c}\".") };
+/// `chooseProjectIconSet(sets, configured, withdrawn, variant)`.
+pub fn choose_project_icon_set(
+    sets: &[DiscoveredIconSet],
+    configured: &[String],
+    withdrawn: &[WithdrawnIconSet],
+    variant: Option<&str>,
+) -> IconSetChoice {
+    let variant = variant.filter(|v| !v.is_empty()).map(String::from);
+    if let Some(main) = configured.first().filter(|m| !m.is_empty()) {
+        let (status, set, reason) = resolve_selector(sets, main, withdrawn);
+        let backups: Vec<IconSetBackup> = configured[1..]
+            .iter()
+            .map(|selector| {
+                let (status, set, reason) = resolve_selector(sets, selector, withdrawn);
+                IconSetBackup { selector: selector.clone(), status, set, reason }
+            })
+            .collect();
+        let mut choice = IconSetChoice { status, set, configured: Some(main.clone()), backups, order: Vec::new(), variant, reason };
+        if let Some(main_set) = set {
+            let mut order = vec![main_set];
+            for backup in &choice.backups {
+                if let Some(b) = backup.set {
+                    if !order.contains(&b) {
+                        order.push(b);
+                    }
+                }
+            }
+            if order.len() > 1 {
+                choice.reason = format!(
+                    "experimental.iconSet names \"{main}\", with {} as backup.",
+                    order[1..].iter().map(|&i| format!("\"{}\"", sets[i].key())).collect::<Vec<_>>().join(", then ")
+                );
+            }
+            choice.order = order;
         }
-        if by_name.len() > 1 {
-            return IconSetChoice {
-                status: "ambiguous",
-                set: None,
-                configured,
-                reason: format!(
-                    "experimental.iconSet \"{c}\" names a set in {}; write it as \"<package>/<set>\".",
-                    by_name.iter().map(|&i| sets[i].package.clone()).collect::<Vec<_>>().join(" and ")
-                ),
-            };
-        }
-        let gone = withdrawn_named(withdrawn, c);
-        if !gone.is_empty() {
-            return IconSetChoice {
-                status: "withdrawn",
-                set: None,
-                configured,
-                reason: format!(
-                    "experimental.iconSet names \"{c}\", which is installed but withdrawn: {}",
-                    gone.iter().map(|w| w.reason.clone()).collect::<Vec<_>>().join(" ")
-                ),
-            };
-        }
-        let installed = if sets.is_empty() {
-            String::new()
-        } else {
-            format!(" (installed: {})", sets.iter().map(|s| s.key()).collect::<Vec<_>>().join(", "))
-        };
-        return IconSetChoice {
-            status: "missing",
-            set: None,
-            configured,
-            reason: format!("experimental.iconSet names \"{c}\", but no installed set has that name{installed}."),
-        };
+        return choice;
     }
+    let base = |status: &'static str, set: Option<usize>, reason: String| IconSetChoice {
+        status,
+        set,
+        configured: None,
+        backups: Vec::new(),
+        order: set.into_iter().collect(),
+        variant: None,
+        reason,
+    };
     match sets.len() {
-        1 => IconSetChoice {
-            status: "selected",
-            set: Some(0),
-            configured: None,
-            reason: format!("\"{}\" is the only installed icon set.", sets[0].key()),
-        },
-        0 => IconSetChoice { status: "none", set: None, configured: None, reason: "No icon set is installed.".into() },
-        n => IconSetChoice {
-            status: "ambiguous",
-            set: None,
-            configured: None,
-            reason: format!(
-                "{n} icon sets are installed ({}) and astryx.config sets no experimental.iconSet.",
+        1 => base("selected", Some(0), format!("\"{}\" is the only installed icon set.", sets[0].key())),
+        0 => base("none", None, "No icon set is installed.".into()),
+        n => base(
+            "ambiguous",
+            None,
+            format!(
+                "{n} icon sets are installed ({}) and astryx.config sets no experimental.iconSet, so none is your main set.",
                 sets.iter().map(|s| s.key()).collect::<Vec<_>>().join(", ")
             ),
-        },
+        ),
     }
 }
 
-/// `orderIconSets(sets, choice)`: the project's set first. The choice's
-/// index is updated to 0 when it moves.
-pub fn order_icon_sets(mut sets: Vec<DiscoveredIconSet>, choice: &mut IconSetChoice) -> Vec<DiscoveredIconSet> {
-    if let Some(i) = choice.set {
-        let first = sets.remove(i);
-        sets.insert(0, first);
-        choice.set = Some(0);
+/// `orderIconSets(sets, choice)`: the project's set and its backups first, in
+/// list order, then load order. The choice's indexes follow the move.
+pub fn order_icon_sets(sets: Vec<DiscoveredIconSet>, choice: &mut IconSetChoice) -> Vec<DiscoveredIconSet> {
+    let first: Vec<usize> = if !choice.order.is_empty() { choice.order.clone() } else { choice.set.into_iter().collect() };
+    let new_order: Vec<usize> = first.iter().copied().chain((0..sets.len()).filter(|i| !first.contains(i))).collect();
+    let moved = |old: usize| new_order.iter().position(|&i| i == old).unwrap_or(old);
+    choice.set = choice.set.map(moved);
+    choice.order = choice.order.iter().map(|&i| moved(i)).collect();
+    for backup in &mut choice.backups {
+        backup.set = backup.set.map(moved);
     }
-    sets
+    let mut slots: Vec<Option<DiscoveredIconSet>> = sets.into_iter().map(Some).collect();
+    new_order.iter().map(|&i| slots[i].take().expect("each set once")).collect()
 }
 
 /// Whether icon features are released to every project (`ICON_FEATURES_RELEASED`).
@@ -703,13 +812,10 @@ pub fn project_icon_sets(project: &super::project::Project) -> (Vec<DiscoveredIc
         sets.extend(s);
         withdrawn.extend(w);
     }
-    let configured = project
-        .config
-        .get("experimental")
-        .and_then(|e| e.get("iconSet"))
-        .and_then(|v| v.as_str())
-        .map(String::from);
-    let mut choice = choose_project_icon_set(&sets, configured.as_deref(), &withdrawn);
+    let experimental = project.config.get("experimental");
+    let configured = icon_set_list(experimental.and_then(|e| e.get("iconSet")));
+    let variant = experimental.and_then(|e| e.get("iconVariant")).and_then(|v| v.as_str());
+    let mut choice = choose_project_icon_set(&sets, &configured, &withdrawn, variant);
     let sets = order_icon_sets(sets, &mut choice);
     (sets, withdrawn, choice)
 }
