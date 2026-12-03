@@ -332,7 +332,7 @@ impl Finder<'_> {
             let typed = match &node.self_doc {
                 Some(doc) if node.kind != "namespace" => match self.data.typed_content.get(&node.route) {
                     Some(c) if node.provider == CLI => Some(Typed { kind: node.kind.clone(), content: c.clone(), fields: self.data.schema_fields.get(&node.route).cloned(), blocks: None }),
-                    _ => Some(Typed { kind: node.kind.clone(), content: Value::Array(vec![]), fields: None, blocks: Some((Value::Array(typed_doc_content(doc)), node.provider_id.clone())) }),
+                    _ => Some(Typed { kind: node.kind.clone(), content: Value::Array(vec![]), fields: None, blocks: Some((Value::Array(typed_doc_content(doc, self.tree)), node.provider_id.clone())) }),
                 },
                 Some(doc) => Some(match self.data.typed_content.get(&node.route) {
                     Some(c) if node.provider == CLI => Typed { kind: "namespace".into(), content: c.clone(), fields: None, blocks: None },
@@ -707,7 +707,7 @@ pub fn build(variant: &Variant, catalog: DocsCatalog, cwd: &str) -> Built {
                     let finder = Finder { tree: &tree, topics: &finder_topics, data: &data };
                     let pid = n.provider_id.clone();
                     let mut resolve = |t: &str| finder.find(t, &pid);
-                    Some(Value::Array(link_blocks(&typed_doc_content(doc), &mut resolve, None, None).0))
+                    Some(Value::Array(link_blocks(&typed_doc_content(doc, &tree), &mut resolve, None, None).0))
                 }
                 None => None,
             });
@@ -1337,24 +1337,87 @@ pub fn package_doc_targets(integration: &Record, discovered: &DiscoveredDocs) ->
     out
 }
 
-/// `cliDocSection(doc).content` for a typed doc another package wrote: its
-/// icon definitions (the only typed docs an integration places today).
-fn typed_doc_content(doc: &Value) -> Vec<Value> {
+/// Every icon definition the tree holds, as `cliDocIndex` keeps them: the
+/// first doc of each name, in the order of each name's last node, and the
+/// route the tree gave each. The CLI's own definitions are read from its
+/// assets, since the model keeps only their stability.
+fn icon_definition_index(tree: &DocsTree) -> (Vec<Value>, HashMap<String, String>) {
+    let astryx = crate::discovery::icon_definition_discovery::astryx_definitions_by_name();
+    let mut routes: HashMap<String, String> = HashMap::new();
+    let mut docs: Vec<Value> = Vec::new();
+    for n in &tree.nodes {
+        let Some(own) = &n.self_doc else { continue };
+        let doc = if own.get("type").is_some() {
+            own.clone()
+        } else if n.kind == "icon-definition" {
+            match astryx.iter().find(|(name, _)| *name == n.name) {
+                Some((_, d)) => d.clone(),
+                None => continue,
+            }
+        } else {
+            continue;
+        };
+        if doc["type"] != "icon-definition" {
+            continue;
+        }
+        routes.entry(s(&doc, "name")).or_insert_with(|| n.route.clone());
+        docs.push(doc);
+    }
+    let mut first: Vec<(String, usize, Value)> = Vec::new();
+    for (i, d) in docs.iter().enumerate() {
+        let name = s(d, "name");
+        match first.iter_mut().find(|(n, _, _)| *n == name) {
+            Some(entry) => entry.1 = i,
+            None => first.push((name, i, d.clone())),
+        }
+    }
+    first.sort_by_key(|(_, last, _)| *last);
+    (first.into_iter().map(|(_, _, d)| d).collect(), routes)
+}
+
+/// `cliDocSection(doc, index).content` for a typed doc another package
+/// wrote: its icon definitions (the only typed docs an integration places
+/// today).
+fn typed_doc_content(doc: &Value, tree: &DocsTree) -> Vec<Value> {
     if doc["type"] != "icon-definition" {
         return vec![];
     }
     let name = s(doc, "name");
     let words: Vec<String> = doc["words"].as_array().map(|a| a.iter().map(|w| format!("`{}`", crate::cli::format::js_string(w))).collect()).unwrap_or_default();
     let mut rows = vec![serde_json::json!(["Words", words.join(", ")])];
+    if let Some(r) = doc["replaces"].as_str().filter(|r| !r.is_empty()) {
+        rows.push(serde_json::json!(["Replaces", format!("`{r}`: that name answers with this meaning.")]));
+    }
     if doc["builtIn"] == true {
         rows.push(serde_json::json!(["Built in", "Yes: every icon set maps it, and Core renders it."]));
     }
-    vec![
+    let mut group_routes: Vec<String> = Vec::new();
+    if let Some(group) = doc["group"].as_str().filter(|g| !g.is_empty()) {
+        // `definitionRelatives([name], index.iconDefinitions)`.
+        let (defs, routes) = icon_definition_index(tree);
+        let own_group = defs.iter().find(|d| s(d, "name") == name).and_then(|d| d["group"].as_str().map(String::from));
+        let others: Vec<String> = match &own_group {
+            Some(g) if !g.is_empty() => defs.iter().filter(|d| d["group"].as_str() == Some(g.as_str()) && s(d, "name") != name).map(|d| s(d, "name")).collect(),
+            _ => vec![],
+        };
+        let shown = if others.is_empty() { format!("`{group}`") } else { format!("`{group}`: {}", others.iter().map(|o| format!("`{o}`")).collect::<Vec<_>>().join(", ")) };
+        rows.push(serde_json::json!(["Group", shown]));
+        for other in &others {
+            if let Some(route) = routes.get(other) {
+                group_routes.push(format!("`astryx docs {route}`"));
+            }
+        }
+    }
+    let mut content = vec![
         serde_json::json!({"type": "prose", "text": doc.get("description").cloned().unwrap_or(Value::Null)}),
         serde_json::json!({"type": "table", "headers": ["Field", "Value"], "rows": rows}),
-        serde_json::json!({"type": "prose", "text": format!("An icon set registers the icon that draws this definition in its data file: `\"map\": {{\"{name}\": \"<icon id>\"}}`. Find it in each installed set: `astryx experimental icon {name}`.")}),
-        serde_json::json!({"type": "prose", "text": "Icon definitions are experimental: they may change or be removed in a patch release."}),
-    ]
+    ];
+    if !group_routes.is_empty() {
+        content.push(serde_json::json!({"type": "prose", "text": format!("Read the other meanings in its group: {}.", group_routes.join(", "))}));
+    }
+    content.push(serde_json::json!({"type": "prose", "text": format!("An icon set maps this meaning to the icon that draws it, in its data file: `\"map\": {{\"{name}\": \"<icon id>\"}}`. Find it in each installed set: `astryx experimental icon {name}`.")}));
+    content.push(serde_json::json!({"type": "prose", "text": "Icon meanings are experimental: they may change or be removed in a patch release."}));
+    content
 }
 
 /// `packageComponentLinkProblems(integration, discovered)`: each link in the
