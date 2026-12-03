@@ -82,6 +82,12 @@ const bad = [
   {name: 'LegacyBad', title: '', sections: []},
   {name: ''},
   {type: 'weird', name: 'x', params: [], returns: []},
+  {name: 'Kinds', props: [], examples: [{kind: 'live'}]},
+  {name: 'Kinds', components: [{name: 'A', examples: [{kind: 'demo'}, {kind: null}]}]},
+  {type: 'component', name: 'K', examples: [{kind: 3}, {kind: 'setup'}]},
+  {type: 'component', name: 'K', components: [{name: 'A', examples: [{kind: ['demo']}]}]},
+  {type: 'function', name: 'f', params: [], returns: [], examples: [{code: 1, kind: 'x'}, {label: 2}]},
+  {type: 'function', name: 'f', params: [], returns: [], examples: [{code: 'f()', result: 'ok', kind: 'demo', extra: 1}]},
 ];
 for (const b of bad) {
   const t = b && typeof b === 'object' ? b.type : undefined;
