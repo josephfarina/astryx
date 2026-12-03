@@ -188,6 +188,77 @@
     "gen": true
   },
   {
+    "id": "ex_experimental_theme_editor_new_brand_--like_neutral",
+    "args": [
+      "experimental",
+      "theme",
+      "editor",
+      "new",
+      "brand",
+      "--like",
+      "neutral"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "ex_experimental_theme_editor_new_brand_--like_neutral_@empty",
+    "args": [
+      "experimental",
+      "theme",
+      "editor",
+      "new",
+      "brand",
+      "--like",
+      "neutral"
+    ],
+    "fixture": "empty",
+    "gen": true
+  },
+  {
+    "id": "ex_experimental_theme_editor_new_brand_--like_neutral_@integration",
+    "args": [
+      "experimental",
+      "theme",
+      "editor",
+      "new",
+      "brand",
+      "--like",
+      "neutral"
+    ],
+    "fixture": "integration",
+    "gen": true
+  },
+  {
+    "id": "ex_experimental_theme_editor_new_brand_--like_neutral_@large",
+    "args": [
+      "experimental",
+      "theme",
+      "editor",
+      "new",
+      "brand",
+      "--like",
+      "neutral"
+    ],
+    "fixture": "large",
+    "gen": true
+  },
+  {
+    "id": "ex_experimental_theme_editor_new_brand_--like_neutral_--json",
+    "args": [
+      "experimental",
+      "theme",
+      "editor",
+      "new",
+      "brand",
+      "--like",
+      "neutral",
+      "--json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
     "id": "ex_theme_list",
     "args": [
       "theme",

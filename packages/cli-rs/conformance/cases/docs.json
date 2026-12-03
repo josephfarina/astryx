@@ -4275,6 +4275,27 @@
     "gen": true
   },
   {
+    "id": "docs_theme_values-a-part-shows_@large",
+    "args": [
+      "docs",
+      "theme",
+      "values-a-part-shows"
+    ],
+    "fixture": "large",
+    "gen": true
+  },
+  {
+    "id": "docs_theme_values-a-part-shows_--json_@large",
+    "args": [
+      "docs",
+      "theme",
+      "values-a-part-shows",
+      "--json"
+    ],
+    "fixture": "large",
+    "gen": true
+  },
+  {
     "id": "docs_theme_no-app-yet_@large",
     "args": [
       "docs",
