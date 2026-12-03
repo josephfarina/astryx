@@ -1,8 +1,11 @@
 // Test oracle only: what PnP's patched fs reports for virtual and zipped
-// paths in the yarnpnpzip fixture built at <fixture> (default /tmp/pnpz2).
+// paths in the yarnpnpzip conformance fixture. Usage: node scripts/zipfs-oracle.mjs
 import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
-const [, out, fixture = '/tmp/pnpz2'] = process.argv.slice(2);
+import * as path from 'node:path';
+import {digest, placeholders, record} from './_oracle.mjs';
+const {fixtureDirs} = await import(new URL('./_fixtures.mjs', import.meta.url).href);
+const fixture = path.join(path.dirname((await fixtureDirs())[0].dir), 'yarnpnpzip');
 const probe = `
 const fs = require('fs');
 const path = require('path');
@@ -21,5 +24,8 @@ console.log(JSON.stringify(res));
 `;
 const r = spawnSync(process.execPath, ['-e', probe], {cwd: fixture, encoding: 'utf8', env: {...process.env, NODE_OPTIONS: `--require ${fixture}/.pnp.cjs`}, maxBuffer: 1 << 28});
 if (r.status !== 0) throw new Error(r.stderr);
-fs.writeFileSync(out, r.stdout.trim().split('\n').pop());
+// A file's text is kept as its hash (see digest in _oracle.mjs).
+const hide = await placeholders();
+const res = JSON.parse(r.stdout.trim().split('\n').pop()).map(p => ({...p, text: p.text == null ? null : digest(hide, p.text, 0, 1)}));
+await record('zipfs', res, {hide});
 console.log('ok');

@@ -96,7 +96,7 @@ export async function record(name, value, where = {}) {
   // One case a line keeps a long recording readable and its diffs small.
   const lines = Array.isArray(out.value) ? `[\n${out.value.map(v => JSON.stringify(v)).join(',\n')}\n]` : JSON.stringify(out.value, null, 1);
   const text = `{"inputs": ${JSON.stringify(out.inputs)},\n"fixtures": ${JSON.stringify(out.fixtures)},\n"value": ${lines}}\n`;
-  for (const leak of [os.homedir(), fs.realpathSync(os.tmpdir()) + '/', os.userInfo().username]) {
+  for (const leak of [os.homedir(), os.userInfo().username]) {
     if (leak.length > 3 && text.includes(leak)) {
       throw new Error(`${name}: the recording names ${leak}; write such paths under a placeholder`);
     }

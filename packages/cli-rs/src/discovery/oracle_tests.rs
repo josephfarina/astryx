@@ -126,24 +126,6 @@ fn norm_repo(v: &Value, repo: &str) -> Value {
     norm_cli(v, &format!("{repo}/packages/cli"))
 }
 
-/// Whether an oracle recorded cases in conformance fixtures that are gone
-/// (the harness names its fixtures folder by a hash, so a rebuilt one moves):
-/// such a test is skipped with a note to rerun its oracle script.
-fn stale(cases: &[Value], test: &str) -> bool {
-    for c in cases {
-        for k in ["dir", "file", "path"] {
-            if let Some(p) = c.get(k).and_then(|v| v.as_str()) {
-                let root = ["/tmp/astryx-conformance/", "/tmp/pnpz2/", "/tmp/pnp-fx/"].into_iter().find(|r| p.starts_with(r));
-                if root.is_some_and(|r| !np::exists(r.trim_end_matches('/'))) {
-                    eprintln!("{test}: skipped, its oracle points at {p}, which no longer exists; rerun the oracle script (scripts/*-oracle.mjs)");
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
-
 /// `packages/cli` beside this crate: the JS CLI the oracles record.
 fn js_cli_root() -> String {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../cli");
@@ -870,11 +852,7 @@ fn matches_js_global_folder_of() {
 
 #[test]
 fn matches_js_pnp_lookups() {
-    let file = std::env::var("PNP_ORACLE").unwrap_or_else(|_| "/tmp/pnp-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
-    if stale(&cases.iter().flat_map(|c| c["results"].as_array().cloned().unwrap_or_default()).collect::<Vec<_>>(), "matches_js_pnp_lookups") {
-        return;
-    }
+    let Value::Array(cases) = recorded("pnp") else { panic!("pnp: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         super::pnp::with_node_options(c["nodeOptions"].as_str(), || {
@@ -902,11 +880,7 @@ fn matches_js_pnp_lookups() {
 
 #[test]
 fn matches_pnp_fs_view_of_zipped_packages() {
-    let file = std::env::var("ZIPFS_ORACLE").unwrap_or_else(|_| "/tmp/zipfs-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
-    if stale(&cases, "matches_pnp_fs_view_of_zipped_packages") {
-        return;
-    }
+    let (Value::Array(cases), places) = recording("zipfs") else { panic!("zipfs: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let p = c["path"].as_str().unwrap();
@@ -917,9 +891,21 @@ fn matches_pnp_fs_view_of_zipped_packages() {
         } else {
             None
         };
-        let got = serde_json::json!({"path": p, "exists": np::exists(p), "kind": kind, "text": text, "list": list});
-        if &got != c {
-            failures.push(format!("{p}:\n rust {}\n js   {}", crate::json::stringify(&got, 0).chars().take(400).collect::<String>(), crate::json::stringify(c, 0).chars().take(400).collect::<String>()));
+        let got = serde_json::json!({"path": p, "exists": np::exists(p), "kind": kind, "list": list});
+        let mut want = c.as_object().unwrap().clone();
+        let want_text = want.shift_remove("text").unwrap_or(Value::Null);
+        let want = Value::Object(want);
+        if got != want {
+            failures.push(format!("{p}:\n rust {}\n js   {}", crate::json::stringify(&got, 0).chars().take(400).collect::<String>(), crate::json::stringify(&want, 0).chars().take(400).collect::<String>()));
+        }
+        match (&text, &want_text) {
+            (None, Value::Null) => {}
+            (Some(t), w) if !w.is_null() => {
+                if let Err(e) = check_digest(&places, &Value::String(t.clone()), w) {
+                    failures.push(format!("{p} text:\n  {e}"));
+                }
+            }
+            _ => failures.push(format!("{p}: rust text {:?}, js text {want_text}", text.as_ref().map(|t| t.len()))),
         }
     }
     assert!(failures.is_empty(), "{} failures\n{}", failures.len(), failures.join("\n"));

@@ -1,10 +1,12 @@
 // Test oracle only: the PnP lookups of foundation/fs/paths.mjs, run in a
 // PnP process (NODE_OPTIONS --require <project>/.pnp.cjs) over the yarnpnp
-// conformance fixture built at <fixture> (default /tmp/pnp-fx).
+// conformance fixture. Usage: node scripts/pnp-oracle.mjs [<js-cli-root>]
 import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-const [cliRoot, out, fixture = '/tmp/pnp-fx'] = process.argv.slice(2);
+import {cliRoot, record} from './_oracle.mjs';
+const {fixtureDirs} = await import(new URL('./_fixtures.mjs', import.meta.url).href);
+const fixture = path.join(path.dirname((await fixtureDirs())[0].dir), 'yarnpnp');
 const probe = `
 import * as path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -31,5 +33,5 @@ for (const [name, rt] of Object.entries(runtimes)) {
   if (r.status !== 0) throw new Error(r.stderr);
   cases.push({runtime: name, nodeOptions: env.NODE_OPTIONS ?? null, results: JSON.parse(r.stdout.trim().split('\n').pop())});
 }
-fs.writeFileSync(out, JSON.stringify(cases, null, 1));
+await record('pnp', cases);
 console.log(cases.map(c => c.runtime + ':' + c.results.filter(x => x.installed).length).join(' '));
