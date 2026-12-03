@@ -905,8 +905,10 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         },
     };
     let project_dir = st.as_ref().map(|s| s.project_dir.clone()).unwrap_or_else(|| fsutil::normalize(&cwd));
-    let themes = discovery::available(&inv.cli_root, &cwd, true);
-    let rows: Vec<(Theme, bool, bool)> = themes
+    let listed = discovery::available_state(&inv.cli_root, &cwd, true);
+    let skipped = if package.is_none() { listed.skipped.clone() } else { Vec::new() };
+    let rows: Vec<(Theme, bool, bool)> = listed
+        .themes
         .into_iter()
         .filter(|t| package.as_deref().map_or(true, |p| t.package == p || t.import_package() == p))
         .map(|t| {
@@ -931,12 +933,18 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
                 m.insert("added".into(), Value::Bool(*a));
                 m.insert("default".into(), Value::Bool(*d));
                 m.insert("source".into(), sv(&t.source));
+                if let Some(p) = t.provider.as_ref().and_then(|p| p.as_object()) {
+                    let mut w = Map::new();
+                    w.insert("export".into(), p.get("export").cloned().unwrap_or(Value::Null));
+                    w.insert("from".into(), p.get("from").cloned().unwrap_or(Value::Null));
+                    m.insert("wiredBy".into(), Value::Object(w));
+                }
                 m.insert("owner".into(), sv(t.import_package()));
                 m.insert("installed".into(), Value::Bool(super::imports::theme_owner_installed(t, &project_dir)));
                 Value::Object(m)
             })
             .collect();
-        let meta = if copies.is_empty() {
+        let meta = if copies.is_empty() && skipped.is_empty() {
             None
         } else {
             let mut mm = Map::new();
@@ -957,6 +965,9 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
                         .collect(),
                 ),
             );
+            if !skipped.is_empty() {
+                mm.insert("skippedThemes".into(), Value::Array(skipped.iter().map(skipped_json).collect()));
+            }
             Some(mm)
         };
         out.json_out("theme.list", None, Value::Array(data), meta);
@@ -980,6 +991,7 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
                     ("source".into(), f(&t.source)),
                     ("owner".into(), f(t.import_package())),
                     ("installed".into(), yn(super::imports::theme_owner_installed(t, &project_dir))),
+                    ("wiredBy".into(), wired_by_line(t, &run)),
                     ("added".into(), yn(*a)),
                     ("default".into(), yn(*d)),
                 ]
@@ -1005,7 +1017,27 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
             text(&format!("Migrate them: {upgrade}")),
         ]);
     }
+    if !skipped.is_empty() {
+        let recs: Vec<format::Fields> =
+            skipped.iter().map(|b| vec![("slug".into(), f(&b.slug)), ("path".into(), f(&b.path)), ("reason".into(), f(&b.reason))]).collect();
+        out.emit(&[section("Skipped local themes", Some(&format!("{} broken, not listed", skipped.len()))), format::records(&recs)]);
+    }
     Ok(())
+}
+
+fn skipped_json(b: &Skipped) -> Value {
+    let mut m = Map::new();
+    m.insert("slug".into(), sv(&b.slug));
+    m.insert("path".into(), sv(&b.path));
+    m.insert("reason".into(), sv(&b.reason));
+    Value::Object(m)
+}
+
+/// `wiredByLine(theme)`: the provider a theme's package wires it with.
+fn wired_by_line(t: &Theme, run: &str) -> Field {
+    let Some(p) = t.provider.as_ref().and_then(|p| p.as_object()) else { return Field::from(None::<String>) };
+    let get = |k: &str| crate::discovery::paths::js_string(p.get(k));
+    f(&format!("wired by {} from {} when the app renders it; `{run} doctor` checks where", get("export"), get("from")))
 }
 
 /// `findTheme`, for the other theme commands.
