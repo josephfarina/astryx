@@ -612,107 +612,97 @@ pub fn add_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         id: inv.opt_str("id"),
         all: inv.flag("all"),
     };
-    match add::icon_add(&cwd, inv.arg(0), &o) {
-        Err(e) => fail(out, e),
-        Ok(result) => {
-            let kind = result["type"].as_str().unwrap_or("").to_string();
-            let data = result["data"].clone();
-            if inv.json() {
-                out.json_out(&kind, None, data, None);
-                return Ok(());
-            }
-            let st = |k: &str| data.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let strs = |k: &str| -> Vec<String> {
-                data.get(k).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
-            };
-            if kind == "icon.addVariants" {
-                let n = |k: &str| data.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
-                let missing = strs("missing");
-                let mut blocks = vec![text(&format!(
-                    "[ok] {}: {} icons gained it{}, read from {}.",
-                    st("variant"),
-                    n("added"),
-                    if n("already") > 0 { format!(", {} already had it", n("already")) } else { String::new() },
-                    st("from")
-                ))];
-                let files = strs("files");
-                if !files.is_empty() {
-                    blocks.push(list(&files));
-                }
-                if !missing.is_empty() {
-                    blocks.push(text(&format!(
-                        "{} icons have no {} export in {} and keep none: {}",
-                        missing.len(),
-                        st("variant"),
-                        st("from"),
-                        missing.join(", ")
-                    )));
-                }
-                out.emit(&blocks);
-                return Ok(());
-            }
-            if kind == "icon.definitionMatches" {
-                let cli = cli_invocation(&inv.cwd);
-                let matches = data["matches"].as_array().cloned().unwrap_or_default();
-                let mut blocks = vec![section(&format!("Icon definitions for {} ({})", st("export"), matches.len()), None)];
-                if matches.is_empty() {
-                    blocks.push(text("No icon definition fits it."));
-                } else {
-                    let rows: Vec<Fields> = matches
-                        .iter()
-                        .map(|m| {
-                            let mut f: Fields = vec![];
-                            for k in ["name", "source", "score", "reason", "description", "command"] {
-                                let v = &m[k];
-                                let sv = match v {
-                                    Value::String(x) if k == "command" => format_cli_command_at(&inv.cwd, x),
-                                    Value::String(x) => x.clone(),
-                                    Value::Null => continue,
-                                    other => crate::json::stringify(other, 0),
-                                };
-                                f.push((k.to_string(), Field::Str(sv)));
-                            }
-                            f
-                        })
-                        .collect();
-                    blocks.push(records(&rows));
-                }
-                if let Some(nd) = data.get("newDefinition").and_then(|v| v.as_str()) {
-                    blocks.push(text(&format!("None fits well? Add your own: {}", format_cli_command_at(&inv.cwd, nd))));
-                }
-                if let Some(v) = data.get("variant").and_then(|v| v.as_str()) {
-                    blocks.push(text(&format!("The set already has this glyph in another look. Add this one as its variant: {}", format_cli_command_at(&inv.cwd, v))));
-                }
-                blocks.push(text(&format!("All icon definitions: {cli} docs cli/experimental/icon-definitions")));
-                out.emit(&blocks);
-                return Ok(());
-            }
-            let icon = &data["icon"];
-            let changed = data["changed"] == Value::Bool(true);
-            let def = data.get("definition").and_then(|v| v.as_str());
-            let id = icon["id"].as_str().unwrap_or("");
-            let ex = icon["export"].as_str().unwrap_or("");
-            let line = if changed {
-                format!(
-                    "[ok] Added {ex} as \"{id}\"{}{}.",
-                    data.get("variant").and_then(|v| v.as_str()).map(|v| format!(" (variant {v})")).unwrap_or_default(),
-                    def.map(|d| format!(", map.{d} = \"{id}\"")).unwrap_or_default()
-                )
-            } else {
-                format!("[ok] {ex} is already \"{id}\"{}.", def.map(|d| format!(" and map.{d} names it")).unwrap_or_default())
-            };
-            let mut blocks = vec![text(&line)];
-            let files = strs("files");
+    let call = add::icon_add(&cwd, inv.arg(0), &o).map(|r| (st(&r, "type"), r["data"].clone()));
+    let cwd_p = inv.cwd.clone();
+    run_authoring(inv, out, call, &move |out, kind, data| {
+        let cli = cli_invocation(&cwd_p);
+        let strs_of = |k: &str| -> Vec<String> { data.get(k).map(strs).unwrap_or_default() };
+        if kind == "icon.addVariants" {
+            let n = |k: &str| data.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let missing = strs_of("missing");
+            let mut blocks = vec![text(&format!(
+                "[ok] {}: {} icons gained it{}, read from {}.",
+                st(data, "variant"),
+                crate::json::js_number_to_string(n("added")),
+                if n("already") > 0.0 { format!(", {} already had it", crate::json::js_number_to_string(n("already"))) } else { String::new() },
+                st(data, "from")
+            ))];
+            blocks.extend(module_update_lines(data));
+            let files = strs_of("files");
             if !files.is_empty() {
                 blocks.push(list(&files));
             }
-            if let Some(n) = data.get("note").and_then(|v| v.as_str()) {
-                blocks.push(text(&format!("[next] {n}")));
+            if !missing.is_empty() {
+                blocks.push(text(&format!(
+                    "{} icons have no {} export in {} and keep none: {}{}",
+                    missing.len(),
+                    st(data, "variant"),
+                    st(data, "from"),
+                    missing.iter().take(MISSING_SHOWN).cloned().collect::<Vec<_>>().join(", "),
+                    if missing.len() > MISSING_SHOWN { format!(", and {} more (--json lists every one)", missing.len() - MISSING_SHOWN) } else { String::new() }
+                )));
             }
             out.emit(&blocks);
-            Ok(())
+            return;
         }
-    }
+        if kind == "icon.definitionMatches" {
+            let matches = data["matches"].as_array().cloned().unwrap_or_default();
+            let mut blocks = vec![section(&format!("Icon meanings for {} ({})", st(data, "export"), matches.len()), None)];
+            if matches.is_empty() {
+                blocks.push(text("No icon meaning fits it."));
+            } else {
+                let rows: Vec<Fields> = matches
+                    .iter()
+                    .map(|m| {
+                        json_fields(m, Some(&["name", "source", "score", "reason", "description", "command"]))
+                            .into_iter()
+                            .map(|(k, f)| match (&*k, &m[&k]) {
+                                ("command", Value::String(c)) => (k, Field::Str(format_cli_command_at(&cwd_p, c))),
+                                _ => (k, f),
+                            })
+                            .collect()
+                    })
+                    .collect();
+                blocks.push(records(&rows));
+            }
+            if let Some(nd) = data.get("newDefinition").and_then(|v| v.as_str()) {
+                blocks.push(text(&format!("None fits well? Add your own: {}", format_cli_command_at(&cwd_p, nd))));
+            }
+            if let Some(v) = data.get("variant").and_then(|v| v.as_str()) {
+                blocks.push(text(&format!(
+                    "The set already has this glyph in another look. Add this one as its variant: {}",
+                    format_cli_command_at(&cwd_p, v)
+                )));
+            }
+            blocks.push(text(&format!("All icon meanings: {cli} docs cli/experimental/icon-definitions")));
+            out.emit(&blocks);
+            return;
+        }
+        let icon = &data["icon"];
+        let def = data.get("definition").and_then(|v| v.as_str()).filter(|d| !d.is_empty());
+        let id = st(icon, "id");
+        let ex = st(icon, "export");
+        let line = if data.get("added") == Some(&Value::Bool(true)) {
+            format!(
+                "[ok] Added {ex} as \"{id}\"{}{}.",
+                data.get("variant").and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(|v| format!(" (variant {v})")).unwrap_or_default(),
+                def.map(|d| format!(", map.{d} = \"{id}\"")).unwrap_or_default()
+            )
+        } else {
+            format!("[ok] {ex} is already \"{id}\"{}.", def.map(|d| format!(" and map.{d} names it")).unwrap_or_default())
+        };
+        let mut blocks = vec![text(&line)];
+        blocks.extend(module_update_lines(data));
+        let files = strs_of("files");
+        if !files.is_empty() {
+            blocks.push(list(&files));
+        }
+        if let Some(n) = data.get("note").and_then(|v| v.as_str()) {
+            blocks.push(text(&format!("[next] {n}")));
+        }
+        blocks.extend(template_meanings_lines(&cwd_p, data, &st(data, "set")));
+        out.emit(&blocks);
+    })
 }
 
 fn kebab(name: &str) -> bool {

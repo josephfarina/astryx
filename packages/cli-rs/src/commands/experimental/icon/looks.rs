@@ -9,11 +9,11 @@ use crate::cli::command::Suggestion;
 /// `{variants, default, named}`.
 pub type Looks = (Vec<String>, String, bool);
 
-fn unknown_look(word: &str, flag: &str, module: &str, positions: &Positions) -> IconError {
+pub fn unknown_look(word: &str, flag: &str, module: &str, positions: &Positions) -> IconError {
     let sorted: Vec<Vec<String>> = positions.iter().map(|p| js_sorted(p)).collect();
     ierr(
-        format!("\"{word}\" is no look of {module}: its exports name their looks with {}. Name one of these words, so each icon's export draws that look.", described_looks(&sorted)),
-        style_words(positions).into_iter().map(|w| Suggestion::new(format!("{flag} {w}"), format!("a look {module} names"))).collect(),
+        format!("\"{word}\" is no look word of {module}: its exports name their look words with {}. Name one of these words, so each icon's export draws that look.", described_looks(&sorted)),
+        style_words(positions).into_iter().map(|w| Suggestion::new(format!("{flag} {w}"), format!("a look word {module} names"))).collect(),
         "ERR_INVALID_ARGUMENT",
     )
 }

@@ -381,12 +381,7 @@ fn declare_variant_suggestion(set: &DiscoveredIconSet, variant: &str, drawn: Opt
 /// `checkVariantLook({set, variant, module, positions, drawn})`.
 pub fn check_variant_look(set: &DiscoveredIconSet, variant: &str, module: &str, positions: &Positions, drawn: Option<&Drawn>) -> Result<(), IconError> {
     if !positions.is_empty() && !positions.iter().any(|p| p.iter().any(|w| w == variant)) {
-        let sorted: Vec<Vec<String>> = positions.iter().map(|p| js_sorted(p)).collect();
-        return Err(ierr(
-            format!("\"{variant}\" is no look of {module}: its exports name their looks with {}. Name one of these words, so each icon's export draws that look.", described_looks(&sorted)),
-            style_words(positions).into_iter().map(|w| Suggestion::new(format!("--variant {w}"), format!("a look {module} names"))).collect(),
-            "ERR_INVALID_ARGUMENT",
-        ));
+        return Err(super::looks::unknown_look(variant, "--variant", module, positions));
     }
     let drawn_here = drawn.and_then(|d| {
         let i = d.positions.iter().position(|p| p.iter().any(|w| w == variant))?;
@@ -727,16 +722,36 @@ pub fn icon_add(cwd: &str, export_name: Option<&str>, o: &AddOptions) -> Result<
     for (flag, given) in [("--description", passed(o.description)), ("--words", o.words.is_some())] {
         if given && !passed(new_definition.as_deref()) {
             return Err(ierr(
-                format!("{flag} describes a new definition, so it needs --new-definition"),
-                vec![Suggestion::new("--new-definition <name> --description '<what it is for>' --words a,b", "add your own definition")],
+                format!("{flag} describes a new meaning, so it needs --new-definition"),
+                vec![Suggestion::new("--new-definition <name> --description '<what it is for>' --words a,b", "add your own meaning")],
                 "ERR_INVALID_OPTION",
             ));
         }
     }
+    // An export name cannot start with a digit, and an id the author gives
+    // has no library prefix to keep.
+    if let Some(g) = o.id.filter(|g| g.starts_with(|c: char| c.is_ascii_digit())) {
+        return Err(ierr(
+            format!("The icon id \"{g}\" starts with a digit, and an export name cannot. Pass --id with an id that starts with a letter."),
+            vec![],
+            "ERR_INVALID_ARGUMENT",
+        ));
+    }
     if o.all {
         return wr::all_or_nothing(|| add_variant_for_all(cwd, o));
     }
-    wr::all_or_nothing(|| add_one(cwd, export_name, o, new_definition.as_deref()))
+    let result = wr::all_or_nothing(|| add_one(cwd, export_name, o, new_definition.as_deref()))?;
+    if result["type"] != Value::String("icon.add".into()) {
+        return Ok(result);
+    }
+    let mut result = result;
+    let set = result["data"]["set"].as_str().map(String::from);
+    if let Some(tm) = wr::template_meanings_of(cwd, set.as_deref()) {
+        if let Some(Value::Object(d)) = result.get_mut("data") {
+            d.insert("templateMeanings".into(), tm);
+        }
+    }
+    Ok(result)
 }
 
 fn add_one(cwd: &str, export_name: Option<&str>, o: &AddOptions, new_definition: Option<&str>) -> Result<Value, IconError> {
@@ -822,12 +837,12 @@ fn add_one(cwd: &str, export_name: Option<&str>, o: &AddOptions, new_definition:
         }
     } else if let Some(d) = &definition {
         if !known.contains(d) {
-            let mut sug: Vec<Suggestion> = wr::closest_names(d, &known, 5).into_iter().map(|n| Suggestion::new(format!("--definition {n}"), "a known icon definition")).collect();
+            let mut sug: Vec<Suggestion> = wr::closest_names(d, &known, 5).into_iter().map(|n| Suggestion::new(format!("--definition {n}"), "a known icon meaning")).collect();
             sug.push(Suggestion::new(
                 format!("--new-definition {} --description '<what it is for>' --words a,b", wr::definition_name_from_input(d)),
-                "add it as your own definition",
+                "add it as your own meaning",
             ));
-            return Err(ierr(format!("\"{d}\" is not an icon definition."), sug, "ERR_NOT_FOUND"));
+            return Err(ierr(format!("\"{d}\" is not an icon meaning."), sug, "ERR_NOT_FOUND"));
         }
     }
     let mut next_icons: Vec<Value> = icons.clone();
@@ -913,7 +928,7 @@ fn add_one(cwd: &str, export_name: Option<&str>, o: &AddOptions, new_definition:
     if let Some(c) = &created {
         files.push(np::relative(&package_dir, &np::join(&[&set.dir, "definitions", &format!("{}.doc.mjs", c.name)])));
     }
-    let data_changed = crate::json::stringify(&next, 0) != crate::json::stringify(&set.data, 0);
+    let data_changed = crate::json::stringify(&next, 0) != crate::json::stringify(&set.data, 0) || local.module_renamed();
     if data_changed {
         let extra: Vec<String> = created.iter().map(|c| c.name.clone()).collect();
         wr::write_icon_set_data(set, &next, &extra).map_err(|e| {
@@ -925,7 +940,9 @@ fn add_one(cwd: &str, export_name: Option<&str>, o: &AddOptions, new_definition:
         })?;
         files.push(np::relative(&package_dir, &set.data_path));
     }
-    let changed = data_changed || created.is_some() || generated_changed;
+    // A renamed package's new name alone is not an added icon.
+    let added = crate::json::stringify(&next, 0) != crate::json::stringify(&set.data, 0) || created.is_some() || generated_changed;
+    let changed = data_changed || added;
     let notes: Vec<String> = [
         local_source_note(&package_dir, &source.module),
         crate::discovery::icon_set_writer::entry_wiring_note(&package_dir, &local.pkg, &generated, Some(&module), Some(&set_name)),
@@ -951,6 +968,10 @@ fn add_one(cwd: &str, export_name: Option<&str>, o: &AddOptions, new_definition:
     }
     d.insert("files".into(), Value::Array(files.into_iter().map(Value::String).collect()));
     d.insert("changed".into(), Value::Bool(changed));
+    d.insert("added".into(), Value::Bool(added));
+    if let Some(u) = wr::module_update_json(&local.module_update) {
+        d.insert("moduleUpdate".into(), u);
+    }
     if !note.is_empty() {
         d.insert("note".into(), Value::String(note));
     }
@@ -1084,7 +1105,7 @@ fn add_variant_for_all(cwd: &str, o: &AddOptions) -> Result<Value, IconError> {
     let next = Value::Object(next);
     let mut files = gen::write_generated_icons(&package_dir, &generated, &next, &to_write, &[])?;
     let generated_changed = !files.is_empty();
-    let data_changed = crate::json::stringify(&next, 0) != crate::json::stringify(&set.data, 0);
+    let data_changed = crate::json::stringify(&next, 0) != crate::json::stringify(&set.data, 0) || local.module_renamed();
     if data_changed {
         wr::write_icon_set_data(set, &next, &[])?;
         files.push(np::relative(&package_dir, &set.data_path));
@@ -1099,6 +1120,9 @@ fn add_variant_for_all(cwd: &str, o: &AddOptions) -> Result<Value, IconError> {
     d.insert("missing".into(), Value::Array(missing.into_iter().map(Value::String).collect()));
     d.insert("files".into(), Value::Array(files.into_iter().map(Value::String).collect()));
     d.insert("changed".into(), Value::Bool(data_changed || generated_changed));
+    if let Some(u) = wr::module_update_json(&local.module_update) {
+        d.insert("moduleUpdate".into(), u);
+    }
     let mut out = Map::new();
     out.insert("type".into(), Value::String("icon.addVariants".into()));
     out.insert("data".into(), Value::Object(d));
