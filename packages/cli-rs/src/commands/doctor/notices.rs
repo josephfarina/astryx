@@ -23,18 +23,7 @@ fn add_word(pm_name: &str) -> &'static str {
     }
 }
 
-/// `pinnedVersion(spec)`: the one version a spec pins, or None.
-pub fn pinned_version(spec: Option<&str>) -> Option<String> {
-    let s = spec.unwrap_or("");
-    let t = s.trim_matches(paths::js_ws);
-    let t = t.strip_prefix('=').unwrap_or(t);
-    let t = t.strip_prefix('v').unwrap_or(t);
-    if release::is_release_version(Some(t)) {
-        Some(t.to_string())
-    } else {
-        None
-    }
-}
+pub use crate::discovery::release::pinned_version;
 
 /// `isVersionRange(spec)`.
 pub fn is_version_range(spec: &str) -> bool {
@@ -81,7 +70,7 @@ pub fn add_verb_for(root: &str, version: Option<&str>) -> String {
 
 /// The official packages and whether each is released with Core.
 fn official_packages() -> Vec<(String, bool)> {
-    let Ok(list) = crate::discovery::official_list::read_official_list() else { return vec![] };
+    let Ok(list) = crate::discovery::official_list::read_official_list(crate::discovery::paths::cli_root()) else { return vec![] };
     list.get("packages")
         .and_then(|p| p.as_array())
         .map(|a| {

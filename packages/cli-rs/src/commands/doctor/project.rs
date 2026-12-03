@@ -209,7 +209,7 @@ pub fn load(cwd: &str) -> ProjectState {
         project_error: None,
         docs_catalog_issues,
         docs_catalog_error: None,
-        icon_sets: Some(icon_sets_json(&p)),
+        icon_sets: crate::discovery::icon_set_discovery::icon_feature_gate(&p).then(|| icon_sets_json(&p)),
     }
 }
 

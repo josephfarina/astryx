@@ -197,9 +197,55 @@ fn unknown_subcommand(out: &mut Out, label: &str, word: &str, children: &[&str])
     )
 }
 
+/// `builtTargetOf(cwd, paths)`: the path `doctor --built` checks for paths
+/// given as words, or None when they are not paths it can check.
+fn built_target_of(cwd: &str, paths: &[String]) -> Option<String> {
+    use crate::discovery::nodepath as np;
+    let resolved: Vec<String> = paths.iter().map(|p| np::resolve(&[cwd, p])).collect();
+    if resolved.is_empty() || !resolved.iter().all(|p| np::exists(p)) {
+        return None;
+    }
+    if paths.len() == 1 {
+        return Some(paths[0].clone());
+    }
+    let root = np::resolve1(cwd);
+    let inside = |folder: &str, p: &str| p == folder || p.starts_with(&if folder.ends_with('/') { folder.to_string() } else { format!("{folder}/") });
+    let folders: Vec<String> = resolved.iter().map(|p| if np::is_dir(p) { p.clone() } else { np::dirname(p) }).collect();
+    if !folders.iter().all(|f| inside(&root, f)) {
+        return None;
+    }
+    let mut shared = folders[0].clone();
+    while shared != root && !folders.iter().all(|f| inside(&shared, f)) {
+        shared = np::dirname(&shared);
+    }
+    let rel = np::relative(&root, &shared);
+    Some(if rel.is_empty() { ".".into() } else { rel })
+}
+
+/// `pathWords(built, paths, target)`: paths are checked with `--built`.
+fn path_words(out: &mut Out, built: Option<&str>, paths: &[String], target: &str) -> CmdResult {
+    let run = format!("astryx doctor --built {}", crate::discovery::package_manager::quote_command_argument(target));
+    if built.is_none() && paths.len() == 1 {
+        return out.cli_error(
+            &format!("doctor takes no path: {} is checked with --built", paths[0]),
+            ErrorOpts::code("ERR_UNKNOWN_SUBCOMMAND").suggestions(vec![Suggestion::new(&run, "check that path")]),
+        );
+    }
+    out.cli_error(
+        &format!("--built takes one path, and doctor was given {}: {}", paths.len(), paths.join(", ")),
+        ErrorOpts::code("ERR_UNKNOWN_SUBCOMMAND").suggestions(vec![Suggestion::new(&run, "the folder that holds them all")]),
+    )
+}
+
 /// `astryx doctor`.
 pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     if let Some(word) = unknown_word(inv) {
+        // Paths, not a subcommand: `doctor .` or `doctor --built a b`.
+        let (words, built) = temp_operands(inv);
+        let paths: Vec<String> = built.iter().cloned().chain(words).collect();
+        if let Some(target) = built_target_of(&inv.cwd.to_string_lossy(), &paths) {
+            return path_words(out, built.as_deref(), &paths, &target);
+        }
         return unknown_subcommand(out, "doctor", &word, &["integration"]);
     }
     let built = temp_operands(inv).1;
