@@ -17,6 +17,8 @@ mod convert;
 mod engine;
 pub mod live;
 pub mod jsmath;
+#[cfg(test)]
+mod jsmath_oracle;
 pub mod jsonparse;
 mod prune;
 pub mod syntax;

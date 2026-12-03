@@ -155,28 +155,12 @@ fn math_override() {
     assert_eq!(crate::json::stringify(&Value::Object(ns), 0), r#"{"n":"pow","v":2010}"#);
 }
 
-/// Compare every `Math` function with Node on a sample (JS_MATH_SAMPLE: a
-/// file of `fn x[,y] result` lines, f64 bits in hex).
-#[test]
-#[ignore]
-fn math_matches_node_sample() {
-    let sample = fs::read_to_string(std::env::var("JS_MATH_SAMPLE").unwrap()).unwrap();
-    let d = tmp("mathsample");
-    let mut src = String::from("const b = new DataView(new ArrayBuffer(8));\nconst f = h => { b.setBigUint64(0, BigInt('0x' + h)); return b.getFloat64(0); };\nconst h = x => { b.setFloat64(0, x); return b.getBigUint64(0).toString(16); };\nconst bad = {};\nconst lines = __LINES__;\nfor (const l of lines) { const [fn, args, want] = l.split(' '); const r = Math[fn](...args.split(',').map(f)); const got = h(r); if (got !== want && !(Number.isNaN(r) && Number.isNaN(f(want)))) bad[fn] = (bad[fn] || 0) + 1; }\nexport default bad;\n");
-    let lines: Vec<&str> = sample.lines().collect();
-    src = src.replace("__LINES__", &serde_json::to_string(&lines).unwrap());
-    fs::write(d.join("m.mjs"), src).unwrap();
-    let ns = import_module(&d.join("m.mjs"), &ImportOptions::default()).unwrap();
-    eprintln!("mismatches per function: {}", crate::json::stringify(&ns["default"], 0));
-    assert_eq!(ns["default"], serde_json::json!({}));
-}
-
 #[test]
 fn exponent_operator_uses_node_pow() {
     let d = tmp("pow");
     fs::write(d.join("p.mjs"), "let z = 1.9629632234573364; z **= 2.4;\nexport const v = [1.9629632234573364 ** 2.4, z, 2n ** 64n === 18446744073709551616n, 2 ** -1];\n").unwrap();
     let ns = import_module(&d.join("p.mjs"), &ImportOptions::default()).unwrap();
-    assert_eq!(crate::json::stringify(&ns["v"], 0), "[5.04648737826075,5.04648737826075,true,0.5]");
+    assert_eq!(crate::json::stringify(&ns["v"], 0), "[5.046487378260751,5.046487378260751,true,0.5]");
 }
 
 #[test]
@@ -190,133 +174,6 @@ fn function_ids_follow_identity() {
     assert_eq!(d["a"]["id"], d["b"]["id"]);
     assert_ne!(d["a"]["id"], d["c"]["id"]);
     assert_eq!(h["handle"]["id"], d["a"]["id"]);
-}
-
-/// Compare jsmath ports with Node's results directly (JS_MATH_SAMPLE).
-#[test]
-#[ignore]
-fn jsmath_ports_match_node_sample() {
-    let sample = fs::read_to_string(std::env::var("JS_MATH_SAMPLE").unwrap()).unwrap();
-    let f = |h: &str| f64::from_bits(u64::from_str_radix(h, 16).unwrap());
-    let mut bad: std::collections::BTreeMap<String, (usize, Vec<String>)> = Default::default();
-    for l in sample.lines() {
-        let mut p = l.split(' ');
-        let (name, args, want) = (p.next().unwrap(), p.next().unwrap(), f(p.next().unwrap()));
-        let a: Vec<f64> = args.split(',').map(f).collect();
-        let got = match name {
-            "exp" => super::jsmath::exp(a[0]),
-            "log" => super::jsmath::log(a[0]),
-            "log1p" => super::jsmath::log1p(a[0]),
-            "expm1" => super::jsmath::expm1(a[0]),
-            "log2" => super::jsmath::log2(a[0]),
-            "log10" => super::jsmath::log10(a[0]),
-            "pow" => super::jsmath::pow(a[0], a[1]),
-            "atan2" => super::jsmath::atan2(a[0], a[1]),
-            "sin" => super::jsmath::sin(a[0]),
-            "cos" => super::jsmath::cos(a[0]),
-            "atan" => super::jsmath::atan(a[0]),
-            "cbrt" => super::jsmath::cbrt(a[0]),
-            _ => continue,
-        };
-        if got.to_bits() != want.to_bits() && !(got.is_nan() && want.is_nan()) {
-            let e = bad.entry(name.to_string()).or_default();
-            e.0 += 1;
-            if e.1.len() < 3 {
-                e.1.push(format!("{:e} got {:e} want {:e}", a[0], got, want));
-            }
-        }
-    }
-    eprintln!("{bad:#?}");
-    assert!(bad.is_empty());
-}
-
-#[test]
-#[ignore]
-fn log1p_variant_search() {
-    variant_search("log1p ", &[3, 3, 2, 2, 2, 2], super::jsmath::log1p_variant);
-}
-
-#[test]
-#[ignore]
-fn log2_variant_search() {
-    variant_search("log2 ", &[2, 2, 2, 2, 3, 2, 2, 2], super::jsmath::log2_variant);
-}
-
-#[test]
-#[ignore]
-fn log10_variant_search() {
-    variant_search("log10 ", &[3, 2], super::jsmath::log10_variant);
-}
-
-#[cfg(test)]
-fn variant_search(prefix: &str, dims: &[usize], f_v: fn(f64, &[usize]) -> f64) {
-    let sample = fs::read_to_string(std::env::var("JS_MATH_SAMPLE").unwrap()).unwrap();
-    let f = |h: &str| f64::from_bits(u64::from_str_radix(h, 16).unwrap());
-    let cases: Vec<(f64, f64)> = sample
-        .lines()
-        .filter(|l| l.starts_with(prefix))
-        .map(|l| {
-            let p: Vec<&str> = l.split(' ').collect();
-            (f(p[1]), f(p[2]))
-        })
-        .collect();
-    let total: usize = dims.iter().product();
-    let mut results = vec![];
-    for n in 0..total {
-        let mut v = vec![0; dims.len()];
-        let mut m = n;
-        for (i, d) in dims.iter().enumerate() {
-            v[i] = m % d;
-            m /= d;
-        }
-        let bad = cases
-            .iter()
-            .filter(|(x, want)| {
-                let g = f_v(*x, &v);
-                g.to_bits() != want.to_bits() && !(g.is_nan() && want.is_nan())
-            })
-            .count();
-        results.push((bad, v));
-    }
-    results.sort();
-    eprintln!("best {:?}", &results[..5.min(results.len())]);
-}
-
-#[test]
-#[ignore]
-fn log_variant_search() {
-    let sample = fs::read_to_string(std::env::var("JS_MATH_SAMPLE").unwrap()).unwrap();
-    let f = |h: &str| f64::from_bits(u64::from_str_radix(h, 16).unwrap());
-    let cases: Vec<(f64, f64)> = sample
-        .lines()
-        .filter(|l| l.starts_with("log "))
-        .map(|l| {
-            let p: Vec<&str> = l.split(' ').collect();
-            (f(p[1]), f(p[2]))
-        })
-        .collect();
-    let dims = [3, 2, 3, 3, 2, 2, 2, 3];
-    let total: usize = dims.iter().product();
-    let mut best = (usize::MAX, vec![]);
-    for n in 0..total {
-        let mut v = vec![0; dims.len()];
-        let mut m = n;
-        for (i, d) in dims.iter().enumerate() {
-            v[i] = m % d;
-            m /= d;
-        }
-        let bad = cases
-            .iter()
-            .filter(|(x, want)| {
-                let g = super::jsmath::log_variant(*x, &v);
-                g.to_bits() != want.to_bits() && !(g.is_nan() && want.is_nan())
-            })
-            .count();
-        if bad < best.0 {
-            best = (bad, v);
-        }
-    }
-    eprintln!("best {best:?}");
 }
 
 /// A small fixed sample of the bit-exact Math functions through the engine

@@ -1,16 +1,20 @@
 //! `Math.pow`, `Math.cbrt`, `Math.atan2`, `Math.atan`, `Math.sin`, `Math.cos`,
 //! `Math.hypot`, `Math.exp`, `Math.expm1`, `Math.log`, `Math.log1p`,
-//! `Math.log2` and `Math.log10` exactly as the reference Node computes them. The engine
-//! installs them over Boa's `Math` functions.
+//! `Math.log2` and `Math.log10` bit for bit as the reference Node (the
+//! version in `.nvmrc`) computes them. The engine installs them over Boa's
+//! `Math` functions.
 //!
-//! V8 implements these with its fdlibm port. The reference Node is a build
-//! whose compiler contracted `a * b + c` into fused multiply-adds (the target
-//! has FMA), so its results differ from libm, glibc and Rust's own functions
-//! by an ulp or more for many inputs. Each function below follows V8's
-//! fdlibm code and fuses exactly where that compiler fused: a product whose
-//! every use, in the same basic block, is an addition or subtraction becomes
-//! a fused operation at each use. `mul_add` is a true fused operation in Rust
-//! whether or not the CPU has FMA.
+//! Each function follows the code that V8 in that Node runs, with the same
+//! IEEE-754 double operations in the same order and nothing fused:
+//! - `pow` is V8's `math::pow`: V8 handles a few cases itself and calls the
+//!   C library's `pow` for the rest, as this port does. Its results depend on
+//!   the host's C library and CPU, like Node's.
+//! - `hypot` is V8's `Math.hypot` builtin.
+//! - The others are V8's fdlibm port (`src/base/ieee754.cc`). Node builds V8
+//!   without `V8_USE_LIBM_TRIG_FUNCTIONS`, so `sin` and `cos` are fdlibm too.
+//!
+//! `jsmath_oracle` checks the functions against results that the reference
+//! Node recorded, and `pow` against the reference Node on the same machine.
 
 #![allow(clippy::excessive_precision)]
 
@@ -37,24 +41,6 @@ fn with_hi(x: f64, h: u32) -> f64 {
 #[inline]
 fn with_lo(x: f64, l: u32) -> f64 {
     from_words(hi(x) as u32, l)
-}
-
-/// a*b + c, rounded once.
-#[inline]
-fn fma(a: f64, b: f64, c: f64) -> f64 {
-    a.mul_add(b, c)
-}
-
-/// a*b - c, rounded once.
-#[inline]
-fn fms(a: f64, b: f64, c: f64) -> f64 {
-    a.mul_add(b, -c)
-}
-
-/// c - a*b, rounded once.
-#[inline]
-fn fnma(a: f64, b: f64, c: f64) -> f64 {
-    (-a).mul_add(b, c)
 }
 
 /// Reduce x to y0 + y1 in [-pi/4, pi/4]; returns the quadrant count.
@@ -102,9 +88,9 @@ fn rem_pio2(x: f64) -> (i32, f64, f64) {
     }
     if ix <= 0x413921FB {
         let mut t = x.abs();
-        let n = fma(t, INVPIO2, HALF) as i32;
+        let n = (t * INVPIO2 + HALF) as i32;
         let fn_ = n as f64;
-        let mut r = fnma(fn_, PIO2_1, t);
+        let mut r = t - fn_ * PIO2_1;
         let mut w = fn_ * PIO2_1T;
         let y0;
         if n < 32 && ix != NPIO2_HW[(n - 1) as usize] {
@@ -115,15 +101,16 @@ fn rem_pio2(x: f64) -> (i32, f64, f64) {
             let mut i = j - ((hi(yy) >> 20) & 0x7FF);
             if i > 16 {
                 t = r;
-                // w = fn*pio2_2 is used only by two subtractions: both fuse.
-                r = fnma(fn_, PIO2_2, t);
-                w = fms(fn_, PIO2_2T, fnma(fn_, PIO2_2, t - r));
+                w = fn_ * PIO2_2;
+                r = t - w;
+                w = fn_ * PIO2_2T - ((t - r) - w);
                 yy = r - w;
                 i = j - ((hi(yy) >> 20) & 0x7FF);
                 if i > 49 {
                     t = r;
-                    r = fnma(fn_, PIO2_3, t);
-                    w = fms(fn_, PIO2_3T, fnma(fn_, PIO2_3, t - r));
+                    w = fn_ * PIO2_3;
+                    r = t - w;
+                    w = fn_ * PIO2_3T - ((t - r) - w);
                     yy = r - w;
                 }
             }
@@ -157,16 +144,16 @@ fn rem_pio2(x: f64) -> (i32, f64, f64) {
         i -= 1;
     }
     let mut ty = [0.0; 3];
-    let n = rem_pio2_large(&tx[..=i], &mut ty, (ix >> 20) - (0x3ff + 23), 1);
+    let n = rem_pio2_large(&tx[..=i], &mut ty, (ix >> 20) - (0x3ff + 23), 2);
     if hx < 0 {
         return (-n, -ty[0], -ty[1]);
     }
     (n, ty[0], ty[1])
 }
 
-// Large-argument reduction (Payne-Hanek), from FreeBSD's k_rem_pio2.c by
-// way of the `libm` crate (MIT), with the products fused as above.
-const INIT_JK: [usize; 4] = [3, 4, 4, 6];
+// Large-argument reduction (Payne-Hanek): fdlibm's __kernel_rem_pio2, as V8
+// calls it with prec 2, by way of the `libm` crate (MIT).
+const INIT_JK: [usize; 4] = [2, 3, 4, 6];
 
 const IPIO2: [i32; 66] = [
     0xA2F983, 0x6E4E44, 0x1529FC, 0x2757D1, 0xF534DD, 0xC0DB62, 0x95993C, 0x439041, 0xFE5163, 0xABDEBB, 0xC561B7, 0x246E3A, 0x424DD2, 0xE00649, 0x2EEA09, 0xD1921C, 0xFE1DEB, 0x1CB129, 0xA73EE8, 0x8235F5, 0x2EBB44, 0x84E99C, 0x7026B4, 0x5F7E41, 0x3991D6, 0x398353, 0x39F49C, 0x845F8B, 0xBDF928, 0x3B1FF8, 0x97FFDE, 0x05980F, 0xEF2F11, 0x8B5A0A, 0x6D1F6D, 0x367ECF, 0x27CB09, 0xB74F46, 0x3F669E, 0x5FEA2D, 0x7527BA, 0xC7EBE5, 0xF17B3D, 0x0739F7, 0x8A5292, 0xEA6BFB, 0x5FB11F, 0x8D5D08, 0x560330, 0x46FC7B, 0x6BABF0, 0xCFBC20, 0x9AF436, 0x1DA9E3, 0x91615E, 0xE61B08, 0x659985, 0x5F14A0, 0x68408D, 0xFFD880, 0x4D7327, 0x310606, 0x1556CA, 0x73A8C9, 0x60E27B, 0xC08C6B,
@@ -185,10 +172,6 @@ const PIO2: [f64; 8] = [
 
 
 fn rem_pio2_large(x: &[f64], y: &mut [f64], e0: i32, prec: usize) -> i32 {
-    // FIXME(rust-lang/rust#144518): Inline assembly would cause `no_panic` to fail
-    // on the callers of this function. As a workaround, avoid inlining `floor` here
-    // when implemented with assembly.
-
     let x1p24 = f64::from_bits(0x4170000000000000); // 0x1p24 === 2 ^ 24
     let x1p_24 = f64::from_bits(0x3e70000000000000); // 0x1p_24 === 2 ^ (-24)
 
@@ -232,7 +215,7 @@ fn rem_pio2_large(x: &[f64], y: &mut [f64], e0: i32, prec: usize) -> i32 {
     for i in 0..=jk {
         fw = 0f64;
         for j in 0..=jx {
-            fw = fma(x[j], f[jx + i - j], fw);
+            fw += x[j] * f[jx + i - j];
         }
         q[i] = fw;
     }
@@ -245,14 +228,14 @@ fn rem_pio2_large(x: &[f64], y: &mut [f64], e0: i32, prec: usize) -> i32 {
         z = q[jz];
         for j in (1..=jz).rev() {
             fw = (x1p_24 * z) as i32 as f64;
-            iq[i as usize] = fnma(x1p24, fw, z) as i32;
+            iq[i as usize] = (z - x1p24 * fw) as i32;
             z = q[j - 1] + fw;
             i += 1;
         }
 
         /* compute n */
         z = scalbn(z, q0); /* actual value of z */
-        z = fnma(8.0, (z * 0.125).floor(), z); /* trim off integer >= 8 */
+        z -= 8.0 * (z * 0.125).floor(); /* trim off integer >= 8 */
         n = z as i32;
         z -= n as f64;
         ih = 0;
@@ -313,7 +296,7 @@ fn rem_pio2_large(x: &[f64], y: &mut [f64], e0: i32, prec: usize) -> i32 {
             if j == 0 {
                 /* need recomputation */
                 let mut k = 1;
-                while iq[jk - k] == 0 {
+                while k <= jk && iq[jk - k] == 0 {
                     k += 1; /* k = no. of terms needed */
                 }
 
@@ -322,7 +305,7 @@ fn rem_pio2_large(x: &[f64], y: &mut [f64], e0: i32, prec: usize) -> i32 {
                     f[jx + i] = IPIO2[jv + i] as f64;
                     fw = 0f64;
                     for j in 0..=jx {
-                        fw = fma(x[j], f[jx + i - j], fw);
+                        fw += x[j] * f[jx + i - j];
                     }
                     q[i] = fw;
                 }
@@ -347,7 +330,7 @@ fn rem_pio2_large(x: &[f64], y: &mut [f64], e0: i32, prec: usize) -> i32 {
         z = scalbn(z, -q0);
         if z >= x1p24 {
             fw = (x1p_24 * z) as i32 as f64;
-            iq[jz] = fnma(x1p24, fw, z) as i32;
+            iq[jz] = (z - x1p24 * fw) as i32;
             jz += 1;
             q0 += 24;
             iq[jz] = fw as i32;
@@ -368,7 +351,7 @@ fn rem_pio2_large(x: &[f64], y: &mut [f64], e0: i32, prec: usize) -> i32 {
         fw = 0f64;
         let mut k = 0;
         while (k <= jp) && (k <= jz - i) {
-            fw = fma(PIO2[k], q[i + k], fw);
+            fw += PIO2[k] * q[i + k];
             k += 1;
         }
         fq[jz - i] = fw;
@@ -442,14 +425,14 @@ fn kernel_cos(x: f64, y: f64) -> f64 {
         return 1.0;
     }
     let z = x * x;
-    let r = z * fma(z, fma(z, fma(z, fma(z, fma(z, C6, C5), C4), C3), C2), C1);
+    let r = z * (C1 + z * (C2 + z * (C3 + z * (C4 + z * (C5 + z * C6)))));
     if ix < 0x3FD33333 {
-        1.0 - fms(0.5, z, fms(z, r, x * y))
+        1.0 - (0.5 * z - (z * r - x * y))
     } else {
         let qx = if ix > 0x3FE90000 { 0.28125 } else { from_words((ix - 0x00200000) as u32, 0) };
-        let iz = fms(0.5, z, qx);
+        let iz = 0.5 * z - qx;
         let a = 1.0 - qx;
-        a - (iz - fms(z, r, x * y))
+        a - (iz - (z * r - x * y))
     }
 }
 
@@ -467,11 +450,11 @@ fn kernel_sin(x: f64, y: f64, iy: i32) -> f64 {
     }
     let z = x * x;
     let v = z * x;
-    let r = fma(z, fma(z, fma(z, fma(z, S6, S5), S4), S3), S2);
+    let r = S2 + z * (S3 + z * (S4 + z * (S5 + z * S6)));
     if iy == 0 {
-        fma(v, fma(z, r, S1), x)
+        x + v * (S1 + z * r)
     } else {
-        x - fnma(v, S1, fms(z, fms(HALF, y, v * r), y))
+        x - ((z * (HALF * y - v * r) - y) - v * S1)
     }
 }
 
@@ -555,14 +538,14 @@ pub fn atan(x_in: f64) -> f64 {
         if ix < 0x3FF30000 {
             if ix < 0x3FE60000 {
                 id = 0;
-                x = fms(2.0, x, 1.0) / (2.0 + x);
+                x = (2.0 * x - 1.0) / (2.0 + x);
             } else {
                 id = 1;
                 x = (x - 1.0) / (x + 1.0);
             }
         } else if ix < 0x40038000 {
             id = 2;
-            x = (x - 1.5) / fma(1.5, x, 1.0);
+            x = (x - 1.5) / (1.0 + 1.5 * x);
         } else {
             id = 3;
             x = -1.0 / x;
@@ -570,16 +553,13 @@ pub fn atan(x_in: f64) -> f64 {
     }
     let z = x * x;
     let w = z * z;
-    let p1 = fma(w, fma(w, fma(w, fma(w, fma(w, AT[10], AT[8]), AT[6]), AT[4]), AT[2]), AT[0]);
-    let s2 = w * fma(w, fma(w, fma(w, fma(w, AT[9], AT[7]), AT[5]), AT[3]), AT[1]);
-    // s1 + s2 is hoisted above the branch, so s1 = z*p1 fuses into it.
-    let sum = fma(z, p1, s2);
-    let xs = x * sum;
+    let s1 = z * (AT[0] + w * (AT[2] + w * (AT[4] + w * (AT[6] + w * (AT[8] + w * AT[10])))));
+    let s2 = w * (AT[1] + w * (AT[3] + w * (AT[5] + w * (AT[7] + w * AT[9]))));
     if id < 0 {
-        x - xs
+        x - x * (s1 + s2)
     } else {
         let id = id as usize;
-        let z = ATANHI[id] - ((xs - ATANLO[id]) - x);
+        let z = ATANHI[id] - ((x * (s1 + s2) - ATANLO[id]) - x);
         if hx < 0 {
             -z
         } else {
@@ -641,7 +621,7 @@ pub fn atan2(y: f64, x: f64) -> f64 {
     let k = (iy - ix) >> 20;
     let z;
     if k > 60 {
-        z = fma(0.5, PI_LO, PI_O_2);
+        z = PI_O_2 + 0.5 * PI_LO;
         m &= 1;
     } else if hx < 0 && k < -60 {
         z = 0.0;
@@ -684,13 +664,14 @@ pub fn cbrt(x: f64) -> f64 {
         t = from_words(sign | (hx / 3 + B1), 0);
     }
     let mut r = (t * t) * (t / x);
-    t = t * fma((r * r) * r, fma(r, P4, P3), fma(r, fma(r, P2, P1), P0));
+    t = t * ((P0 + r * (P1 + r * P2)) + ((r * r) * r) * (P3 + r * P4));
     let bits = (t.to_bits().wrapping_add(0x80000000)) & 0xFFFFFFFFC0000000;
     t = f64::from_bits(bits);
     let s = t * t;
     r = x / s;
-    r = (r - t) / fma(2.0, t, r);
-    fma(t, r, t)
+    let w = t + t;
+    r = (r - t) / (w + r);
+    t + t * r
 }
 
 fn scalbn(x: f64, n: i32) -> f64 {
@@ -723,236 +704,27 @@ fn scalbn(x: f64, n: i32) -> f64 {
     y * f64::from_bits(((0x3ff + n) as u64) << 52)
 }
 
-/// `Math.pow(x, y)` and `x ** y`.
+/// `Math.pow(x, y)` and `x ** y`: V8's `math::pow`. V8 handles NaN, `±1 **
+/// ±Infinity`, `x ** 2` and `x ** 0.5` itself (its optimizing compilers emit
+/// those directly) and passes the rest to the C library's `pow`, so the
+/// result for the rest is whatever the host's `pow` returns.
 pub fn pow(x: f64, y: f64) -> f64 {
-    const BP: [f64; 2] = [1.0, 1.5];
-    const DP_H: [f64; 2] = [0.0, 5.84962487220764160156e-01];
-    const DP_L: [f64; 2] = [0.0, 1.35003920212974897128e-08];
-    const TWO53: f64 = 9007199254740992.0;
-    const HUGE: f64 = 1.0e300;
-    const TINY: f64 = 1.0e-300;
-    const L1: f64 = 5.99999999999994648725e-01;
-    const L2: f64 = 4.28571428578550184252e-01;
-    const L3: f64 = 3.33333329818377432918e-01;
-    const L4: f64 = 2.72728123808534006489e-01;
-    const L5: f64 = 2.30660745775561754067e-01;
-    const L6: f64 = 2.06975017800338417784e-01;
-    const P1: f64 = 1.66666666666666019037e-01;
-    const P2: f64 = -2.77777777770155933842e-03;
-    const P3: f64 = 6.61375632143793436117e-05;
-    const P4: f64 = -1.65339022054652515390e-06;
-    const P5: f64 = 4.13813679705723846039e-08;
-    const LG2: f64 = 6.93147180559945286227e-01;
-    const LG2_H: f64 = 6.93147182464599609375e-01;
-    const LG2_L: f64 = -1.90465429995776804525e-09;
-    const OVT: f64 = 8.0085662595372944372e-0017;
-    const CP: f64 = 9.61796693925975554329e-01;
-    const CP_H: f64 = 9.61796700954437255859e-01;
-    const CP_L: f64 = -7.02846165095275826516e-09;
-    const IVLN2: f64 = 1.44269504088896338700e+00;
-    const IVLN2_H: f64 = 1.44269502162933349609e+00;
-    const IVLN2_L: f64 = 1.92596299112661746887e-08;
-
-    let hx = hi(x);
-    let lx = lo(x);
-    let hy = hi(y);
-    let ly = lo(y);
-    let mut ix = hx & 0x7fffffff;
-    let iy = hy & 0x7fffffff;
-
-    if (iy as u32 | ly) == 0 {
-        return 1.0;
-    }
-    if ix > 0x7ff00000 || (ix == 0x7ff00000 && lx != 0) || iy > 0x7ff00000 || (iy == 0x7ff00000 && ly != 0) {
-        return x + y;
-    }
-    let mut yisint = 0;
-    if hx < 0 {
-        if iy >= 0x43400000 {
-            yisint = 2;
-        } else if iy >= 0x3ff00000 {
-            let k = (iy >> 20) - 0x3ff;
-            if k > 20 {
-                let j = ly >> (52 - k);
-                if (j << (52 - k)) == ly {
-                    yisint = 2 - (j & 1) as i32;
-                }
-            } else if ly == 0 {
-                let j = iy >> (20 - k);
-                if (j << (20 - k)) == iy {
-                    yisint = 2 - (j & 1);
-                }
-            }
-        }
-    }
-    if ly == 0 {
-        if iy == 0x7ff00000 {
-            if ((ix - 0x3ff00000) as u32 | lx) == 0 {
-                return y - y;
-            } else if ix >= 0x3ff00000 {
-                return if hy >= 0 { y } else { 0.0 };
-            } else {
-                return if hy < 0 { -y } else { 0.0 };
-            }
-        }
-        if iy == 0x3ff00000 {
-            return if hy < 0 { 1.0 / x } else { x };
-        }
-        if hy == 0x40000000 {
-            return x * x;
-        }
-        if hy == 0x3fe00000 && hx >= 0 {
-            return x.sqrt();
-        }
-    }
-    let mut ax = x.abs();
-    if lx == 0 && (ix == 0x7ff00000 || ix == 0 || ix == 0x3ff00000) {
-        let mut z = ax;
-        if hy < 0 {
-            z = 1.0 / z;
-        }
-        if hx < 0 {
-            if ((ix - 0x3ff00000) | yisint) == 0 {
-                z = f64::NAN;
-            } else if yisint == 1 {
-                z = -z;
-            }
-        }
-        return z;
-    }
-    let mut n = (hx >> 31) + 1;
-    if (n | yisint) == 0 {
+    if y.is_nan() {
         return f64::NAN;
     }
-    let mut s = 1.0;
-    if (n | (yisint - 1)) == 0 {
-        s = -1.0;
+    if y.is_infinite() && (x == 1.0 || x == -1.0) {
+        return f64::NAN;
     }
-    let t1;
-    let t2;
-    if iy > 0x41e00000 {
-        if iy > 0x43f00000 {
-            if ix <= 0x3fefffff {
-                return if hy < 0 { HUGE * HUGE } else { TINY * TINY };
-            }
-            if ix >= 0x3ff00000 {
-                return if hy > 0 { HUGE * HUGE } else { TINY * TINY };
-            }
-        }
-        if ix < 0x3fefffff {
-            return if hy < 0 { s * HUGE * HUGE } else { s * TINY * TINY };
-        }
-        if ix > 0x3ff00000 {
-            return if hy > 0 { s * HUGE * HUGE } else { s * TINY * TINY };
-        }
-        let t = ax - 1.0;
-        let w = (t * t) * fnma(t, fnma(t, 0.25, 0.3333333333333333333333), 0.5);
-        // u = ivln2_h*t is used only by `u + v` and `t1 - u`: both fuse.
-        let v = fms(t, IVLN2_L, w * IVLN2);
-        let mut tt = fma(IVLN2_H, t, v);
-        tt = with_lo(tt, 0);
-        t1 = tt;
-        t2 = v - fnma(IVLN2_H, t, t1);
-    } else {
-        n = 0;
-        if ix < 0x00100000 {
-            ax *= TWO53;
-            n -= 53;
-            ix = hi(ax);
-        }
-        n += (ix >> 20) - 0x3ff;
-        let j = ix & 0x000fffff;
-        ix = j | 0x3ff00000;
-        let k: usize;
-        if j <= 0x3988E {
-            k = 0;
-        } else if j < 0xBB67A {
-            k = 1;
-        } else {
-            k = 0;
-            n += 1;
-            ix -= 0x00100000;
-        }
-        ax = with_hi(ax, ix as u32);
-        let u = ax - BP[k];
-        let v = 1.0 / (ax + BP[k]);
-        let ss = u * v;
-        let s_h = with_lo(ss, 0);
-        let t_h = from_words((((ix >> 1) | 0x20000000) + 0x00080000 + ((k as i32) << 18)) as u32, 0);
-        let t_l = ax - (t_h - BP[k]);
-        let s_l = v * fnma(s_h, t_l, fnma(s_h, t_h, u));
-        let s2 = ss * ss;
-        let poly = fma(s2, fma(s2, fma(s2, fma(s2, fma(s2, L6, L5), L4), L3), L2), L1);
-        // r = (s2*s2)*poly is used only by `r += ...`, so it fuses there.
-        let r = fma(s2 * s2, poly, s_l * (s_h + ss));
-        // s2 = s_h*s_h is used only by additions and subtractions.
-        let mut t_h = fma(s_h, s_h, 3.0) + r;
-        t_h = with_lo(t_h, 0);
-        let t_l = r - fnma(s_h, s_h, t_h - 3.0);
-        // u = s_h*t_h is used only by `u + v` and `p_h - u`.
-        let v = fma(s_l, t_h, t_l * ss);
-        let mut p_h = fma(s_h, t_h, v);
-        p_h = with_lo(p_h, 0);
-        let p_l = v - fnma(s_h, t_h, p_h);
-        // z_h = cp_h*p_h is used only by `z_h + z_l` and `... - z_h`.
-        let z_l = fma(CP_L, p_h, p_l * CP) + DP_L[k];
-        let t = n as f64;
-        let mut tt = ((fma(CP_H, p_h, z_l)) + DP_H[k]) + t;
-        tt = with_lo(tt, 0);
-        t1 = tt;
-        t2 = z_l - fnma(CP_H, p_h, (t1 - t) - DP_H[k]);
+    let x = if x.is_nan() { f64::NAN } else { x };
+    if y == 2.0 {
+        return x * x;
     }
-    let y1 = with_lo(y, 0);
-    let p_l = fma(y - y1, t1, y * t2);
-    let mut p_h = y1 * t1;
-    let z = p_l + p_h;
-    let j = hi(z);
-    let i = lo(z);
-    if j >= 0x40900000 {
-        if ((j - 0x40900000) as u32 | i) != 0 {
-            return s * HUGE * HUGE;
-        } else if p_l + OVT > z - p_h {
-            return s * HUGE * HUGE;
-        }
-    } else if (j & 0x7fffffff) >= 0x4090cc00 {
-        if ((j as u32).wrapping_sub(0xc090cc00) | i) != 0 {
-            return s * TINY * TINY;
-        } else if p_l <= z - p_h {
-            return s * TINY * TINY;
-        }
+    if y == 0.5 {
+        // `+ 0.0` makes `-0 ** 0.5` +0.
+        return if x.is_infinite() { f64::INFINITY } else { (x + 0.0).sqrt() };
     }
-    let i = j & 0x7fffffff;
-    let mut k = (i >> 20) - 0x3ff;
-    let mut n = 0i32;
-    if i > 0x3fe00000 {
-        n = j.wrapping_add(0x00100000 >> (k + 1));
-        k = ((n & 0x7fffffff) >> 20) - 0x3ff;
-        let t = from_words((n & !(0x000fffff >> k)) as u32, 0);
-        n = ((n & 0x000fffff) | 0x00100000) >> (20 - k);
-        if j < 0 {
-            n = -n;
-        }
-        p_h -= t;
-    }
-    let mut t = p_l + p_h;
-    t = with_lo(t, 0);
-    // u = t*lg2_h is used only by `u + v` and `z - u`.
-    let v = fma(p_l - (t - p_h), LG2, t * LG2_L);
-    let z = fma(t, LG2_H, v);
-    let w = v - fnma(t, LG2_H, z);
-    let tz = z * z;
-    let t1 = fnma(tz, fma(tz, fma(tz, fma(tz, fma(tz, P5, P4), P3), P2), P1), z);
-    let r = (z * t1) / ((t1 - 2.0) - fma(z, w, w));
-    let mut z = 1.0 - (r - z);
-    let mut j = hi(z);
-    j = j.wrapping_add(((n as u32) << 20) as i32);
-    if (j >> 20) <= 0 {
-        z = scalbn(z, n);
-    } else {
-        let tmp = hi(z);
-        z = with_hi(z, tmp.wrapping_add(((n as u32) << 20) as i32) as u32);
-    }
-    s * z
+    // `powf` calls the C library's `pow`.
+    x.powf(y)
 }
 
 /// `Math.hypot(...values)` as V8's builtin computes it (no fused operations).
@@ -994,20 +766,6 @@ pub fn hypot(values: &[f64]) -> f64 {
     sum.sqrt() * max
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matches_reference_node() {
-        assert_eq!(pow(1.9629632234573364, 2.4), 5.0464873782607498);
-        assert_eq!(atan2(0.12046241760253906, 0.59736281633377075), 0.19898835904063031);
-        assert_eq!(atan2(-0.18121719360351562, 0.4810638427734375), -0.36026105591200319);
-        assert_eq!(cbrt(0.3), 0.66943295008216952002);
-        assert_eq!(sin(5.1), -0.92581468232773245219);
-    }
-}
-
 const TWO54: f64 = 1.80143985094819840000e+16;
 const LN2_HI: f64 = 6.93147180369123816490e-01;
 const LN2_LO: f64 = 1.90821492927058770002e-10;
@@ -1042,14 +800,15 @@ pub fn exp(x_in: f64) -> f64 {
             return if xsb == 0 { x } else { 0.0 };
         }
         if x > O_THRESHOLD {
-            return f64::INFINITY;
+            return HUGE * HUGE;
         }
         if x < U_THRESHOLD {
-            return 0.0;
+            return TWOM1000 * TWOM1000;
         }
     }
     if hx > 0x3FD62E42 {
         if hx < 0x3FF0A2B2 {
+            // V8 returns E for exp(1): the reduction below gets its last bit wrong.
             if x == 1.0 {
                 return E;
             }
@@ -1057,9 +816,9 @@ pub fn exp(x_in: f64) -> f64 {
             lo_part = LN2LO[xsb];
             k = 1 - xsb as i32 - xsb as i32;
         } else {
-            k = fma(INVLN2, x, HALF[xsb]) as i32;
+            k = (INVLN2 * x + HALF[xsb]) as i32;
             let t = k as f64;
-            hi_part = fnma(t, LN2HI[0], x);
+            hi_part = x - t * LN2HI[0];
             lo_part = t * LN2LO[0];
         }
         x = hi_part - lo_part;
@@ -1072,11 +831,11 @@ pub fn exp(x_in: f64) -> f64 {
     }
     let t = x * x;
     let twopk = if k >= -1021 {
-        from_words((0x3FF00000 + (k << 20)) as u32, 0)
+        from_words(0x3FF00000u32.wrapping_add((k as u32) << 20), 0)
     } else {
-        from_words((0x3FF00000 + ((k + 1000) << 20)) as u32, 0)
+        from_words(0x3FF00000u32.wrapping_add(((k + 1000) as u32) << 20), 0)
     };
-    let c = fnma(t, fma(t, fma(t, fma(t, fma(t, P5, P4), P3), P2), P1), x);
+    let c = x - t * (P1 + t * (P2 + t * (P3 + t * (P4 + t * P5))));
     if k == 0 {
         return 1.0 - ((x * c) / (c - 2.0) - x);
     }
@@ -1120,133 +879,57 @@ pub fn log(x_in: f64) -> f64 {
     }
     k += (hx >> 20) - 1023;
     hx &= 0x000FFFFF;
-    let i = (hx + 0x95F64) & 0x100000;
+    let mut i = (hx + 0x95F64) & 0x100000;
     x = with_hi(x, (hx | (i ^ 0x3FF00000)) as u32);
     k += i >> 20;
     let f = x - 1.0;
-    let dk = k as f64;
     if (0x000FFFFF & (2 + hx)) < 3 {
         if f == 0.0 {
             if k == 0 {
                 return 0.0;
             }
-            return fma(dk, LN2_HI, dk * LN2_LO);
+            let dk = k as f64;
+            return dk * LN2_HI + dk * LN2_LO;
         }
-        let r = f * f * fnma(0.33333333333333333, f, 0.5);
+        let r = f * f * (0.5 - 0.33333333333333333 * f);
         if k == 0 {
             return f - r;
         }
-        return fms(dk, LN2_HI, fnma(dk, LN2_LO, r) - f);
+        let dk = k as f64;
+        return dk * LN2_HI - ((r - dk * LN2_LO) - f);
     }
     let s = f / (2.0 + f);
+    let dk = k as f64;
     let z = s * s;
-    let mut i = hx - 0x6147A;
+    i = hx - 0x6147A;
     let w = z * z;
     let j = 0x6B851 - hx;
-    let p1 = fma(w, fma(w, LG6, LG4), LG2);
-    let p2 = fma(w, fma(w, fma(w, LG7, LG5), LG3), LG1);
-    let r = fma(w, p1, z * p2);
+    let t1 = w * (LG2 + w * (LG4 + w * LG6));
+    let t2 = z * (LG1 + w * (LG3 + w * (LG5 + w * LG7)));
     i |= j;
-    let hf = 0.5 * f;
-    let hfsq = hf * f;
+    let r = t2 + t1;
     if i > 0 {
+        let hfsq = 0.5 * f * f;
         if k == 0 {
-            return f - fms(hf, f, s * fma(hf, f, r));
+            return f - (hfsq - s * (hfsq + r));
         }
-        return fms(dk, LN2_HI, (hfsq - fma(dk, LN2_LO, s * fma(hf, f, r))) - f);
+        return dk * LN2_HI - ((hfsq - (s * (hfsq + r) + dk * LN2_LO)) - f);
     }
     if k == 0 {
         return f - s * (f - r);
     }
-    fms(dk, LN2_HI, fnma(dk, LN2_LO, s * (f - r)) - f)
+    dk * LN2_HI - ((s * (f - r) - dk * LN2_LO) - f)
 }
 
-#[cfg(test)]
-pub fn log_variant(x_in: f64, v: &[usize]) -> f64 {
-    let mut x = x_in;
-    let mut hx = hi(x);
-    let lx = lo(x);
-    let mut k = 0i32;
-    if hx < 0x00100000 {
-        if ((hx & 0x7FFFFFFF) as u32 | lx) == 0 {
-            return f64::NEG_INFINITY;
-        }
-        if hx < 0 {
-            return f64::NAN;
-        }
-        k -= 54;
-        x *= TWO54;
-        hx = hi(x);
-    }
-    if hx >= 0x7FF00000 {
-        return x + x;
-    }
-    k += (hx >> 20) - 1023;
-    hx &= 0x000FFFFF;
-    let i = (hx + 0x95F64) & 0x100000;
-    x = with_hi(x, (hx | (i ^ 0x3FF00000)) as u32);
-    k += i >> 20;
-    let f = x - 1.0;
-    let dk = k as f64;
-    if (0x000FFFFF & (2 + hx)) < 3 {
-        if f == 0.0 {
-            if k == 0 {
-                return 0.0;
-            }
-            return fma(dk, LN2_HI, dk * LN2_LO);
-        }
-        let r = f * f * fnma(0.33333333333333333, f, 0.5);
-        if k == 0 {
-            return f - r;
-        }
-        return fms(dk, LN2_HI, fnma(dk, LN2_LO, r) - f);
-    }
-    let s = f / (2.0 + f);
-    let z = s * s;
-    let mut i = hx - 0x6147A;
-    let w = z * z;
-    let j = 0x6B851 - hx;
-    let p1 = fma(w, fma(w, LG6, LG4), LG2);
-    let p2 = fma(w, fma(w, fma(w, LG7, LG5), LG3), LG1);
-    let r = match v[0] {
-        0 => fma(w, p1, z * p2),
-        1 => fma(z, p2, w * p1),
-        _ => z * p2 + w * p1,
-    };
-    i |= j;
-    let hf = 0.5 * f;
-    let hfsq = hf * f;
-    if i > 0 {
-        let q = if v[1] == 0 { fma(hf, f, r) } else { hfsq + r };
-        if k == 0 {
-            let inner = match v[2] {
-                0 => fms(hf, f, s * q),
-                1 => fnma(s, q, hfsq),
-                _ => hfsq - s * q,
-            };
-            return f - inner;
-        }
-        let m = match v[3] {
-            0 => fma(s, q, dk * LN2_LO),
-            1 => fma(dk, LN2_LO, s * q),
-            _ => s * q + dk * LN2_LO,
-        };
-        let a = if v[4] == 0 { fms(hf, f, m) } else { hfsq - m };
-        return if v[5] == 0 { fms(dk, LN2_HI, a - f) } else { dk * LN2_HI - (a - f) };
-    }
-    if k == 0 {
-        return if v[6] == 0 { fnma(s, f - r, f) } else { f - s * (f - r) };
-    }
-    let b = match v[7] {
-        0 => fms(s, f - r, dk * LN2_LO),
-        1 => fnma(dk, LN2_LO, s * (f - r)),
-        _ => s * (f - r) - dk * LN2_LO,
-    };
-    if v[5] == 0 { fms(dk, LN2_HI, b - f) } else { dk * LN2_HI - (b - f) }
-}
+pub fn log1p(x: f64) -> f64 {
+    const LP1: f64 = 6.666666666666735130e-01;
+    const LP2: f64 = 3.999999999940941908e-01;
+    const LP3: f64 = 2.857142874366239149e-01;
+    const LP4: f64 = 2.222219843214978396e-01;
+    const LP5: f64 = 1.818357216161805012e-01;
+    const LP6: f64 = 1.531383769920937332e-01;
+    const LP7: f64 = 1.479819860511658591e-01;
 
-pub fn log1p(x_in: f64) -> f64 {
-    let x = x_in;
     let hx = hi(x);
     let ax = hx & 0x7FFFFFFF;
     let mut k = 1i32;
@@ -1254,16 +937,20 @@ pub fn log1p(x_in: f64) -> f64 {
     let mut hu = 0i32;
     let mut c = 0.0;
     if hx < 0x3FDA827A {
+        // 1+x < sqrt(2)+
         if ax >= 0x3FF00000 {
+            // x <= -1.0
             return if x == -1.0 { f64::NEG_INFINITY } else { f64::NAN };
         }
         if ax < 0x3E200000 {
+            // |x| < 2^-29
             if TWO54 + x > 0.0 && ax < 0x3C900000 {
                 return x;
             }
-            return fnma(x * x, 0.5, x);
+            return x - x * x * 0.5;
         }
-        if hx > 0 || hx <= 0xBFD2BEC4_u32 as i32 {
+        if hx > 0 || hx <= 0xBFD2BEC4u32 as i32 {
+            // sqrt(2)/2- <= 1+x < sqrt(2)+
             k = 0;
             f = x;
             hu = 1;
@@ -1296,123 +983,35 @@ pub fn log1p(x_in: f64) -> f64 {
         }
         f = u - 1.0;
     }
-    let hf = 0.5 * f;
-    let hfsq = hf * f;
     let dk = k as f64;
+    let hfsq = 0.5 * f * f;
     if hu == 0 {
+        // |f| < 2^-20
         if f == 0.0 {
             if k == 0 {
                 return 0.0;
             }
-            c = fma(dk, LN2_LO, c);
-            return fma(dk, LN2_HI, c);
+            c += dk * LN2_LO;
+            return dk * LN2_HI + c;
         }
-        let r = hfsq * fnma(0.66666666666666666, f, 1.0);
+        let r = hfsq * (1.0 - 0.66666666666666666 * f);
         if k == 0 {
             return f - r;
         }
-        return fms(dk, LN2_HI, (r - fma(dk, LN2_LO, c)) - f);
+        return dk * LN2_HI - ((r - (dk * LN2_LO + c)) - f);
     }
     let s = f / (2.0 + f);
     let z = s * s;
-    // `hfsq` is computed before the branch, so it stays a rounded product;
-    // `R` fuses into its one addition.
-    let p = fma(z, fma(z, fma(z, fma(z, fma(z, fma(z, LG7, LG6), LG5), LG4), LG3), LG2), LG1);
-    let q = fma(z, p, hfsq);
-    // `s * q` is computed once for both branches, so it stays rounded.
-    let sq = s * q;
+    let r = z * (LP1 + z * (LP2 + z * (LP3 + z * (LP4 + z * (LP5 + z * (LP6 + z * LP7))))));
     if k == 0 {
-        return f - (hfsq - sq);
+        return f - (hfsq - s * (hfsq + r));
     }
-    fms(dk, LN2_HI, (hfsq - (sq + fma(dk, LN2_LO, c))) - f)
-}
-
-#[cfg(test)]
-pub fn log1p_variant(x_in: f64, v: &[usize]) -> f64 {
-    let x = x_in;
-    let hx = hi(x);
-    let ax = hx & 0x7FFFFFFF;
-    let mut k = 1i32;
-    let mut f = 0.0;
-    let mut hu = 0i32;
-    let mut c = 0.0;
-    if hx < 0x3FDA827A {
-        if ax >= 0x3FF00000 {
-            return if x == -1.0 { f64::NEG_INFINITY } else { f64::NAN };
-        }
-        if ax < 0x3E200000 {
-            if TWO54 + x > 0.0 && ax < 0x3C900000 {
-                return x;
-            }
-            return fnma(x * x, 0.5, x);
-        }
-        if hx > 0 || hx <= 0xBFD2BEC4_u32 as i32 {
-            k = 0;
-            f = x;
-            hu = 1;
-        }
-    }
-    if hx >= 0x7FF00000 {
-        return x + x;
-    }
-    if k != 0 {
-        let mut u;
-        if hx < 0x43400000 {
-            u = 1.0 + x;
-            hu = hi(u);
-            k = (hu >> 20) - 1023;
-            c = if k > 0 { 1.0 - (u - x) } else { x - (u - 1.0) };
-            c /= u;
-        } else {
-            u = x;
-            hu = hi(u);
-            k = (hu >> 20) - 1023;
-            c = 0.0;
-        }
-        hu &= 0x000FFFFF;
-        if hu < 0x6A09E {
-            u = with_hi(u, (hu | 0x3FF00000) as u32);
-        } else {
-            k += 1;
-            u = with_hi(u, (hu | 0x3FE00000) as u32);
-            hu = (0x00100000 - hu) >> 2;
-        }
-        f = u - 1.0;
-    }
-    let hf = 0.5 * f;
-    let hfsq = hf * f;
-    let dk = k as f64;
-    if hu == 0 {
-        if f == 0.0 {
-            if k == 0 {
-                return 0.0;
-            }
-            c = fma(dk, LN2_LO, c);
-            return fma(dk, LN2_HI, c);
-        }
-        let r = hfsq * fnma(0.66666666666666666, f, 1.0);
-        if k == 0 {
-            return f - r;
-        }
-        return fms(dk, LN2_HI, (r - fma(dk, LN2_LO, c)) - f);
-    }
-    let s = f / (2.0 + f);
-    let z = s * s;
-    // `hfsq` is computed before the branch, so it stays a rounded product;
-    // `R` fuses into its one addition.
-    let p = fma(z, fma(z, fma(z, fma(z, fma(z, fma(z, LG7, LG6), LG5), LG4), LG3), LG2), LG1);
-    let q = match v[0] { 0 => fma(z, p, hfsq), 1 => hfsq + z * p, _ => fma(hf, f, z * p) };
-    if k == 0 {
-        let inner = match v[1] { 0 => fnma(s, q, hfsq), 1 => hfsq - s * q, _ => fms(hf, f, s * q) };
-        return f - inner;
-    }
-    let cc = if v[2] == 0 { fma(dk, LN2_LO, c) } else { dk * LN2_LO + c };
-    let m = match v[3] { 0 => fma(s, q, cc), _ => s * q + cc };
-    let a = match v[4] { 0 => hfsq - m, _ => fms(hf, f, m) };
-    if v[5] == 0 { fms(dk, LN2_HI, a - f) } else { dk * LN2_HI - (a - f) }
+    dk * LN2_HI - ((hfsq - (s * (hfsq + r) + (dk * LN2_LO + c))) - f)
 }
 
 pub fn expm1(x_in: f64) -> f64 {
+    const TINY: f64 = 1.0e-300;
+    const HUGE: f64 = 1.0e+300;
     const O_THRESHOLD: f64 = 7.09782712893383973096e+02;
     const INVLN2: f64 = 1.44269504088896338700e+00;
     const Q1: f64 = -3.33333333333331316428e-02;
@@ -1420,17 +1019,13 @@ pub fn expm1(x_in: f64) -> f64 {
     const Q3: f64 = -7.93650757867487942473e-05;
     const Q4: f64 = 4.00821782732936239552e-06;
     const Q5: f64 = -2.01099218183624371326e-07;
-    const HUGE: f64 = 1.0e+300;
-    const TINY: f64 = 1.0e-300;
-    const TWO1023: f64 = 8.988465674311579539e307;
 
     let mut x = x_in;
     let mut hx = hi(x) as u32;
     let xsb = hx & 0x80000000;
     hx &= 0x7FFFFFFF;
-    let k: i32;
-    let mut c = 0.0;
     if hx >= 0x4043687A {
+        // |x| >= 56*ln2
         if hx >= 0x40862E42 {
             if hx >= 0x7FF00000 {
                 if ((hx & 0xFFFFF) | lo(x)) != 0 {
@@ -1439,13 +1034,15 @@ pub fn expm1(x_in: f64) -> f64 {
                 return if xsb == 0 { x } else { -1.0 };
             }
             if x > O_THRESHOLD {
-                return f64::INFINITY;
+                return HUGE * HUGE;
             }
         }
         if xsb != 0 && x + TINY < 0.0 {
             return TINY - 1.0;
         }
     }
+    let k: i32;
+    let mut c = 0.0;
     if hx > 0x3FD62E42 {
         let (hi_part, lo_part);
         if hx < 0x3FF0A2B2 {
@@ -1459,14 +1056,15 @@ pub fn expm1(x_in: f64) -> f64 {
                 k = -1;
             }
         } else {
-            k = fma(INVLN2, x, if xsb == 0 { 0.5 } else { -0.5 }) as i32;
+            k = (INVLN2 * x + if xsb == 0 { 0.5 } else { -0.5 }) as i32;
             let t = k as f64;
-            hi_part = fnma(t, LN2_HI, x);
+            hi_part = x - t * LN2_HI;
             lo_part = t * LN2_LO;
         }
         x = hi_part - lo_part;
         c = (hi_part - x) - lo_part;
     } else if hx < 0x3C900000 {
+        // |x| < 2^-54
         let t = HUGE + x;
         return x - (t - (HUGE + x));
     } else {
@@ -1474,61 +1072,60 @@ pub fn expm1(x_in: f64) -> f64 {
     }
     let hfx = 0.5 * x;
     let hxs = x * hfx;
-    let r1 = fma(hxs, fma(hxs, fma(hxs, fma(hxs, fma(hxs, Q5, Q4), Q3), Q2), Q1), 1.0);
-    let t = fnma(r1, hfx, 3.0);
-    let mut e = hxs * ((r1 - t) / fnma(x, t, 6.0));
+    let r1 = 1.0 + hxs * (Q1 + hxs * (Q2 + hxs * (Q3 + hxs * (Q4 + hxs * Q5))));
+    let t = 3.0 - r1 * hfx;
+    let mut e = hxs * ((r1 - t) / (6.0 - x * t));
     if k == 0 {
-        return x - fms(x, e, hxs);
+        return x - (x * e - hxs);
     }
-    let twopk = from_words((0x3FF00000 + (k << 20)) as u32, 0);
-    e = fms(x, e - c, c);
+    let twopk = from_words(0x3FF00000u32.wrapping_add((k as u32) << 20), 0);
+    e = x * (e - c) - c;
     e -= hxs;
     if k == -1 {
-        return fms(0.5, x - e, 0.5);
+        return 0.5 * (x - e) - 0.5;
     }
     if k == 1 {
         if x < -0.25 {
             return -2.0 * (e - (x + 0.5));
         }
-        return fma(2.0, x - e, 1.0);
+        return 1.0 + 2.0 * (x - e);
     }
     if k <= -2 || k > 56 {
         let mut y = 1.0 - (e - x);
         if k == 1024 {
-            y = y * 2.0 * TWO1023;
+            y = y * 2.0 * 8.98846567431158e+307;
         } else {
             y *= twopk;
         }
         return y - 1.0;
     }
     if k < 20 {
-        let t = from_words((0x3FF00000 - (0x200000 >> k)) as u32, 0);
-        let y = t - (e - x);
-        y * twopk
+        let t = from_words((0x3FF00000 - (0x200000 >> k)) as u32, 0); // 1 - 2^-k
+        (t - (e - x)) * twopk
     } else {
-        let t = from_words(((0x3FF - k) << 20) as u32, 0);
+        let t = from_words(((0x3FF - k) << 20) as u32, 0); // 2^-k
         let mut y = x - (e + t);
         y += 1.0;
         y * twopk
     }
 }
 
-/// `s` and `hfsq + R` of FreeBSD's `k_log1p`, for the caller to fuse
-/// `s * (hfsq + R)` into its own addition.
-fn k_log1p_parts(f: f64) -> (f64, f64) {
+/// fdlibm's k_log1p: log(1+f) - f + f*f/2 for f in [sqrt(2)/2-1, sqrt(2)-1].
+fn k_log1p(f: f64) -> f64 {
     let s = f / (2.0 + f);
     let z = s * s;
     let w = z * z;
-    let p1 = fma(w, fma(w, LG6, LG4), LG2);
-    let p2 = fma(w, fma(w, fma(w, LG7, LG5), LG3), LG1);
-    let r = fma(w, p1, z * p2);
-    let hf = 0.5 * f;
-    (s, fma(hf, f, r))
+    let t1 = w * (LG2 + w * (LG4 + w * LG6));
+    let t2 = z * (LG1 + w * (LG3 + w * (LG5 + w * LG7)));
+    let r = t2 + t1;
+    let hfsq = 0.5 * f * f;
+    s * (hfsq + r)
 }
 
 pub fn log2(x_in: f64) -> f64 {
     const IVLN2HI: f64 = 1.44269504072144627571e+00;
     const IVLN2LO: f64 = 1.67517131648865118353e-10;
+
     let mut x = x_in;
     let mut hx = hi(x);
     let lx = lo(x);
@@ -1547,7 +1144,7 @@ pub fn log2(x_in: f64) -> f64 {
     if hx >= 0x7FF00000 {
         return x + x;
     }
-    if hx == 0x3FF00000 && lo(x) == 0 {
+    if hx == 0x3FF00000 && lx == 0 {
         return 0.0;
     }
     k += (hx >> 20) - 1023;
@@ -1557,57 +1154,27 @@ pub fn log2(x_in: f64) -> f64 {
     k += i >> 20;
     let y = k as f64;
     let f = x - 1.0;
-    let hf = 0.5 * f;
-    let hfsq = hf * f;
-    let (s, q) = k_log1p_parts(f);
-    let hi_part = with_lo(fnma(hf, f, f), 0);
-    let lo_part = fma(s, q, fnma(hf, f, f - hi_part));
-    // `hi * ivln2hi` is only ever added: it fuses at each use.
-    let mut val_lo = fma(lo_part + hi_part, IVLN2LO, lo_part * IVLN2HI);
-    let w = fma(hi_part, IVLN2HI, y);
-    val_lo += fma(hi_part, IVLN2HI, y - w);
-    let _ = hfsq;
-    val_lo + w
+    let hfsq = 0.5 * f * f;
+    let r = k_log1p(f);
+    // f - hfsq as hi + lo, with hi's low word cleared.
+    let hi_part = with_lo(f - hfsq, 0);
+    let lo_part = (f - hi_part) - hfsq + r;
+    let mut val_hi = hi_part * IVLN2HI;
+    let mut val_lo = (lo_part + hi_part) * IVLN2LO + lo_part * IVLN2HI;
+    let w = y + val_hi;
+    val_lo += (y - w) + val_hi;
+    val_hi = w;
+    val_lo + val_hi
 }
 
 pub fn log10(x_in: f64) -> f64 {
     const IVLN10: f64 = 4.34294481903251816668e-01;
     const LOG10_2HI: f64 = 3.01029995663611771306e-01;
     const LOG10_2LO: f64 = 3.69423907715893078616e-13;
-    let mut x = x_in;
-    let mut hx = hi(x);
-    let lx = lo(x);
-    let mut k = 0i32;
-    if hx < 0x00100000 {
-        if ((hx & 0x7FFFFFFF) as u32 | lx) == 0 {
-            return f64::NEG_INFINITY;
-        }
-        if hx < 0 {
-            return f64::NAN;
-        }
-        k -= 54;
-        x *= TWO54;
-        hx = hi(x);
-    }
-    if hx >= 0x7FF00000 {
-        return x + x;
-    }
-    k += (hx >> 20) - 1023;
-    let i = ((k as u32 & 0x80000000) >> 31) as i32;
-    hx = (hx & 0x000FFFFF) | ((0x3FF - i) << 20);
-    let y = (k + i) as f64;
-    x = from_words(hx as u32, lo(x));
-    let z = fma(y, LOG10_2LO, IVLN10 * log(x));
-    fma(y, LOG10_2HI, z)
-}
 
-#[cfg(test)]
-pub fn log2_variant(x_in: f64, v: &[usize]) -> f64 {
-    const IVLN2HI: f64 = 1.44269504072144627571e+00;
-    const IVLN2LO: f64 = 1.67517131648865118353e-10;
     let mut x = x_in;
     let mut hx = hi(x);
-    let lx = lo(x);
+    let mut lx = lo(x);
     let mut k = 0i32;
     if hx < 0x00100000 {
         if ((hx & 0x7FFFFFFF) as u32 | lx) == 0 {
@@ -1619,68 +1186,19 @@ pub fn log2_variant(x_in: f64, v: &[usize]) -> f64 {
         k -= 54;
         x *= TWO54;
         hx = hi(x);
+        lx = lo(x);
     }
     if hx >= 0x7FF00000 {
         return x + x;
     }
-    if hx == 0x3FF00000 && lo(x) == 0 {
+    if hx == 0x3FF00000 && lx == 0 {
         return 0.0;
     }
     k += (hx >> 20) - 1023;
-    hx &= 0x000FFFFF;
-    let i = (hx + 0x95F64) & 0x100000;
-    x = with_hi(x, (hx | (i ^ 0x3FF00000)) as u32);
-    k += i >> 20;
-    let y = k as f64;
-    let f = x - 1.0;
-    let hf = 0.5 * f;
-    let hfsq = hf * f;
-    let s = f / (2.0 + f);
-    let z = s * s;
-    let ww = z * z;
-    let p1 = fma(ww, fma(ww, LG6, LG4), LG2);
-    let p2 = fma(ww, fma(ww, fma(ww, LG7, LG5), LG3), LG1);
-    let rr = if v[3] == 0 { fma(ww, p1, z * p2) } else { fma(z, p2, ww * p1) };
-    let q = if v[2] == 0 { fma(hf, f, rr) } else { hfsq + rr };
-    let hi_part = with_lo(if v[0] == 0 { fnma(hf, f, f) } else { f - hfsq }, 0);
-    let a = if v[1] == 0 { fnma(hf, f, f - hi_part) } else { (f - hi_part) - hfsq };
-    let lo_part = if v[7] == 0 { a + s * q } else { fma(s, q, a) };
-    let mut val_lo = match v[4] {
-        0 => fma(lo_part + hi_part, IVLN2LO, lo_part * IVLN2HI),
-        1 => fma(lo_part, IVLN2HI, (lo_part + hi_part) * IVLN2LO),
-        _ => (lo_part + hi_part) * IVLN2LO + lo_part * IVLN2HI,
-    };
-    let w = if v[5] == 0 { fma(hi_part, IVLN2HI, y) } else { y + hi_part * IVLN2HI };
-    val_lo += if v[6] == 0 { fma(hi_part, IVLN2HI, y - w) } else { (y - w) + hi_part * IVLN2HI };
-    val_lo + w
-}
-
-#[cfg(test)]
-pub fn log10_variant(x_in: f64, v: &[usize]) -> f64 {
-    const IVLN10: f64 = 4.34294481903251816668e-01;
-    const LOG10_2HI: f64 = 3.01029995663611771306e-01;
-    const LOG10_2LO: f64 = 3.69423907715893078616e-13;
-    let mut x = x_in;
-    let mut hx = hi(x);
-    let mut k = 0i32;
-    if hx < 0x00100000 {
-        k -= 54;
-        x *= TWO54;
-        hx = hi(x);
-    }
-    k += (hx >> 20) - 1023;
     let i = ((k as u32 & 0x80000000) >> 31) as i32;
     hx = (hx & 0x000FFFFF) | ((0x3FF - i) << 20);
     let y = (k + i) as f64;
-    x = from_words(hx as u32, lo(x));
-    let l = log(x);
-    let z = match v[0] {
-        0 => fma(y, LOG10_2LO, IVLN10 * l),
-        1 => fma(IVLN10, l, y * LOG10_2LO),
-        _ => y * LOG10_2LO + IVLN10 * l,
-    };
-    match v[1] {
-        0 => fma(y, LOG10_2HI, z),
-        _ => z + y * LOG10_2HI,
-    }
+    x = from_words(hx as u32, lx);
+    let z = y * LOG10_2LO + IVLN10 * log(x);
+    z + y * LOG10_2HI
 }
