@@ -318,7 +318,13 @@ pub fn generated_names_of(package_dir: &str, generated: &str, from: &str, source
 
 /// `generatedOrigins(packageDir, generated)`: export name -> (module, source).
 pub fn generated_origins(package_dir: &str, generated: &str) -> Vec<(String, String, String)> {
-    let mut out: Vec<(String, String, String)> = vec![];
+    generated_origins_adapted(package_dir, generated).into_iter().map(|(n, m, s, _)| (n, m, s)).collect()
+}
+
+/// `generatedOrigins(packageDir, generated)` with each origin's `adapt`: an
+/// export the module wraps (`import {X as YSource}`) rather than re-exports.
+pub fn generated_origins_adapted(package_dir: &str, generated: &str) -> Vec<(String, String, String, bool)> {
+    let mut out: Vec<(String, String, String, bool)> = vec![];
     let Some((file, statements)) = read_statements(package_dir, generated) else { return out };
     let from_root = |spec: &str| -> String {
         if !spec.starts_with('.') {
@@ -326,12 +332,13 @@ pub fn generated_origins(package_dir: &str, generated: &str) -> Vec<(String, Str
         }
         format!("./{}", np::relative(package_dir, &np::resolve(&[&np::dirname(&file), spec])))
     };
-    let mut set = |name: String, module: String, source: String| match out.iter_mut().find(|(n, _, _)| *n == name) {
+    let mut set = |name: String, module: String, source: String, adapt: bool| match out.iter_mut().find(|(n, _, _, _)| *n == name) {
         Some(slot) => {
             slot.1 = module;
             slot.2 = source;
+            slot.3 = adapt;
         }
-        None => out.push((name, module, source)),
+        None => out.push((name, module, source, adapt)),
     };
     let re1 = regress::Regex::new(r"^export \{(\w+)(?: as (\w+))?\} from '([^']+)'$").unwrap();
     let re2 = regress::Regex::new(r"^import \{(\w+) as (\w+)Source\} from '([^']+)'$").unwrap();
@@ -339,15 +346,15 @@ pub fn generated_origins(package_dir: &str, generated: &str) -> Vec<(String, Str
     for st in statements {
         let g = |m: &regress::Match, i: usize| m.group(i).map(|r| st[r].to_string());
         if let Some(m) = re1.find(&st) {
-            set(g(&m, 2).or(g(&m, 1)).unwrap(), from_root(&g(&m, 3).unwrap()), g(&m, 1).unwrap());
+            set(g(&m, 2).or(g(&m, 1)).unwrap(), from_root(&g(&m, 3).unwrap()), g(&m, 1).unwrap(), false);
             continue;
         }
         if let Some(m) = re2.find(&st) {
-            set(g(&m, 2).unwrap(), from_root(&g(&m, 3).unwrap()), g(&m, 1).unwrap());
+            set(g(&m, 2).unwrap(), from_root(&g(&m, 3).unwrap()), g(&m, 1).unwrap(), true);
             continue;
         }
         if let Some(m) = re3.find(&st) {
-            set(g(&m, 1).unwrap(), from_root(&g(&m, 2).unwrap()), "default".into());
+            set(g(&m, 1).unwrap(), from_root(&g(&m, 2).unwrap()), "default".into(), true);
         }
     }
     out
