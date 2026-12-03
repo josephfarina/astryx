@@ -232,3 +232,64 @@ mod tests {
         assert_eq!(idx.line(&p(&["nope"])), None);
     }
 }
+
+/// `keyValueLine(source, key, value, file)` (null-values.mjs): the line of the
+/// first property named `key` whose value is that string or number as
+/// written; None for any other value.
+pub fn key_value_line(source: &str, key: &str, value: &crate::json::Value, file: &str) -> Option<usize> {
+    use crate::json::Value;
+    if !matches!(value, Value::String(_) | Value::Number(_)) {
+        return None;
+    }
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, source_type(file)).parse();
+    if !ret.diagnostics.is_empty() {
+        return None;
+    }
+    struct Find<'v> {
+        key: &'v str,
+        value: &'v Value,
+        found: Option<u32>,
+    }
+    fn unwrapped<'b, 'a>(mut e: &'b Expression<'a>) -> &'b Expression<'a> {
+        loop {
+            e = match e {
+                Expression::TSAsExpression(p) => &p.expression,
+                Expression::TSSatisfiesExpression(p) => &p.expression,
+                Expression::TSNonNullExpression(p) => &p.expression,
+                Expression::TSTypeAssertion(p) => &p.expression,
+                Expression::ParenthesizedExpression(p) => &p.expression,
+                _ => return e,
+            };
+        }
+    }
+    impl<'a> Visit<'a> for Find<'_> {
+        fn visit_object_property(&mut self, p: &ObjectProperty<'a>) {
+            if self.found.is_some() {
+                return;
+            }
+            if !p.computed && p.kind == PropertyKind::Init {
+                let k = match &p.key {
+                    PropertyKey::StaticIdentifier(id) => Some(id.name.to_string()),
+                    PropertyKey::StringLiteral(s) => Some(s.value.display().to_string()),
+                    PropertyKey::NumericLiteral(n) => Some(crate::json::js_number_to_string(n.value)),
+                    _ => None,
+                };
+                let same = match (unwrapped(&p.value), self.value) {
+                    (Expression::StringLiteral(s), Value::String(v)) => s.value.display().to_string() == *v,
+                    (Expression::NumericLiteral(n), Value::Number(v)) => v.as_f64() == Some(n.value),
+                    _ => false,
+                };
+                if k.as_deref() == Some(self.key) && same {
+                    self.found = Some(p.span.start);
+                    return;
+                }
+            }
+            walk::walk_object_property(self, p);
+        }
+    }
+    let mut f = Find { key, value, found: None };
+    f.visit_program(&ret.program);
+    let offset = f.found? as usize;
+    Some(source[..offset.min(source.len())].matches('\n').count() + 1)
+}

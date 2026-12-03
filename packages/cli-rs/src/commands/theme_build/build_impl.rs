@@ -1170,7 +1170,7 @@ pub fn theme_build_internal(
     let rec: Option<&FamilyLoad> = family.as_deref().or(local.as_ref());
     // `interception.inputOf(themeDef)`, `isDefinedTheme(themeDef)` and
     // whether the theme has a base (`themeDef.extends ?? parentOf`).
-    let (rec_input_radius, theme_is_defined, has_parent, loaded_input) = with_live(|s| {
+    let (rec_input_radius, rec_input_typography, theme_is_defined, has_parent, loaded_input) = with_live(|s| {
         let obj = theme_js.as_object().map(|o| o.clone());
         let defined = obj.as_ref().map(|o| is_defined_theme(s, o)).unwrap_or(false);
         let input = match (rec, &obj) {
@@ -1178,6 +1178,7 @@ pub fn theme_build_internal(
             _ => None,
         };
         let radius = input.as_ref().map(|i| s.get(i, "radius")).filter(|v| !v.is_undefined() && !v.is_null()).and_then(|v| s.to_value(&v).ok());
+        let typography = input.as_ref().map(|i| s.get(i, "typography")).filter(|v| !v.is_undefined() && !v.is_null()).and_then(|v| s.to_value(&v).ok());
         let own_extends = obj.as_ref().map(|o| !s.get(o, "extends").is_undefined()).unwrap_or(false);
         let input_extends = input.as_ref().map(|i| s.has_own(i, "extends") && !s.get(i, "extends").is_undefined()).unwrap_or(false);
         let loaded_input = match &input {
@@ -1185,7 +1186,7 @@ pub fn theme_build_internal(
             None if !defined => Some(theme.clone()),
             None => None,
         };
-        (radius, defined, own_extends || input_extends, loaded_input)
+        (radius, typography, defined, own_extends || input_extends, loaded_input)
     });
     let degradation = ic::Degradation {
         top_level_await: rec.is_some() && ic::has_top_level_await(&file_path),
@@ -1294,6 +1295,54 @@ pub fn theme_build_internal(
             "{lead} ({}), and this build builds {export_name} only: export default the theme to build, or give each theme its own file",
             all.join(", ")
         ));
+    }
+    // A typography value Core builds into something no browser uses, or of a
+    // type the field does not take, each at the line that writes it. A build
+    // that loads the project's own Core captures no input: the values the
+    // source writes are read from it, and the typography the theme resolved
+    // to is judged too.
+    let levels = core.theme_file.as_deref().and_then(super::input_fields::core_input_fields).map(|f| f.levels).unwrap_or_default();
+    let typography_input = match rec_input_typography.as_ref().or(theme.get("typography").filter(|v| !is_undef(Some(v)))) {
+        Some(v) => super::input_fields::Input::from_value(v),
+        None => super::input_fields::source_input(&before, &file_path, "typography"),
+    };
+    let axes_typography = if rec.is_none() {
+        theme.get("__axes").and_then(|a| a.get("typography")).and_then(super::input_fields::Input::from_value)
+    } else {
+        None
+    };
+    let mut typography_problems: Vec<super::typography::Problem> = Vec::new();
+    for t in super::typography::typography_input_problems(typography_input.as_ref(), &levels)
+        .into_iter()
+        .chain(super::typography::typography_input_problems(axes_typography.as_ref(), &levels))
+    {
+        if !typography_problems.iter().any(|p| p.path == t.path) {
+            typography_problems.push(t);
+        }
+    }
+    {
+        let keys = super::keypath::key_path_index(&before, &file_path);
+        for t in &typography_problems {
+            let mut line = None;
+            for i in 0..t.path.len().saturating_sub(1) {
+                line = keys.line(&t.path[i..]);
+                if line.is_some() {
+                    break;
+                }
+            }
+            let line = line.or_else(|| {
+                let value = t.value.to_json()?;
+                super::keypath::key_value_line(&before, t.path.last()?, &value, &file_path)
+            });
+            let at = match line {
+                Some(l) => format!(" (line {l})"),
+                None => format!(
+                    " (not written in this file as it is: computed in it, or from {}a module it imports)",
+                    if has_parent { "" } else { "the theme it extends or " }
+                ),
+            };
+            more.push(format!("{}{at}: {}", t.path.join("."), t.why));
+        }
     }
     // A radius scale missing a field builds every scaled corner as NaNpx.
     // TEMP: replace the source read (input-fields `sourceInputField`) when it

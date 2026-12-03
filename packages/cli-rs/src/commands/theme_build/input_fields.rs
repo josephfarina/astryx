@@ -916,41 +916,125 @@ pub enum Plain {
     Partial(crate::json::Map<String, Value>),
 }
 
+/// One field of a theme's input as typography and radius judges read it:
+/// a value the reader could not read (UNREAD), a plain value, or a block of
+/// fields, marked when part of it could not be read (a spread of one).
+#[derive(Debug, Clone)]
+pub enum Input {
+    Unread,
+    Value(Value),
+    Block(Vec<(String, Input)>, bool),
+    /// A loaded number JSON cannot hold (NaN, ±Infinity).
+    NonFinite(f64),
+    /// A loaded function.
+    Function,
+    /// A loaded symbol, by its `String(symbol)`.
+    Symbol(String),
+}
+
+impl Input {
+    /// A loaded value (the engine's JSON with its markers): each object a
+    /// block, read whole; None for `undefined`, which a block leaves out.
+    pub fn from_value(v: &Value) -> Option<Input> {
+        let marker = v.get("__js").and_then(|m| m.as_str());
+        Some(match (v, marker) {
+            (_, Some("undefined")) => return None,
+            (_, Some("function")) => Input::Function,
+            (_, Some("symbol")) => Input::Symbol(format!(
+                "Symbol({})",
+                v.get("description").and_then(|d| d.as_str()).unwrap_or("")
+            )),
+            (_, Some("number")) => Input::NonFinite(match v.get("value").and_then(|x| x.as_str()) {
+                Some("Infinity") => f64::INFINITY,
+                Some("-Infinity") => f64::NEG_INFINITY,
+                _ => f64::NAN,
+            }),
+            // `writtenPrimitive`: a BigInt is read as its digits.
+            (_, Some("bigint")) => Input::Value(v.get("value").cloned().unwrap_or(Value::Null)),
+            (_, Some(_)) => Input::Block(Vec::new(), false),
+            (Value::Object(m), None) => Input::Block(m.iter().filter_map(|(k, v)| Some((k.clone(), Input::from_value(v)?))).collect(), false),
+            (other, None) => Input::Value(other.clone()),
+        })
+    }
+
+    /// The value as `JSON.stringify` writes it (an UNREAD part is left out).
+    pub fn to_json(&self) -> Option<Value> {
+        match self {
+            Input::Unread | Input::Function | Input::Symbol(_) => None,
+            Input::NonFinite(_) => Some(Value::Null),
+            Input::Value(v) => Some(v.clone()),
+            Input::Block(fields, _) => {
+                let mut m = crate::json::Map::new();
+                for (k, v) in fields {
+                    if let Some(j) = v.to_json() {
+                        m.insert(k.clone(), j);
+                    }
+                }
+                Some(Value::Object(m))
+            }
+        }
+    }
+
+    /// The old shape: UNREAD as its marker, a block as an object.
+    fn to_marked(&self) -> Value {
+        match self {
+            Input::Unread | Input::Function | Input::Symbol(_) => unread_marker(),
+            Input::NonFinite(_) => Value::Null,
+            Input::Value(v) => v.clone(),
+            Input::Block(fields, _) => Value::Object(fields.iter().map(|(k, v)| (k.clone(), v.to_marked())).collect()),
+        }
+    }
+}
+
 /// `sourceInputField(source, file, field)`: one field of a theme source's
-/// input as the plain values it writes; `Ok(None)` when the source writes
-/// none, `Err(())` when the value cannot be read (UNREAD).
+/// input as the plain values it writes; `None` when the source writes none.
 pub fn source_input_field(source: &str, file: &str, field: &str) -> Option<Plain> {
+    Some(match source_input(source, file, field)? {
+        Input::Block(fields, true) => Plain::Partial(fields.iter().map(|(k, v)| (k.clone(), v.to_marked())).collect()),
+        other => Plain::Value(other.to_marked()),
+    })
+}
+
+/// `sourceInputField(source, file, field)` as an [`Input`]; `None` when the
+/// source writes none.
+pub fn source_input(source: &str, file: &str, field: &str) -> Option<Input> {
     let no_load = |_: &str, _: &str| None;
     let mut ins = Inputs { modules: vec![], by_file: HashMap::new(), load: &no_load };
     let inputs = ins.theme_inputs(file, source);
-    // UNREAD as None; a block with an unread part keeps its fields and is marked.
-    fn plain(ins: &mut Inputs, node: &Rc<N>, module: usize) -> Option<(Value, bool)> {
+    fn plain(ins: &mut Inputs, node: &Rc<N>, module: usize) -> Input {
         match &**node {
-            N::Str(s) | N::Template(s) => Some((Value::String(s.clone()), false)),
-            N::Num(n) | N::Signed(n) => Some((crate::json::num(*n), false)),
-            N::Array(els) => Some((
-                Value::Array(
-                    els.iter()
-                        .map(|e| match e {
-                            Some(e) if !matches!(&**e, N::Spread(_)) => plain(ins, e, module).map(|x| x.0).unwrap_or(Value::Null),
-                            _ => Value::Null,
-                        })
-                        .collect(),
-                ),
-                false,
+            N::Str(s) | N::Template(s) => Input::Value(Value::String(s.clone())),
+            N::Num(n) | N::Signed(n) => Input::Value(crate::json::num(*n)),
+            N::Array(els) => Input::Value(Value::Array(
+                els.iter()
+                    .map(|e| match e {
+                        Some(e) if !matches!(&**e, N::Spread(_)) => plain(ins, e, module).to_marked(),
+                        _ => unread_marker(),
+                    })
+                    .collect(),
             )),
             _ => {
-                let object = ins.object_of(node, module, 0)?;
-                let N::Object(props) = &*object.node else { return None };
-                let mut out = crate::json::Map::new();
+                let Some(object) = ins.object_of(node, module, 0) else { return Input::Unread };
+                let N::Object(props) = &*object.node else { return Input::Unread };
+                let mut out: Vec<(String, Input)> = Vec::new();
                 let mut partial = false;
+                let mut set = |out: &mut Vec<(String, Input)>, k: String, v: Input| match out.iter_mut().find(|(x, _)| *x == k) {
+                    Some(slot) => slot.1 = v,
+                    None => out.push((k, v)),
+                };
                 for p in props {
                     if let Some(sp) = &p.spread {
                         match plain(ins, sp, object.module) {
-                            Some((Value::Object(m), part)) => {
+                            Input::Block(fields, part) => {
                                 partial |= part;
-                                for (k, v) in m {
-                                    out.insert(k, v);
+                                for (k, v) in fields {
+                                    set(&mut out, k, v);
+                                }
+                            }
+                            // `Object.assign` copies an array's places.
+                            Input::Value(Value::Array(items)) => {
+                                for (i, v) in items.iter().enumerate() {
+                                    set(&mut out, i.to_string(), if is_unread(v) { Input::Unread } else { Input::from_value(v).unwrap_or(Input::Unread) });
                                 }
                             }
                             _ => partial = true,
@@ -958,18 +1042,14 @@ pub fn source_input_field(source: &str, file: &str, field: &str) -> Option<Plain
                         continue;
                     }
                     match (&p.key, p.is_property) {
-                        (Some(k), true) => match plain(ins, &p.value, object.module) {
-                            Some((v, _)) => {
-                                out.insert(k.clone(), v);
-                            }
-                            None => {
-                                out.insert(k.clone(), unread_marker());
-                            }
-                        },
+                        (Some(k), true) => {
+                            let v = plain(ins, &p.value, object.module);
+                            set(&mut out, k.clone(), v);
+                        }
                         _ => partial = true,
                     }
                 }
-                Some((Value::Object(out), partial))
+                Input::Block(out, partial)
             }
         }
     }
@@ -977,11 +1057,9 @@ pub fn source_input_field(source: &str, file: &str, field: &str) -> Option<Plain
         let N::Object(props) = &*input.node else { continue };
         let Some(p) = props.iter().find(|x| x.is_property && x.key.as_deref() == Some(field)) else { continue };
         let v = p.value.clone();
-        if let Some((value, partial)) = plain(&mut ins, &v, input.module) {
-            return Some(match (value, partial) {
-                (Value::Object(m), true) => Plain::Partial(m),
-                (v, _) => Plain::Value(v),
-            });
+        match plain(&mut ins, &v, input.module) {
+            Input::Unread => continue,
+            found => return Some(found),
         }
     }
     None
