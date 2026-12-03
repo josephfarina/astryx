@@ -189,7 +189,7 @@ fn ambiguity(owners: &[Owner], dir_name: &str) -> ApiError {
     e
 }
 
-fn resolve_legacy_external_doc(ext: &ExternalPackage, dir_name: &str) -> Option<PathBuf> {
+pub fn resolve_legacy_external_doc(ext: &ExternalPackage, dir_name: &str) -> Option<PathBuf> {
     find_external_component_doc(&ext.docs_dir, dir_name).filter(|p| p.to_string_lossy().ends_with(".doc.mjs"))
 }
 
