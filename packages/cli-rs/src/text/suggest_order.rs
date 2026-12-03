@@ -83,10 +83,10 @@ pub fn name_words(text: &str) -> Vec<String> {
     words
 }
 
-fn near_name_slips(typed: &str, name: &str) -> usize {
+fn near_name_slips(typed: &str, name: &str, slip_from: usize) -> usize {
     let (tl, nl) = (js_len(typed), js_len(name));
     let shorter = tl.min(nl);
-    let cap = if shorter >= 8 { 2 } else if shorter >= 5 { 1 } else { 0 };
+    let cap = if shorter >= 8 { 2 } else if shorter >= slip_from { 1 } else { 0 };
     if cap == 0 || tl.abs_diff(nl) > cap {
         return 0;
     }
@@ -95,6 +95,10 @@ fn near_name_slips(typed: &str, name: &str) -> usize {
 }
 
 fn affinity_of(typed: &[String], name: &str, typos: bool) -> f64 {
+    affinity_of_from(typed, name, typos, 5)
+}
+
+fn affinity_of_from(typed: &[String], name: &str, typos: bool, slip_from: usize) -> f64 {
     let words = name_words(name);
     if typed.is_empty() || words.is_empty() {
         return 0.0;
@@ -104,7 +108,7 @@ fn affinity_of(typed: &[String], name: &str, typos: bool) -> f64 {
     if joined == typed_joined {
         return 40.0;
     }
-    let slips = if typos { near_name_slips(&typed_joined, &joined) } else { 0 };
+    let slips = if typos { near_name_slips(&typed_joined, &joined, slip_from) } else { 0 };
     let near = if slips > 0 { NEAR_NAME_SCORE - slips as f64 * 0.2 } else { 0.0 };
     let have: HashSet<&String> = words.iter().collect();
     let want: HashSet<&String> = typed.iter().collect();
@@ -120,6 +124,7 @@ fn score_by_affinity<T: Clone>(
     items: &[T],
     names_of: &dyn Fn(&T) -> Vec<String>,
     typos: bool,
+    slip_from: usize,
 ) -> Vec<(usize, f64)> {
     let typed = name_words(typed_name);
     let mut scored: Vec<(usize, f64)> = items
@@ -129,7 +134,7 @@ fn score_by_affinity<T: Clone>(
             let mut best = 0.0f64;
             for n in names_of(item) {
                 if !n.is_empty() {
-                    best = best.max(affinity_of(&typed, &n, typos));
+                    best = best.max(affinity_of_from(&typed, &n, typos, slip_from));
                 }
             }
             (i, best)
@@ -147,13 +152,25 @@ pub fn order_by_affinity<T: Clone>(
     typos: bool,
     closest: bool,
 ) -> Vec<T> {
+    order_by_affinity_from(typed_name, items, names_of, typos, closest, None)
+}
+
+/// `orderByAffinity(typedName, items, namesOf, {typos, closest, slipFrom})`.
+pub fn order_by_affinity_from<T: Clone>(
+    typed_name: &str,
+    items: &[T],
+    names_of: &dyn Fn(&T) -> Vec<String>,
+    typos: bool,
+    closest: bool,
+    slip_from: Option<usize>,
+) -> Vec<T> {
     if !typos {
         return order_by_words(typed_name, items, names_of, closest)
             .into_iter()
             .map(|i| items[i].clone())
             .collect();
     }
-    let scored = score_by_affinity(typed_name, items, names_of, true);
+    let scored = score_by_affinity(typed_name, items, names_of, true, slip_from.unwrap_or(5));
     if !closest {
         return scored.into_iter().map(|(i, _)| items[i].clone()).collect();
     }
@@ -172,7 +189,7 @@ fn order_by_words<T: Clone>(
     names_of: &dyn Fn(&T) -> Vec<String>,
     closest: bool,
 ) -> Vec<usize> {
-    let scored = score_by_affinity(typed_name, items, names_of, false);
+    let scored = score_by_affinity(typed_name, items, names_of, false, 5);
     if !closest {
         return scored.into_iter().map(|(i, _)| i).collect();
     }
@@ -208,6 +225,12 @@ pub fn order_route_suggestions<T: Clone>(
     typos: bool,
     closest: bool,
 ) -> Vec<T> {
+    order_route_suggestions_from(topic, suggestions, name_of, typos, closest, None)
+}
+
+/// `sharedNamespace(suggestions)`: the namespace every route sits under,
+/// with its trailing slash, or an empty string.
+fn shared_namespace<T>(suggestions: &[T], name_of: &dyn Fn(&T) -> String) -> String {
     let mut shared = suggestions.first().map(|s| name_of(s)).unwrap_or_default();
     for s in suggestions {
         let n = name_of(s);
@@ -215,22 +238,129 @@ pub fn order_route_suggestions<T: Clone>(
             shared.pop();
         }
     }
-    let namespace = match shared.rfind('/') {
+    match shared.rfind('/') {
         Some(i) => shared[..=i].to_string(),
         None => String::new(),
-    };
+    }
+}
+
+/// `orderRouteSuggestions(topic, suggestions, {closest, typos, slipFrom})`.
+pub fn order_route_suggestions_from<T: Clone>(
+    topic: &str,
+    suggestions: &[T],
+    name_of: &dyn Fn(&T) -> String,
+    typos: bool,
+    closest: bool,
+    slip_from: Option<usize>,
+) -> Vec<T> {
+    let namespace = shared_namespace(suggestions, name_of);
     if !namespace.is_empty() && topic.starts_with(&namespace) {
         let ns = namespace.clone();
-        order_by_affinity(
-            &topic[namespace.len()..],
-            suggestions,
-            &|s: &T| vec![name_of(s)[ns.len()..].to_string()],
-            typos,
-            closest,
-        )
+        order_by_affinity_from(&topic[namespace.len()..], suggestions, &|s: &T| vec![name_of(s)[ns.len()..].to_string()], typos, closest, slip_from)
     } else {
-        order_by_affinity(topic, suggestions, &|s: &T| vec![name_of(s)], typos, closest)
+        order_by_affinity_from(topic, suggestions, &|s: &T| vec![name_of(s)], typos, closest, slip_from)
     }
+}
+
+/// `typedWordTest(typedName)`: whether a name carries a typed word longer
+/// than one character.
+pub fn typed_word_test(typed_name: &str) -> impl Fn(&str) -> bool {
+    let words: Vec<String> = name_words(typed_name).into_iter().filter(|w| js_len(w) > 1).collect();
+    move |name: &str| {
+        let letters: String = name.to_lowercase().chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect();
+        words.iter().any(|w| letters.contains(w.as_str())) && affinity_of(&words, name, false) >= 10.0
+    }
+}
+
+/// `carriesTypedWord(typedName, name)`.
+pub fn carries_typed_word(typed_name: &str, name: &str) -> bool {
+    let words: Vec<String> = name_words(typed_name).into_iter().filter(|w| js_len(w) > 1).collect();
+    affinity_of(&words, name, false) >= 10.0
+}
+
+/// `orderDocSuggestions(topic, suggestions, {closest, titleOf, keywordsOf})`.
+pub fn order_doc_suggestions<T: Clone>(
+    topic: &str,
+    suggestions: &[T],
+    name_of: &dyn Fn(&T) -> String,
+    closest: bool,
+    title_of: &dyn Fn(&T) -> Option<String>,
+    keywords_of: &dyn Fn(&T) -> Vec<String>,
+) -> Vec<T> {
+    let namespace = shared_namespace(suggestions, name_of);
+    let strip = !namespace.is_empty() && topic.starts_with(&namespace);
+    let all = name_words(if strip { &topic[namespace.len()..] } else { topic });
+    let longer: Vec<String> = all.iter().filter(|w| js_len(w) > 1).cloned().collect();
+    let typed = if longer.is_empty() { all } else { longer };
+    // (tier, covered, score)
+    let matched = |name: Option<&str>, cap: i64| -> (i64, f64, f64) {
+        let Some(name) = name.filter(|n| !n.is_empty()) else { return (0, 0.0, 0.0) };
+        if typed.is_empty() {
+            return (0, 0.0, 0.0);
+        }
+        let score = affinity_of(&typed, name, false);
+        let have: HashSet<String> = name_words(name).into_iter().collect();
+        (cap.min((score / 10.0).floor() as i64), typed.iter().filter(|w| have.contains(*w)).count() as f64 / typed.len() as f64, score)
+    };
+    struct Ranked {
+        index: usize,
+        tier: i64,
+        covered: f64,
+        depth: usize,
+        own: f64,
+        keyword: f64,
+    }
+    let mut ranked: Vec<Ranked> = suggestions
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            let name = name_of(item);
+            let own = [matched(Some(if strip { &name[namespace.len()..] } else { &name }), 4), matched(title_of(item).as_deref(), 4)];
+            let keywords: Vec<(i64, f64, f64)> = keywords_of(item).iter().map(|k| matched(Some(k), 2)).collect();
+            let every: Vec<&(i64, f64, f64)> = own.iter().chain(keywords.iter()).collect();
+            Ranked {
+                index,
+                tier: every.iter().map(|m| m.0).fold(0, i64::max),
+                covered: every.iter().map(|m| m.1).fold(0.0, f64::max),
+                depth: name.split('/').count(),
+                own: own.iter().map(|m| m.2).fold(0.0, f64::max),
+                keyword: keywords.iter().map(|m| m.2).fold(0.0, f64::max),
+            }
+        })
+        .collect();
+    ranked.sort_by(|a, b| {
+        b.tier
+            .cmp(&a.tier)
+            .then(b.covered.partial_cmp(&a.covered).unwrap())
+            .then(a.depth.cmp(&b.depth))
+            .then(b.own.partial_cmp(&a.own).unwrap())
+            .then(b.keyword.partial_cmp(&a.keyword).unwrap())
+            .then(a.index.cmp(&b.index))
+    });
+    if !closest {
+        return ranked.iter().map(|r| suggestions[r.index].clone()).collect();
+    }
+    let top = ranked.first().map(|r| r.tier).unwrap_or(0);
+    let need = if top > 0 { top.min(2) } else { 0 };
+    let kept: Vec<&Ranked> = ranked.iter().filter(|r| r.tier >= need).collect();
+    let by_route: std::collections::HashMap<String, &Ranked> = kept.iter().map(|r| (name_of(&suggestions[r.index]), *r)).collect();
+    kept.iter()
+        .filter(|r| {
+            let name = name_of(&suggestions[r.index]);
+            // `name.slice(0, name.lastIndexOf('/'))`: with no slash, the
+            // name without its last unit.
+            let parent_route: String = match name.rfind('/') {
+                Some(i) => name[..i].to_string(),
+                None => {
+                    let units: Vec<u16> = name.encode_utf16().collect();
+                    String::from_utf16_lossy(&units[..units.len().saturating_sub(1)])
+                }
+            };
+            let parent = by_route.get(&parent_route);
+            !(r.tier > 0 && parent.map(|p| p.tier >= r.tier && p.covered >= r.covered).unwrap_or(false))
+        })
+        .map(|r| suggestions[r.index].clone())
+        .collect()
 }
 
 const LIBRARY_WORDS: &[&str] = &[
