@@ -8,6 +8,7 @@ pub mod button_scan;
 pub mod ts_paths;
 pub mod core_props;
 pub mod core_styles;
+pub mod fonts;
 pub mod notices;
 pub mod source_files;
 pub mod checks;

@@ -219,36 +219,6 @@ fn named_theme_fonts(files: &[String]) -> Vec<String> {
     names.into_iter().map(|(_, n)| n).collect()
 }
 
-fn font_stylesheet_evidence(css_text: &str) -> Result<(Vec<String>, bool), String> {
-    let nodes = css::parse(css_text)?;
-    let mut ats = Vec::new();
-    css::walk_at_rules(&nodes, &mut ats);
-    let mut loaded = Vec::new();
-    let mut external = false;
-    for a in ats {
-        if let css::Node::AtRule { name, children, .. } = a {
-            let n = name.to_lowercase();
-            if n == "import" {
-                external = true;
-            }
-            if n != "font-face" {
-                continue;
-            }
-            let mut ds = Vec::new();
-            css::walk_decls(children, &mut ds);
-            for d in ds {
-                if d.prop.eq_ignore_ascii_case("font-family") {
-                    let v = normalize_font_name(&d.value).to_lowercase();
-                    if !loaded.contains(&v) {
-                        loaded.push(v);
-                    }
-                }
-            }
-        }
-    }
-    Ok((loaded, external))
-}
-
 fn global_rules(css_text: &str, slug: &str) -> Result<Vec<(String, String)>, String> {
     let nodes = css::parse(css_text)?;
     let mut rules = Vec::new();
@@ -604,8 +574,31 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
     }
     // theme-fonts
     let generated_imports = module_specifiers(&current, false).ok();
-    let mut font_failures: Vec<(Entry, String)> = Vec::new();
+    let imported_entry = |th: &Entry| prepared.as_ref().and_then(|p| p.0.iter().find(|e| e.slug == th.slug).cloned()).unwrap_or_else(|| th.clone());
+    // A family any font stylesheet the module imports loads is loaded for
+    // every added theme (a local fork names its parent's families).
+    let mut module_loaded: BTreeSet<String> = BTreeSet::new();
+    let mut imported_evidence: Vec<(String, Option<super::fonts::Evidence>)> = Vec::new();
+    for th in &resolved {
+        let font_stylesheet = imported_entry(th).font_stylesheet;
+        let (Some(file), Some(fs)) = (th.font_stylesheet_file.as_deref(), font_stylesheet.as_deref()) else { continue };
+        if !generated_imports.as_ref().map(|g| g.contains(fs)).unwrap_or(false) {
+            continue;
+        }
+        let ev = read(file).ok_or_else(String::new).and_then(|c| super::fonts::font_stylesheet_evidence(&c, Some(file), &mut Vec::new())).ok();
+        if let Some(e) = &ev {
+            module_loaded.extend(e.loaded.iter().cloned());
+        }
+        imported_evidence.push((th.slug.clone(), ev));
+    }
+    let (page_families, page_head) = super::fonts::page_font_links(&project_dir);
+    let next_font_recipe = super::fonts::root_layout_imports_next_font(&project_dir).then(|| super::fonts::next_font_fix(&format!("{run} docs font-setup")));
+    module_loaded.extend(page_families);
+    let mut font_failures: Vec<(Entry, String, Option<Vec<String>>)> = Vec::new();
     let mut external: Vec<String> = Vec::new();
+    let mut unnamed: Vec<String> = Vec::new();
+    let mut unnamed_families: Vec<String> = Vec::new();
+    let mut unread_fonts: Vec<String> = Vec::new();
     let mut missing_warn: Vec<(Entry, String)> = Vec::new();
     for th in &resolved {
         let av = available.iter().find(|c| c.slug == th.slug && c.import_package() == th.owner);
@@ -613,32 +606,42 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
         if let Some(a) = av {
             files.push(np::join2(&a.source_dir, &a.entry));
         }
-        let names = named_theme_fonts(&files);
+        let named = named_theme_fonts(&files);
+        if named.is_empty() {
+            continue;
+        }
+        let evidence = imported_evidence.iter().find(|(s, _)| *s == th.slug).map(|(_, e)| e);
+        if matches!(evidence, Some(None)) {
+            font_failures.push((th.clone(), "font stylesheet could not be parsed".into(), None));
+            continue;
+        }
+        let names: Vec<String> = named.iter().filter(|n| !module_loaded.contains(&n.to_lowercase())).cloned().collect();
         if names.is_empty() {
             continue;
         }
-        let imported = prepared.as_ref().and_then(|p| p.0.iter().find(|e| e.slug == th.slug).cloned()).unwrap_or_else(|| th.clone());
+        let imported = imported_entry(th);
         if th.font_stylesheet_file.is_none() || imported.font_stylesheet.is_none() {
             missing_warn.push((th.clone(), format!("{} (font stylesheet is not imported)", names.join(", "))));
             continue;
         }
         if !generated_imports.as_ref().map(|g| g.contains(imported.font_stylesheet.as_deref().unwrap_or(""))).unwrap_or(false) {
-            font_failures.push((th.clone(), format!("{} (font stylesheet is not imported)", names.join(", "))));
+            font_failures.push((th.clone(), format!("{} (font stylesheet is not imported)", names.join(", ")), None));
             continue;
         }
-        match read(th.font_stylesheet_file.as_deref().unwrap_or("")).ok_or(String::new()).and_then(|c| font_stylesheet_evidence(&c)) {
-            Ok((loaded, ext)) => {
-                let missing: Vec<String> = names.iter().filter(|n| !loaded.contains(&n.to_lowercase())).cloned().collect();
-                if missing.is_empty() {
-                    continue;
-                }
-                if ext {
-                    external.push(format!("{}: {}", th.slug, missing.join(", ")));
-                } else {
-                    font_failures.push((th.clone(), missing.join(", ")));
-                }
-            }
-            Err(_) => font_failures.push((th.clone(), "font stylesheet could not be parsed".into())),
+        let Some(Some(ev)) = evidence else { continue };
+        let missing: Vec<String> = names.iter().filter(|n| !ev.loaded.contains(&n.to_lowercase())).cloned().collect();
+        if missing.is_empty() {
+            continue;
+        }
+        if ev.external {
+            external.push(format!("{}: {}", th.slug, missing.join(", ")));
+        } else if ev.serviced {
+            unnamed.push(format!("{}: {}", th.slug, missing.join(", ")));
+            unnamed_families.extend(missing.iter().cloned());
+        } else if ev.unread {
+            unread_fonts.push(format!("{}: {}", th.slug, missing.join(", ")));
+        } else {
+            font_failures.push((th.clone(), missing.join(", "), Some(missing)));
         }
     }
     let mut warn_messages = Vec::new();
@@ -651,27 +654,61 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
         let local: Vec<&(Entry, String)> = missing_warn.iter().filter(|(t, _)| t.source == "local").collect();
         let pkg: Vec<&(Entry, String)> = missing_warn.iter().filter(|(t, _)| t.source != "local").collect();
         if !local.is_empty() {
-            warn_fixes.push(format!(
-                "Add <slug>.fonts.css beside each built local theme output, then {}.",
-                local.iter().map(|(t, _)| format!("{run} theme add {}", t.slug)).collect::<Vec<_>>().join("; ")
-            ));
+            if let Some(recipe) = &next_font_recipe {
+                warn_fixes.push(format!("{recipe}."));
+            } else {
+                warn_fixes.push(format!(
+                    "Add <slug>.fonts.css beside each built local theme output, then {}.",
+                    local.iter().map(|(t, _)| format!("{run} theme add {}", t.slug)).collect::<Vec<_>>().join("; ")
+                ));
+            }
         }
         if !pkg.is_empty() {
-            warn_fixes.push("Load the named package fonts in app HTML, or install a package version that exports <slug>.fonts.css (or fonts.css for a single-theme package).".into());
+            warn_fixes.push(format!(
+                "Add the theme's font <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=\u{2026}\"> to the <head> of {}, as the theme's README gives it, or install a package version that exports <slug>.fonts.css (or fonts.css for a single-theme package).",
+                page_head.clone().unwrap_or_else(|| "the app's HTML page (index.html, or the root layout)".into())
+            ));
         }
+    }
+    if !unread_fonts.is_empty() {
+        warn_messages.push(format!("Font imports doctor could not follow prevent proof for {}.", unread_fonts.join("; ")));
+    }
+    if !unnamed.is_empty() {
+        warn_messages.push(format!("The font service stylesheet each theme imports does not name {}.", unnamed.join("; ")));
+        let (line, _) = font_packages_install_line(&project_dir, &unnamed_families);
+        warn_fixes.push(format!(
+            "Add each named family to the font service URL{}, or load it another way.",
+            line.map(|l| format!(", or install the packages that load them ({l})")).unwrap_or_default()
+        ));
     }
     if !external.is_empty() {
         warn_messages.push(format!("External font imports prevent proof for {}.", external.join("; ")));
         warn_fixes.push("Confirm the font service stylesheet loads each named family.".into());
     }
+    let (font_install_line, font_install_covers) = if font_failures.iter().any(|f| f.2.is_some()) {
+        font_packages_install_line(&project_dir, &font_failures.iter().flat_map(|f| f.2.clone().unwrap_or_default()).collect::<Vec<_>>())
+    } else {
+        (None, false)
+    };
     let (id, label) = ("theme-fonts", "Theme font loading");
     if incomplete {
         checks.push(chk(id, label, Status::Info, "Could not prove font loading until every added theme resolves."));
     } else if !font_failures.is_empty() {
+        let recipe = match &next_font_recipe {
+            Some(r) if font_failures.iter().any(|f| f.0.source == "local") => format!("{r}. Otherwise: "),
+            _ => String::new(),
+        };
+        let step = match &font_install_line {
+            Some(l) if font_install_covers && font_failures.iter().all(|f| f.2.is_some()) => format!("Install the packages that load them ({l})"),
+            _ => format!(
+                "Add the missing font stylesheet export or local <slug>.fonts.css{}",
+                font_install_line.as_ref().map(|l| format!(" ({l} installs the packages that load the open fonts among them)")).unwrap_or_default()
+            ),
+        };
         checks.push(
-            chk(id, label, Status::Fail, format!("Named font families have no proven loader ({}).", font_failures.iter().map(|(t, m)| format!("{}: {m}", t.slug)).collect::<Vec<_>>().join("; "))).fix(format!(
-                "Add the missing font stylesheet export or local <slug>.fonts.css, then {}",
-                font_failures.iter().map(|(t, _)| refresh_command(&project_dir, &run, &available, &t.slug, &t.owner)).collect::<Vec<_>>().join(" ")
+            chk(id, label, Status::Fail, format!("Named font families have no proven loader ({}).", font_failures.iter().map(|(t, m, _)| format!("{}: {m}", t.slug)).collect::<Vec<_>>().join("; "))).fix(format!(
+                "{recipe}{step}, then {}",
+                font_failures.iter().map(|(t, _, _)| refresh_command(&project_dir, &run, &available, &t.slug, &t.owner)).collect::<Vec<_>>().join(" ")
             )),
         );
     } else if !warn_messages.is_empty() {
@@ -723,6 +760,14 @@ pub fn managed_checks(state: &crate::commands::theme::state::ThemeState) -> Vec<
         checks.push(m);
     }
     checks
+}
+
+/// `fontPackagesInstallLine(projectDir, families)`: the install line for the
+/// families a known open-font package loads, and whether it loads them all.
+/// TEMP: the editor's open-font table (`fontsourceSuggestion`) is not ported,
+/// so no family has a known package.
+fn font_packages_install_line(_project_dir: &str, families: &[String]) -> (Option<String>, bool) {
+    (None, families.is_empty())
 }
 
 /// `planThemeAppWrite(state, themes, defaultSlug, resolved)`: entries and
