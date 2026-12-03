@@ -234,13 +234,15 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
             d.insert("description".into(), s(&m.description));
             d.insert("components".into(), Value::Array(comps.iter().map(|c| s(c)).collect()));
             d.insert("skeleton".into(), s(&skel));
+            d.insert("isReady".into(), Value::Bool(m.is_ready));
             out.json_out("template.skeleton", Some(s(m.pkg())), Value::Object(d), None);
             return Ok(());
         }
-        let desc = if m.description.is_empty() { String::new() } else { format!(" — {}", m.description) };
+        let run = crate::cli::env::cli_invocation(&inv.cwd);
+        let desc = if m.description.is_empty() { String::new() } else { format!(" — {}", doc_text(&m.description, &run)) };
         out.emit(&[
             record(&[("package".to_string(), Field::from(m.pkg()))]),
-            text(&format!("# {}{desc}\n# Components: {}", m.dir_name, comps.join(", "))),
+            text(&format!("# {}{desc}\n# Components: {}", mark_not_ready(&m.dir_name, m.is_ready), comps.join(", "))),
             code(&skel),
         ]);
         return Ok(());
@@ -248,7 +250,7 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
 
     let m = matched.expect("a resolved template");
     if !target_given {
-        return show(out, json, m);
+        return show(inv, out, json, m);
     }
     copy(inv, out, json, m, target.as_deref().unwrap_or(""), overwrite)
 }
@@ -257,6 +259,29 @@ fn read_source(m: &Template) -> Result<String, ApiError> {
     std::fs::read_to_string(&m.file_path).map_err(|_| {
         ApiError::new(&format!("No source file found for template \"{}\"", m.dir_name), "ERR_NO_SOURCE")
     })
+}
+
+/// `markNotReady(name, isReady)`.
+fn mark_not_ready(name: &str, is_ready: bool) -> String {
+    if is_ready { name.to_string() } else { format!("{name} (not ready)") }
+}
+
+/// `docText(value)`: a doc text with its `astryx` commands run with the
+/// caller's invocation.
+fn doc_text(text: &str, run: &str) -> String {
+    if !text.contains("astryx") {
+        return text.to_string();
+    }
+    crate::discovery::package_manager::prefix_cli_commands(text, run, None)
+}
+
+/// The line naming the one `component` call that reads every component a
+/// template uses, or None when it uses none.
+fn components_line(run: &str, components: &[String]) -> Option<String> {
+    if components.is_empty() {
+        return None;
+    }
+    Some(format!("Read the components it uses in one call: `{run} component {}`", components.join(" ")))
 }
 
 fn plural(n: usize) -> &'static str {
@@ -271,7 +296,7 @@ fn demo_content_note(count: usize, file: Option<&str>) -> String {
     )
 }
 
-fn show(out: &mut Out, json: bool, m: &Template) -> CmdResult {
+fn show(inv: &Invocation, out: &mut Out, json: bool, m: &Template) -> CmdResult {
     let src = match read_source(m) {
         Ok(x) => x,
         Err(e) => return fail(out, e),
@@ -280,26 +305,40 @@ fn show(out: &mut Out, json: bool, m: &Template) -> CmdResult {
         Ok(x) => x,
         Err(e) => return fail(out, e),
     };
-    let sets = super::icons::load(&fsutil::path_str(&out.cwd));
+    let cwd = fsutil::path_str(&inv.cwd);
+    let sets = super::icons::load(&cwd);
+    let lookup = super::components::load_component_lookup(&inv.cwd, &inv.cli_root);
     let (source_text, icons) = super::icons::map_template_icons(&with_media, &sets, m.icons.as_ref());
-    let comps = source::components_in_source(&source_text);
+    // With no set, the copy is the filled template: its components are the
+    // template's own, read with each placeholder as the icon it draws.
+    let comps = source::components_in_source(if icons.is_some() { &source_text } else { &with_media });
+    let to_read = super::components::answered_components_in_source(&source_text, &lookup);
     if json {
         let mut d = Map::new();
         d.insert("template".into(), s(&m.dir_name));
         d.insert("description".into(), s(&m.description));
         d.insert("type".into(), s(&m.kind));
         d.insert("components".into(), Value::Array(comps.iter().map(|c| s(c)).collect()));
+        d.insert("componentsToRead".into(), Value::Array(to_read.iter().map(|c| s(c)).collect()));
         d.insert("source".into(), s(&source_text));
         d.insert("demoMediaReplaced".into(), Value::from(media));
         d.insert("demoContentReplaced".into(), Value::from(content));
         if let Some(i) = &icons {
             d.insert("icons".into(), i.clone());
         }
+        d.insert("isReady".into(), Value::Bool(m.is_ready));
         out.json_out("template.show", Some(s(m.pkg())), Value::Object(d), None);
         return Ok(());
     }
+    let run = crate::cli::env::cli_invocation(&inv.cwd);
     out.eprintln(&format!("package: {}", m.pkg()));
+    if !m.is_ready {
+        out.eprintln(&format!("template: {}", mark_not_ready(&m.dir_name, m.is_ready)));
+    }
     out.emit(&[code(&source_text)]);
+    if let Some(line) = components_line(&run, &to_read) {
+        out.eprintln(&line);
+    }
     if media > 0 {
         out.eprintln(&format!(
             "Replaced {media} Astryx demo media reference{}: images now show a neutral placeholder and videos have an empty source. Supply your own media there.",
@@ -358,6 +397,8 @@ fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str,
         return fail(out, super::needs::write_failed(&output_file, &cwd, &e));
     }
     let needs = super::needs::analyze(inv, &output_source, &cwd);
+    let lookup = super::components::load_component_lookup(&inv.cwd, &inv.cli_root);
+    let components = super::components::answered_components_in_source(&output_source, &lookup);
     let rel_out = {
         let r = fsutil::relative(&cwd, &output_dir);
         if r.is_empty() { ".".to_string() } else { r }
@@ -373,14 +414,25 @@ fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str,
         d.insert("notes".into(), Value::Array(needs.notes.iter().map(|n| s(n)).collect()));
         d.insert("missingPackages".into(), Value::Array(needs.missing.iter().map(|n| s(n)).collect()));
         d.insert("installCommand".into(), needs.install_command.as_deref().map(s).unwrap_or(Value::Null));
+        d.insert("components".into(), Value::Array(components.iter().map(|c| s(c)).collect()));
         if let Some(i) = &icons {
             d.insert("icons".into(), i.clone());
         }
+        d.insert("isReady".into(), Value::Bool(m.is_ready));
         out.json_out("template.copy", Some(s(m.pkg())), Value::Object(d), None);
         return Ok(());
     }
     let file = format!("{rel_out}/{file_name}");
-    let mut blocks: Vec<Block> = vec![text(&format!("Copied template to {file}")), record(&[("package".to_string(), Field::from(m.pkg()))])];
+    let run = crate::cli::env::cli_invocation(&inv.cwd);
+    let mut blocks: Vec<Block> = vec![text(&if m.is_ready {
+        format!("Copied template to {file}")
+    } else {
+        format!("Copied template {} to {file}", mark_not_ready(&m.dir_name, m.is_ready))
+    })];
+    if let Some(line) = components_line(&run, &components) {
+        blocks.push(text(&line));
+    }
+    blocks.push(record(&[("package".to_string(), Field::from(m.pkg()))]));
     if media > 0 {
         blocks.push(text(&format!(
             "Replaced {media} Astryx demo media reference{} in {file}: images now show a neutral placeholder and videos have an empty source. Supply your own media there.",
@@ -514,8 +566,8 @@ fn print_list(inv: &Invocation, out: &mut Out, listed: &[&Template], full: bool)
     let row = |t: &&Template| -> format::Fields {
         vec![
             ("id".into(), Field::from(t.dir_name.as_str())),
-            ("name".into(), Field::from(if t.is_ready { t.name.clone() } else { format!("{} (WIP)", t.name) })),
-            ("description".into(), Field::from(t.description.as_str())),
+            ("name".into(), Field::from(mark_not_ready(&t.name, t.is_ready))),
+            ("description".into(), Field::from(doc_text(&crate::text::string_utils::first_sentence(&t.description), &run))),
             (
                 "package".into(),
                 Field::from(match &t.package {

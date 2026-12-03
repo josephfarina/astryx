@@ -422,15 +422,31 @@ fn top_level_bindings(src: &str) -> (std::collections::HashSet<String>, std::col
     for stmt in &ret.program.body {
         match stmt {
             Statement::ImportDeclaration(imp) => {
-                if !imp.source.value.as_str().unwrap_or("").starts_with("@astryxdesign/") {
-                    continue;
-                }
-                if let Some(specs) = &imp.specifiers {
-                    for sp in specs {
-                        if let ImportDeclarationSpecifier::ImportSpecifier(s) = sp {
-                            imports.insert(s.local.name.to_string(), s.imported.name().to_string());
+                let module = imp.source.value.as_str().unwrap_or("");
+                let named = imp.specifiers.iter().flatten().filter_map(|sp| match sp {
+                    ImportDeclarationSpecifier::ImportSpecifier(s) => Some((s.local.name.to_string(), s.imported.name().to_string())),
+                    _ => None,
+                });
+                if !module.starts_with("@astryxdesign/") {
+                    // A filled placeholder (`TrashIcon as DeleteIcon`) reads as
+                    // the library icon it imports, as the unfilled template does.
+                    for (local, name) in named {
+                        if super::placeholders::draws_placeholder(&local, &name) {
+                            imports.insert(local, name);
                         }
                     }
+                    continue;
+                }
+                // An icon placeholder names the library icon that draws it, so
+                // a placeholder never reads as a component name.
+                let table = super::placeholders::placeholder_table();
+                let look = super::placeholders::placeholder_look(module, table);
+                for (local, name) in named {
+                    let drawn = look.as_deref().and_then(|look| {
+                        super::placeholders::placeholder_meaning(&name)
+                            .and_then(|m| super::placeholders::placeholder_source(&m, look, table))
+                    });
+                    imports.insert(local, drawn.map(|(_, e)| e).unwrap_or(name));
                 }
             }
             Statement::ExportDeclaration(e) => decl_names(&e.declaration, &mut names),

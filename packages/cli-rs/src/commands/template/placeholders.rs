@@ -65,18 +65,40 @@ fn print_import(module: &str, specifiers: &[String]) -> String {
     format!("import {{\n{}}} from '{module}';", specifiers.iter().map(|s| format!("  {s},\n")).collect::<String>())
 }
 
+/// A filled source and the meaning each filled import draws, by its local
+/// name, in fill order.
+#[derive(Debug, Clone, Default)]
+pub struct Filled {
+    pub source: String,
+    pub meanings: indexmap::IndexMap<String, String>,
+}
+
 /// `fillTemplatePlaceholders(source)`: each placeholder import replaced with
 /// the library import that draws it. A source without placeholder imports
 /// comes back unchanged.
-pub fn fill_template_placeholders(source: &str) -> String {
+pub fn fill_template_placeholders(source: &str) -> Filled {
     if !source.contains(PLACEHOLDER_MODULE) {
-        return source.to_string();
+        return Filled { source: source.to_string(), meanings: Default::default() };
     }
     fill_plain_imports(source).unwrap_or_else(|| fill_parsed(source))
 }
 
+/// `placeholderDrawnNames(placeholder)`: the library exports that may draw a
+/// placeholder name, over every look.
+pub fn placeholder_drawn_names(placeholder: &str) -> Vec<String> {
+    let Some(meaning) = placeholder_meaning(placeholder) else { return Vec::new() };
+    let table = placeholder_table();
+    let Some(looks) = table.get("looks").and_then(|l| l.as_object()) else { return Vec::new() };
+    looks.keys().filter_map(|look| placeholder_source(&meaning, look, table)).map(|(_, e)| e).collect()
+}
+
+/// `drawsPlaceholder(placeholder, exportName)`.
+pub fn draws_placeholder(placeholder: &str, export_name: &str) -> bool {
+    placeholder_drawn_names(placeholder).iter().any(|n| n == export_name)
+}
+
 /// The fill without a parse, for whole named imports on their own lines.
-fn fill_plain_imports(source: &str) -> Option<String> {
+fn fill_plain_imports(source: &str) -> Option<Filled> {
     let table = placeholder_table();
     let references = source.matches(PLACEHOLDER_MODULE).count();
     let re = regress::Regex::with_flags(r"^import \{([\w\s,]*)\} from '(@astryxdesign\/template-icons(?:\/[\w/]+)?)';$", "mu")
@@ -84,6 +106,7 @@ fn fill_plain_imports(source: &str) -> Option<String> {
     let mut out = String::new();
     let mut last = 0;
     let mut plain = 0;
+    let mut meanings = indexmap::IndexMap::new();
     for m in re.find_iter(source) {
         plain += 1;
         let list = &source[m.group(1)?];
@@ -97,12 +120,14 @@ fn fill_plain_imports(source: &str) -> Option<String> {
                 Some(a) => (&part[..a.start()], part[a.end()..].split(|c: char| c.is_whitespace()).next().unwrap_or("")),
                 None => (part, part),
             };
-            let drawn = placeholder_meaning(name).and_then(|meaning| placeholder_source(&meaning, &look, table))?;
+            let meaning = placeholder_meaning(name)?;
+            let drawn = placeholder_source(&meaning, &look, table)?;
             if drawn_module.as_ref().is_some_and(|d| d != &drawn.0) {
                 return None;
             }
             drawn_module = Some(drawn.0.clone());
             filled.push(if drawn.1 == local { local.to_string() } else { format!("{} as {local}", drawn.1) });
+            meanings.insert(local.to_string(), meaning);
         }
         out.push_str(&source[last..m.start()]);
         match &drawn_module {
@@ -112,7 +137,7 @@ fn fill_plain_imports(source: &str) -> Option<String> {
         last = m.end();
     }
     out.push_str(&source[last..]);
-    (plain == references).then_some(out)
+    (plain == references).then_some(Filled { source: out, meanings })
 }
 
 /// `rewriteKeptImport`: the comments the kept specifiers do not carry, as
@@ -170,12 +195,13 @@ fn node_source_span(source: &str, node: (u32, u32)) -> std::ops::Range<usize> {
 }
 
 /// `fillParsed(source)`: the fill read from a parse of the source.
-fn fill_parsed(source: &str) -> String {
+fn fill_parsed(source: &str) -> Filled {
     let alloc = Allocator::default();
     let parsed = Parser::new(&alloc, source, SourceType::tsx()).parse();
     if parsed.fatal_error || parsed.diagnostics.has_errors() {
-        return source.to_string();
+        return Filled { source: source.to_string(), meanings: Default::default() };
     }
+    let mut meanings = indexmap::IndexMap::new();
     let table = placeholder_table();
     let comments: Vec<(u32, u32)> = parsed.program.comments.iter().map(|c| (c.span.start, c.span.end)).collect();
     let mut edits: Vec<(u32, u32, String)> = Vec::new();
@@ -193,12 +219,14 @@ fn fill_parsed(source: &str) -> String {
             match spec {
                 ImportDeclarationSpecifier::ImportSpecifier(s) => {
                     let name = s.imported.name().to_string();
-                    let drawn = placeholder_meaning(&name).and_then(|m| placeholder_source(&m, &look, table));
+                    let meaning = placeholder_meaning(&name);
+                    let drawn = meaning.as_ref().and_then(|m| placeholder_source(m, &look, table));
                     match drawn {
                         Some(d) if !s.import_kind.is_type() => {
                             module = Some(d.0.clone());
                             let local = s.local.name.to_string();
-                            filled.push(if d.1 == local { local } else { format!("{} as {local}", d.1) });
+                            filled.push(if d.1 == local { local.clone() } else { format!("{} as {local}", d.1) });
+                            meanings.insert(local, meaning.unwrap_or_default());
                         }
                         _ => kept.push((span.start, span.end, true)),
                     }
@@ -219,7 +247,7 @@ fn fill_parsed(source: &str) -> String {
     for (start, end, text) in edits {
         out = format!("{}{}{}", &out[..start as usize], text, &out[end as usize..]);
     }
-    out
+    Filled { source: out, meanings }
 }
 
 #[cfg(test)]

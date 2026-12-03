@@ -251,6 +251,11 @@ fn js_ws(c: char) -> bool {
 /// `mapTemplateIcons(source, iconSets, declared)`: the rewritten source and
 /// the icon report (`None` when the project uses no icon set).
 pub fn map_template_icons(source: &str, iconsets: &IconSets, declared: Option<&Value>) -> (String, Option<Value>) {
+    // A placeholder import becomes the library icon that draws it, with or
+    // without a project set, and then maps like any declared icon.
+    let filled = super::placeholders::fill_template_placeholders(source);
+    let source = filled.source.as_str();
+    let filled_meanings = &filled.meanings;
     let Some(choice) = &iconsets.choice else { return (source.to_string(), None) };
     let sets = &iconsets.sets;
     let target = choice.set.and_then(|i| sets.get(i));
@@ -381,7 +386,10 @@ pub fn map_template_icons(source: &str, iconsets: &IconSets, declared: Option<&V
             let key = sp.key();
             let from_set = index.get(&format!("{}\0{}", imp.module, sp.imported));
             let meant = if !imp.module.starts_with("@astryxdesign/") {
-                declared.iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone())
+                filled_meanings
+                    .get(&sp.local)
+                    .cloned()
+                    .or_else(|| declared.iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone()))
             } else {
                 None
             };
