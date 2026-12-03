@@ -53,6 +53,40 @@ thread_local! {
     static LOADER: RefCell<Option<Rc<Loader>>> = const { RefCell::new(None) };
 }
 
+thread_local! {
+    /// Time spent and calls made per loading phase (`--features js-trace`).
+    static PHASES: RefCell<Vec<(&'static str, f64, u32)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Run `f`, adding its time to the phase `name` when tracing.
+fn ph<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
+    if !TRACE {
+        return f();
+    }
+    let t = std::time::Instant::now();
+    let r = f();
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    PHASES.with(|p| {
+        let mut p = p.borrow_mut();
+        match p.iter_mut().find(|e| e.0 == name) {
+            Some(e) => {
+                e.1 += ms;
+                e.2 += 1;
+            }
+            None => p.push((name, ms, 1)),
+        }
+    });
+    r
+}
+
+/// The phase totals so far, on stderr.
+fn print_phases() {
+    PHASES.with(|p| {
+        let line: Vec<String> = p.borrow().iter().map(|(n, ms, c)| format!("{n}={ms:.1}ms/{c}")).collect();
+        eprintln!("[js] phases {}", line.join(" "));
+    });
+}
+
 const EXIT_MESSAGE: &str = "process.exit() was called";
 
 fn now_ms() -> f64 {
@@ -255,6 +289,8 @@ pub struct Loader {
     /// Resolution profiles; index 0 is the default.
     profiles: RefCell<Vec<resolve::Profile>>,
     builtins: RefCell<HashMap<String, Module>>,
+    /// Prepared sources, with the text each was prepared from.
+    prepared: RefCell<HashMap<PrepareKey, (Rc<str>, Prepared)>>,
     info: RefCell<HashMap<Module, ModInfo>>,
     /// CommonJS `module` objects by real path (Node's `require.cache`).
     cjs: RefCell<HashMap<(PathBuf, u32), JsObject>>,
@@ -367,6 +403,16 @@ impl Loader {
         cache: bool,
         context: &mut Context,
     ) -> JsResult<Module> {
+        ph("load", || self.load_file_inner(path, flavor, json_attr, cache, context))
+    }
+    fn load_file_inner(
+        &self,
+        path: &Path,
+        flavor: Flavor,
+        json_attr: bool,
+        cache: bool,
+        context: &mut Context,
+    ) -> JsResult<Module> {
         let key = (flavor, path.to_path_buf());
         if cache {
             if let Some(m) = self.files.borrow().get(&key) {
@@ -387,7 +433,7 @@ impl Loader {
                         context,
                     ));
                 }
-                let text = read_source(path, context)?;
+                let text = ph("read", || read_source(path, context))?;
                 record_load(path);
                 Module::parse_json(JsString::from(text.as_str()), context)
                     .map_err(|_| json_module_error(path, &text, context))?
@@ -396,28 +442,11 @@ impl Loader {
                 if flavor.mode == Mode::Esm && matches!(ext, "tsx" | "jsx") {
                     return Err(unknown_extension(ext, path, context));
                 }
-                let text = read_source(path, context)?;
-                let original = text.clone();
-                let text = if transform::is_typescript(path) || flavor.jsx || ext == "jsx" {
-                    match transform::strip(&text, path, flavor.jsx, flavor.jsx_auto) {
-                        Ok(t) => t,
-                        Err(m) => {
-                            let boa = JsNativeError::syntax().with_message(m).into();
-                            return Err(syntax_failure(&original, path, flavor, boa, context));
-                        }
-                    }
-                } else {
-                    text
-                };
-                if is_esm_source(path, &text, context) {
+                let original = ph("read", || read_source(path, context))?;
+                let prepared = self.prepare(path, flavor, &original, context)?;
+                if prepared.esm {
                     record_load(path);
-                    let text = transform::rewrite_pow(&text, true).unwrap_or(text);
-                    let text = if flavor.mode == Mode::Jiti {
-                        transform::jiti_import_reads(&text).unwrap_or(text)
-                    } else {
-                        text
-                    };
-                    let m = Module::parse(Source::from_bytes(text.as_str()).with_path(path), None, context)
+                    let m = ph("parse", || Module::parse(Source::from_bytes(prepared.text.as_bytes()).with_path(path), None, context))
                         .map_err(|e| syntax_failure(&original, path, flavor, e, context))?;
                     self.info.borrow_mut().insert(m.clone(), ModInfo::new(flavor));
                     if cache {
@@ -425,14 +454,14 @@ impl Loader {
                     }
                     return Ok(m);
                 } else {
-                    let exports = self.require_cjs(path, Some(text), flavor.mode == Mode::Jiti, flavor.gen, context)?;
+                    let exports = self.require_cjs(path, Some(prepared.text.to_string()), flavor.mode == Mode::Jiti, flavor.gen, context)?;
                     cjs_namespace(exports, flavor.mode == Mode::Jiti, path, context)?
                 }
             }
             _ if flavor.mode == Mode::Jiti && self.profile(flavor.profile).sync => {
                 // jiti hands an unknown extension to Node's `require`, which
                 // runs it as CommonJS.
-                let text = read_source(path, context)?;
+                let text = ph("read", || read_source(path, context))?;
                 let exports = self.require_cjs(path, Some(text), false, flavor.gen, context)?;
                 cjs_namespace(exports, true, path, context)?
             }
@@ -446,7 +475,64 @@ impl Loader {
     }
 }
 
+/// A module source made ready for Boa, and whether it is an ES module.
+#[derive(Clone)]
+struct Prepared {
+    esm: bool,
+    /// ES module: TypeScript and JSX stripped, the exponent operator
+    /// rewritten, and (jiti) imports read as properties. CommonJS: stripped
+    /// only; `require_cjs` does the rest.
+    text: Rc<str>,
+}
+
+/// What a prepared source depends on besides its text.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct PrepareKey {
+    path: PathBuf,
+    mode: Mode,
+    jsx: bool,
+    jsx_auto: bool,
+}
+
 impl Loader {
+    /// Make a module source ready for Boa. A file loaded again in another
+    /// module cache generation (a fresh jiti load) or by both loaders gets
+    /// the work done for its first load, when its text is unchanged.
+    fn prepare(&self, path: &Path, flavor: Flavor, original: &str, context: &mut Context) -> JsResult<Prepared> {
+        let key = PrepareKey { path: path.to_path_buf(), mode: flavor.mode, jsx: flavor.jsx, jsx_auto: flavor.jsx_auto };
+        if let Some((text, p)) = self.prepared.borrow().get(&key) {
+            if **text == *original {
+                return Ok(p.clone());
+            }
+        }
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        let text = if transform::is_typescript(path) || flavor.jsx || ext == "jsx" {
+            match ph("strip", || transform::strip(original, path, flavor.jsx, flavor.jsx_auto)) {
+                Ok(t) => t,
+                Err(m) => {
+                    let boa = JsNativeError::syntax().with_message(m).into();
+                    return Err(syntax_failure(original, path, flavor, boa, context));
+                }
+            }
+        } else {
+            original.to_string()
+        };
+        let esm = ph("esmdetect", || is_esm_source(path, &text, context));
+        let text = if esm {
+            let text = ph("pow", || transform::rewrite_pow(&text, true)).unwrap_or(text);
+            if flavor.mode == Mode::Jiti {
+                ph("jitireads", || transform::jiti_import_reads(&text)).unwrap_or(text)
+            } else {
+                text
+            }
+        } else {
+            text
+        };
+        let p = Prepared { esm, text: text.into() };
+        self.prepared.borrow_mut().insert(key, (original.into(), p.clone()));
+        Ok(p)
+    }
+
     /// Run a CommonJS file (once) and return its `module.exports`.
     fn require_cjs(
         &self,
@@ -471,7 +557,7 @@ impl Loader {
                 }
             }
         };
-        let text = transform::rewrite_pow(&text, false).unwrap_or(text);
+        let text = ph("cjspow", || transform::rewrite_pow(&text, false)).unwrap_or(text);
         let text = text.strip_prefix("#!").map(|t| t.split_once('\n').map(|x| x.1).unwrap_or("")).unwrap_or(&text).to_string();
         record_load(path);
         let file = path.to_string_lossy().into_owned();
@@ -493,7 +579,7 @@ impl Loader {
             let wrapped = format!(
                 "(function (exports, require, module, __filename, __dirname) {{{text}\n}})"
             );
-            let f = context.eval(Source::from_bytes(wrapped.as_str()).with_path(path)).map_err(|e| {
+            let f = ph("cjsparse", || context.eval(Source::from_bytes(wrapped.as_str()).with_path(path))).map_err(|e| {
                 let flavor = Flavor { mode: if jiti { Mode::Jiti } else { Mode::Cjs }, jsx: false, profile: 0, jsx_auto: false, gen };
                 syntax_failure(&text, path, flavor, e, context)
             })?;
@@ -833,7 +919,7 @@ impl ModuleLoader for Loader {
                     return Ok(m.clone());
                 }
             }
-            let resolved = resolve::resolve_with(&spec, &from, flavor.mode, &profile).map_err(|e| {
+            let resolved = ph("resolve", || resolve::resolve_with(&spec, &from, flavor.mode, &profile)).map_err(|e| {
                 note_missing(&e.message, &spec);
                 coded_error("Error", e.code, &e.message, ctx)
             })?;
@@ -1229,8 +1315,14 @@ impl Engine {
             .loader
             .load_file(&real, *flavor, false, !opts.fresh || flavor.gen != 0, &mut self.ctx)
             .map_err(|e| self.to_js_error(e, &abs))?;
-        let promise = module.load_link_evaluate(&mut self.ctx);
-        match self.settle(&promise, None) {
+        let settled = ph("link+evaluate", || {
+            let promise = module.load_link_evaluate(&mut self.ctx);
+            self.settle(&promise, None)
+        });
+        if TRACE {
+            print_phases();
+        }
+        match settled {
             Settled::Fulfilled(_) => Ok((module, *flavor, real)),
             Settled::Rejected(err) => Err(self.to_js_error(boa_engine::JsError::from_opaque(err), &abs)),
             Settled::Timeout | Settled::Unsettled => Err(fail(
@@ -1381,9 +1473,9 @@ impl Engine {
         }
         let (module, _, _) = self.load_with(path, opts, jiti)?;
         let ns = module.namespace(&mut self.ctx);
-        let value = self
+        let value = ph("convert", || self
             .conv
-            .convert(&ns.into(), &mut self.ctx)
+            .convert(&ns.into(), &mut self.ctx))
             .map_err(|e| self.to_js_error(e, &abs))?;
         let crate::json::Value::Object(map) = value else { unreachable!("namespace is an object") };
         if !opts.fresh {

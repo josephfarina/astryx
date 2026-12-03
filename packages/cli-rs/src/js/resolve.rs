@@ -3,7 +3,10 @@
 //! `index` probing).
 
 use crate::json::Value;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
+use std::rc::Rc;
 
 /// Which loader resolves and runs a module graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,9 +63,27 @@ pub fn normalize(p: &Path) -> PathBuf {
     out
 }
 
+thread_local! {
+    /// Real paths already looked up. Node's resolvers keep such a cache for
+    /// the life of the process, so a link changed later is not seen again.
+    static REAL_PATHS: RefCell<HashMap<PathBuf, PathBuf>> = RefCell::new(HashMap::new());
+    /// Parsed `package.json` files by path. Node reads each one once per
+    /// process for resolution and module types, and keeps what it read.
+    static PACKAGE_JSONS: RefCell<HashMap<PathBuf, Rc<Value>>> = RefCell::new(HashMap::new());
+}
+
 /// The real path of an existing file, as Node keys its module cache.
 pub fn real(p: &Path) -> PathBuf {
-    super::vfs::canonicalize(p).unwrap_or_else(|_| normalize(p))
+    if let Some(r) = REAL_PATHS.with(|c| c.borrow().get(p).cloned()) {
+        return r;
+    }
+    match super::vfs::canonicalize(p) {
+        Ok(r) => {
+            REAL_PATHS.with(|c| c.borrow_mut().insert(p.to_path_buf(), r.clone()));
+            r
+        }
+        Err(_) => normalize(p),
+    }
 }
 
 fn is_file(p: &Path) -> bool {
@@ -121,23 +142,28 @@ pub fn path_to_file_url(p: &Path) -> String {
     out
 }
 
-fn read_json(p: &Path) -> Option<Value> {
+/// A `package.json`, parsed. Only files that exist and parse are kept: Node
+/// reports the others again on every read.
+fn read_json(p: &Path) -> Option<Rc<Value>> {
+    if let Some(v) = PACKAGE_JSONS.with(|c| c.borrow().get(p).cloned()) {
+        return Some(v);
+    }
     let text = super::vfs::read_to_string(p).ok()?;
-    serde_json::from_str(&text).ok()
+    let v: Rc<Value> = Rc::new(serde_json::from_str(&text).ok()?);
+    PACKAGE_JSONS.with(|c| c.borrow_mut().insert(p.to_path_buf(), v.clone()));
+    Some(v)
 }
 
 /// The nearest `package.json` at or above `dir`, with its parsed content.
-pub fn nearest_package_json(dir: &Path) -> Option<(PathBuf, Value)> {
+pub fn nearest_package_json(dir: &Path) -> Option<(PathBuf, Rc<Value>)> {
     let mut d = Some(dir);
     while let Some(cur) = d {
         if cur.file_name().map(|n| n == "node_modules").unwrap_or(false) {
             return None;
         }
         let pj = cur.join("package.json");
-        if is_file(&pj) {
-            if let Some(v) = read_json(&pj) {
-                return Some((pj, v));
-            }
+        if let Some(v) = read_json(&pj) {
+            return Some((pj, v));
         }
         d = cur.parent();
     }

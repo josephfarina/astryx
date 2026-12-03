@@ -61,7 +61,7 @@ pub fn rewrite_pow(source: &str, module: bool) -> Option<String> {
     use oxc::span::GetSpan;
     use oxc::syntax::operator::{AssignmentOperator, BinaryOperator};
 
-    if !source.contains("**") {
+    if !may_have_exponent(source) {
         return None;
     }
     // (position, order at that position, deleted bytes, inserted text);
@@ -116,9 +116,41 @@ pub fn rewrite_pow(source: &str, module: bool) -> Option<String> {
     Some(out)
 }
 
+/// Whether `source` may hold the exponent operator: a `**` that is neither
+/// the `/**` that opens a comment nor the `**/` that closes one. A `**` that
+/// follows the `/` closing a regular expression is an operator on a regular
+/// expression, which is NaN in every engine, so it needs no rewrite. A source
+/// with no such `**` needs no parse.
+fn may_have_exponent(source: &str) -> bool {
+    let b = source.as_bytes();
+    let mut from = 0;
+    while let Some(i) = source[from..].find("**").map(|i| i + from) {
+        // `/*` always opens a comment, unless that `/` closes one (`*/**`).
+        let opens_comment = i > 0 && b[i - 1] == b'/' && !(i > 1 && b[i - 2] == b'*');
+        // `**/` closes a comment unless a comment starts there (`**/*`, `**//`).
+        let closes_comment = b.get(i + 2) == Some(&b'/') && !matches!(b.get(i + 3), Some(b'*' | b'/'));
+        if !opens_comment && !closes_comment {
+            return true;
+        }
+        from = i + 2;
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
-    use super::rewrite_pow;
+    use super::{may_have_exponent, rewrite_pow};
+
+    #[test]
+    fn exponent_prefilter() {
+        assert!(!may_have_exponent("/** doc */ const a = 1; /**/"));
+        assert!(may_have_exponent("/** doc */ x ** 2"));
+        assert!(may_have_exponent("x**=2"));
+        assert!(may_have_exponent("/* a ***/ x ** 2"));
+        assert!(may_have_exponent("x/**/**2"));
+        assert!(may_have_exponent("x **/* c */2"));
+        assert!(may_have_exponent("x **// c\n2"));
+    }
 
     #[test]
     fn rewrites_exponent() {
