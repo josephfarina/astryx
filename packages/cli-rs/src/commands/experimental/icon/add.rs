@@ -585,22 +585,14 @@ fn definition_matches(set: &DiscoveredIconSet, export_name: &str, from: &str, id
     let mut data = Map::new();
     data.insert("module".into(), Value::String(set_module(set)));
     data.insert("icons".into(), Value::Array(icons));
-    let as_set = IconSet {
-        name: "definitions".into(),
-        display_name: String::new(),
-        description: String::new(),
-        license: String::new(),
-        package: set.package.clone(),
-        data: Value::Object(data),
-        definitions: vec![],
-    };
-    let defs = super::api::astryx_icon_definitions(std::path::Path::new(""));
+    let as_set = super::api::in_memory_set("definitions", &set.package, Value::Object(data));
     let mut queries = vec![id.replace('-', " ")];
     queries.extend(id.split('-').filter(|w| w.chars().any(|c| c.is_ascii_lowercase())).map(String::from));
     let mut best: Vec<(String, i64, String)> = vec![];
     for q in &queries {
-        let ranked = super::ranking::rank_icons(&[&as_set], q, &defs, &|_, _| None);
-        for (score, m) in super::ranking::answering(ranked) {
+        let ranked = super::ranking::rank_icons(&[&as_set], q, false, &Vec::new);
+        for m in super::ranking::answering_matches(ranked) {
+            let score = super::ranking::score(&m) as i64;
             let ex = m.get("export").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let reason = m.get("reason").and_then(|v| v.as_str()).unwrap_or("").to_string();
             match best.iter_mut().find(|(e, _, _)| *e == ex) {

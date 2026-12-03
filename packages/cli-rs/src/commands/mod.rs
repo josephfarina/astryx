@@ -86,7 +86,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
 
 /// Groups that answer for a subcommand called bare, keyed by the group's full
 /// command name (`defineCommand`'s `bareSubcommand`).
-pub const BARE_SUBCOMMANDS: &[(&str, crate::cli::command::BareSubcommand)] = &[];
+pub const BARE_SUBCOMMANDS: &[(&str, crate::cli::command::BareSubcommand)] = &[("experimental icon", experimental::icon::bare_subcommand)];
 
 /// What the theme editor registers with the parse-error shim, once it lands.
 pub const EDITOR_HOOKS: Option<crate::cli::command::EditorHooks> = Some(crate::cli::command::EditorHooks {

@@ -1,7 +1,12 @@
-//! Port of `api/icon` (dispatcher, options, records, the leaves' checks) and
-//! the parts of `foundation/discovery/icon-*` the read path needs.
+//! Port of `api/icon` (dispatcher, options, records, the read leaves:
+//! search, detail, list, definitions, set icons) over the icon-set discovery
+//! seam.
 
+use super::meanings;
+use super::ranking::{self, Entry};
 use crate::cli::command::Suggestion;
+use crate::discovery::icon_definition_discovery as defs;
+use crate::discovery::icon_set_discovery::{self as isd, DiscoveredIconSet, IconSetChoice, WithdrawnIconSet};
 use crate::discovery::nodepath as np;
 use crate::json::{Map, Value};
 
@@ -18,153 +23,27 @@ pub fn ierr(message: impl Into<String>, suggestions: Vec<Suggestion>, code: &str
     IconError { message: message.into(), suggestions, code: code.into() }
 }
 
-/// One installed icon set (DiscoveredIconSet), as the read path uses it.
-#[derive(Debug, Clone)]
-pub struct IconSet {
-    pub name: String,
-    pub display_name: String,
-    pub description: String,
-    pub license: String,
-    pub package: String,
-    /// The validated `<name>.icons.json`.
-    pub data: Value,
-    /// The set's own definitions.
-    pub definitions: Vec<Definition>,
-}
+/// One installed icon set.
+pub type IconSet = DiscoveredIconSet;
 
-#[derive(Debug, Clone)]
-pub struct Withdrawn {
-    pub name: String,
-    pub package: String,
-    pub reason: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct Choice {
-    pub status: String,
-    /// Index into `sets`.
-    pub set: Option<usize>,
-    pub reason: String,
-}
-
+/// The project's installed sets in tie order, the withdrawn ones, and the
+/// project's choice (indexes into `sets`).
 pub struct IconSets {
     pub sets: Vec<IconSet>,
-    pub withdrawn: Vec<Withdrawn>,
-    pub choice: Choice,
-}
-
-/// One Astryx icon definition.
-#[derive(Debug, Clone)]
-pub struct Definition {
-    pub name: String,
-    pub built_in: bool,
-    pub description: String,
-    pub words: Vec<String>,
-}
-
-fn definition_of(d: &crate::discovery::icon_definition_discovery::DiscoveredIconDefinition) -> Definition {
-    Definition { name: d.name().to_string(), built_in: d.built_in(), description: d.description().to_string(), words: d.words() }
+    pub withdrawn: Vec<WithdrawnIconSet>,
+    pub choice: IconSetChoice,
 }
 
 /// `loadIconSets(cwd)`: `Project.load(cwd).iconSets({experimental: true})`.
-/// A project that fails to load has no sets here.
 pub fn load_icon_sets(cwd: &str) -> Result<IconSets, IconError> {
-    use crate::discovery::icon_set_discovery as isd;
     // A config that fails to load fails the command, as Project.load throws.
     let project = crate::discovery::project::Project::load(&np::resolve1(cwd)).map_err(|m| ierr(m, vec![], "ERR_UNKNOWN"))?;
     let (sets, withdrawn, choice) = isd::project_icon_sets(&project);
-    Ok(IconSets {
-        sets: sets
-            .into_iter()
-            .map(|s| IconSet {
-                name: s.name,
-                display_name: s.display_name,
-                description: s.description,
-                license: s.license,
-                package: s.package,
-                data: s.data,
-                definitions: s.definitions.iter().map(definition_of).collect(),
-            })
-            .collect(),
-        withdrawn: withdrawn.into_iter().map(|w| Withdrawn { name: w.name, package: w.package, reason: w.reason }).collect(),
-        choice: Choice { status: choice.status.into(), set: choice.set, reason: choice.reason },
-    })
+    Ok(IconSets { sets, withdrawn, choice })
 }
 
 pub fn icon_set_key(s: &IconSet) -> String {
-    format!("{}/{}", s.package, s.name)
-}
-
-/// `chooseProjectIconSet`.
-pub fn choose_project_icon_set(sets: &[IconSet], configured: Option<&str>, withdrawn: &[Withdrawn]) -> Choice {
-    if let Some(c) = configured.filter(|c| !c.is_empty()) {
-        let exact: Vec<usize> = (0..sets.len()).filter(|&i| icon_set_key(&sets[i]) == c).collect();
-        let by_name: Vec<usize> =
-            if !exact.is_empty() { exact } else { (0..sets.len()).filter(|&i| sets[i].name == c).collect() };
-        if by_name.len() == 1 {
-            return Choice {
-                status: "selected".into(),
-                set: Some(by_name[0]),
-                reason: format!("experimental.iconSet names \"{c}\"."),
-            };
-        }
-        if by_name.len() > 1 {
-            return Choice {
-                status: "ambiguous".into(),
-                set: None,
-                reason: format!(
-                    "experimental.iconSet \"{c}\" names a set in {}; write it as \"<package>/<set>\".",
-                    by_name.iter().map(|&i| sets[i].package.clone()).collect::<Vec<_>>().join(" and ")
-                ),
-            };
-        }
-        let gone = withdrawn_named(withdrawn, c);
-        if !gone.is_empty() {
-            return Choice {
-                status: "withdrawn".into(),
-                set: None,
-                reason: format!(
-                    "experimental.iconSet names \"{c}\", which is installed but withdrawn: {}",
-                    gone.iter().map(|w| w.reason.clone()).collect::<Vec<_>>().join(" ")
-                ),
-            };
-        }
-        let installed = if sets.is_empty() {
-            String::new()
-        } else {
-            format!(" (installed: {})", sets.iter().map(icon_set_key).collect::<Vec<_>>().join(", "))
-        };
-        return Choice {
-            status: "missing".into(),
-            set: None,
-            reason: format!("experimental.iconSet names \"{c}\", but no installed set has that name{installed}."),
-        };
-    }
-    match sets.len() {
-        1 => Choice {
-            status: "selected".into(),
-            set: Some(0),
-            reason: format!("\"{}\" is the only installed icon set.", icon_set_key(&sets[0])),
-        },
-        0 => Choice { status: "none".into(), set: None, reason: "No icon set is installed.".into() },
-        n => Choice {
-            status: "ambiguous".into(),
-            set: None,
-            reason: format!(
-                "{n} icon sets are installed ({}) and astryx.config sets no experimental.iconSet.",
-                sets.iter().map(icon_set_key).collect::<Vec<_>>().join(", ")
-            ),
-        },
-    }
-}
-
-fn withdrawn_named<'a>(withdrawn: &'a [Withdrawn], selector: &str) -> Vec<&'a Withdrawn> {
-    let exact: Vec<&Withdrawn> = withdrawn.iter().filter(|w| format!("{}/{}", w.package, w.name) == selector).collect();
-    if !exact.is_empty() {
-        exact
-    } else {
-        withdrawn.iter().filter(|w| w.name == selector).collect()
-    }
+    s.key()
 }
 
 /// `setsNamed`.
@@ -177,19 +56,101 @@ pub fn sets_named<'a>(sets: &'a [IconSet], selector: &str) -> Vec<&'a IconSet> {
     }
 }
 
-/// `unusableSet`.
-pub fn unusable_set(sets: &[IconSet], withdrawn: &[Withdrawn], selector: &str) -> IconError {
-    let named = withdrawn_named(withdrawn, selector);
-    let message = if named.is_empty() {
-        format!("No installed icon set named \"{selector}\"")
+/// `withdrawnReason(withdrawn, selector)`.
+fn withdrawn_reason(withdrawn: &[WithdrawnIconSet], selector: &str) -> Option<String> {
+    let named = isd::withdrawn_named(withdrawn, selector);
+    if named.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "Icon set \"{selector}\" is installed but withdrawn: {}",
+        named.iter().map(|w| w.reason.clone()).collect::<Vec<_>>().join(" ")
+    ))
+}
+
+/// The command that makes an installed set the project's main set.
+pub const ICON_USE_COMMAND: &str = "astryx experimental icon use <set>";
+
+/// The command that reads the guide to making an icon set.
+pub const ICON_SET_GUIDE_COMMAND: &str = "astryx docs cli/experimental/icon-sets";
+
+/// The discover query that finds the icon sets a project could add.
+pub const ICON_PACK_QUERY: &str = "icon set";
+
+/// `noIconSetNext(discoverListsPacks)`: what to do when no icon set is
+/// installed.
+pub fn no_icon_set_next(discover_lists_packs: bool) -> String {
+    let using = format!("then run `{ICON_USE_COMMAND}`. To make your own set, read `{ICON_SET_GUIDE_COMMAND}`.");
+    if discover_lists_packs {
+        format!("Find an icon set with `astryx discover \"{ICON_PACK_QUERY}\"`, install it, {using}")
     } else {
-        format!(
-            "Icon set \"{selector}\" is installed but withdrawn: {}",
-            named.iter().map(|w| w.reason.clone()).collect::<Vec<_>>().join(" ")
-        )
-    };
+        format!("Install a package that ships an icon set, {using}")
+    }
+}
+
+/// `discoverListsIconSet(cwd)`: whether `astryx discover "icon set"` lists an
+/// icon set the project could add, read from the saved copies of its
+/// discover catalogs.
+// TEMP: replace with the discover command's `listsToAdd` once it reads the
+// saved catalogs without calling a source; until then nothing is listed.
+pub fn discover_lists_icon_set(_cwd: &str) -> bool {
+    false
+}
+
+/// `coreComponentNames(cwd)`: the component names of the Core the project
+/// reads; empty when there is none or it cannot be read.
+pub fn core_component_names(cwd: &str) -> Vec<String> {
+    let Ok(project) = crate::discovery::project::Project::load(&np::resolve1(cwd)) else { return Vec::new() };
+    let Some(core) = project.core_dir() else { return Vec::new() };
+    match crate::discovery::component_discovery::try_discover_components(std::path::Path::new(&core)) {
+        Ok(groups) => groups.into_values().flatten().collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// `unusableSet`.
+pub fn unusable_set(sets: &[IconSet], withdrawn: &[WithdrawnIconSet], selector: &str) -> IconError {
+    let reason = withdrawn_reason(withdrawn, selector);
+    if reason.is_none() && sets.is_empty() {
+        return if withdrawn.is_empty() {
+            ierr(
+                format!("No icon set named \"{selector}\": no icon set is installed."),
+                vec![
+                    Suggestion::new(ICON_USE_COMMAND, "after you install a package that ships an icon set"),
+                    Suggestion::new(ICON_SET_GUIDE_COMMAND, "make your own icon set"),
+                ],
+                "ERR_NOT_FOUND",
+            )
+        } else {
+            ierr(
+                format!("No installed icon set named \"{selector}\""),
+                vec![Suggestion::new("astryx experimental icon --list", "why each installed set is withdrawn")],
+                "ERR_NOT_FOUND",
+            )
+        };
+    }
     let candidates: Vec<String> = sets.iter().flat_map(|s| [s.name.clone(), icon_set_key(s)]).collect();
-    ierr(message, closest(selector, &candidates, "installed icon set", 5), "ERR_NOT_FOUND")
+    ierr(
+        reason.unwrap_or_else(|| format!("No installed icon set named \"{selector}\"")),
+        closest(selector, &candidates, "installed icon set", 5),
+        "ERR_NOT_FOUND",
+    )
+}
+
+/// `oneNamedSet`.
+pub fn one_named_set<'a>(sets: &'a [IconSet], withdrawn: &[WithdrawnIconSet], selector: &str) -> Result<&'a IconSet, IconError> {
+    let named = sets_named(sets, selector);
+    if named.is_empty() {
+        return Err(unusable_set(sets, withdrawn, selector));
+    }
+    if named.len() > 1 {
+        return Err(ierr(
+            format!("\"{selector}\" names {} sets; name one as <package>/<set>", named.len()),
+            named.iter().map(|s| Suggestion::new(icon_set_key(s), "name the package")).collect(),
+            "ERR_INVALID_ARGUMENT",
+        ));
+    }
+    Ok(named[0])
 }
 
 /// `levenshteinDistance` over UTF-16 code units.
@@ -297,14 +258,15 @@ pub struct IconOptions {
     pub definitions: bool,
 }
 
+/// `passed(value)` for a string option.
 fn passed_str(v: &Option<String>) -> bool {
     v.as_deref().is_some_and(|s| !s.is_empty())
 }
 
-/// `<set>/<id>` or `<package>/<set>/<id>`.
-fn is_reference(s: &str) -> bool {
+/// `REFERENCE_RE`: `<set>/<id>` or `<package>/<set>/<id>`.
+pub fn is_reference(s: &str) -> bool {
     let Some(first) = s.chars().next() else { return false };
-    if first.is_whitespace() || first == '/' || s.chars().any(char::is_whitespace) {
+    if crate::discovery::paths::js_ws(first) || first == '/' || s.chars().any(crate::discovery::paths::js_ws) {
         return false;
     }
     let Some(slash) = s.rfind('/') else { return false };
@@ -312,8 +274,7 @@ fn is_reference(s: &str) -> bool {
         return false;
     }
     let id = &s[slash + 1..];
-    !id.is_empty()
-        && id.split('-').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
+    !id.is_empty() && id.split('-').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
 }
 
 pub enum IconResult {
@@ -325,8 +286,10 @@ pub enum IconResult {
 }
 
 /// The `icon(query, options)` dispatcher.
-pub fn icon(query: Option<&str>, o: &IconOptions, cwd: &str, defs: &dyn Fn() -> Vec<Definition>) -> Result<IconResult, IconError> {
+pub fn icon(query: Option<&str>, o: &IconOptions, cwd: &str) -> Result<IconResult, IconError> {
     let given = crate::commands::gap_report::api::js_trim(query.unwrap_or(""));
+    // Every listing takes nothing the others take, and a query or one icon
+    // takes no listing.
     refuse_ignored_pairs(
         &[
             ("a query", !given.is_empty()),
@@ -345,7 +308,6 @@ pub fn icon(query: Option<&str>, o: &IconOptions, cwd: &str, defs: &dyn Fn() -> 
             ("--list", "--limit"),
             ("--definitions", "a query"),
             ("--definitions", "--all-icons"),
-            ("--definitions", "--set"),
             ("--definitions", "--limit"),
             ("--all-icons", "a query"),
             ("--all-icons", "--limit"),
@@ -356,23 +318,10 @@ pub fn icon(query: Option<&str>, o: &IconOptions, cwd: &str, defs: &dyn Fn() -> 
     let limit = o.limit.unwrap_or(DEFAULT_ICON_LIMIT);
     let term = given;
     if o.list {
-        return Ok(IconResult::List(icon_list(cwd, &defs())?));
+        return Ok(IconResult::List(icon_list(cwd)?));
     }
     if o.definitions {
-        let list: Vec<Value> = defs()
-            .into_iter()
-            .map(|d| {
-                let mut m = Map::new();
-                m.insert("name".into(), Value::String(d.name));
-                m.insert("builtIn".into(), Value::Bool(d.built_in));
-                m.insert("description".into(), Value::String(d.description));
-                m.insert("words".into(), Value::Array(d.words.into_iter().map(Value::String).collect()));
-                Value::Object(m)
-            })
-            .collect();
-        let mut data = Map::new();
-        data.insert("definitions".into(), Value::Array(list));
-        return Ok(IconResult::Definitions(Value::Object(data)));
+        return Ok(IconResult::Definitions(icon_definitions(cwd, o.set.as_deref())?));
     }
     if o.all_icons {
         let Some(set) = &o.set else {
@@ -402,27 +351,62 @@ pub fn icon(query: Option<&str>, o: &IconOptions, cwd: &str, defs: &dyn Fn() -> 
         ));
     }
     if is_reference(term) {
-        return icon_detail(term, cwd, &defs());
+        return icon_detail(term, cwd);
     }
-    icon_search(term, cwd, o.set.as_deref(), limit, &defs()).map(IconResult::Search)
+    icon_search(term, cwd, o.set.as_deref(), limit).map(IconResult::Search)
 }
 
-fn icon_list(cwd: &str, defs: &[Definition]) -> Result<Value, IconError> {
+fn str_array(v: impl IntoIterator<Item = String>) -> Value {
+    Value::Array(v.into_iter().map(Value::String).collect())
+}
+
+/// `icon.list`.
+fn icon_list(cwd: &str) -> Result<Value, IconError> {
     let IconSets { sets, withdrawn, choice } = load_icon_sets(cwd)?;
-    let built_in: Vec<&str> = defs.iter().filter(|d| d.built_in).map(|d| d.name.as_str()).collect();
+    let astryx = defs::astryx_icon_definitions().definitions;
+    let built_in: Vec<String> = astryx.iter().filter(|d| d.built_in()).map(|d| d.name().to_string()).collect();
+    let order: Vec<usize> = if choice.status == "selected" { choice.order.clone() } else { Vec::new() };
+    let unchosen = choice.status == "ambiguous" && choice.configured.is_none();
     let mut data = Map::new();
-    data.insert("status".into(), Value::String(choice.status.clone()));
-    data.insert(
-        "projectSet".into(),
-        choice.set.map(|i| Value::String(icon_set_key(&sets[i]))).unwrap_or(Value::Null),
-    );
+    data.insert("status".into(), Value::String(choice.status.into()));
+    data.insert("projectSet".into(), choice.set.map(|i| Value::String(icon_set_key(&sets[i]))).unwrap_or(Value::Null));
     data.insert("reason".into(), Value::String(choice.reason.clone()));
+    data.insert("order".into(), str_array(order.iter().map(|&i| icon_set_key(&sets[i]))));
+    data.insert("variant".into(), choice.variant.clone().map(Value::String).unwrap_or(Value::Null));
+    data.insert(
+        "backups".into(),
+        Value::Array(
+            choice
+                .backups
+                .iter()
+                .map(|b| {
+                    let mut m = Map::new();
+                    m.insert("iconSet".into(), Value::String(b.selector.clone()));
+                    m.insert("status".into(), Value::String(b.status.into()));
+                    m.insert("reason".into(), Value::String(b.reason.clone()));
+                    Value::Object(m)
+                })
+                .collect(),
+        ),
+    );
+    if unchosen {
+        data.insert(
+            "next".into(),
+            Value::String(format!(
+                "{} icon sets are installed and none is your main set: run `{}`.",
+                sets.len(),
+                isd::ICON_USE_ORDER_COMMAND
+            )),
+        );
+    } else if sets.is_empty() && withdrawn.is_empty() {
+        data.insert("next".into(), Value::String(no_icon_set_next(discover_lists_icon_set(cwd))));
+    }
     let list: Vec<Value> = sets
         .iter()
         .enumerate()
         .map(|(i, set)| {
-            let mapped: Vec<String> =
-                set.data.get("map").and_then(|m| m.as_object()).map(|m| m.keys().cloned().collect()).unwrap_or_default();
+            let rank = order.iter().position(|&o| o == i);
+            let mapped: Vec<String> = set.data.get("map").and_then(|m| m.as_object()).map(|m| m.keys().cloned().collect()).unwrap_or_default();
             let has = |n: &str| mapped.iter().any(|k| k == n);
             let mut m = Map::new();
             m.insert("name".into(), Value::String(set.name.clone()));
@@ -430,28 +414,37 @@ fn icon_list(cwd: &str, defs: &[Definition]) -> Result<Value, IconError> {
             m.insert("description".into(), Value::String(set.description.clone()));
             m.insert("package".into(), Value::String(set.package.clone()));
             m.insert("license".into(), Value::String(set.license.clone()));
-            m.insert(
-                "iconCount".into(),
-                Value::from(set.data.get("icons").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0)),
-            );
+            m.insert("iconCount".into(), Value::from(ranking::icons_of(set).len()));
             m.insert("default".into(), set.data.get("default").cloned().unwrap_or(Value::Null));
             m.insert("variants".into(), set.data.get("variants").cloned().unwrap_or(Value::Null));
             let mut bi = Map::new();
             bi.insert("mapped".into(), Value::from(built_in.iter().filter(|n| has(n)).count()));
             bi.insert("total".into(), Value::from(built_in.len()));
-            bi.insert(
-                "missing".into(),
-                Value::Array(built_in.iter().filter(|n| !has(n)).map(|n| Value::String(n.to_string())).collect()),
-            );
+            bi.insert("missing".into(), str_array(built_in.iter().filter(|n| !has(n)).cloned()));
+            let (covered, total) = defs::astryx_definition_coverage(&mapped);
             let mut ax = Map::new();
-            ax.insert("mapped".into(), Value::from(defs.iter().filter(|d| has(&d.name)).count()));
-            ax.insert("total".into(), Value::from(defs.len()));
+            ax.insert("mapped".into(), Value::from(covered));
+            ax.insert("total".into(), Value::from(total));
             let mut cov = Map::new();
             cov.insert("builtIn".into(), Value::Object(bi));
             cov.insert("astryx".into(), Value::Object(ax));
-            cov.insert("own".into(), Value::Array(set.definitions.iter().map(|d| Value::String(d.name.clone())).collect()));
+            cov.insert("own".into(), str_array(set.definitions.iter().map(|d| d.name().to_string())));
             m.insert("coverage".into(), Value::Object(cov));
             m.insert("project".into(), Value::Bool(choice.set == Some(i)));
+            m.insert(
+                "role".into(),
+                match rank {
+                    Some(0) => Value::String("main".into()),
+                    Some(_) => Value::String("backup".into()),
+                    None => Value::Null,
+                },
+            );
+            m.insert("rank".into(), rank.map(|r| Value::from(r + 1)).unwrap_or(Value::Null));
+            // A set the list leaves out draws no look in the project.
+            if let Some(variant) = choice.variant.as_deref().filter(|v| !v.is_empty()) {
+                let look = if rank.is_none() { None } else { isd::icon_set_look(set, variant) };
+                m.insert("look".into(), look.map(Value::String).unwrap_or(Value::Null));
+            }
             Value::Object(m)
         })
         .collect();
@@ -474,23 +467,89 @@ fn icon_list(cwd: &str, defs: &[Definition]) -> Result<Value, IconError> {
     Ok(Value::Object(data))
 }
 
+/// `icon.definitions`.
+fn icon_definitions(cwd: &str, selector: Option<&str>) -> Result<Value, IconError> {
+    let checked = checked_set(cwd, selector)?;
+    let meanings = meanings::template_icon_meanings();
+    let mut data = Map::new();
+    data.insert("set".into(), checked.as_ref().map(|(k, _)| Value::String(k.clone())).unwrap_or(Value::Null));
+    let list: Vec<Value> = defs::astryx_icon_definitions()
+        .definitions
+        .iter()
+        .map(|d| {
+            let doc = &d.doc;
+            let mut m = Map::new();
+            m.insert("name".into(), Value::String(d.name().to_string()));
+            m.insert("builtIn".into(), Value::Bool(d.built_in()));
+            m.insert("description".into(), doc.get("description").cloned().unwrap_or(Value::Null));
+            m.insert("words".into(), doc.get("words").cloned().unwrap_or(Value::Null));
+            for k in ["group", "replaces"] {
+                if let Some(v) = doc.get(k).filter(|v| v.as_str().is_some_and(|s| !s.is_empty())) {
+                    m.insert(k.into(), v.clone());
+                }
+            }
+            m.insert("templates".into(), Value::from(meanings.iter().find(|t| t.definition == d.name()).map(|t| t.templates).unwrap_or(0)));
+            if let Some((_, map)) = &checked {
+                let has = |n: &str| map.as_object().is_some_and(|o| o.contains_key(n));
+                if has(d.name()) {
+                    m.insert("mapped".into(), Value::Bool(true));
+                } else {
+                    m.insert("mapped".into(), Value::Bool(false));
+                    let fallback =
+                        crate::commands::template::placeholders::meaning_with_fallbacks(d.name()).into_iter().skip(1).find(|n| has(n));
+                    if let Some(f) = fallback {
+                        m.insert("fallback".into(), Value::String(f));
+                    }
+                }
+            }
+            Value::Object(m)
+        })
+        .collect();
+    data.insert("definitions".into(), Value::Array(list));
+    Ok(Value::Object(data))
+}
+
+/// `checkedSet(cwd, selector)`: the set the definitions are checked against,
+/// as (key, map).
+fn checked_set(cwd: &str, selector: Option<&str>) -> Result<Option<(String, Value)>, IconError> {
+    let entry = |set: &IconSet| (icon_set_key(set), set.data.get("map").cloned().unwrap_or_else(|| Value::Object(Map::new())));
+    let local = super::writer::find_local_icon_set(cwd, selector).ok();
+    if let (Some(_), Some(l)) = (selector, &local) {
+        return Ok(Some(entry(&l.set)));
+    }
+    if let Some(sel) = selector {
+        let IconSets { sets, withdrawn, .. } = load_icon_sets(cwd)?;
+        return Ok(Some(entry(one_named_set(&sets, &withdrawn, sel)?)));
+    }
+    // A project config this CLI cannot load names no set: the list still
+    // answers, unchecked or checked against the local set.
+    if let Ok(IconSets { sets, choice, .. }) = load_icon_sets(cwd) {
+        if choice.status == "selected" {
+            if let Some(i) = choice.set {
+                return Ok(Some(entry(&sets[i])));
+            }
+        }
+    }
+    Ok(local.map(|l| entry(&l.set)))
+}
+
+/// `icon.setIcons`.
 fn icon_set_icons(cwd: &str, set: &str) -> Result<Value, IconError> {
     let IconSets { sets, withdrawn, .. } = load_icon_sets(cwd)?;
-    let named = sets_named(&sets, set);
-    if named.is_empty() {
-        return Err(unusable_set(&sets, &withdrawn, set));
+    let only = one_named_set(&sets, &withdrawn, set)?;
+    let mut drawn: Vec<(String, Vec<String>)> = Vec::new();
+    if let Some(m) = only.data.get("map").and_then(|m| m.as_object()) {
+        for (definition, id) in m {
+            let id = id.as_str().unwrap_or("").to_string();
+            match drawn.iter_mut().find(|(i, _)| *i == id) {
+                Some((_, l)) => l.push(definition.clone()),
+                None => drawn.push((id, vec![definition.clone()])),
+            }
+        }
     }
-    if named.len() > 1 {
-        return Err(ierr(
-            format!("\"{set}\" names {} sets; name one as <package>/<set>", named.len()),
-            named.iter().map(|s| Suggestion::new(icon_set_key(s), "name the package")).collect(),
-            "ERR_INVALID_ARGUMENT",
-        ));
-    }
-    let only = named[0];
-    let by = super::ranking::definitions_by_icon(&only.data);
-    let mut icons = super::ranking::icons_of(only);
-    icons.sort_by(|a, b| crate::discovery::jsort::cmp_utf16(&a.id, &b.id));
+    let mut icons = ranking::icons_of(only);
+    let id_of = |v: &Value| v.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    icons.sort_by(|a, b| crate::discovery::jsort::cmp_utf16(&id_of(a), &id_of(b)));
     let mut data = Map::new();
     data.insert("set".into(), Value::String(only.name.clone()));
     data.insert("package".into(), Value::String(only.package.clone()));
@@ -501,13 +560,14 @@ fn icon_set_icons(cwd: &str, set: &str) -> Result<Value, IconError> {
             icons
                 .iter()
                 .map(|i| {
-                    let mut defs: Vec<String> = by.iter().find(|(id, _)| *id == i.id).map(|(_, l)| l.clone()).unwrap_or_default();
-                    defs.sort_by(|a, b| crate::discovery::jsort::cmp_utf16(a, b));
+                    let id = id_of(i);
+                    let mut definitions = drawn.iter().find(|(d, _)| *d == id).map(|(_, l)| l.clone()).unwrap_or_default();
+                    definitions.sort_by(|a, b| crate::discovery::jsort::cmp_utf16(a, b));
                     let mut m = Map::new();
-                    m.insert("id".into(), Value::String(i.id.clone()));
-                    m.insert("export".into(), Value::String(i.export.clone()));
-                    m.insert("words".into(), Value::Array(i.words.iter().cloned().map(Value::String).collect()));
-                    m.insert("definitions".into(), Value::Array(defs.into_iter().map(Value::String).collect()));
+                    m.insert("id".into(), Value::String(id));
+                    m.insert("export".into(), i.get("export").cloned().unwrap_or(Value::Null));
+                    m.insert("words".into(), i.get("words").cloned().unwrap_or(Value::Null));
+                    m.insert("definitions".into(), str_array(definitions));
                     Value::Object(m)
                 })
                 .collect(),
@@ -516,35 +576,343 @@ fn icon_set_icons(cwd: &str, set: &str) -> Result<Value, IconError> {
     Ok(Value::Object(data))
 }
 
-fn own_words(set: &IconSet, name: &str) -> Option<Vec<String>> {
-    set.definitions.iter().find(|d| d.name == name).map(|d| d.words.clone())
+/// `projectLooks(choice)`: the look each set in the project's list draws, by
+/// `<package>/<set>`.
+fn project_looks(sets: &[IconSet], choice: &IconSetChoice) -> Vec<(String, String)> {
+    let Some(variant) = choice.variant.as_deref().filter(|v| !v.is_empty()) else { return Vec::new() };
+    choice.order.iter().map(|&i| (icon_set_key(&sets[i]), variant.to_string())).collect()
 }
 
-fn icon_search(term: &str, cwd: &str, set: Option<&str>, limit: f64, defs: &[Definition]) -> Result<Value, IconError> {
-    let IconSets { sets, withdrawn, .. } = load_icon_sets(cwd)?;
+/// `icon.search`.
+fn icon_search(query: &str, cwd: &str, set: Option<&str>, limit: f64) -> Result<Value, IconError> {
+    let IconSets { sets, withdrawn, choice } = load_icon_sets(cwd)?;
+    let no_set = sets.is_empty() && withdrawn.is_empty();
+    let looks = project_looks(&sets, &choice);
+    let names = std::cell::OnceCell::new();
+    let component_names = || names.get_or_init(|| core_component_names(cwd)).clone();
+    rank_icon_sets(&sets, &withdrawn, query, set, limit, &looks, no_set && discover_lists_icon_set(cwd), &component_names)
+}
+
+/// `rankIconSets(sets, withdrawn, query, options)`.
+#[allow(clippy::too_many_arguments)]
+pub fn rank_icon_sets(
+    sets: &[IconSet],
+    withdrawn: &[WithdrawnIconSet],
+    query: &str,
+    set: Option<&str>,
+    limit: f64,
+    looks: &[(String, String)],
+    discover_lists_packs: bool,
+    component_names: &dyn Fn() -> Vec<String>,
+) -> Result<Value, IconError> {
     let searched: Vec<&IconSet> = match set {
         Some(sel) => {
-            let named = sets_named(&sets, sel);
+            let named = sets_named(sets, sel);
             if named.is_empty() {
-                return Err(unusable_set(&sets, &withdrawn, sel));
+                return Err(unusable_set(sets, withdrawn, sel));
             }
             named
         }
         None => sets.iter().collect(),
     };
-    let ranked = super::ranking::rank_icons(&searched, term, defs, &own_words);
-    let matches = super::ranking::answering(ranked);
+    // A withdrawn set is installed: `--list` says why it cannot be used.
+    if sets.is_empty() && withdrawn.is_empty() {
+        return Ok(no_icon_set(query, limit, discover_lists_packs, component_names));
+    }
+    let ranked = ranking::rank_icons(&searched, query, true, component_names);
+    // A word start answers only when nothing matches a whole word, and a
+    // partial match only when nothing matches a whole word or a word start.
+    let matches = ranking::answering_matches(ranked);
+    let count = matches.len();
+    let shown: Vec<Entry> = matches
+        .into_iter()
+        .take(limit as usize)
+        .map(|m| with_relatives(in_look(m, &searched, looks), &searched))
+        .collect();
     let mut data = Map::new();
-    data.insert("query".into(), Value::String(crate::commands::gap_report::api::js_trim(term).to_string()));
-    data.insert("matchCount".into(), Value::from(matches.len()));
+    data.insert("query".into(), Value::String(crate::commands::gap_report::api::js_trim(query).to_string()));
+    data.insert("matchCount".into(), Value::from(count));
     data.insert(
         "matches".into(),
-        Value::Array(matches.into_iter().take(limit as usize).map(|(_, e)| Value::Object(e)).collect()),
+        Value::Array(with_meaning_imports(shown, query, &searched, component_names).into_iter().map(Value::Object).collect()),
     );
     Ok(Value::Object(data))
 }
 
-fn icon_detail(reference: &str, cwd: &str, defs: &[Definition]) -> Result<IconResult, IconError> {
+fn entry_str(e: &Entry, k: &str) -> String {
+    e.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
+}
+
+fn entry_definitions(e: &Entry) -> Vec<String> {
+    e.get("definitions").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
+}
+
+fn set_of_entry<'a>(sets: &[&'a IconSet], e: &Entry) -> Option<&'a IconSet> {
+    let (package, name) = (entry_str(e, "package"), entry_str(e, "set"));
+    sets.iter().copied().find(|s| s.package == package && s.name == name)
+}
+
+/// `withMeaningImports(matches, query, sets, componentNames)`.
+fn with_meaning_imports(matches: Vec<Entry>, query: &str, sets: &[&IconSet], component_names: &dyn Fn() -> Vec<String>) -> Vec<Entry> {
+    if !matches.iter().any(|m| !entry_definitions(m).is_empty()) {
+        return matches;
+    }
+    // Sets with no definitions of their own share one order.
+    let mut ranks: Vec<(Option<String>, Box<dyn Fn(&str) -> usize>)> = Vec::new();
+    matches
+        .into_iter()
+        .map(|mut m| {
+            let definitions = entry_definitions(&m);
+            if definitions.is_empty() {
+                return m;
+            }
+            let set = set_of_entry(sets, &m);
+            let key = set.filter(|s| !s.definitions.is_empty()).map(icon_set_key);
+            if !ranks.iter().any(|(k, _)| *k == key) {
+                ranks.push((key.clone(), meaning_rank(query, set, component_names)));
+            }
+            let rank = &ranks.iter().find(|(k, _)| *k == key).unwrap().1;
+            let mut sorted = definitions.clone();
+            sorted.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| crate::discovery::jsort::cmp_utf16(a, b)));
+            let meaning = &sorted[0];
+            let line = ranking::import_line(&entry_str(&m, "export"), &entry_str(&m, "module"), Some(&super::writer::icon_export_name(meaning)));
+            m.insert("meaningImport".into(), Value::String(line));
+            m
+        })
+        .collect()
+}
+
+/// `meaningRank(query, set, componentNames)`: the definitions the query
+/// matches, best first, then the built-in ones, then the rest.
+fn meaning_rank(query: &str, set: Option<&IconSet>, component_names: &dyn Fn() -> Vec<String>) -> Box<dyn Fn(&str) -> usize> {
+    let astryx: Vec<Value> = defs::astryx_icon_definitions().definitions.iter().map(|d| d.doc.clone()).collect();
+    let name_of = |d: &Value| d.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let names: Vec<String> = astryx.iter().map(name_of).collect();
+    let mut docs = astryx.clone();
+    if let Some(s) = set {
+        docs.extend(s.definitions.iter().map(|d| d.doc.clone()).filter(|d| !names.contains(&name_of(d))));
+    }
+    let matched: Vec<String> = definition_matches(query, &docs, set.map(|s| &s.definition_aliases), component_names)
+        .into_iter()
+        .map(|(doc, _)| name_of(&doc))
+        .collect();
+    let built_in: Vec<String> = astryx.iter().filter(|d| d.get("builtIn").and_then(|v| v.as_bool()) == Some(true)).map(name_of).collect();
+    Box::new(move |name: &str| match matched.iter().position(|m| m == name) {
+        Some(p) => p,
+        None => matched.len() + if built_in.iter().any(|b| b == name) { 0 } else { 1 },
+    })
+}
+
+/// `withRelatives(match, sets)`.
+fn with_relatives(mut m: Entry, sets: &[&IconSet]) -> Entry {
+    let definitions = entry_definitions(&m);
+    if definitions.is_empty() {
+        return m;
+    }
+    let set = set_of_entry(sets, &m);
+    let mut docs: Vec<Value> = defs::astryx_icon_definitions().definitions.iter().map(|d| d.doc.clone()).collect();
+    if let Some(s) = set {
+        docs.extend(s.definitions.iter().map(|d| d.doc.clone()));
+    }
+    let relatives = defs::definition_relatives(&definitions, &docs);
+    if !relatives.is_empty() {
+        m.insert("relatives".into(), relatives_json(&relatives));
+    }
+    m
+}
+
+fn relatives_json(relatives: &[(String, String)]) -> Value {
+    Value::Array(
+        relatives
+            .iter()
+            .map(|(d, desc)| {
+                let mut o = Map::new();
+                o.insert("definition".into(), Value::String(d.clone()));
+                o.insert("description".into(), Value::String(desc.clone()));
+                Value::Object(o)
+            })
+            .collect(),
+    )
+}
+
+/// `inLook(match, sets, looks)`.
+fn in_look(mut m: Entry, sets: &[&IconSet], looks: &[(String, String)]) -> Entry {
+    let key = format!("{}/{}", entry_str(&m, "package"), entry_str(&m, "set"));
+    let Some((_, variant)) = looks.iter().find(|(k, _)| *k == key) else { return m };
+    let Some(set) = set_of_entry(sets, &m) else { return m };
+    let id = entry_str(&m, "id");
+    let Some(icon) = ranking::icons_of(set).into_iter().find(|i| i.get("id").and_then(|v| v.as_str()) == Some(id.as_str())) else {
+        return m;
+    };
+    let (module, export) = isd::icon_look_export(&icon, set, Some(variant));
+    let look = isd::missing_icon_look(&icon, set, Some(variant));
+    m.insert("module".into(), Value::String(module.clone()));
+    m.insert("export".into(), Value::String(export.clone()));
+    m.insert("import".into(), Value::String(ranking::import_line(&export, &module, None)));
+    if let Some((asked, used)) = look {
+        let mut o = Map::new();
+        o.insert("asked".into(), Value::String(asked));
+        o.insert("used".into(), used.map(Value::String).unwrap_or(Value::Null));
+        m.insert("look".into(), Value::Object(o));
+    }
+    m
+}
+
+/// `noIconSet(query, limit, discoverListsPacks, componentNames)`: the answer
+/// when no icon set is installed.
+fn no_icon_set(query: &str, limit: f64, discover_lists_packs: bool, component_names: &dyn Fn() -> Vec<String>) -> Value {
+    let docs: Vec<Value> = defs::astryx_icon_definitions().definitions.iter().map(|d| d.doc.clone()).collect();
+    let name_of = |d: &Value| d.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let built = |d: &Value| d.get("builtIn").and_then(|v| v.as_bool()) == Some(true);
+    let by_name = |n: &str| docs.iter().find(|d| name_of(d) == n);
+    let found: Vec<Value> = definition_matches(query, &docs, None, component_names).into_iter().map(|(d, _)| d).collect();
+    let matched: Vec<String> = found.iter().filter(|d| built(d)).map(name_of).collect();
+    // With no set, Core draws only the built-in definitions, so a matching
+    // definition that Core does not draw lists the built-in that draws in
+    // its place. Only the ones that rank above every matching definition
+    // with no such built-in count.
+    let drawn_as = |d: &Value| -> Option<Value> {
+        crate::commands::template::placeholders::meaning_with_fallbacks(&name_of(d))
+            .iter()
+            .filter_map(|n| by_name(n))
+            .find(|each| built(each))
+            .cloned()
+    };
+    let end = found.iter().position(|d| drawn_as(d).is_none());
+    let counted: &[Value] = match end {
+        Some(e) => &found[..e],
+        None => &found[..],
+    };
+    let mut ordered: Vec<Value> = Vec::new();
+    for d in counted {
+        if let Some(drawn) = drawn_as(d).filter(|x| matched.contains(&name_of(x))) {
+            ordered.push(drawn);
+        }
+    }
+    ordered.extend(found.iter().filter(|d| built(d)).cloned());
+    for d in counted {
+        if built(d) {
+            continue;
+        }
+        if let Some(drawn) = drawn_as(d).filter(|x| !matched.contains(&name_of(x))) {
+            ordered.push(drawn);
+        }
+    }
+    ordered.extend(found.iter().filter(|d| !built(d)).cloned());
+    let mut unique: Vec<Value> = Vec::new();
+    for d in ordered {
+        if !unique.iter().any(|u| name_of(u) == name_of(&d)) {
+            unique.push(d);
+        }
+    }
+    let definitions: Vec<Value> = unique
+        .iter()
+        .take(limit as usize)
+        .map(|d| {
+            let relatives = defs::definition_relatives(&[name_of(d)], &docs);
+            let mut o = Map::new();
+            o.insert("name".into(), Value::String(name_of(d)));
+            o.insert("builtIn".into(), Value::Bool(built(d)));
+            o.insert("description".into(), d.get("description").cloned().unwrap_or(Value::Null));
+            if let Some(g) = d.get("group").filter(|v| v.as_str().is_some_and(|s| !s.is_empty())) {
+                o.insert("group".into(), g.clone());
+            }
+            if !relatives.is_empty() {
+                o.insert("relatives".into(), relatives_json(&relatives));
+            }
+            Value::Object(o)
+        })
+        .collect();
+    let mut data = Map::new();
+    data.insert("query".into(), Value::String(crate::commands::gap_report::api::js_trim(query).to_string()));
+    data.insert("matchCount".into(), Value::from(0));
+    data.insert("matches".into(), Value::Array(vec![]));
+    data.insert("reason".into(), Value::String("No icon set is installed.".into()));
+    data.insert("definitions".into(), Value::Array(definitions));
+    data.insert("next".into(), Value::String(no_icon_set_next(discover_lists_packs)));
+    Value::Object(data)
+}
+
+/// A definition's name as an icon id: `chevronDown` is `chevron-down`.
+fn definition_id(name: &str) -> String {
+    ranking::spoken_name(name).replace(' ', "-")
+}
+
+/// `definitionMatches(query, docs, replacements, {componentNames})`: the
+/// definitions that answer a query, each with its score, ranked as the
+/// search ranks a set's icons.
+pub fn definition_matches(
+    query: &str,
+    docs: &[Value],
+    aliases: Option<&crate::discovery::replacement_aliases::ReplacementAliases>,
+    component_names: &dyn Fn() -> Vec<String>,
+) -> Vec<(Value, f64)> {
+    let set = definition_set(docs, aliases);
+    let ranked = ranking::answering_matches(ranking::rank_icons(&[&set], query, true, component_names));
+    ranked
+        .into_iter()
+        .filter_map(|m| {
+            let id = entry_str(&m, "id");
+            docs.iter()
+                .rev()
+                .find(|d| definition_id(d.get("name").and_then(|v| v.as_str()).unwrap_or("")) == id)
+                .map(|d| (d.clone(), ranking::score(&m)))
+        })
+        .collect()
+}
+
+/// `definitionSet(docs, replacements)`: icon definitions read as one set
+/// whose `map` names one icon for each definition.
+fn definition_set(docs: &[Value], aliases: Option<&crate::discovery::replacement_aliases::ReplacementAliases>) -> IconSet {
+    let name_of = |d: &Value| d.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let mut map = Map::new();
+    let mut icons = Vec::new();
+    for d in docs {
+        let name = name_of(d);
+        map.insert(name.clone(), Value::String(definition_id(&name)));
+        let mut icon = Map::new();
+        icon.insert("id".into(), Value::String(definition_id(&name)));
+        icon.insert("export".into(), Value::String(name));
+        icon.insert("words".into(), Value::Array(vec![]));
+        icons.push(Value::Object(icon));
+    }
+    let mut data = Map::new();
+    data.insert("schemaVersion".into(), Value::from(1));
+    data.insert("module".into(), Value::String("@astryxdesign/cli".into()));
+    data.insert("map".into(), Value::Object(map));
+    data.insert("icons".into(), Value::Array(icons));
+    let mut set = in_memory_set("definitions", "@astryxdesign/cli", Value::Object(data));
+    set.definitions =
+        docs.iter().map(|d| defs::DiscoveredIconDefinition { doc: d.clone(), file: String::new(), package: String::new() }).collect();
+    set.definition_aliases = aliases.cloned().unwrap_or_default();
+    set
+}
+
+/// A set that lives only in memory, for ranking things that read as icons:
+/// a name, a package and a data file, nothing on disk.
+pub fn in_memory_set(name: &str, package: &str, data: Value) -> IconSet {
+    DiscoveredIconSet {
+        name: name.into(),
+        display_name: String::new(),
+        description: String::new(),
+        maintained: false,
+        license: String::new(),
+        package: package.into(),
+        package_dir: None,
+        dir: String::new(),
+        doc_path: String::new(),
+        data_path: String::new(),
+        data,
+        notices: Vec::new(),
+        definitions: Vec::new(),
+        definition_aliases: Default::default(),
+        replaced_keys: Vec::new(),
+        module_file: None,
+    }
+}
+
+/// `icon.detail`.
+fn icon_detail(reference: &str, cwd: &str) -> Result<IconResult, IconError> {
     let slash = reference.rfind('/').unwrap_or(0);
     let selector = &reference[..slash];
     let id = &reference[slash + 1..];
@@ -564,16 +932,14 @@ fn icon_detail(reference: &str, cwd: &str, defs: &[Definition]) -> Result<IconRe
         ));
     }
     let set = named[0];
-    let icons = super::ranking::icons_of(set);
-    let Some(icon) = icons.iter().find(|i| i.id == id) else {
-        let nearby: Vec<String> = super::ranking::rank_icons(&[set], &id.replace('-', " "), defs, &own_words)
-            .into_iter()
-            .map(|(_, e)| format!("{}/{}", set.name, e["id"].as_str().unwrap_or("")))
-            .collect();
+    let icons = ranking::icons_of(set);
+    let Some(icon) = icons.iter().find(|i| i.get("id").and_then(|v| v.as_str()) == Some(id)) else {
+        let nearby: Vec<String> =
+            ranking::rank_icons(&[set], &id.replace('-', " "), false, &Vec::new).into_iter().map(|e| format!("{}/{}", set.name, entry_str(&e, "id"))).collect();
         let suggestions = if !nearby.is_empty() {
             nearby.into_iter().take(5).map(|n| Suggestion::new(n, "similar icon")).collect()
         } else {
-            let ids: Vec<String> = icons.iter().map(|i| i.id.clone()).collect();
+            let ids: Vec<String> = icons.iter().map(|i| i.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string()).collect();
             closest(id, &ids, "icon in this set", 5)
                 .into_iter()
                 .map(|s| Suggestion { name: format!("{}/{}", set.name, s.name), reason: s.reason })
@@ -581,13 +947,13 @@ fn icon_detail(reference: &str, cwd: &str, defs: &[Definition]) -> Result<IconRe
         };
         return Err(ierr(format!("No icon \"{id}\" in icon set \"{}\"", set.name), suggestions, "ERR_NOT_FOUND"));
     };
-    let mut record = super::ranking::icon_record(set, icon, None);
+    let mut record = ranking::icon_record(set, icon, None);
     if let Some(Value::Array(vs)) = record.get_mut("variants") {
         for v in vs.iter_mut() {
             let e = v["export"].as_str().unwrap_or("").to_string();
             let m = v["module"].as_str().unwrap_or("").to_string();
             if let Value::Object(o) = v {
-                o.insert("import".into(), Value::String(super::ranking::import_line(&e, &m)));
+                o.insert("import".into(), Value::String(ranking::import_line(&e, &m, None)));
             }
         }
     }
@@ -617,6 +983,23 @@ fn has_package_json_above(dir: &str) -> bool {
     }
 }
 
+/// The nearest directory at or above `cwd` with a package.json, else `cwd`.
+pub fn find_project_dir(cwd: &str) -> String {
+    let start = np::resolve1(cwd);
+    let mut dir = start.clone();
+    for _ in 0..50 {
+        if np::exists(&np::join2(&dir, "package.json")) {
+            return dir;
+        }
+        let parent = np::dirname(&dir);
+        if parent == dir {
+            break;
+        }
+        dir = parent;
+    }
+    start
+}
+
 /// `packageDirOf` (icon-set-writer).
 pub fn package_dir_of(cwd: &str) -> Result<String, IconError> {
     let mut dir = np::resolve1(cwd);
@@ -637,49 +1020,14 @@ pub const MANIFEST_BASENAMES: [&str; 3] = ["astryx.integration.ts", "astryx.inte
 
 /// `findLocalIntegrationManifestOrNull`.
 pub fn find_local_manifest(package_dir: &str) -> Result<Option<String>, IconError> {
-    let found: Vec<String> =
-        MANIFEST_BASENAMES.iter().map(|n| np::join2(package_dir, n)).filter(|p| np::exists(p)).collect();
+    let found: Vec<String> = MANIFEST_BASENAMES.iter().map(|n| np::join2(package_dir, n)).filter(|p| np::exists(p)).collect();
     match found.len() {
         0 => Ok(None),
         1 => Ok(Some(found[0].clone())),
         _ => Err(ierr(
-            format!(
-                "Multiple integration manifests found ({}). Keep exactly one.",
-                found.iter().map(|f| np::basename(f)).collect::<Vec<_>>().join(", ")
-            ),
+            format!("Multiple integration manifests found ({}). Keep exactly one.", found.iter().map(|f| np::basename(f)).collect::<Vec<_>>().join(", ")),
             vec![],
             "ERR_UNKNOWN",
         )),
     }
-}
-
-/// Astryx's icon definitions.
-pub fn astryx_icon_definitions(_cli_root: &std::path::Path) -> Vec<Definition> {
-    crate::discovery::icon_definition_discovery::astryx_icon_definitions().definitions.iter().map(definition_of).collect()
-}
-
-#[allow(dead_code)]
-fn old_definitions(cli_root: &std::path::Path) -> Vec<Definition> {
-    let dir = cli_root.join("assets/icons/definitions");
-    let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).collect())
-        .unwrap_or_default();
-    names.retain(|n| n.ends_with(".doc.mjs"));
-    names.sort_by(|a, b| crate::cli::collate::locale_compare(a, b));
-    let mut out = Vec::new();
-    for n in names {
-        let Ok(ns) = crate::js::import_module(&dir.join(&n), &crate::js::ImportOptions::default()) else { continue };
-        let Some(d) = ns.get("default") else { continue };
-        out.push(Definition {
-            name: d.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            built_in: d.get("builtIn").and_then(|v| v.as_bool()) == Some(true),
-            description: d.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            words: d
-                .get("words")
-                .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-                .unwrap_or_default(),
-        });
-    }
-    out
 }

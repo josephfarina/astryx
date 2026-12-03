@@ -1,21 +1,33 @@
 //! `astryx experimental icon` and its subcommands: port of
 //! `clients/cli/commands/experimental/icon.mjs` over `api.rs`.
 
+pub mod add;
 pub mod api;
 pub mod authoring;
-pub mod add;
 pub mod generated;
 pub mod library;
 pub mod looks;
-pub mod refresh;
-pub mod writer;
+pub mod meanings;
 pub mod ranking;
+pub mod refresh;
+pub mod use_set;
+pub mod writer;
 
-use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};
+use crate::cli::command::{BareAnswer, CmdResult, ErrorOpts, Invocation, OptSource, Out, Suggestion};
 use crate::cli::env::{cli_invocation, format_cli_command_at};
 use crate::cli::format::{json_fields, list, record, records, section, text, Block, Field, Fields};
 use crate::json::{Map, Value};
 use api::{ierr, refuse_ignored_pairs, IconError, IconOptions, IconResult};
+
+/// The lowest search score of a whole-word match: an exact name or meaning
+/// (80 or 90), or a definition the set maps to the icon (100).
+const WHOLE_WORD: f64 = 80.0;
+
+/// How many missing icons an `add --all` receipt names in text.
+const MISSING_SHOWN: usize = 10;
+
+/// The most related definitions a text answer names.
+const RELATED_SHOWN: usize = 4;
 
 fn fail(out: &mut Out, e: IconError) -> CmdResult {
     out.cli_error(&e.message, ErrorOpts::code(&e.code).suggestions(e.suggestions))
@@ -23,6 +35,14 @@ fn fail(out: &mut Out, e: IconError) -> CmdResult {
 
 fn cwd_of(inv: &Invocation) -> String {
     inv.cwd.to_string_lossy().to_string()
+}
+
+fn strs(v: &Value) -> Vec<String> {
+    v.as_array().map(|a| a.iter().map(crate::cli::format::js_string).collect()).unwrap_or_default()
+}
+
+fn st(v: &Value, k: &str) -> String {
+    v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
 }
 
 /// The words, as Commander passes the variadic `[words...]`.
@@ -34,8 +54,25 @@ fn query_of(inv: &Invocation) -> Option<String> {
     }
 }
 
+/// `relatedText(relatives)`: up to four related definitions, each with what
+/// it means, as one short line.
+fn related_text(relatives: &Value) -> String {
+    let all = relatives.as_array().cloned().unwrap_or_default();
+    let shown: Vec<String> = all
+        .iter()
+        .take(RELATED_SHOWN)
+        .map(|each| {
+            let d = st(each, "description");
+            format!("{} ({})", st(each, "definition"), d.strip_suffix('.').unwrap_or(&d))
+        })
+        .collect();
+    let more = all.len() - shown.len();
+    format!("{}{}", shown.join("; "), if more > 0 { format!("; {more} more") } else { String::new() })
+}
+
 pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let cwd = cwd_of(inv);
+    // Number(), not parseInt(): the API refuses `1.5` and `5abc`.
     let o = IconOptions {
         list: inv.flag("list"),
         set: inv.opt_str("set").map(String::from),
@@ -43,14 +80,19 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
         all_icons: inv.flag("allIcons"),
         definitions: inv.flag("definitions"),
     };
-    let cli_root = inv.cli_root.clone();
-    let defs = move || api::astryx_icon_definitions(&cli_root);
     let query = query_of(inv);
-    let result = match api::icon(query.as_deref(), &o, &cwd, &defs) {
-        Ok(r) => r,
-        Err(e) => return fail(out, e),
-    };
-    if inv.json() {
+    match api::icon(query.as_deref(), &o, &cwd) {
+        Ok(r) => {
+            print_answer(&inv.cwd, inv.json(), r, out);
+            Ok(())
+        }
+        Err(e) => fail(out, e),
+    }
+}
+
+/// `printAnswer(result)`: the finder's answer, as JSON or as text.
+fn print_answer(cwd: &std::path::Path, json: bool, result: IconResult, out: &mut Out) {
+    if json {
         match result {
             IconResult::List(d) => out.json_out("icon.list", None, d, None),
             IconResult::Definitions(d) => out.json_out("icon.definitions", None, d, None),
@@ -58,38 +100,68 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
             IconResult::Search(d) => out.json_out("icon.search", None, d, None),
             IconResult::Detail { package, data } => out.json_out("icon.detail", Some(Value::String(package)), data, None),
         }
-        return Ok(());
+        return;
     }
-    let run = cli_invocation(&inv.cwd);
-    let strs = |v: &Value| -> Vec<String> {
-        v.as_array().map(|a| a.iter().map(crate::cli::format::js_string).collect()).unwrap_or_default()
-    };
+    let run = cli_invocation(cwd);
     match result {
         IconResult::Definitions(d) => {
             let defs = d["definitions"].as_array().cloned().unwrap_or_default();
+            let set = d.get("set").and_then(|v| v.as_str()).map(String::from);
+            let templates = |e: &Value| e.get("templates").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let unmapped_used = defs
+                .iter()
+                .filter(|e| e.get("mapped") == Some(&Value::Bool(false)) && e.get("fallback").is_none() && templates(e) > 0.0)
+                .count();
             let built = defs.iter().filter(|e| e["builtIn"] == Value::Bool(true)).count();
             let items: Vec<String> = defs
                 .iter()
                 .map(|e| {
-                    format!(
-                        "{} [{}]: {} Words: {}.",
-                        e["name"].as_str().unwrap_or(""),
-                        if e["builtIn"] == Value::Bool(true) { "built-in" } else { "optional" },
-                        e["description"].as_str().unwrap_or(""),
-                        strs(&e["words"]).join(", ")
-                    )
+                    let mut marks = vec![if e["builtIn"] == Value::Bool(true) { "built-in".to_string() } else { "optional".to_string() }];
+                    if let Some(g) = e.get("group").and_then(|v| v.as_str()) {
+                        marks.push(format!("group {g}"));
+                    }
+                    let n = templates(e);
+                    if n > 0.0 {
+                        marks.push(format!("{} {}", crate::json::js_number_to_string(n), if n == 1.0 { "template" } else { "templates" }));
+                    }
+                    match e.get("mapped") {
+                        Some(Value::Bool(true)) => marks.push("mapped".into()),
+                        Some(Value::Bool(false)) => marks.push(match e.get("fallback").and_then(|v| v.as_str()) {
+                            Some(f) => format!("drawn as {f}"),
+                            None => "not mapped".into(),
+                        }),
+                        _ => {}
+                    }
+                    if let Some(r) = e.get("replaces").and_then(|v| v.as_str()) {
+                        marks.push(format!("replaces {r}"));
+                    }
+                    format!("{} [{}]: {} Words: {}.", st(e, "name"), marks.join(", "), st(e, "description"), strs(&e["words"]).join(", "))
                 })
                 .collect();
-            out.emit(&[
-                section(&format!("Icon definitions ({}, {} built-in)", defs.len(), built), None),
+            let mut blocks = vec![
+                section(
+                    &format!(
+                        "Icon meanings ({}, {built} built-in){}",
+                        defs.len(),
+                        set.as_ref().map(|s| format!(", checked against {s}")).unwrap_or_default()
+                    ),
+                    None,
+                ),
                 list(&items),
-                text(&format!(
-                    "Built-in definitions are the ones every set maps. Map one: {run} experimental icon map <definition> <icon id> --set <set>"
-                )),
-            ]);
+            ];
+            if let Some(s) = set.as_ref().filter(|_| unmapped_used > 0) {
+                blocks.push(text(&format!(
+                    "{s} does not map {unmapped_used} {} that templates use; a copied template shows a placeholder for each.",
+                    if unmapped_used == 1 { "meaning" } else { "meanings" }
+                )));
+            }
+            blocks.push(text(&format!(
+                "Built-in meanings are the ones every set maps; \"N templates\" counts the bundled templates that use one. Map one: {run} experimental icon map <definition> <icon id> --set <set>"
+            )));
+            out.emit(&blocks);
         }
         IconResult::SetIcons(d) => {
-            let set = d["set"].as_str().unwrap_or("").to_string();
+            let set = st(&d, "set");
             let icons = d["icons"].as_array().cloned().unwrap_or_default();
             let items: Vec<String> = icons
                 .iter()
@@ -97,7 +169,7 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
                     let defs = strs(&e["definitions"]);
                     format!(
                         "{}: {}{}",
-                        e["id"].as_str().unwrap_or(""),
+                        st(e, "id"),
                         strs(&e["words"]).join(", "),
                         if defs.is_empty() { String::new() } else { format!(" = {}", defs.join(", ")) }
                     )
@@ -109,141 +181,252 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
                 text(&format!("Map one: {run} experimental icon map <definition> <id> --set {set}")),
             ]);
         }
-        IconResult::Search(d) => {
-            let q = d["query"].as_str().unwrap_or("");
-            let matches = d["matches"].as_array().cloned().unwrap_or_default();
-            if matches.is_empty() {
-                out.emit(&[
-                    text(&format!("No icons match \"{q}\".")),
-                    text(&format!("See the installed sets: {run} experimental icon --list")),
-                ]);
-                return Ok(());
-            }
-            let count = d["matchCount"].as_u64().unwrap_or(0) as usize;
-            let heading = if count > matches.len() {
-                format!("Icons for \"{q}\" ({} of {count})", matches.len())
-            } else {
-                format!("Icons for \"{q}\" ({})", matches.len())
-            };
-            let rows: Vec<Fields> = matches
-                .iter()
-                .map(|m| {
-                    let mut obj = m.as_object().cloned().unwrap_or_default();
-                    let variants = obj.shift_remove("variants").and_then(|v| v.as_array().cloned()).unwrap_or_default();
-                    if !variants.is_empty() {
-                        obj.insert(
-                            "variant".into(),
-                            Value::String(
-                                variants
-                                    .iter()
-                                    .map(|v| {
-                                        format!("{} ({})", v["variant"].as_str().unwrap_or(""), v["export"].as_str().unwrap_or(""))
-                                    })
-                                    .collect::<Vec<_>>()
-                                    .join(", "),
-                            ),
-                        );
-                    }
-                    json_fields(
-                        &Value::Object(obj),
-                        Some(&["set", "id", "package", "import", "words", "definitions", "variant", "reason"]),
-                    )
-                })
-                .collect();
-            out.emit(&[
-                section(&heading, None),
-                records(&rows),
-                text(&format!("Read one with its variants: {run} experimental icon <set>/<id>")),
-            ]);
-        }
+        IconResult::Search(d) => print_search(cwd, &run, &d, out),
         IconResult::Detail { data, .. } => {
             let variants = data["variants"].as_array().cloned().unwrap_or_default();
-            let mut blocks = vec![record(&json_fields(
-                &data,
-                Some(&["set", "id", "package", "module", "export", "import", "words", "definitions"]),
-            ))];
+            let mut blocks = vec![record(&json_fields(&data, Some(&["set", "id", "package", "module", "export", "import", "words", "definitions"])))];
             if !variants.is_empty() {
                 blocks.push(section("Other variants", None));
-                blocks.push(records(
-                    &variants.iter().map(|v| json_fields(v, Some(&["variant", "module", "export", "import"]))).collect::<Vec<_>>(),
-                ));
+                blocks.push(records(&variants.iter().map(|v| json_fields(v, Some(&["variant", "module", "export", "import"]))).collect::<Vec<_>>()));
             }
-            let first = strs(&data["words"]).into_iter().next().unwrap_or_default();
-            blocks.push(text(&format!(
-                "More icons: {}",
-                format_cli_command_at(&inv.cwd, &format!("experimental icon {first}"))
-            )));
+            let first = data["words"].as_array().and_then(|a| a.first()).map(crate::cli::format::js_string).unwrap_or_else(|| "undefined".into());
+            blocks.push(text(&format!("More icons: {}", format_cli_command_at(cwd, &format!("astryx experimental icon {first}")))));
             out.emit(&blocks);
         }
-        IconResult::List(d) => {
-            let mut blocks: Vec<Block> = vec![
-                section("Icon sets", None),
-                record(&json_fields(&d, Some(&["status", "projectSet", "reason"]))),
-            ];
-            let sets = d["sets"].as_array().cloned().unwrap_or_default();
-            if !sets.is_empty() {
-                let rows: Vec<Fields> = sets
-                    .iter()
-                    .map(|s| {
-                        let cov = &s["coverage"];
-                        let get = |k: &str| Field::from_json(&s[k]);
-                        let default = s["default"]["variant"].as_str().unwrap_or("").to_string();
-                        let variants = strs(&s["variants"]).join("/");
-                        vec![
-                            ("name".to_string(), get("name")),
-                            ("displayName".to_string(), get("displayName")),
-                            ("package".to_string(), get("package")),
-                            ("license".to_string(), get("license")),
-                            ("iconCount".to_string(), get("iconCount")),
-                            ("default".to_string(), Field::Str(default)),
-                            ("variants".to_string(), Field::Str(variants)),
-                            (
-                                "builtIn".to_string(),
-                                Field::Str(format!(
-                                    "{}/{}",
-                                    crate::cli::format::js_string(&cov["builtIn"]["mapped"]),
-                                    crate::cli::format::js_string(&cov["builtIn"]["total"])
-                                )),
-                            ),
-                            (
-                                "definitions".to_string(),
-                                Field::Str(format!(
-                                    "{}/{}",
-                                    crate::cli::format::js_string(&cov["astryx"]["mapped"]),
-                                    crate::cli::format::js_string(&cov["astryx"]["total"])
-                                )),
-                            ),
-                            ("own".to_string(), Field::from_json(&cov["own"])),
-                            ("missing".to_string(), Field::from_json(&cov["builtIn"]["missing"])),
-                            ("project".to_string(), get("project")),
-                            ("description".to_string(), get("description")),
-                        ]
-                    })
-                    .collect();
-                blocks.push(records(&rows));
+        IconResult::List(d) => print_list(cwd, &run, &d, out),
+    }
+}
+
+fn print_search(cwd: &std::path::Path, run: &str, d: &Value, out: &mut Out) {
+    let q = st(d, "query");
+    let matches = d["matches"].as_array().cloned().unwrap_or_default();
+    if let Some(next) = d.get("next").and_then(|v| v.as_str()) {
+        let definitions = d.get("definitions").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let built: Vec<&Value> = definitions.iter().filter(|e| e["builtIn"] == Value::Bool(true)).collect();
+        let others: Vec<&Value> = definitions.iter().filter(|e| e["builtIn"] != Value::Bool(true)).collect();
+        let line = |e: &&Value| format!("{}: {}", st(e, "name"), st(e, "description"));
+        let mut blocks = vec![text(&format!("No icon set is installed, so no icon matches \"{q}\"."))];
+        if !built.is_empty() {
+            blocks.push(text("Core draws these names with no set; pass one to a component's icon prop:"));
+            blocks.push(list(&built.iter().map(line).collect::<Vec<_>>()));
+        }
+        if !others.is_empty() {
+            blocks.push(text("Icon meanings that match; an icon set draws them once one is installed:"));
+            blocks.push(list(&others.iter().map(line).collect::<Vec<_>>()));
+        }
+        if let Some(first) = definitions.first() {
+            if let Some(rel) = first.get("relatives") {
+                blocks.push(text(&format!("Related to {}: {}", st(first, "name"), related_text(rel))));
             }
-            let withdrawn = d["withdrawn"].as_array().cloned().unwrap_or_default();
-            if !withdrawn.is_empty() {
-                blocks.push(section("Withdrawn", None));
-                blocks.push(list(
-                    &withdrawn
-                        .iter()
-                        .map(|w| {
-                            format!(
-                                "{}/{}: {}",
-                                w["package"].as_str().unwrap_or(""),
-                                w["name"].as_str().unwrap_or(""),
-                                w["reason"].as_str().unwrap_or("")
-                            )
-                        })
-                        .collect::<Vec<_>>(),
-                ));
+        }
+        blocks.push(text(&format!("[next] {}", crate::discovery::package_manager::prefix_cli_commands(next, &cli_invocation(cwd), None))));
+        out.emit(&blocks);
+        return;
+    }
+    if matches.is_empty() {
+        out.emit(&[text(&format!("No icons match \"{q}\".")), text(&format!("See the installed sets: {run} experimental icon --list"))]);
+        return;
+    }
+    let count = d["matchCount"].as_u64().unwrap_or(0) as usize;
+    let heading =
+        if count > matches.len() { format!("Icons for \"{q}\" ({} of {count})", matches.len()) } else { format!("Icons for \"{q}\" ({})", matches.len()) };
+    let rows: Vec<Fields> = matches
+        .iter()
+        .enumerate()
+        .map(|(at, m)| {
+            let mut obj = m.as_object().cloned().unwrap_or_default();
+            let variants = obj.shift_remove("variants").and_then(|v| v.as_array().cloned()).unwrap_or_default();
+            let look = obj.shift_remove("look");
+            let relatives = obj.shift_remove("relatives");
+            // Only the first match names its related definitions, so the
+            // answer stays short.
+            if let Some(rel) = relatives.filter(|_| at == 0) {
+                obj.insert("relatives".into(), Value::String(related_text(&rel)));
             }
-            blocks.push(text(&format!("Find one: {run} experimental icon <words>")));
-            out.emit(&blocks);
+            if let Some(look) = look.filter(|l| l.is_object()) {
+                let used = look.get("used").and_then(|v| v.as_str()).unwrap_or("its one look").to_string();
+                obj.insert("look".into(), Value::String(format!("no {} look; draws {used}", st(&look, "asked"))));
+            }
+            if !variants.is_empty() {
+                obj.insert(
+                    "variant".into(),
+                    Value::String(variants.iter().map(|v| format!("{} ({})", st(v, "variant"), st(v, "export"))).collect::<Vec<_>>().join(", ")),
+                );
+            }
+            json_fields(
+                &Value::Object(obj),
+                Some(&["set", "id", "package", "import", "meaningImport", "look", "words", "definitions", "relatives", "variant", "reason"]),
+            )
+        })
+        .collect();
+    out.emit(&[section(&heading, None), records(&rows), text(&format!("Read one with its variants: {run} experimental icon <set>/<id>"))]);
+}
+
+fn print_list(cwd: &std::path::Path, run: &str, d: &Value, out: &mut Out) {
+    let sets = d["sets"].as_array().cloned().unwrap_or_default();
+    let order = strs(&d["order"]);
+    let variant = d.get("variant").and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(String::from);
+    let next = d.get("next").and_then(|v| v.as_str()).map(String::from);
+    let mut head: Fields = vec![("status".into(), Field::from_json(&d["status"])), ("projectSet".into(), Field::from_json(&d["projectSet"]))];
+    if order.len() > 1 {
+        head.push(("order".into(), Field::Str(order.join(" > "))));
+    }
+    if let Some(v) = &variant {
+        head.push(("variant".into(), Field::Str(v.clone())));
+    }
+    head.push(("reason".into(), Field::from_json(&d["reason"])));
+    let mut blocks: Vec<Block> = vec![section("Icon sets", None), record(&head)];
+    if let Some(n) = &next {
+        blocks.push(text(&if sets.is_empty() {
+            format!("[next] {}", crate::discovery::package_manager::prefix_cli_commands(n, &cli_invocation(cwd), None))
+        } else {
+            format!("[warn] {n}")
+        }));
+    }
+    if !sets.is_empty() {
+        let rows: Vec<Fields> = sets
+            .iter()
+            .map(|s| {
+                let cov = &s["coverage"];
+                let get = |k: &str| Field::from_json(&s[k]);
+                let default = s["default"].get("variant").and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(String::from);
+                let variants = if s["variants"].is_array() { strs(&s["variants"]).join("/") } else { String::new() };
+                let mut f: Fields = vec![
+                    ("name".into(), get("name")),
+                    ("displayName".into(), get("displayName")),
+                    ("package".into(), get("package")),
+                    ("license".into(), get("license")),
+                    ("iconCount".into(), get("iconCount")),
+                    ("default".into(), Field::from(default)),
+                    ("variants".into(), Field::Str(variants)),
+                ];
+                if variant.is_some() {
+                    f.push(("look".into(), get("look")));
+                }
+                f.extend([
+                    (
+                        "builtIn".to_string(),
+                        Field::Str(format!(
+                            "{}/{}",
+                            crate::cli::format::js_string(&cov["builtIn"]["mapped"]),
+                            crate::cli::format::js_string(&cov["builtIn"]["total"])
+                        )),
+                    ),
+                    (
+                        "definitions".to_string(),
+                        Field::Str(format!(
+                            "{}/{}",
+                            crate::cli::format::js_string(&cov["astryx"]["mapped"]),
+                            crate::cli::format::js_string(&cov["astryx"]["total"])
+                        )),
+                    ),
+                    ("own".to_string(), Field::from_json(&cov["own"])),
+                    ("missing".to_string(), Field::from_json(&cov["builtIn"]["missing"])),
+                    ("role".to_string(), get("role")),
+                    ("project".to_string(), get("project")),
+                    ("description".to_string(), get("description")),
+                ]);
+                f
+            })
+            .collect();
+        blocks.push(records(&rows));
+    }
+    let withdrawn = d["withdrawn"].as_array().cloned().unwrap_or_default();
+    if !withdrawn.is_empty() {
+        blocks.push(section("Withdrawn", None));
+        blocks.push(list(&withdrawn.iter().map(|w| format!("{}/{}: {}", st(w, "package"), st(w, "name"), st(w, "reason"))).collect::<Vec<_>>()));
+    }
+    // With no set installed, the finder has nothing to find: `next` says
+    // what to do.
+    if !(next.is_some() && sets.is_empty()) {
+        blocks.push(text(&format!("Find one: {run} experimental icon <words>")));
+    }
+    out.emit(&blocks);
+}
+
+/// The group's answer for a subcommand called bare (`bareSubcommand`): an
+/// icon ask for the subcommand's own name, answered only when an icon or,
+/// with no set installed, a definition matches the whole name.
+pub fn bare_subcommand(sub: &crate::cli::program::Node, cwd: &std::path::Path, json: bool, out: &mut Out) -> BareAnswer {
+    let name = sub.name.clone();
+    let cwd_s = cwd.to_string_lossy().to_string();
+    let o = IconOptions { list: false, set: None, limit: None, all_icons: false, definitions: false };
+    let result = api::icon(Some(&name), &o, &cwd_s).ok();
+    let found = match &result {
+        Some(IconResult::Search(d)) => {
+            if d.get("next").is_some() {
+                let docs: Vec<Value> =
+                    crate::discovery::icon_definition_discovery::astryx_icon_definitions().definitions.iter().map(|d| d.doc.clone()).collect();
+                api::definition_matches(&name, &docs, None, &Vec::new).iter().any(|(_, score)| *score >= WHOLE_WORD)
+            } else {
+                d["matches"].as_array().is_some_and(|a| a.iter().any(|m| m["score"].as_f64().unwrap_or(0.0) >= WHOLE_WORD))
+            }
+        }
+        _ => false,
+    };
+    let Some(result) = result.filter(|_| found) else {
+        return BareAnswer::Suggestion(Suggestion::new("astryx experimental icon <words>", "find an icon by meaning"));
+    };
+    print_answer(cwd, json, result, out);
+    if !json {
+        out.emit(&[text(&format!(
+            "`{name}` is also a subcommand: {}",
+            format_cli_command_at(cwd, &format!("astryx experimental icon {name} {}", sub.usage_str()))
+        ))]);
+    }
+    BareAnswer::Result
+}
+
+/// `calledBare(cmd)`: no arguments, and no options given except the
+/// program's own; a parent group's options count too.
+fn called_bare(inv: &Invocation) -> bool {
+    if !inv.all_args.is_empty() {
+        return false;
+    }
+    let given = |m: &indexmap::IndexMap<String, OptSource>| m.values().any(|s| *s == OptSource::Cli);
+    !given(&inv.opt_sources) && !inv.parent_sources.iter().any(|(n, m)| !n.is_empty() && given(m))
+}
+
+/// `run(cmd, call, print)`: one authoring call and its receipt, or its error.
+/// A call made bare that fails gets the group's answer for it instead, when
+/// it has one.
+fn run_authoring(inv: &Invocation, out: &mut Out, call: Result<(String, Value), IconError>, print: &dyn Fn(&mut Out, &str, &Value)) -> CmdResult {
+    match call {
+        Ok((kind, data)) => {
+            if inv.json() {
+                out.json_out(&kind, None, data, None);
+            } else {
+                print(out, &kind, &data);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            let bare = answer_bare_subcommand(inv, out);
+            if let Some(BareAnswer::Result) = bare {
+                return Ok(());
+            }
+            let mut suggestions = e.suggestions.clone();
+            if let Some(BareAnswer::Suggestion(s)) = bare {
+                suggestions.push(s);
+            }
+            out.cli_error(&e.message, ErrorOpts::code(&e.code).suggestions(suggestions))
         }
     }
-    Ok(())
+}
+
+/// `answerBareSubcommand(cmd)`.
+fn answer_bare_subcommand(inv: &Invocation, out: &mut Out) -> Option<BareAnswer> {
+    if !called_bare(inv) {
+        return None;
+    }
+    let node = crate::cli::program::root().at(&inv.name)?;
+    let refuses = node.outside_project.as_ref().and_then(|v| v.as_str()) == Some("refuse")
+        && crate::discovery::release::is_outside_project(&inv.cwd.to_string_lossy())
+        && !inv.cwd.ancestors().any(|d| d.join("package.json").exists());
+    if refuses {
+        return None;
+    }
+    Some(bare_subcommand(node, &inv.cwd, inv.json(), out))
 }
 
 /// The set an authoring subcommand edits: its own `--set`, else the parent's.
@@ -260,100 +443,60 @@ fn passed(v: Option<&str>) -> bool {
     v.is_some_and(|s| !s.is_empty())
 }
 
+/// The receipt line for a data file whose `module` the command rewrote after
+/// a package rename.
+fn module_update_lines(data: &Value) -> Vec<Block> {
+    match data.get("moduleUpdate").filter(|v| v.is_object()) {
+        Some(u) => vec![text(&format!(
+            "{} module to \"{}\" (was \"{}\"), from the package name in package.json.",
+            if data.get("dryRun") == Some(&Value::Bool(true)) { "[plan] Would update" } else { "[ok] Updated" },
+            st(u, "module"),
+            st(u, "previous")
+        ))],
+        None => vec![],
+    }
+}
+
+/// The receipt lines for `map` keys a write renamed.
+fn replaced_key_lines(data: &Value) -> Vec<Block> {
+    data.get("replacedKeys")
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+        .map(|each| {
+            let d = st(each, "definition");
+            text(&format!("[ok] Renamed map key \"{}\" to \"{d}\": \"{d}\" replaced that meaning.", st(each, "key")))
+        })
+        .collect()
+}
+
+/// The receipt's last line when the set leaves template meanings unmapped.
+fn template_meanings_lines(cwd: &std::path::Path, data: &Value, set: &str) -> Vec<Block> {
+    let Some(tm) = data.get("templateMeanings").filter(|v| v.is_object()) else { return vec![] };
+    let unmapped: Vec<meanings::TemplateMeaning> = tm
+        .get("unmapped")
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+        .map(|e| meanings::TemplateMeaning {
+            definition: st(e, "definition"),
+            templates: e.get("templates").and_then(|v| v.as_u64()).unwrap_or(0) as usize,
+        })
+        .collect();
+    match meanings::template_meanings_line(&unmapped, set, &cli_invocation(cwd)) {
+        Some(line) => vec![text(&format!("[next] {line}"))],
+        None => vec![],
+    }
+}
+
 pub fn use_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     let cwd = cwd_of(inv);
-    let selector = inv.arg(0).unwrap_or("");
-    let r = (|| -> Result<Value, IconError> {
-        if selector.trim().is_empty() {
-            return Err(ierr(
-                "Name the icon set to use",
-                vec![Suggestion::new("astryx experimental icon --list", "list the installed sets")],
-                "ERR_MISSING_ARGUMENT",
-            ));
-        }
-        api::refuse_outside_project(&cwd, "experimental icon use", "the app project")?;
-        let sets = api::load_icon_sets(&cwd)?;
-        let named = api::sets_named(&sets.sets, selector);
-        if named.is_empty() {
-            return Err(api::unusable_set(&sets.sets, &sets.withdrawn, selector));
-        }
-        if named.len() > 1 {
-            return Err(ierr(
-                format!("Two installed packages ship an icon set named \"{selector}\"; name it with its package."),
-                named.iter().map(|s| Suggestion::new(api::icon_set_key(s), format!("the set in {}", s.package))).collect(),
-                "ERR_INVALID_ARGUMENT",
-            ));
-        }
-        let project_dir = {
-            let mut dir = crate::discovery::nodepath::resolve1(&cwd);
-            let start = dir.clone();
-            let mut found = None;
-            for _ in 0..50 {
-                if crate::discovery::nodepath::exists(&crate::discovery::nodepath::join2(&dir, "package.json")) {
-                    found = Some(dir.clone());
-                    break;
-                }
-                let parent = crate::discovery::nodepath::dirname(&dir);
-                if parent == dir {
-                    break;
-                }
-                dir = parent;
-            }
-            found.unwrap_or(start)
-        };
-        let written = crate::discovery::config_writer::set_config_string(&project_dir, "experimental.iconSet", selector).map_err(|e| {
-            let code = match e.code.as_deref() {
-                Some(c @ ("ERR_CODEMOD_PROTECTED" | "ERR_CODEMOD_PROTECTION_SOURCE")) => c.to_string(),
-                _ => "ERR_WRITE_FAILED".to_string(),
-            };
-            ierr(e.message, vec![], &code)
-        })?;
-        let warning = crate::discovery::nodepath::read_json(&crate::discovery::nodepath::join2(&project_dir, "package.json"))
-            .and_then(|pkg| crate::discovery::cli_requirement::project_icon_set_cli_warning(&pkg));
-        let mut d = Map::new();
-        d.insert("iconSet".into(), Value::String(selector.to_string()));
-        d.insert("set".into(), Value::String(api::icon_set_key(named[0])));
-        d.insert("config".into(), Value::String(crate::discovery::nodepath::relative(&project_dir, &written.file)));
-        d.insert("created".into(), Value::Bool(written.created));
-        d.insert("previous".into(), written.previous.clone().map(Value::String).unwrap_or(Value::Null));
-        d.insert("changed".into(), Value::Bool(written.changed));
-        if let Some(w) = warning {
-            d.insert("warning".into(), Value::String(w));
-        }
-        Ok(Value::Object(d))
-    })();
-    match r {
-        Ok(d) => {
-            if inv.json() {
-                out.json_out("icon.use", None, d, None);
-                return Ok(());
-            }
-            let st = |k: &str| d.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let changed = d["changed"] == Value::Bool(true);
-            let mut blocks = vec![text(&if changed {
-                format!(
-                    "[ok] experimental.iconSet is now \"{}\" ({}) in {}{}.",
-                    st("iconSet"),
-                    st("set"),
-                    st("config"),
-                    if d["created"] == Value::Bool(true) { ", created" } else { "" }
-                )
-            } else {
-                format!("[ok] experimental.iconSet already names \"{}\" in {}.", st("iconSet"), st("config"))
-            })];
-            if let Some(p) = d.get("previous").and_then(|v| v.as_str()).filter(|p| !p.is_empty()) {
-                if changed {
-                    blocks.push(text(&format!("It was \"{p}\".")));
-                }
-            }
-            if let Some(w) = d.get("warning").and_then(|v| v.as_str()) {
-                blocks.push(text(&format!("[warn] {w}")));
-            }
-            out.emit(&blocks);
-            Ok(())
-        }
-        Err(e) => fail(out, e),
-    }
+    let selector = inv.arg(0).map(String::from);
+    let backups = inv.opt_list("backup").unwrap_or_default();
+    let variant = inv.opt_str("variant").map(String::from);
+    let call = use_set::icon_use(selector.as_deref(), &cwd, &backups, variant.as_deref()).map(|d| ("icon.use".to_string(), d));
+    let cwd_p = inv.cwd.clone();
+    run_authoring(inv, out, call, &move |out, _, data| use_set::print_use(&cwd_p, out, data))
 }
 
 pub fn map_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
