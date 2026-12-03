@@ -140,9 +140,39 @@ fn fill_plain_imports(source: &str) -> Option<Filled> {
     (plain == references).then_some(Filled { source: out, meanings })
 }
 
-/// `rewriteKeptImport`: the comments the kept specifiers do not carry, as
-/// lines above, and the kept import (None when none is kept).
-fn rewrite_kept_import(source: &str, comments: &[(u32, u32)], node: (u32, u32), keep: &[(u32, u32, bool)]) -> (String, Option<String>) {
+/// `meaningWithFallbacks(meaning)`: the meanings an icon set tries for a
+/// meaning, in order: the meaning, then each fallback the table names.
+pub fn meaning_with_fallbacks(meaning: &str) -> Vec<String> {
+    let table = placeholder_table();
+    let mut chain = vec![meaning.to_string()];
+    loop {
+        let current = chain.last().expect("never empty");
+        let next = table
+            .get("meanings")
+            .and_then(|m| m.get(current.as_str()))
+            .and_then(|e| e.get("fallback"))
+            .and_then(|f| f.as_str())
+            .filter(|f| !f.is_empty())
+            .map(String::from);
+        match next {
+            Some(n) if !chain.contains(&n) => chain.push(n),
+            _ => return chain,
+        }
+    }
+}
+
+/// What `rewriteKeptImport` gives: the comments the kept specifiers do not
+/// carry, as lines above, those comments, and the kept import (None when
+/// none is kept).
+pub struct KeptImport {
+    pub above: String,
+    pub moved: Vec<String>,
+    pub kept_import: Option<String>,
+}
+
+/// `rewriteKeptImport(source, comments, node, keep)`: `keep` holds each kept
+/// specifier as (start, end, named).
+pub fn rewrite_kept_import(source: &str, comments: &[(u32, u32)], node: (u32, u32), keep: &[(u32, u32, bool)]) -> KeptImport {
     let ws = |a: u32, b: u32| source[a as usize..b as usize].chars().all(|c| crate::cli::format::js_ws(c));
     let inside: Vec<(u32, u32)> = comments.iter().copied().filter(|c| c.0 >= node.0 && c.1 <= node.1).collect();
     let ranges: Vec<(u32, u32)> = keep
@@ -161,13 +191,14 @@ fn rewrite_kept_import(source: &str, comments: &[(u32, u32)], node: (u32, u32), 
             (a, b)
         })
         .collect();
-    let above: String = inside
+    let moved: Vec<String> = inside
         .iter()
         .filter(|c| !ranges.iter().any(|(a, b)| c.0 >= *a && c.1 <= *b))
-        .map(|c| format!("{}\n", &source[c.0 as usize..c.1 as usize]))
+        .map(|c| source[c.0 as usize..c.1 as usize].to_string())
         .collect();
+    let above: String = moved.iter().map(|c| format!("{c}\n")).collect();
     if keep.is_empty() {
-        return (above, None);
+        return KeptImport { above, moved, kept_import: None };
     }
     let text = |i: usize| source[ranges[i].0 as usize..ranges[i].1 as usize].to_string();
     let mut parts: Vec<String> = (0..keep.len()).filter(|&i| !keep[i].2).map(text).collect();
@@ -176,7 +207,7 @@ fn rewrite_kept_import(source: &str, comments: &[(u32, u32)], node: (u32, u32), 
         parts.push(format!("{{{}}}", named.join(", ")));
     }
     let src = &source[node_source_span(source, node)];
-    (above, Some(format!("import {} from {src};", parts.join(", "))))
+    KeptImport { above, moved, kept_import: Some(format!("import {} from {src};", parts.join(", "))) }
 }
 
 /// The span of an import declaration's source string, found by re-parsing
@@ -235,12 +266,12 @@ fn fill_parsed(source: &str) -> Filled {
             }
         }
         let Some(module) = module else { continue };
-        let (above, kept_import) = rewrite_kept_import(source, &comments, (node.span.start, node.span.end), &kept);
+        let kept_import = rewrite_kept_import(source, &comments, (node.span.start, node.span.end), &kept);
         let mut lines = vec![print_import(&module, &filled)];
-        if let Some(k) = kept_import {
+        if let Some(k) = kept_import.kept_import {
             lines.push(k);
         }
-        edits.push((node.span.start, node.span.end, above + &lines.join("\n")));
+        edits.push((node.span.start, node.span.end, kept_import.above + &lines.join("\n")));
     }
     let mut out = source.to_string();
     edits.sort_by(|a, b| b.0.cmp(&a.0));
