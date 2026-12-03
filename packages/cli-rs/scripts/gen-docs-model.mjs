@@ -142,6 +142,14 @@ async function variant(pm) {
           children: slot.children,
         })),
         related: typedEdges(tree, node).routes,
+        // The search keywords a node declares (declaredKeywords), which a
+        // miss's word matches read.
+        keywords: [
+          ...(node.keywords ?? []),
+          ...(Array.isArray(node.ref?.selfDoc?.keywords)
+            ? node.ref.selfDoc.keywords
+            : []),
+        ].filter(name => typeof name === 'string' && name !== ''),
         content,
       });
     }

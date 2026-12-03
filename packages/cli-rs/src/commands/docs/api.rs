@@ -120,6 +120,10 @@ impl Node {
             })
             .unwrap_or_default()
     }
+    /// `declaredKeywords(node)`.
+    pub fn keywords(&self) -> Vec<String> {
+        self.v.get("keywords").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|k| k.as_str().map(String::from)).collect()).unwrap_or_default()
+    }
     fn is_guide(&self) -> bool {
         self.kind() == "generic" && self.topic_file()
     }
@@ -163,6 +167,45 @@ impl Tree {
         }
         chain
     }
+}
+
+/// The most docs a miss suggests for the words its argument shares with them.
+const WORD_MATCH_SUGGESTIONS: usize = 5;
+
+/// `namesRoute(topic, route)`: the typed text holds every word of a route.
+fn names_route(topic: &str, route: &str) -> bool {
+    use crate::text::suggest_order::name_words;
+    let typed: std::collections::HashSet<String> = name_words(topic).into_iter().collect();
+    let words = name_words(route);
+    !words.is_empty() && words.iter().all(|w| typed.contains(w))
+}
+
+/// `namedFirst(topic, first, byWords)`.
+fn named_first(topic: &str, first: &[(String, String)], by_words: Vec<(String, String)>) -> Vec<(String, String)> {
+    match first.first() {
+        Some(lead) if names_route(topic, &lead.0) => {
+            let mut out = vec![lead.clone()];
+            out.extend(by_words.into_iter().filter(|e| e.0 != lead.0));
+            out
+        }
+        _ => by_words,
+    }
+}
+
+/// `fewerWordMatches(topic, everyDoc, byWords, taken)`.
+fn fewer_word_matches(topic: &str, every_doc: &[(String, String)], by_words: Vec<(String, String)>, taken: usize) -> Vec<(String, String)> {
+    let mut out = named_first(topic, every_doc, by_words);
+    out.truncate(every_doc.len().min(WORD_MATCH_SUGGESTIONS.saturating_sub(taken)));
+    out
+}
+
+/// `withPageBelow(topic, byRoute, ordered, deeper)`.
+fn with_page_below(topic: &str, by_route: &[(String, String)], ordered: Vec<(String, String)>, deeper: &[(String, String)]) -> Vec<(String, String)> {
+    let kept = if names_route(topic, by_route.first().map(|e| e.0.as_str()).unwrap_or("")) { 1 } else { 0 };
+    let lead: Vec<(String, String)> = ordered.iter().take(kept).cloned().collect();
+    let below: Vec<(String, String)> = deeper.iter().filter(|p| !lead.iter().any(|e| e.0 == p.0)).cloned().collect();
+    let rest: Vec<(String, String)> = ordered.into_iter().skip(kept).filter(|e| !below.iter().any(|p| p.0 == e.0)).collect();
+    lead.into_iter().chain(below).chain(rest).collect()
 }
 
 // ─── Catalog ──────────────────────────────────────────────────────────────
@@ -390,15 +433,76 @@ impl Docs {
         None
     }
 
+    fn suggestion(n: &Node) -> (String, String) {
+        (n.route().to_string(), n.summary().to_string())
+    }
+
+    /// `orderDocPages(tree, topic, suggestions, closest)`.
+    fn order_doc_pages(&self, topic: &str, suggestions: &[(String, String)], closest: bool) -> Vec<(String, String)> {
+        use crate::text::suggest_order::order_doc_suggestions;
+        order_doc_suggestions(
+            topic,
+            suggestions,
+            &|s: &(String, String)| s.0.clone(),
+            closest,
+            &|s: &(String, String)| self.tree.get(&s.0).map(|n| n.title().to_string()),
+            &|s: &(String, String)| self.tree.get(&s.0).map(|n| n.keywords()).unwrap_or_default(),
+        )
+    }
+
+    /// `wordMatches(tree, topic)`: the docs whose route, title or declared
+    /// keywords carry a typed word; never an experimental doc.
+    fn word_matches(&self, topic: &str) -> Vec<(String, String)> {
+        let carries = crate::text::suggest_order::typed_word_test(topic);
+        let named: Vec<(String, String)> = self
+            .tree
+            .nodes
+            .iter()
+            .filter(|n| (carries(n.route()) || carries(n.title()) || n.keywords().iter().any(|k| carries(k))) && !n.experimental())
+            .map(Self::suggestion)
+            .collect();
+        self.order_doc_pages(topic, &named, true)
+    }
+
+    /// `pageBelow(tree, route, rest)`: the one page below `route` whose last
+    /// route segment or title has the words of `rest`.
+    fn page_below(&self, route: &str, rest: &str) -> Vec<(String, String)> {
+        use crate::text::suggest_order::name_words;
+        let words = name_words(rest).join(" ");
+        if words.is_empty() {
+            return vec![];
+        }
+        let prefix = format!("{route}/");
+        let found: Vec<&Node> = self
+            .tree
+            .nodes
+            .iter()
+            .filter(|n| {
+                let r = n.route();
+                r.starts_with(&prefix)
+                    && [&r[r.rfind('/').map(|i| i + 1).unwrap_or(0)..], n.title()].iter().any(|name| name_words(name).join(" ") == words)
+                    && !n.experimental()
+            })
+            .collect();
+        if found.len() == 1 {
+            vec![Self::suggestion(found[0])]
+        } else {
+            vec![]
+        }
+    }
+
     fn unknown_topic_error(&self, topic: &str) -> DocsError {
+        use crate::text::suggest_order::order_route_suggestions_from;
         let mut suggestions: Vec<(String, String)> = Vec::new();
         let mut route_children = false;
+        let mut deeper: Vec<(String, String)> = Vec::new();
         if topic.contains('/') {
             let parts: Vec<&str> = topic.split('/').collect();
             let mut depth = parts.len() - 1;
             while depth > 0 && suggestions.is_empty() {
                 if let Some(near) = self.tree.get(&parts[..depth].join("/")) {
                     route_children = true;
+                    deeper = self.page_below(near.route(), &parts[depth..].join("/"));
                     for (_, _, children) in near.slots() {
                         for r in children {
                             let reason = self.tree.get(&r).map(|n| n.summary().to_string()).unwrap_or_default();
@@ -416,10 +520,12 @@ impl Docs {
                 .nodes
                 .iter()
                 .filter(|n| n.flat_topic().is_none() && (n.name().to_lowercase() == wanted || n.route().replace('/', "-").to_lowercase() == wanted))
-                .map(|n| (n.route().to_string(), n.summary().to_string()))
+                .map(Self::suggestion)
                 .collect();
         }
+        let mut every_doc = false;
         if suggestions.is_empty() {
+            every_doc = true;
             for r in self.tree.roots() {
                 suggestions.push((r.route().to_string(), "docs namespace".into()));
             }
@@ -427,11 +533,31 @@ impl Docs {
                 suggestions.push((t.name().to_string(), "available topic".into()));
             }
         }
-        suggestions = crate::text::suggest_order::order_route_suggestions(topic, &suggestions, &|s: &(String, String)| s.0.clone(), false, !route_children);
+        let name_of = |s: &(String, String)| s.0.clone();
+        if route_children {
+            let by_route = order_route_suggestions_from(topic, &suggestions, &name_of, false, false, None);
+            let ordered = named_first(topic, &by_route, self.order_doc_pages(topic, &suggestions, false));
+            suggestions = with_page_below(topic, &by_route, ordered, &deeper);
+        } else {
+            suggestions = if every_doc {
+                order_route_suggestions_from(topic, &suggestions, &name_of, true, true, Some(4))
+            } else {
+                order_route_suggestions_from(topic, &suggestions, &name_of, false, true, None)
+            };
+        }
+        let by_words = if every_doc { self.word_matches(topic) } else { vec![] };
         if let Some(moved) = self.moved_route(topic) {
-            let mut s = vec![(moved.route().to_string(), moved.summary().to_string())];
-            s.extend(suggestions.into_iter().filter(|(n, _)| n != moved.route()));
+            let after = |list: &[(String, String)]| -> Vec<(String, String)> { list.iter().filter(|(n, _)| n != moved.route()).cloned().collect() };
+            let rest = if !by_words.is_empty() { fewer_word_matches(topic, &after(&suggestions), after(&by_words), 1) } else { after(&suggestions) };
+            let mut s = vec![Self::suggestion(moved)];
+            s.extend(rest);
             return err(format!("Unknown topic \"{topic}\". It moved to \"{}\"{}", moved.route(), self.not_loaded_suffix), s, "ERR_UNKNOWN_TOPIC");
+        }
+        // TEMP: replace with foundation/suggest/other-command's port, which
+        // puts another command's entry (a component, hook or template the
+        // argument names) in this list.
+        if !by_words.is_empty() {
+            suggestions = fewer_word_matches(topic, &suggestions, by_words, 0);
         }
         err(format!("Unknown topic \"{topic}\"{}", self.not_loaded_suffix), suggestions, "ERR_UNKNOWN_TOPIC")
     }
