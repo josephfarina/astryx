@@ -1,12 +1,15 @@
 // Test oracle only: runs the JS doc parsers on every real doc the CLI and
 // Core ship plus crafted broken docs, and records each result, so the Rust
-// unit test can prove parse_doc equal. Usage:
-//   node scripts/parse-oracle.mjs <js-cli-root> <out.json>
+// unit test can prove parse_doc equal. A real doc's case names its file and
+// keeps its input and result as hashes (the test imports the file itself);
+// a crafted doc's case keeps both. Usage:
+//   node scripts/parse-oracle.mjs [<js-cli-root>]
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, digest, placeholders, record} from './_oracle.mjs';
+const hide = await placeholders();
 const imp = rel => import(pathToFileURL(path.join(cliRoot, rel)).href);
 const {parseDoc} = await imp('authoring/doctypes/parse.mjs');
 const {parseTemplate} = await imp('authoring/doctypes/template/parse.mjs');
@@ -27,10 +30,11 @@ function toJson(value, seen = new Set()) {
 }
 
 const cases = [];
-const run = (parser, name, input, label) => {
+const run = (parser, name, input, label, file) => {
   let result;
   try { result = {ok: toJson(parser(input, label))}; } catch (e) { result = {error: e.message}; }
-  cases.push({parser: name, input: toJson(input), label, ...result});
+  if (file) cases.push({parser: name, file, label, input: digest(hide, toJson(input), cases.length, 256), result: digest(hide, result, cases.length, 256)});
+  else cases.push({parser: name, input: toJson(input), label, ...result});
 };
 
 function walk(dir, files) {
@@ -55,7 +59,7 @@ for (const f of files.sort()) {
   const parser = t === 'theme' ? parseTheme : t === 'icon-definition' ? parseIconDefinition : (t === 'page' || t === 'block') ? parseTemplate : parseDoc;
   const name = t === 'theme' ? 'theme' : t === 'icon-definition' ? 'icon-definition' : (t === 'page' || t === 'block') ? 'template' : 'doc';
   if (t === 'icon-set') continue;
-  run(parser, name, doc, path.basename(f));
+  run(parser, name, doc, path.basename(f), f);
 }
 const bad = [
   null, [], 'x', {}, {type: 'component'}, {type: 'component', name: 'X'},
@@ -94,5 +98,5 @@ for (const b of bad) {
   if (t === 'page' || t === 'block') run(parseTemplate, 'template', b, 'bad');
   else run(parseDoc, 'doc', b, 'bad');
 }
-fs.writeFileSync(out, JSON.stringify(cases));
+await record('parse', cases, {hide});
 console.log(cases.length, 'cases,', cases.filter(c => c.error).length, 'errors');

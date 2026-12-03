@@ -240,27 +240,61 @@ fn matches_js_paths_and_package_manager() {
 #[test]
 fn matches_js_doc_parsers() {
     use_js_cli_root();
-    let file = std::env::var("PARSE_ORACLE").unwrap_or_else(|_| "/tmp/parse-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else {
-        eprintln!("parse oracle {file} missing: skipped");
-        return;
-    };
+    let (Value::Array(cases), places) = recording("parse") else { panic!("parse: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
-        let input = &c["input"];
         let label = c["label"].as_str().unwrap();
-        let got = match c["parser"].as_str().unwrap() {
-            "template" => super::doctypes::parse_template(input, label),
-            "theme" => super::doctypes::parse_theme(input, label),
-            "icon-definition" => super::doctypes::parse_icon_definition(input, label),
-            _ => super::doctypes::parse_doc(input, label),
+        let input = match c["file"].as_str() {
+            None => c["input"].clone(),
+            Some(file) => {
+                // As the clone reads it: CLI-own modules come embedded.
+                let ns = super::docmod::import_native_module(file).unwrap_or_else(|e| panic!("{file}: {}", e.message));
+                let doc = without_function_ids(super::docmod::first_export(&ns, &["default", "docs", "doc"]).cloned().unwrap());
+                if let Err(e) = check_digest(&places, &doc, &c["input"]) {
+                    failures.push(format!("{file} input (the engine's value):\n  {e}"));
+                    continue;
+                }
+                doc
+            }
         };
+        let got = match c["parser"].as_str().unwrap() {
+            "template" => super::doctypes::parse_template(&input, label),
+            "theme" => super::doctypes::parse_theme(&input, label),
+            "icon-definition" => super::doctypes::parse_icon_definition(&input, label),
+            _ => super::doctypes::parse_doc(&input, label),
+        };
+        if c.get("file").is_some() {
+            let got = match got {
+                Ok(v) => serde_json::json!({"ok": v}),
+                Err(e) => serde_json::json!({"error": e}),
+            };
+            if let Err(e) = check_digest(&places, &got, &c["result"]) {
+                failures.push(format!("{label}:\n  {e}"));
+            }
+            continue;
+        }
         let want = if let Some(e) = c.get("error") { Err(e.as_str().unwrap().to_string()) } else { Ok(c["ok"].clone()) };
         if got != want {
             failures.push(format!("{label}:\n  rust {got:?}\n  js   {want:?}"));
         }
     }
     assert!(failures.is_empty(), "{} of {} mismatches:\n{}", failures.len(), cases.len(), failures.join("\n"));
+}
+
+/// A module value as the oracles' `toJson` writes it: functions by name only
+/// (the engine also gives each an id, which is per process).
+fn without_function_ids(v: Value) -> Value {
+    match v {
+        Value::Object(mut m) => {
+            if m.get("__js").and_then(|k| k.as_str()) == Some("function") {
+                m.shift_remove("id");
+                return Value::Object(m);
+            }
+            Value::Object(m.into_iter().map(|(k, v)| (k, without_function_ids(v))).collect())
+        }
+        Value::Array(a) => Value::Array(a.into_iter().map(without_function_ids).collect()),
+        other => other,
+    }
 }
 
 fn strip_handles(v: &mut Value) {
