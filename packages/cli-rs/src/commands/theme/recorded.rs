@@ -61,11 +61,12 @@ fn import_artifact(specifier: &str, cwd: &str) -> Result<Option<Namespace>, JsEr
     crate::js::import_module_jiti(Path::new(&target), &ImportOptions { jsx: true, fresh: true }, &jiti).map(Some)
 }
 
-/// `themeArtifactStylesheets(themeModule)`: Node cannot load a stylesheet, so
-/// an import in the artifact's graph that ends in `.css` and resolves from the
-/// theme module to an existing `.css` file loads as an empty module. jiti
-/// keys these by the import text alone, so each such specifier maps to an
-/// empty stand-in module for the whole graph. Returns (specifier, stand-in).
+/// `withEmptyStylesheets` around the artifact's load: Node cannot load a
+/// stylesheet, so an import in the artifact's graph that ends in `.css` and
+/// that Node resolves, from the module that writes it, to an existing `.css`
+/// file loads as an empty module. The loader keys stand-ins by the import
+/// text, so each such specifier maps to one empty module for the whole
+/// graph. Returns (specifier, stand-in).
 fn stylesheet_stubs(theme_module: &Path) -> Vec<(String, std::path::PathBuf)> {
     use crate::js::resolve::{resolve, Mode, Resolved};
     let mut stubs: Vec<(String, std::path::PathBuf)> = Vec::new();
@@ -81,7 +82,7 @@ fn stylesheet_stubs(theme_module: &Path) -> Vec<(String, std::path::PathBuf)> {
                 if stubs.iter().any(|(s, _)| *s == spec) {
                     continue;
                 }
-                if let Ok(Resolved::File(css)) = resolve(&spec, theme_module, Mode::Cjs) {
+                if let Ok(Resolved::File(css)) = resolve(&spec, &file, Mode::Cjs) {
                     if css.to_string_lossy().ends_with(".css") && css.is_file() {
                         stubs.push((spec, std::path::PathBuf::from(format!("{}#stylesheet.mjs", css.display()))));
                     }
