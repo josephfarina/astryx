@@ -5,9 +5,7 @@
 use super::convert::Converter;
 use super::resolve::{self, Mode, Resolved};
 use super::call::{CallError, CallOptions, CallResult};
-use super::prune::{self, Wanted};
 use super::{builtins, transform, ImportOptions, JitiOptions, JsError, Namespace};
-use std::collections::BTreeSet;
 use boa_engine::builtins::promise::PromiseState;
 use boa_engine::module::{ModuleLoader, ModuleRequest, Referrer};
 use boa_engine::object::builtins::{JsArray, JsPromise};
@@ -238,16 +236,14 @@ pub struct Flavor {
     pub gen: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 struct ModInfo {
     flavor: Flavor,
-    /// What the module takes from each import specifier.
-    usage: Rc<HashMap<String, Wanted>>,
 }
 
 impl ModInfo {
     fn new(flavor: Flavor) -> Self {
-        Self { flavor, usage: Rc::default() }
+        Self { flavor }
     }
 }
 
@@ -256,12 +252,8 @@ pub struct Loader {
     files: RefCell<HashMap<(Flavor, PathBuf), Module>>,
     /// Virtual modules by id.
     virtuals: RefCell<HashMap<u64, Module>>,
-    /// Export names by module, for barrel pruning.
-    export_cache: RefCell<HashMap<PathBuf, Option<BTreeSet<String>>>>,
     /// Resolution profiles; index 0 is the default.
     profiles: RefCell<Vec<resolve::Profile>>,
-    /// Barrels cut down to the names one set of importers takes.
-    pruned: RefCell<HashMap<(Flavor, PathBuf, Vec<String>), Module>>,
     builtins: RefCell<HashMap<String, Module>>,
     info: RefCell<HashMap<Module, ModInfo>>,
     /// CommonJS `module` objects by real path (Node's `require.cache`).
@@ -375,27 +367,6 @@ impl Loader {
         cache: bool,
         context: &mut Context,
     ) -> JsResult<Module> {
-        self.load_file_wanting(path, flavor, json_attr, cache, None, context)
-    }
-
-    /// `load_file`, for an importer that takes only `wanted` names: a barrel
-    /// of a side-effect-free package loads cut down to them.
-    fn load_file_wanting(
-        &self,
-        path: &Path,
-        flavor: Flavor,
-        json_attr: bool,
-        cache: bool,
-        wanted: Option<&BTreeSet<String>>,
-        context: &mut Context,
-    ) -> JsResult<Module> {
-        let wanted = wanted.filter(|_| cache && resolve::package_is_pure(path));
-        let pruned_key = wanted.map(|w| (flavor, path.to_path_buf(), w.iter().cloned().collect::<Vec<_>>()));
-        if let Some(k) = &pruned_key {
-            if let Some(m) = self.pruned.borrow().get(k) {
-                return Ok(m.clone());
-            }
-        }
         let key = (flavor, path.to_path_buf());
         if cache {
             if let Some(m) = self.files.borrow().get(&key) {
@@ -440,19 +411,7 @@ impl Loader {
                 };
                 if is_esm_source(path, &text, context) {
                     record_load(path);
-                    if let (Some(w), Some(k)) = (wanted, &pruned_key) {
-                        let cx = Barrel { loader: self, from: path, flavor };
-                        if let Some(cut) = prune::prune_barrel(&text, w, &cx) {
-                            let usage = Rc::new(prune::import_usage(&cut));
-                            let m = Module::parse(Source::from_bytes(cut.as_str()).with_path(path), None, context)
-                                .map_err(|e| syntax_failure(&original, path, flavor, e, context))?;
-                            self.info.borrow_mut().insert(m.clone(), ModInfo { flavor, usage });
-                            self.pruned.borrow_mut().insert(k.clone(), m.clone());
-                            return Ok(m);
-                        }
-                    }
                     let text = transform::rewrite_pow(&text, true).unwrap_or(text);
-                    let usage = Rc::new(prune::import_usage(&text));
                     let text = if flavor.mode == Mode::Jiti {
                         transform::jiti_import_reads(&text).unwrap_or(text)
                     } else {
@@ -460,7 +419,7 @@ impl Loader {
                     };
                     let m = Module::parse(Source::from_bytes(text.as_str()).with_path(path), None, context)
                         .map_err(|e| syntax_failure(&original, path, flavor, e, context))?;
-                    self.info.borrow_mut().insert(m.clone(), ModInfo { flavor, usage });
+                    self.info.borrow_mut().insert(m.clone(), ModInfo::new(flavor));
                     if cache {
                         self.files.borrow_mut().insert(key, m.clone());
                     }
@@ -746,85 +705,6 @@ fn cjs_namespace(exports: JsValue, jiti: bool, path: &Path, context: &mut Contex
     ))
 }
 
-/// What pruning a barrel needs to know about the modules it names.
-struct Barrel<'a> {
-    loader: &'a Loader,
-    from: &'a Path,
-    flavor: Flavor,
-}
-
-impl Barrel<'_> {
-    fn resolve(&self, spec: &str) -> Option<PathBuf> {
-        match resolve::resolve_with(spec, self.from, self.flavor.mode, &self.loader.profile(self.flavor.profile)) {
-            Ok(Resolved::File(p)) => Some(p),
-            _ => None,
-        }
-    }
-}
-
-impl prune::BarrelContext for Barrel<'_> {
-    fn star_names(&self, spec: &str) -> Option<BTreeSet<String>> {
-        let p = self.resolve(spec)?;
-        let mut visiting = Vec::new();
-        let mut names = self.loader.export_names(&p, self.flavor, &mut visiting)?;
-        names.remove("default");
-        Some(names)
-    }
-
-    fn has_side_effects(&self, spec: &str) -> bool {
-        self.resolve(spec).map(|p| !resolve::package_is_pure(&p)).unwrap_or(true)
-    }
-}
-
-impl Loader {
-    /// Every name `path` exports, following `export *` (ambiguous star
-    /// names left out, as the spec leaves them out). `None` when a module in
-    /// the chain cannot be read or parsed, or is not an ES module.
-    fn export_names(&self, path: &Path, flavor: Flavor, visiting: &mut Vec<PathBuf>) -> Option<BTreeSet<String>> {
-        if let Some(n) = self.export_cache.borrow().get(path) {
-            return n.clone();
-        }
-        if visiting.iter().any(|v| v == path) {
-            return Some(BTreeSet::new());
-        }
-        visiting.push(path.to_path_buf());
-        let result = (|| {
-            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            if !matches!(ext, "js" | "mjs") {
-                return None;
-            }
-            if ext == "js" && !resolve::package_type_is_module(path) {
-                return None;
-            }
-            let text = super::vfs::read_to_string(path).ok()?;
-            let info = prune::export_info(&text)?;
-            let mut names = info.names.clone();
-            let mut from_stars: HashMap<String, usize> = HashMap::new();
-            for spec in &info.stars {
-                let p = match resolve::resolve_with(spec, path, flavor.mode, &self.profile(flavor.profile)) {
-                    Ok(Resolved::File(p)) => p,
-                    _ => return None,
-                };
-                let sub = self.export_names(&p, flavor, visiting)?;
-                for n in sub {
-                    if n != "default" {
-                        *from_stars.entry(n).or_default() += 1;
-                    }
-                }
-            }
-            for (n, count) in from_stars {
-                if count == 1 && !names.contains(&n) {
-                    names.insert(n);
-                }
-            }
-            Some(names)
-        })();
-        visiting.pop();
-        self.export_cache.borrow_mut().insert(path.to_path_buf(), result.clone());
-        result
-    }
-}
-
 struct Trace<'a>(&'a Path, std::time::Instant);
 impl Drop for Trace<'_> {
     fn drop(&mut self) {
@@ -947,25 +827,16 @@ impl ModuleLoader for Loader {
             let flavor = info.flavor;
             let spec = request.specifier().to_std_string_lossy();
             let from = referrer.path().map(Path::to_path_buf).unwrap_or_default();
-            let wanted = match info.usage.get(&spec) {
-                Some(Wanted::Names(n)) => Some(n.clone()),
-                _ => None,
-            };
             let profile = self.profile(flavor.profile);
             if let Some((_, id)) = profile.virtuals.iter().find(|(s, _)| *s == spec) {
                 if let Some(m) = self.virtuals.borrow().get(id) {
                     return Ok(m.clone());
                 }
             }
-            let pure_entry = wanted.as_ref().and_then(|_| resolve::pure_module_entry(&spec, &from));
-            let resolved = match pure_entry {
-                Some(p) => Resolved::File(p),
-                None => resolve::resolve_with(&spec, &from, flavor.mode, &self.profile(flavor.profile))
-                    .map_err(|e| {
-                        note_missing(&e.message, &spec);
-                        coded_error("Error", e.code, &e.message, ctx)
-                    })?,
-            };
+            let resolved = resolve::resolve_with(&spec, &from, flavor.mode, &profile).map_err(|e| {
+                note_missing(&e.message, &spec);
+                coded_error("Error", e.code, &e.message, ctx)
+            })?;
             match resolved {
                 Resolved::Builtin(name) => self.builtin(&name, ctx),
                 Resolved::File(path) => {
@@ -973,7 +844,7 @@ impl ModuleLoader for Loader {
                         .get_attribute("type")
                         .map(|t| t == &js_string!("json"))
                         .unwrap_or(false);
-                    self.load_file_wanting(&path, flavor, json_attr, true, wanted.as_ref(), ctx)
+                    self.load_file(&path, flavor, json_attr, true, ctx)
                 }
             }
         })();
@@ -1339,7 +1210,6 @@ impl Engine {
                 g.set(g.get() + 1);
                 g.get()
             });
-            self.loader.export_cache.borrow_mut().clear();
         }
         let fail = |name: &str, code: Option<&str>, message: String| JsError {
             name: name.into(),

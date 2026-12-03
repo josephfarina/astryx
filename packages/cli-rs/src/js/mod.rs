@@ -20,7 +20,6 @@ pub mod jsmath;
 #[cfg(test)]
 mod jsmath_oracle;
 pub mod jsonparse;
-mod prune;
 pub mod syntax;
 pub mod resolve;
 mod transform;
