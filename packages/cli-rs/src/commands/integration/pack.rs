@@ -6,7 +6,6 @@
 use crate::json::Value;
 use std::cmp::Ordering;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 // ── minimatch (the subset ignore rules use) ──────────────────────────
@@ -392,43 +391,125 @@ pub fn packlist(dir: &Path, pkg: &Value) -> Vec<String> {
 
 // ── node-tar (portable) and gzip ─────────────────────────────────────
 
+/// npm's fixed entry time, 1985-10-26T08:15:00Z, in seconds.
+const NPM_MTIME: u64 = 499_162_500;
+const NAME_LEN: usize = 100;
+/// node-tar's prefix room when the header carries no atime or ctime.
+const PREFIX_LEN: usize = 155;
+
+/// node-tar's `encNumber` for a field that fits: zero-padded octal, then a
+/// space and a NUL, or only the NUL when the digits fill the field.
 fn octal(buf: &mut [u8], off: usize, size: usize, n: u64) {
-    let s = format!("{:o}", n);
-    let digits = size - 2;
-    let txt = format!("{}{} ", "0".repeat(digits.saturating_sub(s.len())), s);
+    let s = format!("{n:o}");
+    let txt = if s.len() == size - 1 { format!("{s}\0") } else { format!("{}{s} \0", "0".repeat((size - 2).saturating_sub(s.len()))) };
     buf[off..off + txt.len()].copy_from_slice(txt.as_bytes());
 }
 
-fn header(path: &str, size: u64, mode: u32) -> Vec<u8> {
-    let mut h = vec![0u8; 512];
-    let (prefix, name) = if path.len() <= 100 {
-        ("", path)
-    } else {
-        match path[..path.len().min(156)].rfind('/') {
-            Some(i) if path.len() - i - 1 <= 100 && i <= 155 => (&path[..i], &path[i + 1..]),
-            _ => ("", path),
+/// node-tar's `encString`: writes the whole characters that fit and returns
+/// whether the field needs a pax header (too long, or not ASCII).
+fn text(buf: &mut [u8], off: usize, size: usize, s: &str) -> bool {
+    let mut end = s.len().min(size);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    buf[off..off + end].copy_from_slice(&s.as_bytes()[..end]);
+    !s.is_ascii() || s.len() > size
+}
+
+/// The first `n` UTF-16 units of `s`, as JavaScript's `slice(0, n)` cuts it.
+fn js_slice(s: &str, n: usize) -> String {
+    let units: Vec<u16> = s.encode_utf16().take(n).collect();
+    String::from_utf16_lossy(&units)
+}
+
+fn dirname(p: &str) -> &str {
+    match p.rfind('/') {
+        Some(0) => "/",
+        Some(i) => &p[..i],
+        None => ".",
+    }
+}
+
+fn basename(p: &str) -> &str {
+    p.rsplit('/').next().unwrap_or(p)
+}
+
+/// node-tar's `splitPrefix`: the name and ustar prefix fields for `p`, and
+/// whether `p` only fits whole in a pax header.
+fn split_prefix(p: &str) -> (String, String, bool) {
+    if p.len() < NAME_LEN {
+        return (p.to_string(), String::new(), false);
+    }
+    let root = if p.starts_with('/') { "/" } else { "." };
+    let mut prefix = dirname(p).to_string();
+    let mut name = basename(p).to_string();
+    loop {
+        if prefix.len() <= PREFIX_LEN {
+            if name.len() <= NAME_LEN {
+                return (name, prefix, false);
+            }
+            return (js_slice(&name, NAME_LEN - 1), prefix, true);
         }
-    };
-    let nb = name.as_bytes();
-    h[..nb.len().min(100)].copy_from_slice(&nb[..nb.len().min(100)]);
+        name = format!("{}/{name}", basename(&prefix));
+        prefix = dirname(&prefix).to_string();
+        if prefix == root {
+            return (js_slice(p, NAME_LEN - 1), String::new(), true);
+        }
+    }
+}
+
+/// A ustar header block as node-tar's portable `Header.encode` writes it
+/// (no uid, gid, user or group names, atime or ctime), and whether it needs
+/// a pax header.
+fn ustar(path: &str, size: u64, mode: u32, kind: u8) -> ([u8; 512], bool) {
+    let mut h = [0u8; 512];
+    let (name, prefix, mut pax) = split_prefix(path);
+    pax |= text(&mut h, 0, NAME_LEN, &name);
     octal(&mut h, 100, 8, mode as u64);
     octal(&mut h, 124, 12, size);
-    octal(&mut h, 136, 12, 499162500);
-    h[156] = b'0';
+    octal(&mut h, 136, 12, NPM_MTIME);
+    h[156] = kind;
     h[257..263].copy_from_slice(b"ustar\0");
     h[263..265].copy_from_slice(b"00");
     octal(&mut h, 329, 8, 0);
     octal(&mut h, 337, 8, 0);
-    let pb = prefix.as_bytes();
-    h[345..345 + pb.len().min(155)].copy_from_slice(&pb[..pb.len().min(155)]);
-    for b in &mut h[148..156] {
-        *b = b' ';
-    }
+    pax |= text(&mut h, 345, PREFIX_LEN, &prefix);
+    h[148..156].fill(b' ');
     let sum: u64 = h.iter().map(|b| *b as u64).sum();
     octal(&mut h, 148, 8, sum);
-    h[155] = 0;
-    h
+    (h, pax)
 }
+
+/// One pax record, `"<len> <key>=<value>\n"`, where `<len>` counts itself.
+fn pax_record(key: &str, value: &str) -> String {
+    let body = format!(" {key}={value}\n");
+    let mut digits = body.len().to_string().len();
+    if body.len() + digits >= 10usize.pow(digits as u32) {
+        digits += 1;
+    }
+    format!("{}{body}", body.len() + digits)
+}
+
+/// A regular file's header blocks: node-tar's pax extended header first
+/// when the path does not fit the ustar fields.
+fn header(path: &str, size: u64, mode: u32) -> Vec<u8> {
+    let (block, pax) = ustar(path, size, mode, b'0');
+    let mut out = Vec::with_capacity(512);
+    if pax {
+        let body = pax_record("path", path) + &pax_record("mtime", &NPM_MTIME.to_string()) + &pax_record("size", &size.to_string());
+        let name = js_slice(&format!("PaxHeader/{}", basename(path)), NAME_LEN - 1);
+        out.extend(ustar(&name, body.len() as u64, 0o644, b'x').0);
+        out.extend(body.as_bytes());
+        out.resize(out.len().next_multiple_of(512), 0);
+    }
+    out.extend(block);
+    out
+}
+
+/// npm's gzip header: no file name, comment or extra field.
+const GZIP_HEADER_LEN: usize = 10;
+/// CRC-32 and input size.
+const GZIP_TRAILER_LEN: usize = 8;
 
 pub struct PackResult {
     pub filename: String,
@@ -436,6 +517,75 @@ pub struct PackResult {
     pub size: usize,
     pub unpacked_size: u64,
     pub files: Vec<String>,
+}
+
+/// npm's `secureAndUnixifyPath`: a bin path made relative and normalized,
+/// so it cannot leave the package; empty when nothing is left.
+fn secure_path(r: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    let unix = r.replace(['\\', ':'], "/");
+    for part in unix.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            p => parts.push(p),
+        }
+    }
+    if parts.is_empty() {
+        ".".into()
+    } else {
+        parts.join("/")
+    }
+}
+
+/// The package's bin files as npm's manifest normalization leaves them
+/// (`bin` as a string, an array or an object).
+fn bin_targets(pkg: &Value) -> Vec<String> {
+    let base = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
+    let entries: Vec<(String, &Value)> = match pkg.get("bin") {
+        Some(v @ Value::String(_)) => vec![(pkg.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string(), v)],
+        Some(Value::Array(a)) => a.iter().map(|v| (v.as_str().map(base).unwrap_or_default(), v)).collect(),
+        Some(Value::Object(o)) => o.iter().map(|(k, v)| (k.clone(), v)).collect(),
+        _ => Vec::new(),
+    };
+    entries
+        .into_iter()
+        .filter(|(key, _)| !base(&secure_path(key)).is_empty())
+        .filter_map(|(_, v)| v.as_str().map(secure_path))
+        .collect()
+}
+
+/// pacote's `isPackageBin` filter, which marks a packed file executable. It
+/// drops the path's first segment before it compares, as pacote does.
+fn is_package_bin(bins: &[String], rel: &str) -> bool {
+    let p = match rel.find('/') {
+        Some(i) if !rel[..i].contains('\\') => &rel[i + 1..],
+        _ => rel,
+    };
+    bins.iter().any(|b| b == p)
+}
+
+/// The uncompressed tarball npm packs for `files`, and the files' total size.
+pub(crate) fn tarball(dir: &Path, pkg: &Value, files: &[String]) -> Result<(Vec<u8>, u64), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let bins = bin_targets(pkg);
+    let mut tar: Vec<u8> = Vec::new();
+    let mut unpacked = 0u64;
+    for f in files {
+        let abs = dir.join(f);
+        let data = fs::read(&abs).map_err(|e| e.to_string())?;
+        let meta = fs::metadata(&abs).map_err(|e| e.to_string())?;
+        let exec = if is_package_bin(&bins, f) { 0o111 } else { 0 };
+        let mode = ((meta.permissions().mode() | exec) & 0o7777 | 0o600) & !0o022;
+        tar.extend(header(&format!("package/{f}"), data.len() as u64, mode));
+        tar.extend(&data);
+        tar.resize(tar.len().next_multiple_of(512), 0);
+        unpacked += data.len() as u64;
+    }
+    tar.extend([0u8; 1024]);
+    Ok((tar, unpacked))
 }
 
 /// `npm pack --json`, without running lifecycle scripts.
@@ -465,25 +615,9 @@ pub fn npm_pack(dir: &Path, pkg: &Value) -> Result<PackResult, String> {
     let version = pkg.get("version").map(crate::cli::format::js_string).unwrap_or_default();
     let version = version.as_str();
     let files = packlist(dir, pkg);
-    let mut tar: Vec<u8> = Vec::new();
-    let mut unpacked = 0u64;
-    for f in &files {
-        let abs = dir.join(f);
-        let data = fs::read(&abs).map_err(|e| e.to_string())?;
-        let meta = fs::metadata(&abs).map_err(|e| e.to_string())?;
-        use std::os::unix::fs::PermissionsExt;
-        let mode = (meta.permissions().mode() | 0o600) & !0o022 & 0o7777;
-        tar.extend(header(&format!("package/{f}"), data.len() as u64, mode));
-        tar.extend(&data);
-        let pad = (512 - data.len() % 512) % 512;
-        tar.extend(std::iter::repeat(0u8).take(pad));
-        unpacked += data.len() as u64;
-    }
-    tar.extend(std::iter::repeat(0u8).take(1024));
-    let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::new(9));
-    e.write_all(&tar).map_err(|e| e.to_string())?;
-    let deflated = e.finish().map_err(|e| e.to_string())?;
-    let size = deflated.len() + 18;
+    let (tar, unpacked) = tarball(dir, pkg, &files)?;
+    let deflated = crate::zlib::deflate_raw(&tar, 9).map_err(|e| e.to_string())?;
+    let size = deflated.len() + GZIP_HEADER_LEN + GZIP_TRAILER_LEN;
     let base = name.strip_prefix('@').unwrap_or(name).replace('/', "-");
     Ok(PackResult { filename: format!("{base}-{version}.tgz"), file_count: files.len(), size, unpacked_size: unpacked, files })
 }

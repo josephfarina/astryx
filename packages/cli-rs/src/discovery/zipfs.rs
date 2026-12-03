@@ -10,7 +10,6 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::io::Read;
 use std::sync::Arc;
 
 /// What a path is.
@@ -170,9 +169,7 @@ pub fn read(p: &str) -> Option<Vec<u8>> {
     match e.method {
         0 => Some(data.to_vec()),
         8 => {
-            let mut out = Vec::with_capacity(e.usize_ as usize);
-            flate2::read::DeflateDecoder::new(data).read_to_end(&mut out).ok()?;
-            Some(out)
+            crate::zlib::inflate_raw(data, e.usize_ as usize).ok()
         }
         _ => None,
     }

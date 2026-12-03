@@ -82,3 +82,23 @@ Patches (speed only; results unchanged):
 - `src/parser/expression/primary/mod.rs`: a parenthesized expression moves
   its inner expression instead of cloning it (deep clones of large function
   bodies in `(function () { … })` dominated parse time).
+
+## zlib (Node v24.22.1's bundled copy)
+
+Source: `deps/zlib` of the Node v24.22.1 source tarball
+(`node-v24.22.1.tar.gz` from nodejs.org, SHA-256
+`001773d9bd53fbd27a25efd42aa6a9693ebfe500998ca9bec635e9b6ee79bc91`). This is
+Chromium's zlib, version `1.3.2.1-motley` (license: Zlib; see
+`zlib/LICENSE`). Files are copied unchanged.
+
+Why: `integration verify` reports `npm pack`'s gzip size. Chromium's deflate
+hashes and matches differently from canonical zlib, so only the same code
+gives the same compressed size. `build.rs` builds it with the cc crate, with
+the defines and SIMD sources of Node's `deps/zlib/zlib.gyp` (SIMD on Linux
+x64, the portable `CPU_NO_SIMD` path elsewhere; both emit the same deflate
+stream). `src/zlib.rs` wraps it.
+
+Kept: only the sources the crate's raw deflate and inflate build needs (the
+`gz*`, `compress`, `uncompr` and `infback` entry points, tests, docs, minizip
+and Chromium's C++ helpers are left out). To update, copy the same file list
+from the new Node's `deps/zlib` and re-check `zlib.gyp`.
