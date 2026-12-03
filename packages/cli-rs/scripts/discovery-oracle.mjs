@@ -1,12 +1,11 @@
 // Test oracle only: dumps the JS discovery answers for a set of folders, so
 // the Rust unit tests can prove equality. Never run by the binary.
-// Usage: node scripts/discovery-oracle.mjs <js-cli-root> <out.json>
+// Usage: node scripts/discovery-oracle.mjs [<js-cli-root>]
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
+import {cliRoot, record, scratch} from './_oracle.mjs';
 
-const [cliRoot, out] = process.argv.slice(2);
 // Run from the sandbox app, where the JS CLI is the project's own CLI, as in
 // the conformance runs.
 process.chdir(path.resolve(cliRoot, '..', '..', 'apps', 'sandbox'));
@@ -16,8 +15,7 @@ const pm = await imp('foundation/env/package-manager.mjs');
 const rc = await imp('foundation/release/run-context.mjs');
 const semver = await imp('foundation/env/semver.mjs');
 
-const fx = path.join(os.tmpdir(), 'astryx-disc-fixtures');
-fs.rmSync(fx, {recursive: true, force: true});
+const fx = scratch('discovery');
 const w = (rel, text = '') => {
   const f = path.join(fx, rel);
   fs.mkdirSync(path.dirname(f), {recursive: true});
@@ -56,7 +54,7 @@ const sandbox = path.resolve(cliRoot, '..', '..', 'apps', 'sandbox');
 const repo = path.resolve(cliRoot, '..', '..');
 const dirs = [
   sandbox, path.join(sandbox, 'src'), repo, path.join(repo, 'packages', 'core'),
-  cliRoot, os.tmpdir(), os.homedir(), '/',
+  cliRoot,
   ...['yarn1', 'berry', 'tie', 'tie-ev', 'tie-ev/apps/web', 'ws', 'ws/apps/one',
     'ws/apps/skip', 'ws/apps/one/deep/a/b/c/d/e', 'bun/sub/x', 'nothing',
     'core-src', 'pnpm-lock'].map(d => path.join(fx, d)),
@@ -87,7 +85,7 @@ const semverCases = [];
 for (const v of versions) for (const r of ranges) semverCases.push([v, r, semver.satisfiesRange(v, r)]);
 const compares = [['0.10.0', '0.9.0'], ['1.0.0', '1.0'], ['a.b', 'a.c'], ['1.2.3-rc', '1.2.3']].map(([a, b]) => [a, b, Math.sign(semver.semverCompare(a, b))]);
 const prefixText = 'Run `astryx docs`.\n```bash\n$ astryx build && astryx doctor | astryx x\n```\n~~~text\n`astryx a` astryx b\n~~~\n```tsx\nastryx no\n```\nastryx plain';
-fs.writeFileSync(out, JSON.stringify({cliRoot, cwd: process.cwd(), home: os.homedir(), cases, semverCases, compares,
+await record('discovery', {cliRoot, cwd: process.cwd(), cases, semverCases, compares,
   prefix: [prefixText, pm.prefixCliCommands(prefixText, 'pnpm exec astryx')],
   quote: ['a b', "it's", '', 'x@1/y.z', 'a$b'].map(v => [v, pm.quoteCommandArgument(v, 'linux')]),
-}, null, 1));
+}, {scratch: fx});

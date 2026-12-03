@@ -1,0 +1,611 @@
+{
+ "inputs": {
+  "files": {
+   "p1/broken.doc.mjs": "export default {type: ;\n",
+   "p1/docs2/topic.doc.mjs": "export default {type: 'generic', name: 'topic', description: 'd'};\n",
+   "p1/extra/Card.doc.mjs": "export default {type: 'component', name: 'Card', description: 'd'};\n",
+   "p1/extra/Card.tsx": "export {};",
+   "p1/lib/deep.mjs": "export {};",
+   "p1/lib/more.ts": "export const a = 1;",
+   "p1/lib/tokens.ts": "import './deep.mjs';\nexport {};",
+   "p1/lost/Thing.doc.ts": "export default defineDoc({type: 'component', name: 'Thing'} as const);\n",
+   "p1/package.json": "{\"name\":\"p1\"}",
+   "p1/src/components/Button.doc.mjs": "export default {type: 'component', name: 'Button', description: 'd'};\n",
+   "p1/src/components/Button.tsx": "export {};",
+   "p1/src/components/guide.doc.mjs": "export default {type: 'generic', name: 'guide', description: 'd'};\n",
+   "p1/src/components/hero.template.ts": "export const docs = {type: 'block', name: 'Hero'} satisfies X;\n",
+   "p1/src/components/hero.tsx": "export {};",
+   "p1/src/components/ocean.doc.mjs": "export default {type: 'theme', name: 'ocean', description: 'd'};\n",
+   "p1/src/components/ocean.ts": "import './shared.ts';\nexport {};",
+   "p1/src/components/shared.ts": "export {};",
+   "p1/themes-src/sunset/sunset.doc.mjs": "export default {type: 'theme', name: 'sunset', description: 'd'};\n",
+   "p1/themes-src/sunset/sunset.ts": "import '../../lib/tokens.ts';\nimport {a} from '../../lib/more';\nexport {};",
+   "p2/1.0.0/rename.mjs": "export default {};",
+   "p2/Button.doc.mjs": "export default {type: 'component', name: 'Button', description: 'd'};\n",
+   "p2/Button.tsx": "export {};",
+   "p2/intro.doc.mjs": "export default {type: 'generic', name: 'intro', description: 'd'};\n",
+   "p2/package.json": "{\"name\":\"p2\"}",
+   "p2/templates/page.template.mjs": "export default {type: 'page', name: 'Page', description: 'd'};\n",
+   "p3/elsewhere/a.doc.mjs": "export default {type: 'generic', name: 'A', description: 'd'};\n",
+   "p3/mods/2.0.0/x.mjs": "export default {};",
+   "p3/mods/docs/a.doc.mjs": "export default {type: 'generic', name: 'a', description: 'd'};\n",
+   "p3/package.json": "{\"name\":\"p3\"}",
+   "p3/stray/Hero.doc.mjs": "export default {type: 'block', name: 'Hero', description: 'd'};\n",
+   "p3/ui/Button.doc.mjs": "export default {type: 'component', name: 'Button', description: 'd'};\n",
+   "p3/ui/Button.tsx": "export {};",
+   "p3/ui/templates/Hero.doc.mjs": "export default {type: 'block', name: 'Hero', description: 'd'};\n",
+   "p3/ui/templates/Hero.tsx": "export {};"
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": [
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/src/components/guide.doc.mjs"
+   ],
+   "result": {
+    "type": "generic",
+    "name": "guide"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "notAComponent",
+   "args": [
+    "<scratch>/p1/src/components/guide.doc.mjs"
+   ],
+   "result": "Fix: guide.doc.mjs has type: 'generic', so it is not a component; move it under docs2/ (the docs root)."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/src/components/hero.template.ts"
+   ],
+   "result": {
+    "type": "block",
+    "name": "Hero"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "notAComponent",
+   "args": [
+    "<scratch>/p1/src/components/hero.template.ts"
+   ],
+   "result": "Fix: hero.template.ts has type: 'block', so it is not a component; move it and hero.tsx into templates/ and set `templates: './templates'` in astryx.integration.ts."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/src/components/ocean.doc.mjs"
+   ],
+   "result": {
+    "type": "theme",
+    "name": "ocean"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "notAComponent",
+   "args": [
+    "<scratch>/p1/src/components/ocean.doc.mjs"
+   ],
+   "result": "Fix: ocean.doc.mjs has type: 'theme', so it is not a component; move ocean.doc.mjs and ocean.ts (with any local files it imports) into themes/ocean/ and set `themes: './themes'` in astryx.integration.ts."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/src/components/Button.doc.mjs"
+   ],
+   "result": {
+    "type": "component",
+    "name": "Button"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "notAComponent",
+   "args": [
+    "<scratch>/p1/src/components/Button.doc.mjs"
+   ],
+   "result": "Fix: Button.doc.mjs has type: 'component', so it is not a component, and the components root and the components root are both src/components/; move the components into components/ and set `components: './components'` in astryx.integration.ts."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/extra/Card.doc.mjs"
+   ],
+   "result": {
+    "type": "component",
+    "name": "Card"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "unreachable",
+   "args": [
+    "<scratch>/p1/extra/Card.doc.mjs"
+   ],
+   "result": "Fix: move it and Card.tsx under src/components/ (the components root)."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "notACodemod",
+   "args": [
+    "<scratch>/p1/extra/Card.doc.mjs",
+    null,
+    null
+   ],
+   "result": "Fix: Card.doc.mjs has type: 'component', so it is not a codemod; move it and Card.tsx under src/components/ (the components root)."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/lost/Thing.doc.ts"
+   ],
+   "result": {
+    "type": "component",
+    "name": "Thing"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "unreachable",
+   "args": [
+    "<scratch>/p1/lost/Thing.doc.ts"
+   ],
+   "result": "Fix: move it under src/components/ (the components root). Also add Thing.tsx beside it."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "notACodemod",
+   "args": [
+    "<scratch>/p1/lost/Thing.doc.ts",
+    null,
+    null
+   ],
+   "result": "Fix: Thing.doc.ts has type: 'component', so it is not a codemod; move it under src/components/ (the components root). Also add Thing.tsx beside it."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/themes-src/sunset/sunset.doc.mjs"
+   ],
+   "result": {
+    "type": "theme",
+    "name": "sunset"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "unreachable",
+   "args": [
+    "<scratch>/p1/themes-src/sunset/sunset.doc.mjs"
+   ],
+   "result": "Fix: set `themes: './themes-src'` in astryx.integration.ts. Also copy lib/tokens.ts, lib/more.ts and lib/deep.mjs into themes-src/sunset/ and change the imports of ../../lib/tokens.ts in sunset.ts to ./tokens.ts and of ../../lib/more in sunset.ts to ./more: a theme can import only files inside its own folder."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "notACodemod",
+   "args": [
+    "<scratch>/p1/themes-src/sunset/sunset.doc.mjs",
+    null,
+    null
+   ],
+   "result": "Fix: sunset.doc.mjs has type: 'theme', so it is not a codemod; move themes-src/sunset/ to themes/sunset/ and set `themes: './themes'` in astryx.integration.ts. Also copy lib/tokens.ts, lib/more.ts and lib/deep.mjs into themes/sunset/ and change the imports of ../../lib/tokens.ts in sunset.ts to ./tokens.ts and of ../../lib/more in sunset.ts to ./more: a theme can import only files inside its own folder."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/docs2/topic.doc.mjs"
+   ],
+   "result": {
+    "type": "generic",
+    "name": "topic"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "unreachable",
+   "args": [
+    "<scratch>/p1/docs2/topic.doc.mjs"
+   ],
+   "result": "Fix: docs2/ already has a topic named \"topic\" (docs2/topic.doc.mjs), so give this one a new name: rename it to <name>.doc.mjs, set its `name` to <name>, and move it under docs2/ (the docs root)."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "notACodemod",
+   "args": [
+    "<scratch>/p1/docs2/topic.doc.mjs",
+    null,
+    null
+   ],
+   "result": "Fix: topic.doc.mjs has type: 'generic', so it is not a codemod; docs2/ already has a topic named \"topic\" (docs2/topic.doc.mjs), so give this one a new name: rename it to <name>.doc.mjs, set its `name` to <name>, and move it under docs2/ (the docs root)."
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "stamp",
+   "args": [
+    "<scratch>/p1/broken.doc.mjs"
+   ],
+   "result": null
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "themeImporting",
+   "args": [
+    "<scratch>/p1/src/components/shared.ts"
+   ],
+   "result": {
+    "doc": "<scratch>/p1/src/components/ocean.doc.mjs",
+    "stamp": {
+     "type": "theme",
+     "name": "ocean"
+    },
+    "source": "ocean.ts"
+   }
+  },
+  {
+   "pkg": "p1",
+   "dir": "<scratch>/p1",
+   "integration": {
+    "components": "<scratch>/p1/src/components",
+    "docs": "<scratch>/p1/docs2",
+    "__manifestFile": "<scratch>/p1/astryx.integration.ts"
+   },
+   "fn": "newComponentDocNote",
+   "args": [
+    null
+   ],
+   "result": ""
+  },
+  {
+   "pkg": "p2",
+   "dir": "<scratch>/p2",
+   "integration": {
+    "components": "<scratch>/p2",
+    "codemods": "<scratch>/p2"
+   },
+   "fn": "notAComponent",
+   "args": [
+    "<scratch>/p2/intro.doc.mjs"
+   ],
+   "result": "Fix: intro.doc.mjs has type: 'generic', so it is not a component, and the components root is the package root, which reads every doc in the package; create components/, move the components into it, and set `components: './components'` in astryx.integration.mjs. The codemods root is the package root, so it also reads components/; create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p2",
+   "dir": "<scratch>/p2",
+   "integration": {
+    "components": "<scratch>/p2",
+    "codemods": "<scratch>/p2"
+   },
+   "fn": "unreachable",
+   "args": [
+    "<scratch>/p2/templates/page.template.mjs"
+   ],
+   "result": "Fix: move it into a folder that holds only templates, and set `templates` to that folder in astryx.integration.mjs. Also add page.tsx beside it. The codemods root is the package root, so it also reads that folder; create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs. The components root is the package root, so it also reads that folder; create components/, move the components into it, and set `components: './components'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p2",
+   "dir": "<scratch>/p2",
+   "integration": {
+    "components": "<scratch>/p2",
+    "codemods": "<scratch>/p2"
+   },
+   "fn": "sharedCodemods",
+   "args": [
+    null,
+    "stray.mjs"
+   ],
+   "result": "Fix: the codemods root is the package root, so everything in the package is read as a codemod or a version folder. Create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs. If it is a codemod, move it into the folder named for the version it migrates to, for example codemods/1.2.0/stray.mjs."
+  },
+  {
+   "pkg": "p2",
+   "dir": "<scratch>/p2",
+   "integration": {
+    "components": "<scratch>/p2",
+    "codemods": "<scratch>/p2"
+   },
+   "fn": "sharedCodemods",
+   "args": [
+    null,
+    null
+   ],
+   "result": "Fix: the codemods root is the package root, so everything in the package is read as a codemod or a version folder. Create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p2",
+   "dir": "<scratch>/p2",
+   "integration": {
+    "components": "<scratch>/p2",
+    "codemods": "<scratch>/p2"
+   },
+   "fn": "notACodemod",
+   "args": [
+    "<scratch>/p2/intro.doc.mjs",
+    "intro.ts",
+    "helper.ts"
+   ],
+   "result": "Fix: helper.ts is imported by intro.ts, the source of intro.doc.mjs, which has type: 'generic', so none of them is a codemod; move it into a folder that holds only topics, and set `docs` to that folder in astryx.integration.mjs. The codemods root is the package root, so it also reads that folder; create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs. The components root is the package root, so it also reads that folder; create components/, move the components into it, and set `components: './components'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p2",
+   "dir": "<scratch>/p2",
+   "integration": {
+    "components": "<scratch>/p2",
+    "codemods": "<scratch>/p2"
+   },
+   "fn": "newComponentDocNote",
+   "args": [
+    null
+   ],
+   "result": " The codemods root is the package root, so it also reads the package root; create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p3",
+   "dir": "<scratch>/p3",
+   "integration": {
+    "components": "<scratch>/p3/ui",
+    "templates": "<scratch>/p3/ui/templates",
+    "codemods": "<scratch>/p3/mods",
+    "docs": "<scratch>/p3/mods/docs"
+   },
+   "fn": "notAComponent",
+   "args": [
+    "<scratch>/p3/ui/templates/Hero.doc.mjs"
+   ],
+   "result": "Fix: Hero.doc.mjs has type: 'block', so it is not a component, and the components root ui/ also reads the templates root ui/templates/ inside it; move ui/templates/ to templates/ and set `templates: './templates'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p3",
+   "dir": "<scratch>/p3",
+   "integration": {
+    "components": "<scratch>/p3/ui",
+    "templates": "<scratch>/p3/ui/templates",
+    "codemods": "<scratch>/p3/mods",
+    "docs": "<scratch>/p3/mods/docs"
+   },
+   "fn": "unreachable",
+   "args": [
+    "<scratch>/p3/stray/Hero.doc.mjs"
+   ],
+   "result": "Fix: ui/templates/ already has a template named Hero (ui/templates/Hero.doc.mjs), so give this one a new name: rename it to <name>.doc.mjs, set its `name` to <name>, and move it under ui/templates/ (the templates root). Also add <name>.tsx beside it. The components root ui/ also reads ui/templates/; move ui/templates/ to templates/ and set `templates: './templates'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p3",
+   "dir": "<scratch>/p3",
+   "integration": {
+    "components": "<scratch>/p3/ui",
+    "templates": "<scratch>/p3/ui/templates",
+    "codemods": "<scratch>/p3/mods",
+    "docs": "<scratch>/p3/mods/docs"
+   },
+   "fn": "notAComponent",
+   "args": [
+    "<scratch>/p3/stray/Hero.doc.mjs"
+   ],
+   "result": "Fix: Hero.doc.mjs has type: 'block', so it is not a component, and the components root ui/ also reads the templates root ui/templates/ inside it; move ui/templates/ to templates/ and set `templates: './templates'` in astryx.integration.mjs, then give it a new name: rename it to <name>.doc.mjs, set its `name` to <name>, and move it into templates/. Also add Hero.tsx beside it."
+  },
+  {
+   "pkg": "p3",
+   "dir": "<scratch>/p3",
+   "integration": {
+    "components": "<scratch>/p3/ui",
+    "templates": "<scratch>/p3/ui/templates",
+    "codemods": "<scratch>/p3/mods",
+    "docs": "<scratch>/p3/mods/docs"
+   },
+   "fn": "sharedCodemods",
+   "args": [
+    null,
+    "x.mjs"
+   ],
+   "result": "Fix: the codemods root mods/ also holds the docs root mods/docs/. Create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs. If it is a codemod, move it into the folder named for the version it migrates to, for example codemods/1.2.0/x.mjs."
+  },
+  {
+   "pkg": "p3",
+   "dir": "<scratch>/p3",
+   "integration": {
+    "components": "<scratch>/p3/ui",
+    "templates": "<scratch>/p3/ui/templates",
+    "codemods": "<scratch>/p3/mods",
+    "docs": "<scratch>/p3/mods/docs"
+   },
+   "fn": "heldRoot",
+   "args": [
+    null,
+    "p3/mods"
+   ],
+   "result": "Fix: it holds the docs root mods/docs/; move that root out of mods/ and update `docs` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p3",
+   "dir": "<scratch>/p3",
+   "integration": {
+    "components": "<scratch>/p3/ui",
+    "templates": "<scratch>/p3/ui/templates",
+    "codemods": "<scratch>/p3/mods",
+    "docs": "<scratch>/p3/mods/docs"
+   },
+   "fn": "unreachable",
+   "args": [
+    "<scratch>/p3/elsewhere/a.doc.mjs"
+   ],
+   "result": "Fix: mods/docs/ already has a topic named \"A\" (mods/docs/a.doc.mjs), so give this one a new name: rename it to <name>.doc.mjs, set its `name` to <name>, and move it under mods/docs/ (the docs root). The codemods root mods/ also reads mods/docs/; create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p3",
+   "dir": "<scratch>/p3",
+   "integration": {
+    "components": "<scratch>/p3/ui",
+    "templates": "<scratch>/p3/ui/templates",
+    "codemods": "<scratch>/p3/mods",
+    "docs": "<scratch>/p3/mods/docs"
+   },
+   "fn": "notACodemod",
+   "args": [
+    "<scratch>/p3/mods/docs/a.doc.mjs",
+    null,
+    null
+   ],
+   "result": "Fix: a.doc.mjs has type: 'generic', so it is not a codemod; move a.doc.mjs out of mods/ to another folder under mods/docs/ (the docs root). The codemods root mods/ also reads mods/docs/; create codemods/, move each version folder into it, and set `codemods: './codemods'` in astryx.integration.mjs."
+  },
+  {
+   "pkg": "p3",
+   "dir": "<scratch>/p3",
+   "integration": {
+    "components": "<scratch>/p3/ui",
+    "templates": "<scratch>/p3/ui/templates",
+    "codemods": "<scratch>/p3/mods",
+    "docs": "<scratch>/p3/mods/docs"
+   },
+   "fn": "newComponentDocNote",
+   "args": [
+    null
+   ],
+   "result": ""
+  }
+ ]
+}

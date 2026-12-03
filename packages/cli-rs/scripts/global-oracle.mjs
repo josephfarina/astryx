@@ -3,10 +3,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const ch = await import(pathToFileURL(path.join(cliRoot, 'foundation/release/choose.mjs')).href);
-const base = path.join(os.tmpdir(), 'astryx-global');
-fs.rmSync(base, {recursive: true, force: true});
+const base = scratch('global');
 const home = path.join(base, 'home');
 const mk = rel => { const d = path.join(base, rel); fs.mkdirSync(d, {recursive: true}); return d; };
 mk('home');
@@ -46,5 +45,5 @@ for (const [ename, env] of Object.entries(envs)) {
     cases.push({env: ename, envVars: env, root, place: ch.installPlaceOf(root), global: g ? [g.manager, g.folder] : null});
   }
 }
-fs.writeFileSync(out, JSON.stringify({home, cases}, null, 1));
+await record('global', {home, cases}, {scratch: base});
 console.log(cases.filter(c => c.global).length, '/', cases.length);

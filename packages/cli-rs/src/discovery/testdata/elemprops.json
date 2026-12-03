@@ -1,0 +1,76 @@
+{
+ "inputs": {
+  "files": {
+   "app/node_modules/@acme/themes/forest.js": "export const forestTheme = {};\n",
+   "app/node_modules/@acme/themes/index.js": "export const oceanTheme = {};\nexport {forestTheme} from './forest.js';\n",
+   "app/node_modules/@acme/themes/package.json": "{\"name\":\"@acme/themes\",\"exports\":{\".\":\"./index.js\"}}",
+   "app/package.json": "{\"name\":\"app\"}",
+   "app/src/App.tsx": "import {Theme} from '@astryxdesign/core';\nimport {Theme as T2} from '@astryxdesign/core/theme';\nimport type {Theme as TT} from '@astryxdesign/core';\nimport {Other} from '@astryxdesign/core';\nimport {mine, plain, viaMember, alias, literal} from './theme';\nimport {forestTheme} from '@acme/themes';\nconst local = forestTheme;\nexport function App() {\n  return <Theme theme={mine}><T2 theme={alias as any}><Theme theme={plain} /><Theme theme={viaMember} /><Theme theme={local} /><Theme theme={literal} /><Theme theme=\"x\" /><Theme /><Other theme={mine} /><TT theme={mine} /><Theme theme={missing} /></T2></Theme>;\n}\n",
+   "app/src/theme.ts": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {oceanTheme} from '@acme/themes';\nexport const mine = defineTheme({extends: oceanTheme, tokens: {}});\nexport const plain = defineTheme({tokens: {}});\nexport const viaMember = defineTheme({extends: lib.theme});\nexport const alias = mine;\nexport const literal = {a: 1};\n"
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": {
+  "file": "<scratch>/app/src/App.tsx",
+  "unwrapped": [
+   {
+    "file": "<scratch>/app/node_modules/@acme/themes/index.js",
+    "name": "oceanTheme"
+   },
+   {
+    "file": "<scratch>/app/node_modules/@acme/themes/index.js",
+    "name": "oceanTheme"
+   },
+   {
+    "file": "<scratch>/app/src/theme.ts",
+    "name": "plain"
+   },
+   null,
+   {
+    "file": "<scratch>/app/node_modules/@acme/themes/forest.js",
+    "name": "forestTheme"
+   },
+   {
+    "file": "<scratch>/app/src/theme.ts",
+    "name": "literal"
+   },
+   null,
+   {
+    "file": "<scratch>/app/src/App.tsx",
+    "name": "missing"
+   }
+  ],
+  "plain": [
+   {
+    "file": "<scratch>/app/src/theme.ts",
+    "name": "mine"
+   },
+   {
+    "file": "<scratch>/app/src/theme.ts",
+    "name": "mine"
+   },
+   {
+    "file": "<scratch>/app/src/theme.ts",
+    "name": "plain"
+   },
+   {
+    "file": "<scratch>/app/src/theme.ts",
+    "name": "viaMember"
+   },
+   {
+    "file": "<scratch>/app/node_modules/@acme/themes/forest.js",
+    "name": "forestTheme"
+   },
+   {
+    "file": "<scratch>/app/src/theme.ts",
+    "name": "literal"
+   },
+   null,
+   {
+    "file": "<scratch>/app/src/App.tsx",
+    "name": "missing"
+   }
+  ]
+ }
+}

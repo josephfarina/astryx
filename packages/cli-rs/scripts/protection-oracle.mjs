@@ -1,15 +1,14 @@
 // Test oracle only: file-protection classify and the `ignore` matcher on a
-// generated project. Usage: node scripts/protection-oracle.mjs <js-cli-root> <out.json>
+// generated project. Usage: node scripts/protection-oracle.mjs [<js-cli-root>]
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const {createFileProtectionResolver} = await import(pathToFileURL(path.join(cliRoot, 'foundation/fs/file-protection.mjs')).href);
 const ignore = createRequire(path.join(cliRoot, 'package.json'))('ignore');
-const root = path.join(os.tmpdir(), 'astryx-protection-fixture');
-fs.rmSync(root, {recursive: true, force: true});
+const root = scratch('protection');
 const w = (rel, text) => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), {recursive: true}); fs.writeFileSync(f, text); };
 w('.gitignore', 'dist/\n*.log\n!keep.log\nbuild\n/root-only.txt\nsrc/**/tmp\n\\#hash\n  \nfoo\\ \n');
 w('src/.gitignore', '*.gen.ts\n!important.gen.ts\n');
@@ -32,4 +31,4 @@ const patterns = ['*.js', '!a.js', 'a/**/b', '**/foo', 'foo/', '/bar', 'x?y', '[
 const paths = ['a.js', 'b.js', 'a/x/b', 'a/b', 'x/foo', 'foo', 'foo/x', 'x/foo/y', 'bar', 'x/bar', 'xzy', 'b.txt', 'z.txt', 'a*b', 'trailing ', 'dir/a', 'dir/a/b', 'q', '!bang', 'a/c'];
 const ig = [];
 for (const p of patterns) { const m = ignore({ignorecase: false}).add(p); ig.push({pattern: p, results: paths.map(x => { const t = m.test(x); return [x, t.ignored, t.unignored]; })}); }
-fs.writeFileSync(out, JSON.stringify({root, cases, ignore: ig}, null, 1));
+await record('protection', {root, cases, ignore: ig}, {scratch: root});

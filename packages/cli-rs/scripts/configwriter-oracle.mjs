@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const cw = await import(pathToFileURL(path.join(cliRoot, 'foundation/config/config-writer.mjs')).href);
 const inputs = {
   none: null,
@@ -19,8 +19,7 @@ const inputs = {
   satisfies: "import type {Config} from 'x';\nexport default {\n  integrations: [],\n} satisfies Config;\n",
   quote: "export default {experimental: {iconSet: \"double\"}};\n",
 };
-const base = `${out}.inputs`;
-fs.rmSync(base, {recursive: true, force: true});
+const base = scratch('configwriter');
 const cases = [];
 for (const [name, text] of Object.entries(inputs)) {
   for (const [key, value] of [['experimental.iconSet', 'glyphs'], ['theme', "it's"], ['a.b.c', 'x']]) {
@@ -35,5 +34,5 @@ for (const [name, text] of Object.entries(inputs)) {
     if (text != null) fs.writeFileSync(file, text); else if (file) fs.rmSync(file);
   }
 }
-fs.writeFileSync(out, JSON.stringify(cases, null, 1));
+await record('configwriter', cases, {scratch: base});
 console.log(cases.length);

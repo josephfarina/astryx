@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const me = await import(pathToFileURL(path.join(cliRoot, 'foundation/discovery/module-exports.mjs')).href);
 // Copy of api/doctor/theme-checks.mjs definedThemeBase (not exported).
 function definedThemeBase(init) {
@@ -13,8 +13,7 @@ function definedThemeBase(init) {
   const base = options.properties.find(p => p.type === 'ObjectProperty' && !p.computed && (p.key?.name ?? p.key?.value) === 'extends');
   return base?.value ?? null;
 }
-const base = path.join(os.tmpdir(), 'astryx-elemprops');
-fs.rmSync(base, {recursive: true, force: true});
+const base = scratch('elemprops');
 const w = (rel, text) => { const f = path.join(base, rel); fs.mkdirSync(path.dirname(f), {recursive: true}); fs.writeFileSync(f, text); };
 w('app/package.json', '{"name":"app"}');
 w('app/node_modules/@acme/themes/package.json', '{"name":"@acme/themes","exports":{".":"./index.js"}}');
@@ -37,5 +36,5 @@ const ser = o => o ? {file: o.file, name: o.name} : null;
 const sources = new Set(['@astryxdesign/core', '@astryxdesign/core/theme']);
 const r1 = me.elementPropOrigins(P('app/src/App.tsx'), {sources, name: 'Theme', prop: 'theme', unwrap: definedThemeBase}).map(ser);
 const r2 = me.elementPropOrigins(P('app/src/App.tsx'), {sources, name: 'Theme', prop: 'theme'}).map(ser);
-fs.writeFileSync(out, JSON.stringify({file: P('app/src/App.tsx'), unwrapped: r1, plain: r2}, null, 1));
+await record('elemprops', {file: P('app/src/App.tsx'), unwrapped: r1, plain: r2}, {scratch: base});
 console.log(JSON.stringify(r1));

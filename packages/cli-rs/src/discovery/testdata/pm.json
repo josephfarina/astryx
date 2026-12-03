@@ -1,0 +1,1173 @@
+{
+ "inputs": {
+  "files": {
+   "m0-e0/package.json": "{\"name\":\"app\"}",
+   "m0-e1/package.json": "{\"name\":\"app\"}",
+   "m0-e1/pnpm-workspace.yaml": "",
+   "m0-e2/.yarnrc.yml": "",
+   "m0-e2/package.json": "{\"name\":\"app\"}",
+   "m0-e3/bunfig.toml": "",
+   "m0-e3/package.json": "{\"name\":\"app\"}",
+   "m1-e0/package.json": "{\"name\":\"app\"}",
+   "m1-e0/yarn.lock": "",
+   "m10-e0/bun.lockb": "",
+   "m10-e0/package.json": "{\"name\":\"app\"}",
+   "m10-e0/pnpm-lock.yaml": "",
+   "m11-e0/bun.lockb": "",
+   "m11-e0/package.json": "{\"name\":\"app\"}",
+   "m11-e0/pnpm-lock.yaml": "",
+   "m11-e0/yarn.lock": "",
+   "m12-e0/bun.lock": "",
+   "m12-e0/bun.lockb": "",
+   "m12-e0/package.json": "{\"name\":\"app\"}",
+   "m12-e1/bun.lock": "",
+   "m12-e1/bun.lockb": "",
+   "m12-e1/package.json": "{\"name\":\"app\"}",
+   "m12-e1/pnpm-workspace.yaml": "",
+   "m12-e2/.yarnrc.yml": "",
+   "m12-e2/bun.lock": "",
+   "m12-e2/bun.lockb": "",
+   "m12-e2/package.json": "{\"name\":\"app\"}",
+   "m12-e3/bun.lock": "",
+   "m12-e3/bun.lockb": "",
+   "m12-e3/bunfig.toml": "",
+   "m12-e3/package.json": "{\"name\":\"app\"}",
+   "m13-e0/bun.lock": "",
+   "m13-e0/bun.lockb": "",
+   "m13-e0/package.json": "{\"name\":\"app\"}",
+   "m13-e0/yarn.lock": "",
+   "m14-e0/bun.lock": "",
+   "m14-e0/bun.lockb": "",
+   "m14-e0/package.json": "{\"name\":\"app\"}",
+   "m14-e0/pnpm-lock.yaml": "",
+   "m15-e0/bun.lock": "",
+   "m15-e0/bun.lockb": "",
+   "m15-e0/package.json": "{\"name\":\"app\"}",
+   "m15-e0/pnpm-lock.yaml": "",
+   "m15-e0/yarn.lock": "",
+   "m15-e1/bun.lock": "",
+   "m15-e1/bun.lockb": "",
+   "m15-e1/package.json": "{\"name\":\"app\"}",
+   "m15-e1/pnpm-lock.yaml": "",
+   "m15-e1/pnpm-workspace.yaml": "",
+   "m15-e1/yarn.lock": "",
+   "m15-e2/.yarnrc.yml": "",
+   "m15-e2/bun.lock": "",
+   "m15-e2/bun.lockb": "",
+   "m15-e2/package.json": "{\"name\":\"app\"}",
+   "m15-e2/pnpm-lock.yaml": "",
+   "m15-e2/yarn.lock": "",
+   "m15-e3/bun.lock": "",
+   "m15-e3/bun.lockb": "",
+   "m15-e3/bunfig.toml": "",
+   "m15-e3/package.json": "{\"name\":\"app\"}",
+   "m15-e3/pnpm-lock.yaml": "",
+   "m15-e3/yarn.lock": "",
+   "m16-e0/package-lock.json": "",
+   "m16-e0/package.json": "{\"name\":\"app\"}",
+   "m17-e0/package-lock.json": "",
+   "m17-e0/package.json": "{\"name\":\"app\"}",
+   "m17-e0/yarn.lock": "",
+   "m18-e0/package-lock.json": "",
+   "m18-e0/package.json": "{\"name\":\"app\"}",
+   "m18-e0/pnpm-lock.yaml": "",
+   "m18-e1/package-lock.json": "",
+   "m18-e1/package.json": "{\"name\":\"app\"}",
+   "m18-e1/pnpm-lock.yaml": "",
+   "m18-e1/pnpm-workspace.yaml": "",
+   "m18-e2/.yarnrc.yml": "",
+   "m18-e2/package-lock.json": "",
+   "m18-e2/package.json": "{\"name\":\"app\"}",
+   "m18-e2/pnpm-lock.yaml": "",
+   "m18-e3/bunfig.toml": "",
+   "m18-e3/package-lock.json": "",
+   "m18-e3/package.json": "{\"name\":\"app\"}",
+   "m18-e3/pnpm-lock.yaml": "",
+   "m19-e0/package-lock.json": "",
+   "m19-e0/package.json": "{\"name\":\"app\"}",
+   "m19-e0/pnpm-lock.yaml": "",
+   "m19-e0/yarn.lock": "",
+   "m2-e0/package.json": "{\"name\":\"app\"}",
+   "m2-e0/pnpm-lock.yaml": "",
+   "m20-e0/bun.lock": "",
+   "m20-e0/package-lock.json": "",
+   "m20-e0/package.json": "{\"name\":\"app\"}",
+   "m21-e0/bun.lock": "",
+   "m21-e0/package-lock.json": "",
+   "m21-e0/package.json": "{\"name\":\"app\"}",
+   "m21-e0/yarn.lock": "",
+   "m21-e1/bun.lock": "",
+   "m21-e1/package-lock.json": "",
+   "m21-e1/package.json": "{\"name\":\"app\"}",
+   "m21-e1/pnpm-workspace.yaml": "",
+   "m21-e1/yarn.lock": "",
+   "m21-e2/.yarnrc.yml": "",
+   "m21-e2/bun.lock": "",
+   "m21-e2/package-lock.json": "",
+   "m21-e2/package.json": "{\"name\":\"app\"}",
+   "m21-e2/yarn.lock": "",
+   "m21-e3/bun.lock": "",
+   "m21-e3/bunfig.toml": "",
+   "m21-e3/package-lock.json": "",
+   "m21-e3/package.json": "{\"name\":\"app\"}",
+   "m21-e3/yarn.lock": "",
+   "m22-e0/bun.lock": "",
+   "m22-e0/package-lock.json": "",
+   "m22-e0/package.json": "{\"name\":\"app\"}",
+   "m22-e0/pnpm-lock.yaml": "",
+   "m23-e0/bun.lock": "",
+   "m23-e0/package-lock.json": "",
+   "m23-e0/package.json": "{\"name\":\"app\"}",
+   "m23-e0/pnpm-lock.yaml": "",
+   "m23-e0/yarn.lock": "",
+   "m24-e0/bun.lockb": "",
+   "m24-e0/package-lock.json": "",
+   "m24-e0/package.json": "{\"name\":\"app\"}",
+   "m24-e1/bun.lockb": "",
+   "m24-e1/package-lock.json": "",
+   "m24-e1/package.json": "{\"name\":\"app\"}",
+   "m24-e1/pnpm-workspace.yaml": "",
+   "m24-e2/.yarnrc.yml": "",
+   "m24-e2/bun.lockb": "",
+   "m24-e2/package-lock.json": "",
+   "m24-e2/package.json": "{\"name\":\"app\"}",
+   "m24-e3/bun.lockb": "",
+   "m24-e3/bunfig.toml": "",
+   "m24-e3/package-lock.json": "",
+   "m24-e3/package.json": "{\"name\":\"app\"}",
+   "m25-e0/bun.lockb": "",
+   "m25-e0/package-lock.json": "",
+   "m25-e0/package.json": "{\"name\":\"app\"}",
+   "m25-e0/yarn.lock": "",
+   "m26-e0/bun.lockb": "",
+   "m26-e0/package-lock.json": "",
+   "m26-e0/package.json": "{\"name\":\"app\"}",
+   "m26-e0/pnpm-lock.yaml": "",
+   "m27-e0/bun.lockb": "",
+   "m27-e0/package-lock.json": "",
+   "m27-e0/package.json": "{\"name\":\"app\"}",
+   "m27-e0/pnpm-lock.yaml": "",
+   "m27-e0/yarn.lock": "",
+   "m27-e1/bun.lockb": "",
+   "m27-e1/package-lock.json": "",
+   "m27-e1/package.json": "{\"name\":\"app\"}",
+   "m27-e1/pnpm-lock.yaml": "",
+   "m27-e1/pnpm-workspace.yaml": "",
+   "m27-e1/yarn.lock": "",
+   "m27-e2/.yarnrc.yml": "",
+   "m27-e2/bun.lockb": "",
+   "m27-e2/package-lock.json": "",
+   "m27-e2/package.json": "{\"name\":\"app\"}",
+   "m27-e2/pnpm-lock.yaml": "",
+   "m27-e2/yarn.lock": "",
+   "m27-e3/bun.lockb": "",
+   "m27-e3/bunfig.toml": "",
+   "m27-e3/package-lock.json": "",
+   "m27-e3/package.json": "{\"name\":\"app\"}",
+   "m27-e3/pnpm-lock.yaml": "",
+   "m27-e3/yarn.lock": "",
+   "m28-e0/bun.lock": "",
+   "m28-e0/bun.lockb": "",
+   "m28-e0/package-lock.json": "",
+   "m28-e0/package.json": "{\"name\":\"app\"}",
+   "m29-e0/bun.lock": "",
+   "m29-e0/bun.lockb": "",
+   "m29-e0/package-lock.json": "",
+   "m29-e0/package.json": "{\"name\":\"app\"}",
+   "m29-e0/yarn.lock": "",
+   "m3-e0/package.json": "{\"name\":\"app\"}",
+   "m3-e0/pnpm-lock.yaml": "",
+   "m3-e0/yarn.lock": "",
+   "m3-e1/package.json": "{\"name\":\"app\"}",
+   "m3-e1/pnpm-lock.yaml": "",
+   "m3-e1/pnpm-workspace.yaml": "",
+   "m3-e1/yarn.lock": "",
+   "m3-e2/.yarnrc.yml": "",
+   "m3-e2/package.json": "{\"name\":\"app\"}",
+   "m3-e2/pnpm-lock.yaml": "",
+   "m3-e2/yarn.lock": "",
+   "m3-e3/bunfig.toml": "",
+   "m3-e3/package.json": "{\"name\":\"app\"}",
+   "m3-e3/pnpm-lock.yaml": "",
+   "m3-e3/yarn.lock": "",
+   "m30-e0/bun.lock": "",
+   "m30-e0/bun.lockb": "",
+   "m30-e0/package-lock.json": "",
+   "m30-e0/package.json": "{\"name\":\"app\"}",
+   "m30-e0/pnpm-lock.yaml": "",
+   "m30-e1/bun.lock": "",
+   "m30-e1/bun.lockb": "",
+   "m30-e1/package-lock.json": "",
+   "m30-e1/package.json": "{\"name\":\"app\"}",
+   "m30-e1/pnpm-lock.yaml": "",
+   "m30-e1/pnpm-workspace.yaml": "",
+   "m30-e2/.yarnrc.yml": "",
+   "m30-e2/bun.lock": "",
+   "m30-e2/bun.lockb": "",
+   "m30-e2/package-lock.json": "",
+   "m30-e2/package.json": "{\"name\":\"app\"}",
+   "m30-e2/pnpm-lock.yaml": "",
+   "m30-e3/bun.lock": "",
+   "m30-e3/bun.lockb": "",
+   "m30-e3/bunfig.toml": "",
+   "m30-e3/package-lock.json": "",
+   "m30-e3/package.json": "{\"name\":\"app\"}",
+   "m30-e3/pnpm-lock.yaml": "",
+   "m31-e0/bun.lock": "",
+   "m31-e0/bun.lockb": "",
+   "m31-e0/package-lock.json": "",
+   "m31-e0/package.json": "{\"name\":\"app\"}",
+   "m31-e0/pnpm-lock.yaml": "",
+   "m31-e0/yarn.lock": "",
+   "m4-e0/bun.lock": "",
+   "m4-e0/package.json": "{\"name\":\"app\"}",
+   "m5-e0/bun.lock": "",
+   "m5-e0/package.json": "{\"name\":\"app\"}",
+   "m5-e0/yarn.lock": "",
+   "m6-e0/bun.lock": "",
+   "m6-e0/package.json": "{\"name\":\"app\"}",
+   "m6-e0/pnpm-lock.yaml": "",
+   "m6-e1/bun.lock": "",
+   "m6-e1/package.json": "{\"name\":\"app\"}",
+   "m6-e1/pnpm-lock.yaml": "",
+   "m6-e1/pnpm-workspace.yaml": "",
+   "m6-e2/.yarnrc.yml": "",
+   "m6-e2/bun.lock": "",
+   "m6-e2/package.json": "{\"name\":\"app\"}",
+   "m6-e2/pnpm-lock.yaml": "",
+   "m6-e3/bun.lock": "",
+   "m6-e3/bunfig.toml": "",
+   "m6-e3/package.json": "{\"name\":\"app\"}",
+   "m6-e3/pnpm-lock.yaml": "",
+   "m7-e0/bun.lock": "",
+   "m7-e0/package.json": "{\"name\":\"app\"}",
+   "m7-e0/pnpm-lock.yaml": "",
+   "m7-e0/yarn.lock": "",
+   "m8-e0/bun.lockb": "",
+   "m8-e0/package.json": "{\"name\":\"app\"}",
+   "m9-e0/bun.lockb": "",
+   "m9-e0/package.json": "{\"name\":\"app\"}",
+   "m9-e0/yarn.lock": "",
+   "m9-e1/bun.lockb": "",
+   "m9-e1/package.json": "{\"name\":\"app\"}",
+   "m9-e1/pnpm-workspace.yaml": "",
+   "m9-e1/yarn.lock": "",
+   "m9-e2/.yarnrc.yml": "",
+   "m9-e2/bun.lockb": "",
+   "m9-e2/package.json": "{\"name\":\"app\"}",
+   "m9-e2/yarn.lock": "",
+   "m9-e3/bun.lockb": "",
+   "m9-e3/bunfig.toml": "",
+   "m9-e3/package.json": "{\"name\":\"app\"}",
+   "m9-e3/yarn.lock": ""
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": [
+  {
+   "dir": "<scratch>/m0-e0",
+   "decision": null,
+   "notes": [
+    "Install missing dependencies: npm install framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m0-e1",
+   "decision": null,
+   "notes": [
+    "Install missing dependencies: npm install framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m0-e2",
+   "decision": null,
+   "notes": [
+    "Install missing dependencies: npm install framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m0-e3",
+   "decision": null,
+   "notes": [
+    "Install missing dependencies: npm install framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m1-e0",
+   "decision": {
+    "pm": "yarn",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: yarn add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m2-e0",
+   "decision": {
+    "pm": "pnpm",
+    "ambiguous": false,
+    "lockfiles": [
+     "pnpm-lock.yaml"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: pnpm add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m3-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m3-e1",
+   "decision": {
+    "pm": "pnpm",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: pnpm add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m3-e2",
+   "decision": {
+    "pm": "yarn",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: yarn add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m3-e3",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m4-e0",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "bun.lock"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m5-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lock"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and bun.lock, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m6-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lock"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and bun.lock, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m6-e1",
+   "decision": {
+    "pm": "pnpm",
+    "ambiguous": false,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lock"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: pnpm add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m6-e2",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lock"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and bun.lock, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m6-e3",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lock"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m7-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lock"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml and bun.lock, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m8-e0",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m9-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and bun.lockb, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m9-e1",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and bun.lockb, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m9-e2",
+   "decision": {
+    "pm": "yarn",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: yarn add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m9-e3",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m10-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and bun.lockb, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m11-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml and bun.lockb, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m12-e0",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m12-e1",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m12-e2",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m12-e3",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m13-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and bun.lockb, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m14-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and bun.lockb, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m15-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml and bun.lockb, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m15-e1",
+   "decision": {
+    "pm": "pnpm",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: pnpm add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m15-e2",
+   "decision": {
+    "pm": "yarn",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: yarn add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m15-e3",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m16-e0",
+   "decision": {
+    "pm": "npm",
+    "ambiguous": false,
+    "lockfiles": [
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: npm install framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m17-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m18-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m18-e1",
+   "decision": {
+    "pm": "pnpm",
+    "ambiguous": false,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: pnpm add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m18-e2",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m18-e3",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m19-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m20-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "bun.lock",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has bun.lock and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m21-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lock",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and bun.lock and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m21-e1",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lock",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and bun.lock and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m21-e2",
+   "decision": {
+    "pm": "yarn",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lock",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: yarn add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m21-e3",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lock",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m22-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lock",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and bun.lock and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m23-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lock",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml and bun.lock and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m24-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m24-e1",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m24-e2",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m24-e3",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m25-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m26-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m27-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml and bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m27-e1",
+   "decision": {
+    "pm": "pnpm",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: pnpm add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m27-e2",
+   "decision": {
+    "pm": "yarn",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: yarn add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m27-e3",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m28-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m29-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m30-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m30-e1",
+   "decision": {
+    "pm": "pnpm",
+    "ambiguous": false,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: pnpm add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m30-e2",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has pnpm-lock.yaml and bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  },
+  {
+   "dir": "<scratch>/m30-e3",
+   "decision": {
+    "pm": "bun",
+    "ambiguous": false,
+    "lockfiles": [
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: bun add framer-motion"
+   ]
+  },
+  {
+   "dir": "<scratch>/m31-e0",
+   "decision": {
+    "pm": "npx",
+    "ambiguous": true,
+    "lockfiles": [
+     "yarn.lock",
+     "pnpm-lock.yaml",
+     "bun.lockb",
+     "package-lock.json"
+    ]
+   },
+   "notes": [
+    "Install missing dependencies: framer-motion. No install command: . has yarn.lock and pnpm-lock.yaml and bun.lockb and package-lock.json, and nothing there says which package manager to use."
+   ]
+  }
+ ]
+}

@@ -4,11 +4,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const {Project} = await import(pathToFileURL(path.join(cliRoot, 'foundation/config/project.mjs')).href);
 const {integrationDocConsistency} = await import(pathToFileURL(path.join(cliRoot, 'foundation/discovery/doc-consistency.mjs')).href);
-const pkg = path.join(os.tmpdir(), 'astryx-consistency-pkg');
-fs.rmSync(pkg, {recursive: true, force: true});
+const pkg = scratch('consistency');
 const w = (rel, text) => { const f = path.join(pkg, rel); fs.mkdirSync(path.dirname(f), {recursive: true}); fs.writeFileSync(f, text); };
 w('package.json', '{"name":"@x/pkg","version":"1.0.0"}');
 w('components/Thing.doc.mjs', `export default {type: 'component', name: 'Thing', props: [
@@ -40,5 +39,5 @@ for (const {name, dir} of FIXDIRS) {
     cases.push({dir, name: r.name, integration: {components: r.components, docs: r.docs}, packageDir: r.__packageDir, issues: await integrationDocConsistency(r, r.__packageDir)});
   }
 }
-fs.writeFileSync(out, JSON.stringify(cases, null, 1));
+await record('consistency', cases, {scratch: pkg});
 console.log(cases.map(c => c.issues.length).join(' '));

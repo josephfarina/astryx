@@ -4,11 +4,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const pm = await import(pathToFileURL(path.join(cliRoot, 'foundation/env/package-manager.mjs')).href);
 const tn = await import(pathToFileURL(path.join(cliRoot, 'foundation/discovery/template-needs.mjs')).href);
-const base = path.join(os.tmpdir(), 'astryx-pm');
-fs.rmSync(base, {recursive: true, force: true});
+const base = scratch('pm');
 const files = ['yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb', 'package-lock.json'];
 const extras = [[], ['pnpm-workspace.yaml'], ['.yarnrc.yml'], ['bunfig.toml']];
 const cases = [];
@@ -26,5 +25,5 @@ for (let mask = 0; mask < 1 << files.length; mask++) {
     cases.push({dir, decision: d ? {pm: d.pm, ambiguous: d.ambiguous, lockfiles: d.lockfiles.map(l => l.file)} : null, notes: needs.notes});
   }
 }
-fs.writeFileSync(out, JSON.stringify(cases, null, 1));
+await record('pm', cases, {scratch: base});
 console.log(cases.length);

@@ -1,0 +1,111 @@
+{
+ "inputs": {
+  "files": {
+   "components/Thing.doc.mjs": "export default {type: 'component', name: 'Thing', description: 'Open `astryx docs menus`.', props: [{name: 'a', type: 'string', description: 'See `astryx docs color`.'}]};\n",
+   "docs/extra.doc.mjs": "export default {type: 'generic', name: 'extra', title: 'Extra', description: 'Extra.', extends: 'color', sections: [{title: 'More', content: [{type: 'prose', text: 'see `astryx docs extra`'}]}]};\n",
+   "docs/menus.doc.mjs": "export default {type: 'generic', name: 'menus', title: 'Menus', description: 'See `astryx docs color` and `astryx docs extra`.', sections: [\n  {title: 'Use', content: [{type: 'prose', text: 'Read {@command docs popovers} first, then `astryx docs nope`.'}, {type: 'list', style: 'unordered', items: ['Try `astryx docs menus`.']}, {type: 'table', headers: ['a'], rows: [['`astryx docs tokens`']]}]},\n]};\n",
+   "docs/popovers.doc.mjs": "export default {type: 'generic', name: 'popovers', title: 'Popovers', description: 'Popovers.', sections: [{title: 'X', content: [{type: 'prose', text: 'x'}]}]};\n"
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": {
+  "docsDir": "<scratch>/docs",
+  "components": [
+   [
+    "Thing",
+    "<scratch>/components/Thing.doc.mjs"
+   ]
+  ],
+  "found": [
+   {
+    "topic": "extra",
+    "kind": "topic",
+    "section": "More",
+    "field": null,
+    "file": "<scratch>/docs/extra.doc.mjs",
+    "line": 1,
+    "pointer": "astryx docs extra",
+    "link": "{@link @astryxdesign/cli:generic:color}",
+    "message": "\"extra\" (section \"More\", line 1) points at a doc with the written command `astryx docs extra`. Replace `astryx docs extra`, code ticks included, with {@link @astryxdesign/cli:generic:color}: the CLI prints the command that opens the doc, and doctor checks the link."
+   },
+   {
+    "topic": "menus",
+    "kind": "topic",
+    "section": null,
+    "field": "description",
+    "file": "<scratch>/docs/menus.doc.mjs",
+    "line": 1,
+    "pointer": "astryx docs color",
+    "link": "{@link @astryxdesign/cli:generic:color}",
+    "message": "\"menus\" (field description, line 1) points at a doc with the written command `astryx docs color`. Replace `astryx docs color`, code ticks included, with {@link @astryxdesign/cli:generic:color}: the CLI prints the command that opens the doc, and doctor checks the link."
+   },
+   {
+    "topic": "menus",
+    "kind": "topic",
+    "section": null,
+    "field": "description",
+    "file": "<scratch>/docs/menus.doc.mjs",
+    "line": 1,
+    "pointer": "astryx docs extra",
+    "link": "{@link @astryxdesign/cli:generic:color}",
+    "message": "\"menus\" (field description, line 1) points at a doc with the written command `astryx docs extra`. Replace `astryx docs extra`, code ticks included, with {@link @astryxdesign/cli:generic:color}: the CLI prints the command that opens the doc, and doctor checks the link."
+   },
+   {
+    "topic": "menus",
+    "kind": "topic",
+    "section": "Use",
+    "field": null,
+    "file": "<scratch>/docs/menus.doc.mjs",
+    "line": 2,
+    "pointer": "{@command docs popovers}",
+    "link": "{@link generic:popovers}",
+    "message": "\"menus\" (section \"Use\", line 2) points at a doc with the written command `{@command docs popovers}`. Replace `{@command docs popovers}`, code ticks included, with {@link generic:popovers}: the CLI prints the command that opens the doc, and doctor checks the link."
+   },
+   {
+    "topic": "menus",
+    "kind": "topic",
+    "section": "Use",
+    "field": null,
+    "file": "<scratch>/docs/menus.doc.mjs",
+    "line": 2,
+    "pointer": "astryx docs menus",
+    "link": "{@link generic:menus}",
+    "message": "\"menus\" (section \"Use\", line 2) points at a doc with the written command `astryx docs menus`. Replace `astryx docs menus`, code ticks included, with {@link generic:menus}: the CLI prints the command that opens the doc, and doctor checks the link."
+   },
+   {
+    "topic": "menus",
+    "kind": "topic",
+    "section": "Use",
+    "field": null,
+    "file": "<scratch>/docs/menus.doc.mjs",
+    "line": 2,
+    "pointer": "astryx docs tokens",
+    "link": "{@link @astryxdesign/cli:namespace:tokens}",
+    "message": "\"menus\" (section \"Use\", line 2) points at a doc with the written command `astryx docs tokens`. Replace `astryx docs tokens`, code ticks included, with {@link @astryxdesign/cli:namespace:tokens}: the CLI prints the command that opens the doc, and doctor checks the link."
+   },
+   {
+    "topic": "Thing",
+    "kind": "component",
+    "section": null,
+    "field": "description",
+    "file": "<scratch>/components/Thing.doc.mjs",
+    "line": 1,
+    "pointer": "astryx docs menus",
+    "link": "{@link generic:menus}",
+    "message": "component \"Thing\" (field description, line 1) points at a doc with the written command `astryx docs menus`. Replace `astryx docs menus`, code ticks included, with {@link generic:menus}: the CLI prints the command that opens the doc, and doctor checks the link."
+   },
+   {
+    "topic": "Thing",
+    "kind": "component",
+    "section": null,
+    "field": "props[0].description",
+    "file": "<scratch>/components/Thing.doc.mjs",
+    "line": 1,
+    "pointer": "astryx docs color",
+    "link": "{@link @astryxdesign/cli:generic:color}",
+    "message": "component \"Thing\" (field props[0].description, line 1) points at a doc with the written command `astryx docs color`. Replace `astryx docs color`, code ticks included, with {@link @astryxdesign/cli:generic:color}: the CLI prints the command that opens the doc, and doctor checks the link."
+   }
+  ]
+ }
+}

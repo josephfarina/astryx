@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const rc = await import(pathToFileURL(path.join(cliRoot, 'foundation/discovery/runner-commands.mjs')).href);
 const ds = await import(pathToFileURL(path.join(cliRoot, 'foundation/doc-compiler/doc-syntax.mjs')).href);
 const dd = await import(pathToFileURL(path.join(cliRoot, 'foundation/discovery/docs-discovery.mjs')).href);
@@ -18,8 +18,7 @@ const texts = [
   ['`npx tsc --noEmit` `npx @scope/tool` `npm exec -- astryx doctor` `bun x astryx`', null],
 ];
 const tokens = ['astryx docs', 'npx tsc', 'npx --yes foo', 'pnpm dlx astryx docs', 'yarn global add x', 'yarn global list', 'npm i -DE react', 'npm run astryx -- docs', 'npm', 'pnpm build', 'npm pack', 'pnpm add --frozen x', 'bun add -d x', 'npm exec astryx', 'yarn exec -- astryx template x'];
-const pkg = path.join(os.tmpdir(), 'astryx-commands-pkg');
-fs.rmSync(pkg, {recursive: true, force: true});
+const pkg = scratch('commands');
 fs.mkdirSync(path.join(pkg, 'docs'), {recursive: true});
 fs.writeFileSync(path.join(pkg, 'docs/guide.doc.mjs'), `const intro = {title: 'Intro', content: [{type: 'prose', text: 'Run \`npx astryx docs\` first.'}]};
 export default {type: 'generic', name: 'guide', title: 'Guide', description: 'd', sections: [intro,
@@ -27,9 +26,9 @@ export default {type: 'generic', name: 'guide', title: 'Guide', description: 'd'
 ]};
 `);
 const found = await dd.discoverIntegrationDocs({name: '@x/c', docs: path.join(pkg, 'docs')});
-fs.writeFileSync(out, JSON.stringify({
+await record('commands', {
   texts: texts.map(([t, l]) => [t, l, rc.docCommandsIn(t, l)]),
   tokens: tokens.map(t => [t, ds.tokenForCommand(t)]),
   docsDir: path.join(pkg, 'docs'),
   notes: await rc.findDocCommands(found),
-}, null, 1));
+}, {scratch: pkg});

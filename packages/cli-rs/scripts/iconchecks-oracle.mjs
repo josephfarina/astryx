@@ -3,12 +3,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const imp = rel => import(pathToFileURL(path.join(cliRoot, rel)).href);
 const fx = await imp('test-utils/icon-set-fixture.mjs');
 const ic = await imp('foundation/discovery/icon-set-checks.mjs');
-const base = path.join(os.tmpdir(), 'astryx-iconchecks');
-fs.rmSync(base, {recursive: true, force: true});
+const base = scratch('iconchecks');
 const specs = {
   basic: {},
   complete: (() => { const c = fx.completeGlyphs(); return {data: {...c.data, module: '@acme/glyphs'}, modules: c.modules}; })(),
@@ -29,5 +28,5 @@ for (const [name, spec] of Object.entries(specs)) {
   const issues = ic.iconSetIssues(dir, loaded, unchecked);
   cases.push({name, dir, loaded, issues, unchecked: [...unchecked], coverage: ic.iconSetCoverage(loaded, unchecked)});
 }
-fs.writeFileSync(out, JSON.stringify(cases, null, 1));
+await record('iconchecks', cases, {scratch: base});
 console.log(cases.map(c => `${c.name}:${c.issues.length}`).join(' '));

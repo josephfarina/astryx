@@ -1,0 +1,490 @@
+{
+ "inputs": {
+  "files": {
+   "nested-a.b.c/astryx.config.mjs": "// config\nexport default {\n  integrations: ['@acme/kit'], // kits\n  experimental: {\n    xle: true,\n  },\n};\n",
+   "nested-experimental.iconSet/astryx.config.mjs": "// config\nexport default {\n  integrations: ['@acme/kit'], // kits\n  experimental: {\n    xle: true,\n  },\n};\n",
+   "nested-theme/astryx.config.mjs": "// config\nexport default {\n  integrations: ['@acme/kit'], // kits\n  experimental: {\n    xle: true,\n  },\n};\n",
+   "notObject-a.b.c/astryx.config.mjs": "export default makeConfig();\n",
+   "notObject-experimental.iconSet/astryx.config.mjs": "export default makeConfig();\n",
+   "notObject-theme/astryx.config.mjs": "export default makeConfig();\n",
+   "notStaticInner-a.b.c/astryx.config.mjs": "export default {experimental: something};\n",
+   "notStaticInner-experimental.iconSet/astryx.config.mjs": "export default {experimental: something};\n",
+   "notStaticInner-theme/astryx.config.mjs": "export default {experimental: something};\n",
+   "plain-a.b.c/astryx.config.mjs": "export default {\n  integrations: [],\n};\n",
+   "plain-experimental.iconSet/astryx.config.mjs": "export default {\n  integrations: [],\n};\n",
+   "plain-theme/astryx.config.mjs": "export default {\n  integrations: [],\n};\n",
+   "quote-a.b.c/astryx.config.mjs": "export default {experimental: {iconSet: \"double\"}};\n",
+   "quote-experimental.iconSet/astryx.config.mjs": "export default {experimental: {iconSet: \"double\"}};\n",
+   "quote-theme/astryx.config.mjs": "export default {experimental: {iconSet: \"double\"}};\n",
+   "replace-a.b.c/astryx.config.mjs": "export default {\n  experimental: {iconSet: 'old', other: 1},\n};\n",
+   "replace-experimental.iconSet/astryx.config.mjs": "export default {\n  experimental: {iconSet: 'old', other: 1},\n};\n",
+   "replace-theme/astryx.config.mjs": "export default {\n  experimental: {iconSet: 'old', other: 1},\n};\n",
+   "same-a.b.c/astryx.config.mjs": "export default {experimental: {iconSet: 'glyphs'}};\n",
+   "same-experimental.iconSet/astryx.config.mjs": "export default {experimental: {iconSet: 'glyphs'}};\n",
+   "same-theme/astryx.config.mjs": "export default {experimental: {iconSet: 'glyphs'}};\n",
+   "satisfies-a.b.c/astryx.config.ts": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n} satisfies Config;\n",
+   "satisfies-experimental.iconSet/astryx.config.ts": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n} satisfies Config;\n",
+   "satisfies-theme/astryx.config.ts": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n} satisfies Config;\n",
+   "spread-a.b.c/astryx.config.mjs": "const base = {};\nexport default {...base};\n",
+   "spread-experimental.iconSet/astryx.config.mjs": "const base = {};\nexport default {...base};\n",
+   "spread-theme/astryx.config.mjs": "const base = {};\nexport default {...base};\n",
+   "spreadInner-a.b.c/astryx.config.mjs": "export default {experimental: {...more}};\n",
+   "spreadInner-experimental.iconSet/astryx.config.mjs": "export default {experimental: {...more}};\n",
+   "spreadInner-theme/astryx.config.mjs": "export default {experimental: {...more}};\n"
+  },
+  "dirs": [
+   "none-a.b.c",
+   "none-experimental.iconSet",
+   "none-theme"
+  ]
+ },
+ "fixtures": null,
+ "value": [
+  {
+   "name": "none",
+   "dir": "<scratch>/none-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": null,
+   "result": {
+    "file": "<scratch>/none-experimental.iconSet/astryx.config.mjs",
+    "created": true,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {\n    iconSet: 'glyphs',\n  },\n};\n"
+  },
+  {
+   "name": "none",
+   "dir": "<scratch>/none-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": null,
+   "result": {
+    "file": "<scratch>/none-theme/astryx.config.mjs",
+    "created": true,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  theme: 'it\\'s',\n};\n"
+  },
+  {
+   "name": "none",
+   "dir": "<scratch>/none-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": null,
+   "result": {
+    "file": "<scratch>/none-a.b.c/astryx.config.mjs",
+    "created": true,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  a: {\n    b: {\n      c: 'x',\n    },\n  },\n};\n"
+  },
+  {
+   "name": "plain",
+   "dir": "<scratch>/plain-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "export default {\n  integrations: [],\n};\n",
+   "result": {
+    "file": "<scratch>/plain-experimental.iconSet/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  integrations: [],\n\n  experimental: {\n    iconSet: 'glyphs'\n  }\n};\n"
+  },
+  {
+   "name": "plain",
+   "dir": "<scratch>/plain-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "export default {\n  integrations: [],\n};\n",
+   "result": {
+    "file": "<scratch>/plain-theme/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  integrations: [],\n  theme: 'it\\'s'\n};\n"
+  },
+  {
+   "name": "plain",
+   "dir": "<scratch>/plain-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "export default {\n  integrations: [],\n};\n",
+   "result": {
+    "file": "<scratch>/plain-a.b.c/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  integrations: [],\n\n  a: {\n    b: {\n      c: 'x'\n    }\n  }\n};\n"
+  },
+  {
+   "name": "replace",
+   "dir": "<scratch>/replace-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "export default {\n  experimental: {iconSet: 'old', other: 1},\n};\n",
+   "result": {
+    "file": "<scratch>/replace-experimental.iconSet/astryx.config.mjs",
+    "created": false,
+    "previous": "old",
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {iconSet: 'glyphs', other: 1},\n};\n"
+  },
+  {
+   "name": "replace",
+   "dir": "<scratch>/replace-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "export default {\n  experimental: {iconSet: 'old', other: 1},\n};\n",
+   "result": {
+    "file": "<scratch>/replace-theme/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {iconSet: 'old', other: 1},\n  theme: 'it\\'s'\n};\n"
+  },
+  {
+   "name": "replace",
+   "dir": "<scratch>/replace-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "export default {\n  experimental: {iconSet: 'old', other: 1},\n};\n",
+   "result": {
+    "file": "<scratch>/replace-a.b.c/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {iconSet: 'old', other: 1},\n\n  a: {\n    b: {\n      c: 'x'\n    }\n  }\n};\n"
+  },
+  {
+   "name": "same",
+   "dir": "<scratch>/same-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "export default {experimental: {iconSet: 'glyphs'}};\n",
+   "result": {
+    "file": "<scratch>/same-experimental.iconSet/astryx.config.mjs",
+    "created": false,
+    "previous": "glyphs",
+    "changed": false
+   },
+   "output": "export default {experimental: {iconSet: 'glyphs'}};\n"
+  },
+  {
+   "name": "same",
+   "dir": "<scratch>/same-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "export default {experimental: {iconSet: 'glyphs'}};\n",
+   "result": {
+    "file": "<scratch>/same-theme/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {iconSet: 'glyphs'},\n  theme: 'it\\'s'\n};\n"
+  },
+  {
+   "name": "same",
+   "dir": "<scratch>/same-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "export default {experimental: {iconSet: 'glyphs'}};\n",
+   "result": {
+    "file": "<scratch>/same-a.b.c/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {iconSet: 'glyphs'},\n\n  a: {\n    b: {\n      c: 'x'\n    }\n  }\n};\n"
+  },
+  {
+   "name": "nested",
+   "dir": "<scratch>/nested-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "// config\nexport default {\n  integrations: ['@acme/kit'], // kits\n  experimental: {\n    xle: true,\n  },\n};\n",
+   "result": {
+    "file": "<scratch>/nested-experimental.iconSet/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "// config\nexport default {\n  integrations: ['@acme/kit'], // kits\n  experimental: {\n    xle: true,\n    iconSet: 'glyphs'\n  },\n};\n"
+  },
+  {
+   "name": "nested",
+   "dir": "<scratch>/nested-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "// config\nexport default {\n  integrations: ['@acme/kit'], // kits\n  experimental: {\n    xle: true,\n  },\n};\n",
+   "result": {
+    "file": "<scratch>/nested-theme/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "// config\nexport default {\n  // kits\n  integrations: ['@acme/kit'],\n\n  experimental: {\n    xle: true,\n  },\n\n  theme: 'it\\'s'\n};\n"
+  },
+  {
+   "name": "nested",
+   "dir": "<scratch>/nested-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "// config\nexport default {\n  integrations: ['@acme/kit'], // kits\n  experimental: {\n    xle: true,\n  },\n};\n",
+   "result": {
+    "file": "<scratch>/nested-a.b.c/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "// config\nexport default {\n  // kits\n  integrations: ['@acme/kit'],\n\n  experimental: {\n    xle: true,\n  },\n\n  a: {\n    b: {\n      c: 'x'\n    }\n  }\n};\n"
+  },
+  {
+   "name": "spread",
+   "dir": "<scratch>/spread-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "const base = {};\nexport default {...base};\n",
+   "result": {
+    "error": "Could not update astryx.config.mjs safely: its default export spreads another object (`...`), whose keys a written \"experimental.iconSet\" could replace. Set \"experimental.iconSet: 'glyphs'\" in it yourself.",
+    "code": null
+   },
+   "output": "const base = {};\nexport default {...base};\n"
+  },
+  {
+   "name": "spread",
+   "dir": "<scratch>/spread-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "const base = {};\nexport default {...base};\n",
+   "result": {
+    "error": "Could not update astryx.config.mjs safely: its default export spreads another object (`...`), whose keys a written \"theme\" could replace. Set \"theme: 'it\\'s'\" in it yourself.",
+    "code": null
+   },
+   "output": "const base = {};\nexport default {...base};\n"
+  },
+  {
+   "name": "spread",
+   "dir": "<scratch>/spread-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "const base = {};\nexport default {...base};\n",
+   "result": {
+    "error": "Could not update astryx.config.mjs safely: its default export spreads another object (`...`), whose keys a written \"a.b.c\" could replace. Set \"a.b.c: 'x'\" in it yourself.",
+    "code": null
+   },
+   "output": "const base = {};\nexport default {...base};\n"
+  },
+  {
+   "name": "spreadInner",
+   "dir": "<scratch>/spreadInner-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "export default {experimental: {...more}};\n",
+   "result": {
+    "error": "Could not update astryx.config.mjs safely: its \"experimental\" object spreads another object (`...`), whose keys a written \"experimental.iconSet\" could replace. Set \"experimental.iconSet: 'glyphs'\" in it yourself.",
+    "code": null
+   },
+   "output": "export default {experimental: {...more}};\n"
+  },
+  {
+   "name": "spreadInner",
+   "dir": "<scratch>/spreadInner-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "export default {experimental: {...more}};\n",
+   "result": {
+    "file": "<scratch>/spreadInner-theme/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {...more},\n  theme: 'it\\'s'\n};\n"
+  },
+  {
+   "name": "spreadInner",
+   "dir": "<scratch>/spreadInner-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "export default {experimental: {...more}};\n",
+   "result": {
+    "file": "<scratch>/spreadInner-a.b.c/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {...more},\n\n  a: {\n    b: {\n      c: 'x'\n    }\n  }\n};\n"
+  },
+  {
+   "name": "notObject",
+   "dir": "<scratch>/notObject-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "export default makeConfig();\n",
+   "result": {
+    "error": "Could not update astryx.config.mjs safely: its default export is not a static object literal. Set \"experimental.iconSet: 'glyphs'\" in it yourself.",
+    "code": null
+   },
+   "output": "export default makeConfig();\n"
+  },
+  {
+   "name": "notObject",
+   "dir": "<scratch>/notObject-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "export default makeConfig();\n",
+   "result": {
+    "error": "Could not update astryx.config.mjs safely: its default export is not a static object literal. Set \"theme: 'it\\'s'\" in it yourself.",
+    "code": null
+   },
+   "output": "export default makeConfig();\n"
+  },
+  {
+   "name": "notObject",
+   "dir": "<scratch>/notObject-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "export default makeConfig();\n",
+   "result": {
+    "error": "Could not update astryx.config.mjs safely: its default export is not a static object literal. Set \"a.b.c: 'x'\" in it yourself.",
+    "code": null
+   },
+   "output": "export default makeConfig();\n"
+  },
+  {
+   "name": "notStaticInner",
+   "dir": "<scratch>/notStaticInner-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "export default {experimental: something};\n",
+   "result": {
+    "error": "Could not update astryx.config.mjs safely: its default export is not a static object literal. Set \"experimental.iconSet: 'glyphs'\" in it yourself.",
+    "code": null
+   },
+   "output": "export default {experimental: something};\n"
+  },
+  {
+   "name": "notStaticInner",
+   "dir": "<scratch>/notStaticInner-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "export default {experimental: something};\n",
+   "result": {
+    "file": "<scratch>/notStaticInner-theme/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: something,\n  theme: 'it\\'s'\n};\n"
+  },
+  {
+   "name": "notStaticInner",
+   "dir": "<scratch>/notStaticInner-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "export default {experimental: something};\n",
+   "result": {
+    "file": "<scratch>/notStaticInner-a.b.c/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: something,\n\n  a: {\n    b: {\n      c: 'x'\n    }\n  }\n};\n"
+  },
+  {
+   "name": "satisfies",
+   "dir": "<scratch>/satisfies-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n} satisfies Config;\n",
+   "result": {
+    "file": "<scratch>/satisfies-experimental.iconSet/astryx.config.ts",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n\n  experimental: {\n    iconSet: 'glyphs'\n  }\n} satisfies Config;\n"
+  },
+  {
+   "name": "satisfies",
+   "dir": "<scratch>/satisfies-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n} satisfies Config;\n",
+   "result": {
+    "file": "<scratch>/satisfies-theme/astryx.config.ts",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n  theme: 'it\\'s'\n} satisfies Config;\n"
+  },
+  {
+   "name": "satisfies",
+   "dir": "<scratch>/satisfies-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n} satisfies Config;\n",
+   "result": {
+    "file": "<scratch>/satisfies-a.b.c/astryx.config.ts",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "import type {Config} from 'x';\nexport default {\n  integrations: [],\n\n  a: {\n    b: {\n      c: 'x'\n    }\n  }\n} satisfies Config;\n"
+  },
+  {
+   "name": "quote",
+   "dir": "<scratch>/quote-experimental.iconSet",
+   "key": "experimental.iconSet",
+   "value": "glyphs",
+   "input": "export default {experimental: {iconSet: \"double\"}};\n",
+   "result": {
+    "file": "<scratch>/quote-experimental.iconSet/astryx.config.mjs",
+    "created": false,
+    "previous": "double",
+    "changed": true
+   },
+   "output": "export default {experimental: {iconSet: 'glyphs'}};\n"
+  },
+  {
+   "name": "quote",
+   "dir": "<scratch>/quote-theme",
+   "key": "theme",
+   "value": "it's",
+   "input": "export default {experimental: {iconSet: \"double\"}};\n",
+   "result": {
+    "file": "<scratch>/quote-theme/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {iconSet: \"double\"},\n  theme: 'it\\'s'\n};\n"
+  },
+  {
+   "name": "quote",
+   "dir": "<scratch>/quote-a.b.c",
+   "key": "a.b.c",
+   "value": "x",
+   "input": "export default {experimental: {iconSet: \"double\"}};\n",
+   "result": {
+    "file": "<scratch>/quote-a.b.c/astryx.config.mjs",
+    "created": false,
+    "previous": null,
+    "changed": true
+   },
+   "output": "export default {\n  experimental: {iconSet: \"double\"},\n\n  a: {\n    b: {\n      c: 'x'\n    }\n  }\n};\n"
+  }
+ ]
+}

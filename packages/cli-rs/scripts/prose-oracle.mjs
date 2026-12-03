@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {pathToFileURL} from 'node:url';
-const [cliRoot, out] = process.argv.slice(2);
+import {cliRoot, record, scratch} from './_oracle.mjs';
 const imp = rel => import(pathToFileURL(path.join(cliRoot, rel)).href);
 const cp = await imp('foundation/discovery/copied-passages.mjs');
 const fl = await imp('foundation/discovery/doc-fluff.mjs');
@@ -16,8 +16,7 @@ for (const f of dd.builtinGuideFiles()) {
   if (!doc) continue;
   for (const {text} of cp.proseStrings(doc)) if (text.length > longest.length && text.length < 600 && !text.includes('`')) longest = text;
 }
-const pkg = path.join(os.tmpdir(), 'astryx-prose-pkg');
-fs.rmSync(pkg, {recursive: true, force: true});
+const pkg = scratch('prose');
 fs.mkdirSync(path.join(pkg, 'docs'), {recursive: true});
 const shared = 'Menus open from a trigger button and close when the person picks an item or presses Escape anywhere on the page outside the menu panel itself.';
 const glue = Array.from({length: 30}, () => 'it is the one that is there and it was so').join(' ');
@@ -33,10 +32,10 @@ fs.writeFileSync(path.join(pkg, 'docs/popovers.doc.mjs'), `export default {type:
 `);
 const found = await dd.discoverIntegrationDocs({name: '@x/prose', docs: path.join(pkg, 'docs')});
 const texts = ['It is important to note that x.', 'Note that a note that explains.', "Don't say 'basically' or `obviously`.", 'non-obviously essentially.'];
-fs.writeFileSync(out, JSON.stringify({
+await record('prose', {
   docsDir: path.join(pkg, 'docs'),
   copied: await cp.findCopiedPassages(found),
   fluff: await fl.findFluff(found),
   filler: texts.map(t => [t, fl.fillerAt(t)]),
   median: await fl.coreDensityMedian(),
-}, null, 1));
+}, {scratch: pkg});

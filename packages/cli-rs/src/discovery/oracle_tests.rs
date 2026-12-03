@@ -1,18 +1,61 @@
-//! Equality with the JS functions, from JSON the oracle script dumps:
-//! `node scripts/discovery-oracle.mjs <js-cli-root> $CARGO_TARGET_DIR/discovery-oracle.json`.
-//! Skipped (with a note) when the oracle file is absent.
+//! Equality with the JS functions, from what the oracle scripts recorded:
+//! `node scripts/<name>-oracle.mjs` writes `testdata/<name>.json` (see
+//! `scripts/_oracle.mjs`). A recording carries the files its oracle made,
+//! which each test makes again in a fresh folder, and writes machine paths
+//! as placeholders.
 
 use super::nodepath as np;
 use super::{package_manager as pm, paths, release, semver};
 use crate::json::Value;
 
-fn oracle() -> Option<Value> {
-    let file = std::env::var("DISCOVERY_ORACLE").unwrap_or_else(|_| "/tmp/disc-oracle.json".into());
-    let v = np::read_json(&file);
-    if v.is_none() {
-        eprintln!("discovery oracle {file} missing: skipped");
+/// The recording of oracle `name`, with `<scratch>`, `<fixtures>` and
+/// `<repo>` filled in for this run.
+fn recorded(name: &str) -> Value {
+    let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let file = crate_dir.join("src/discovery/testdata").join(format!("{name}.json"));
+    let text = std::fs::read_to_string(&file)
+        .unwrap_or_else(|e| panic!("{}: {e}; record it with scripts/{name}-oracle.mjs", file.display()));
+    let rec: Value = serde_json::from_str(&text).unwrap();
+    let scratch = std::env::temp_dir().join(format!("astryx-oracle-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).unwrap();
+    let scratch = scratch.canonicalize().unwrap().to_string_lossy().into_owned();
+    let repo = std::path::Path::new(&js_cli_root()).join("../..").canonicalize().unwrap().to_string_lossy().into_owned();
+    let fixtures = rec["fixtures"].as_str().map(|f| {
+        let dir = conformance_data().join(f);
+        assert!(
+            dir.join(".complete").exists(),
+            "{} is not built: run conformance/setup.mjs, or rerun scripts/{name}-oracle.mjs if setup changed",
+            dir.display()
+        );
+        dir.to_string_lossy().into_owned()
+    });
+    let fill = |text: &str, escape: &dyn Fn(&str) -> String| {
+        let mut t = text.replace("<scratch>", &escape(&scratch));
+        if let Some(f) = &fixtures {
+            t = t.replace("<fixtures>", &escape(f));
+        }
+        t.replace("<repo>", &escape(&repo))
+    };
+    let json_escaped = |p: &str| serde_json::to_string(p).unwrap().trim_matches('"').to_string();
+    for (rel, body) in rec["inputs"]["files"].as_object().unwrap() {
+        let f = std::path::Path::new(&scratch).join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, fill(body.as_str().unwrap(), &|p| p.to_string())).unwrap();
     }
-    v
+    for rel in rec["inputs"]["dirs"].as_array().unwrap() {
+        std::fs::create_dir_all(std::path::Path::new(&scratch).join(rel.as_str().unwrap())).unwrap();
+    }
+    let value = fill(&serde_json::to_string(&rec["value"]).unwrap(), &json_escaped);
+    serde_json::from_str(&value).unwrap()
+}
+
+/// The conformance harness's data folder (conformance/setup.mjs `DATA`).
+fn conformance_data() -> std::path::PathBuf {
+    match std::env::var_os("ASTRYX_CONFORMANCE_DATA") {
+        Some(d) => d.into(),
+        None => std::path::Path::new(&np::homedir()).join(".cache/astryx-conformance"),
+    }
 }
 
 /// Point the clone at the JS CLI root the oracles ran against.
@@ -69,7 +112,7 @@ fn opt(v: Option<String>) -> Value {
 
 #[test]
 fn matches_js_paths_and_package_manager() {
-    let Some(o) = oracle() else { return };
+    let o = recorded("discovery");
     std::env::set_var("ASTRYX_RS_CLI_ROOT", o["cliRoot"].as_str().unwrap());
     std::env::set_current_dir(o["cwd"].as_str().unwrap()).unwrap();
     let mut failures = Vec::new();
@@ -362,8 +405,7 @@ fn matches_js_collect_identities() {
 
 #[test]
 fn matches_js_file_protection() {
-    let file = std::env::var("PROTECTION_ORACLE").unwrap_or_else(|_| "/tmp/protection-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("protection");
     let mut failures = Vec::new();
     for c in o["ignore"].as_array().unwrap() {
         let mut m = super::file_protection::Ignore::new(false);
@@ -419,11 +461,7 @@ fn matches_js_file_protection() {
 #[test]
 fn matches_js_doc_consistency() {
     use_js_cli_root();
-    let file = std::env::var("CONSISTENCY_ORACLE").unwrap_or_else(|_| "/tmp/consistency-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
-    if stale(&cases, "matches_js_doc_consistency") {
-        return;
-    }
+    let Value::Array(cases) = recorded("consistency") else { panic!("consistency: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let mut r = crate::json::Map::new();
@@ -444,8 +482,7 @@ fn matches_js_doc_consistency() {
 #[test]
 fn matches_js_doc_commands() {
     use_js_cli_root();
-    let file = std::env::var("COMMANDS_ORACLE").unwrap_or_else(|_| "/tmp/commands-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("commands");
     let mut failures = Vec::new();
     for t in o["texts"].as_array().unwrap() {
         let text = t[0].as_str().unwrap();
@@ -497,8 +534,7 @@ fn matches_js_integration_doc_files() {
 #[test]
 fn matches_js_copied_passages_and_fluff() {
     use_js_cli_root();
-    let file = std::env::var("PROSE_ORACLE").unwrap_or_else(|_| "/tmp/prose-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("prose");
     let mut failures = Vec::new();
     let mut r = crate::json::Map::new();
     r.insert("name".into(), Value::String("@x/prose".into()));
@@ -533,8 +569,7 @@ fn matches_js_copied_passages_and_fluff() {
 #[test]
 fn matches_js_stray_pointers() {
     use_js_cli_root();
-    let file = std::env::var("STRAY_ORACLE").unwrap_or_else(|_| "/tmp/stray-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("stray");
     let mut r = crate::json::Map::new();
     r.insert("name".into(), Value::String("@x/stray".into()));
     r.insert("docs".into(), o["docsDir"].clone());
@@ -547,8 +582,7 @@ fn matches_js_stray_pointers() {
 #[test]
 fn matches_js_older_cli_and_icon_notes() {
     use_js_cli_root();
-    let file = std::env::var("STABILITY_ORACLE").unwrap_or_else(|_| "/tmp/stability-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("stability");
     let loaded = o["loaded"].as_object().unwrap().clone();
     let pkg_dir = loaded["__packageDir"].as_str().unwrap().to_string();
     let older = Value::Array(super::doc_stability::older_cli_notes(&loaded, &o["pkg"], &pkg_dir).iter().map(|n| n.to_json()).collect());
@@ -563,8 +597,7 @@ fn matches_js_older_cli_and_icon_notes() {
 fn matches_js_contribution_fixes() {
     use super::contribution_fixes as cf;
     use_js_cli_root();
-    let file = std::env::var("FIXES_ORACLE").unwrap_or_else(|_| "/tmp/fixes-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
+    let Value::Array(cases) = recorded("fixes") else { panic!("fixes: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let integ = c["integration"].as_object().unwrap().clone();
@@ -598,8 +631,7 @@ fn matches_js_contribution_fixes() {
 #[test]
 fn matches_js_module_origins() {
     use super::module_origins as mo;
-    let file = std::env::var("ORIGINS_ORACLE").unwrap_or_else(|_| "/tmp/origins-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("origins");
     let ser = |o: Option<mo::Origin>| o.map(|o| serde_json::json!({"file": o.file, "name": o.name})).unwrap_or(Value::Null);
     let mut failures = Vec::new();
     for c in o["cases"].as_array().unwrap() {
@@ -642,8 +674,7 @@ fn matches_js_module_origins() {
 #[test]
 fn matches_js_icon_set_checks() {
     use_js_cli_root();
-    let file = std::env::var("ICONCHECKS_ORACLE").unwrap_or_else(|_| "/tmp/iconchecks-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
+    let Value::Array(cases) = recorded("iconchecks") else { panic!("iconchecks: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let loaded = c["loaded"].as_object().unwrap().clone();
@@ -684,16 +715,14 @@ fn fresh_load_rereads_the_config() {
 
 #[test]
 fn matches_js_unread_theme_folders() {
-    let file = std::env::var("UNREAD_ORACLE").unwrap_or_else(|_| "/tmp/unread-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("unread");
     let got = super::theme_unread::unread_theme_folders(o["root"].as_str().unwrap(), o["dir"].as_str(), Some("@x/pkg"));
     assert_eq!(serde_json::json!(got), o["result"]);
 }
 
 #[test]
 fn matches_js_set_config_string() {
-    let file = std::env::var("CONFIGWRITER_ORACLE").unwrap_or_else(|_| "/tmp/configwriter-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
+    let Value::Array(cases) = recorded("configwriter") else { panic!("configwriter: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let dir = c["dir"].as_str().unwrap();
@@ -719,8 +748,7 @@ fn matches_js_set_config_string() {
 
 #[test]
 fn matches_js_package_manager_decisions() {
-    let file = std::env::var("PM_ORACLE").unwrap_or_else(|_| "/tmp/pm-oracle.json".into());
-    let Some(Value::Array(cases)) = np::read_json(&file) else { return };
+    let Value::Array(cases) = recorded("pm") else { panic!("pm: a list of cases") };
     let mut failures = Vec::new();
     for c in &cases {
         let dir = c["dir"].as_str().unwrap();
@@ -749,8 +777,7 @@ fn matches_js_package_manager_decisions() {
 #[test]
 fn matches_js_element_prop_origins() {
     use super::module_origins as mo;
-    let file = std::env::var("ELEMPROPS_ORACLE").unwrap_or_else(|_| "/tmp/elemprops-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("elemprops");
     let f = o["file"].as_str().unwrap();
     let ser = |v: Vec<Option<mo::Origin>>| Value::Array(v.into_iter().map(|o| o.map(|o| serde_json::json!({"file": o.file, "name": o.name})).unwrap_or(Value::Null)).collect());
     let sources = ["@astryxdesign/core", "@astryxdesign/core/theme"];
@@ -763,8 +790,7 @@ fn matches_js_element_prop_origins() {
 #[test]
 fn matches_js_global_folder_of() {
     use super::package_manager as pm;
-    let file = std::env::var("GLOBAL_ORACLE").unwrap_or_else(|_| "/tmp/global-oracle.json".into());
-    let Some(o) = np::read_json(&file) else { return };
+    let o = recorded("global");
     let home = o["home"].as_str().unwrap();
     let mut failures = Vec::new();
     for c in o["cases"].as_array().unwrap() {
