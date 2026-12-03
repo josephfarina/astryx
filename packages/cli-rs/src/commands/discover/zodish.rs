@@ -32,7 +32,8 @@ fn expected(path: &[String], what: &str, v: Option<&Value>) -> Result<(), Issue>
 fn string(path: &[String], v: Option<&Value>, min: usize, max: usize) -> Result<(), Issue> {
     match v {
         Some(Value::String(s)) => {
-            let n = s.encode_utf16().count();
+            // zod measures a string's length in code points.
+            let n = s.chars().count();
             if n < min {
                 return err(path, format!("Too small: expected string to have >={min} characters"));
             }
@@ -52,8 +53,8 @@ fn opt_string(path: &[String], v: Option<&Value>, max: usize) -> Result<(), Issu
     string(path, v, 0, max)
 }
 
-/// The array's type. Its length check runs after its items, as zod runs a
-/// schema's checks after its parse: an item's issue comes first.
+/// The array's type. An array over its maximum fails on its size before any
+/// item is read, as zod caps an array's size ahead of its items.
 fn array<'a>(path: &[String], v: Option<&'a Value>) -> Result<&'a Vec<Value>, Issue> {
     match v {
         Some(Value::Array(a)) => Ok(a),
@@ -61,6 +62,7 @@ fn array<'a>(path: &[String], v: Option<&'a Value>) -> Result<&'a Vec<Value>, Is
     }
 }
 
+/// The size cap, checked before the items.
 fn max_items(path: &[String], a: &[Value], max: usize) -> Result<(), Issue> {
     if a.len() > max {
         return err(path, format!("Too big: expected array to have <={max} items"));
@@ -83,10 +85,11 @@ fn child(path: &[String], k: impl ToString) -> Vec<String> {
 
 fn string_array(path: &[String], v: Option<&Value>, item_max: usize, max: usize, item_min: usize) -> Result<(), Issue> {
     let a = array(path, v)?;
+    max_items(path, a, max)?;
     for (i, x) in a.iter().enumerate() {
         string(&child(path, i), Some(x), item_min, item_max)?;
     }
-    max_items(path, a, max)
+    Ok(())
 }
 
 /// Check `value` against the catalog schema. `icon_sets` keeps the icon-set
@@ -108,6 +111,7 @@ pub fn check_catalog(value: &Value, icon_sets: bool) -> Result<(), Issue> {
     }
     let pp = child(&root, "packages");
     let pkgs = array(&pp, o.get("packages"))?;
+    max_items(&pp, pkgs, 20_000)?;
     for (i, p) in pkgs.iter().enumerate() {
         let path = child(&pp, i);
         let p = object(&path, Some(p))?;
@@ -121,6 +125,7 @@ pub fn check_catalog(value: &Value, icon_sets: bool) -> Result<(), Issue> {
         }
         let vp = child(&path, "versions");
         let versions = array(&vp, p.get("versions"))?;
+        max_items(&vp, versions, 50_000)?;
         for (j, v) in versions.iter().enumerate() {
             let vpath = child(&vp, j);
             let v = object(&vpath, Some(v))?;
@@ -135,9 +140,9 @@ pub fn check_catalog(value: &Value, icon_sets: bool) -> Result<(), Issue> {
             }
             string(&child(&vpath, "status"), v.get("status"), 1, 64)?;
         }
-        max_items(&vp, versions, 50_000)?;
         let cp = child(&path, "contributions");
         let contributions = array(&cp, p.get("contributions"))?;
+        max_items(&cp, contributions, 50_000)?;
         for (j, c) in contributions.iter().enumerate() {
             let cpath = child(&cp, j);
             let c = object(&cpath, Some(c))?;
@@ -170,8 +175,6 @@ pub fn check_catalog(value: &Value, icon_sets: bool) -> Result<(), Issue> {
                 }
             }
         }
-        max_items(&cp, contributions, 50_000)?;
     }
-    max_items(&pp, pkgs, 20_000)?;
     Ok(())
 }

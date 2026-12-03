@@ -95,3 +95,17 @@ mod tests {
         assert_eq!(levenshtein("kitten", "sitting"), 3);
     }
 }
+
+/// JS `text.replace(/re/<flags>g, with)` with a fixed replacement.
+pub fn regex_replace(text: &str, re: &str, flags: &str, with: &str) -> String {
+    let r = regress::Regex::with_flags(re, flags).unwrap();
+    let mut out = String::new();
+    let mut last = 0;
+    for m in r.find_iter(text) {
+        out.push_str(&text[last..m.start()]);
+        out.push_str(with);
+        last = m.end();
+    }
+    out.push_str(&text[last..]);
+    out
+}

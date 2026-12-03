@@ -15,6 +15,7 @@ pub trait Source {
 
 pub struct Integration {
     pub name: String,
+    pub package_dir: Option<String>,
     pub version: Option<String>,
     pub version_raw: Option<Value>,
     pub components_dir: Option<PathBuf>,
@@ -23,6 +24,7 @@ pub struct Integration {
     pub discover_error: Option<String>,
     pub templates: Vec<String>,
     pub docs: Vec<String>,
+    pub doc_sections: Vec<(String, Vec<String>)>,
     pub themes: Vec<String>,
     pub codemods: Vec<String>,
     pub icon_sets: Vec<super::model::IconSetSummary>,

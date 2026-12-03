@@ -9,7 +9,23 @@ use std::path::{Path, PathBuf};
 pub fn from_project(p: crate::discovery::project::Project) -> Project {
     let config_discover = handle(p.config.get("discover"), "the discover source from astryx.config");
     let icon_sets = icon_feature_gate(&p);
-    let integrations = p.loaded_integrations.iter().map(|r| integration_of(r, icon_sets.then_some(p.project_dir.as_str()))).collect();
+    let docs = super::docs::project_docs(&p);
+    let integrations = p
+        .loaded_integrations
+        .iter()
+        .map(|r| {
+            let mut it = integration_of(r, icon_sets.then_some(p.project_dir.as_str()));
+            // Each doc by the name `astryx docs` opens it by, not the name on
+            // its file, with the sections it adds to docs others own.
+            if it.load_error.is_none() {
+                if let Some(docs) = &docs {
+                    it.docs = super::docs::package_doc_names(docs, &it.name);
+                    it.doc_sections = super::docs::package_doc_sections(docs, &it.name);
+                }
+            }
+            it
+        })
+        .collect();
     let root = match &p.config_path {
         Some(config) => PathBuf::from(crate::discovery::nodepath::dirname(config)),
         None => PathBuf::from(&p.project_dir),
@@ -21,7 +37,10 @@ pub fn from_project(p: crate::discovery::project::Project) -> Project {
 /// `iconFeatureGate(project).on`: the project opts in, or loads an icon pack
 /// it installed.
 fn icon_feature_gate(p: &crate::discovery::project::Project) -> bool {
-    use crate::discovery::paths::js_truthy;
+    // A record keeps a JS `undefined` as a marker object, which is falsy.
+    let js_truthy = |v: Option<&Value>| {
+        crate::discovery::paths::js_truthy(v.filter(|x| x.get("__js").and_then(|k| k.as_str()) != Some("undefined")))
+    };
     if js_truthy(p.config.get("experimental").and_then(|e| e.get("iconSet"))) {
         return true;
     }
@@ -63,6 +82,8 @@ fn integration_of(r: &crate::json::Map<String, Value>, icon_project: Option<&str
         codemods: vec![],
         icon_sets: vec![],
         withdrawn_icon_sets: vec![],
+        package_dir: st("__packageDir"),
+        doc_sections: vec![],
         name,
     };
     if it.load_error.is_some() {
@@ -98,7 +119,6 @@ fn integration_of(r: &crate::json::Map<String, Value>, icon_project: Option<&str
     let field = |v: &Vec<Value>, k: &str| -> Vec<String> {
         v.iter().filter_map(|x| x.get(k).and_then(|s| s.as_str()).map(String::from)).collect()
     };
-    it.docs = ids.docs.clone();
     it.templates = field(&ids.templates, "id");
     it.themes = field(&ids.themes, "slug");
     it.codemods = ids

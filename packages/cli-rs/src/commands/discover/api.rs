@@ -216,6 +216,21 @@ fn official_first<T>(items: Vec<T>, official: &[CatalogPackage], name_of: impl F
     v
 }
 
+/// `packageDescription(packageDir)`: the `description` in an installed
+/// package's package.json. The text is the package's own, so terminal escape
+/// sequences and control and format characters are removed; a blank one is
+/// left out.
+fn package_description(package_dir: Option<&str>) -> Option<String> {
+    use super::util::regex_replace;
+    let pkg = crate::discovery::nodepath::read_json(&crate::discovery::nodepath::join2(package_dir?, "package.json"))?;
+    let Some(Value::String(raw)) = pkg.get("description") else { return None };
+    let clean = regex_replace(raw, r"\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-Z\\-_])", "", "");
+    let clean = regex_replace(&clean, r"[\p{Cc}\p{Cf}]", "u", " ");
+    let clean = regex_replace(&clean, r"\s+", "", " ");
+    let clean = clean.trim_matches(crate::discovery::paths::js_ws).to_string();
+    (!clean.is_empty()).then_some(clean)
+}
+
 /// `describeInstalled(project, scanned)`.
 fn describe_installed(env: &Env) -> (Vec<InstalledPackage>, bool) {
     let Some(project) = &env.project else { return (vec![], false) };
@@ -244,7 +259,7 @@ fn describe_installed(env: &Env) -> (Vec<InstalledPackage>, bool) {
             category: i.name.clone(),
             version: i.version.clone(),
             version_raw: i.version_raw.clone(),
-            description: None,
+            description: package_description(i.package_dir.as_deref()),
             display_name: None,
             docs_dir,
             components,
@@ -257,7 +272,7 @@ fn describe_installed(env: &Env) -> (Vec<InstalledPackage>, bool) {
             ],
             icon_set_details: i.icon_sets.clone(),
             withdrawn_icon_sets: i.withdrawn_icon_sets.clone(),
-            doc_sections: None,
+            doc_sections: (!i.doc_sections.is_empty()).then(|| i.doc_sections.clone()),
             skills: vec![],
             latest: None,
             declared_official: false,

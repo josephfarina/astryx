@@ -4,6 +4,7 @@
 pub mod date;
 pub mod api;
 pub mod doc;
+mod docs;
 pub mod env;
 pub mod model;
 mod project;
