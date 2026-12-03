@@ -610,71 +610,13 @@ impl Run {
 
     /// `typedOptions(cmd)`: the options given on the command line, as typed.
     fn typed_options(&self, cmd: &Node) -> String {
-        let mut out: Vec<String> = Vec::new();
-        let sources = self.sources.get(&cmd.full_name);
-        let values = self.values.get(&cmd.full_name);
-        for opt in &cmd.options {
-            let key = &opt.attribute_name;
-            if sources.and_then(|s| s.get(key)) != Some(&OptSource::Cli) {
-                continue;
-            }
-            let flag = opt.long.clone().or_else(|| opt.short.clone()).unwrap_or_default();
-            match values.and_then(|v| v.get(key)) {
-                Some(OptValue::Bool(_)) => out.push(flag),
-                Some(OptValue::List(list)) => out.extend(list.iter().map(|v| format!("{flag} {}", quote_command_argument(v)))),
-                Some(OptValue::Str(v)) => out.push(format!("{flag} {}", quote_command_argument(v))),
-                _ => {}
-            }
-        }
-        out.join(" ")
+        typed_options_of(cmd, self.values.get(&cmd.full_name), self.sources.get(&cmd.full_name))
     }
 
-    /// `editorMissingSuggestions(cmd)`: the theme editor's usage and help
-    /// for a missing argument; a line that names the missing word keeps the
-    /// options typed.
+    /// `editorMissingSuggestions(cmd)`.
     fn editor_missing_suggestions(&self, cmd: &Node) -> Vec<Suggestion> {
-        let words = crate::cli::stray::path_of(cmd).join(" ");
-        let invocation = crate::cli::env::cli_invocation(&self.cwd);
-        let typed = self.typed_options(cmd);
-        let with_typed = |line: String| if typed.is_empty() { line } else { format!("{line} {typed}") };
-        let help = Suggestion::new(format!("{invocation} {words} --help"), "what each argument is");
-        let wants: Vec<&program::ArgSpec> = cmd.args.iter().filter(|a| a.required).collect();
         let given: Vec<String> = self.command_args.get(&cmd.full_name).cloned().unwrap_or_default();
-        let themes_here = |cwd: &std::path::Path| crate::commands::EDITOR_HOOKS.map(|h| (h.themes_here)(cwd)).unwrap_or_default();
-        if given.is_empty() && wants.len() == 1 && wants[0].name == "theme" && cmd.name != "new" {
-            let themes = themes_here(&self.cwd);
-            if themes.len() == 1 {
-                return vec![Suggestion::new(with_typed(format!("{invocation} {words} {}", themes[0])), format!("do this instead: {} is the theme here", themes[0])), help];
-            }
-        }
-        if !given.is_empty() && wants.first().map(|w| w.name == "theme").unwrap_or(false) && cmd.name != "new" {
-            let themes = themes_here(&self.cwd);
-            if given.len() == 1 && given[0].chars().any(crate::cli::format::js_ws) {
-                let trimmed = given[0].trim_matches(crate::cli::format::js_ws);
-                let after_editor = regress::Regex::new(r"^.*?\beditor\s+").ok().and_then(|re| re.find(trimmed).map(|m| trimmed[m.end()..].to_string())).unwrap_or_else(|| trimmed.to_string());
-                let rest = match after_editor.strip_prefix(cmd.name.as_str()) {
-                    Some(r) if r.starts_with(crate::cli::format::js_ws) => r.trim_start_matches(crate::cli::format::js_ws).to_string(),
-                    _ => after_editor.clone(),
-                };
-                let mut pasted: Vec<&str> = rest.split(crate::cli::format::js_ws).filter(|w| !w.is_empty()).collect();
-                if pasted.is_empty() {
-                    pasted.push("");
-                }
-                if themes.iter().any(|t| t == pasted[0]) {
-                    let quoted: Vec<String> = pasted.iter().map(|w| quote_command_argument(w)).collect();
-                    return vec![Suggestion::new(with_typed(format!("{invocation} {words} {}", quoted.join(" "))), "do this instead: the command pasted as one word, read as its words"), help];
-                }
-            }
-            if themes.len() == 1 && !given.contains(&themes[0]) {
-                let quoted: Vec<String> = given.iter().map(|w| quote_command_argument(w)).collect();
-                return vec![Suggestion::new(with_typed(format!("{invocation} {words} {} {}", themes[0], quoted.join(" "))), format!("do this instead: {} is the theme here", themes[0])), help];
-            }
-        }
-        let free = if given.is_empty() && wants.len() == 1 { crate::commands::EDITOR_HOOKS.and_then(|h| (h.free_argument)(&self.cwd, &words)) } else { None };
-        if let Some((word, reason)) = free {
-            return vec![Suggestion::new(with_typed(format!("{invocation} {words} {word}")), format!("do this instead: {reason}")), help];
-        }
-        vec![Suggestion::new(format!("{invocation} {words} {}", cmd.usage_str()).trim().to_string(), "usage"), help]
+        editor_missing_suggestions(&self.cwd, cmd, &given, &self.typed_options(cmd))
     }
 
     /// `editorMissingMessage(err, message)`: what the command takes and the
@@ -1244,3 +1186,72 @@ mod tests {
         assert_eq!(run.values[""].get("detail"), Some(&OptValue::Str("full".into())));
     }
 }
+
+/// `typedOptions(cmd)`: the options given on the command line, as typed
+/// (`values` and `sources` are the command's own).
+pub fn typed_options_of(cmd: &Node, values: Option<&IndexMap<String, OptValue>>, sources: Option<&IndexMap<String, OptSource>>) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for opt in &cmd.options {
+        let key = &opt.attribute_name;
+        if sources.and_then(|s| s.get(key)) != Some(&OptSource::Cli) {
+            continue;
+        }
+        let flag = opt.long.clone().or_else(|| opt.short.clone()).unwrap_or_default();
+        match values.and_then(|v| v.get(key)) {
+            Some(OptValue::Bool(_)) => out.push(flag),
+            Some(OptValue::List(list)) => out.extend(list.iter().map(|v| format!("{flag} {}", quote_command_argument(v)))),
+            Some(OptValue::Str(v)) => out.push(format!("{flag} {}", quote_command_argument(v))),
+            _ => {}
+        }
+    }
+    out.join(" ")
+}
+
+/// `editorMissingSuggestions(cmd)`: the theme editor's usage and help
+/// for a missing argument; a line that names the missing word keeps the
+/// options typed.
+pub fn editor_missing_suggestions(cwd: &std::path::Path, cmd: &Node, given: &[String], typed: &str) -> Vec<Suggestion> {
+    let words = crate::cli::stray::path_of(cmd).join(" ");
+    let invocation = crate::cli::env::cli_invocation(cwd);
+    let typed = typed.to_string();
+    let with_typed = |line: String| if typed.is_empty() { line } else { format!("{line} {typed}") };
+    let help = Suggestion::new(format!("{invocation} {words} --help"), "what each argument is");
+    let wants: Vec<&program::ArgSpec> = cmd.args.iter().filter(|a| a.required).collect();
+    let given: Vec<String> = given.to_vec();
+    let themes_here = |cwd: &std::path::Path| crate::commands::EDITOR_HOOKS.map(|h| (h.themes_here)(cwd)).unwrap_or_default();
+    if given.is_empty() && wants.len() == 1 && wants[0].name == "theme" && cmd.name != "new" {
+        let themes = themes_here(cwd);
+        if themes.len() == 1 {
+            return vec![Suggestion::new(with_typed(format!("{invocation} {words} {}", themes[0])), format!("do this instead: {} is the theme here", themes[0])), help];
+        }
+    }
+    if !given.is_empty() && wants.first().map(|w| w.name == "theme").unwrap_or(false) && cmd.name != "new" {
+        let themes = themes_here(cwd);
+        if given.len() == 1 && given[0].chars().any(crate::cli::format::js_ws) {
+            let trimmed = given[0].trim_matches(crate::cli::format::js_ws);
+            let after_editor = regress::Regex::new(r"^.*?\beditor\s+").ok().and_then(|re| re.find(trimmed).map(|m| trimmed[m.end()..].to_string())).unwrap_or_else(|| trimmed.to_string());
+            let rest = match after_editor.strip_prefix(cmd.name.as_str()) {
+                Some(r) if r.starts_with(crate::cli::format::js_ws) => r.trim_start_matches(crate::cli::format::js_ws).to_string(),
+                _ => after_editor.clone(),
+            };
+            let mut pasted: Vec<&str> = rest.split(crate::cli::format::js_ws).filter(|w| !w.is_empty()).collect();
+            if pasted.is_empty() {
+                pasted.push("");
+            }
+            if themes.iter().any(|t| t == pasted[0]) {
+                let quoted: Vec<String> = pasted.iter().map(|w| quote_command_argument(w)).collect();
+                return vec![Suggestion::new(with_typed(format!("{invocation} {words} {}", quoted.join(" "))), "do this instead: the command pasted as one word, read as its words"), help];
+            }
+        }
+        if themes.len() == 1 && !given.contains(&themes[0]) {
+            let quoted: Vec<String> = given.iter().map(|w| quote_command_argument(w)).collect();
+            return vec![Suggestion::new(with_typed(format!("{invocation} {words} {} {}", themes[0], quoted.join(" "))), format!("do this instead: {} is the theme here", themes[0])), help];
+        }
+    }
+    let free = if given.is_empty() && wants.len() == 1 { crate::commands::EDITOR_HOOKS.and_then(|h| (h.free_argument)(cwd, &words)) } else { None };
+    if let Some((word, reason)) = free {
+        return vec![Suggestion::new(with_typed(format!("{invocation} {words} {word}")), format!("do this instead: {reason}")), help];
+    }
+    vec![Suggestion::new(format!("{invocation} {words} {}", cmd.usage_str()).trim().to_string(), "usage"), help]
+}
+
