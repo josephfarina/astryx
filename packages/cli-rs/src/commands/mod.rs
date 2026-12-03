@@ -38,6 +38,8 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("experimental icon new-set", experimental::icon::new_set_cmd),
     ("experimental icon use", experimental::icon::use_cmd),
     ("experimental render", experimental::render::run),
+    ("experimental theme", experimental::theme::group),
+    ("experimental theme preview", experimental::theme::group),
     ("build", build::run),
     ("doctor", doctor::run),
     ("doctor integration components", doctor::integration::run_components),

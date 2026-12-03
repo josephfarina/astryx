@@ -3,3 +3,4 @@
 
 pub mod icon;
 pub mod render;
+pub mod theme;

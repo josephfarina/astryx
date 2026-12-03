@@ -1,0 +1,96 @@
+//! `astryx experimental theme`: the experimental theme group, its `preview`
+//! group, and the experimental copies of the theme commands. Port of
+//! clients/cli/commands/experimental/theme.mjs (all but the `editor` group,
+//! whose commands live beside these).
+
+pub mod context;
+pub mod normal;
+
+use crate::cli::bases::{command_available, help_base};
+use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};
+use crate::cli::program::{self, Node};
+use crate::json::{Map, Value};
+use crate::text::levenshtein::levenshtein_distance;
+
+/// The group's command line start (`PREFIX`).
+pub const PREFIX: &str = "astryx experimental theme";
+
+/// `MOVED`: old and sibling names, and where each now is, by group word.
+fn moved(group: &str, word: &str) -> Option<&'static str> {
+    let table: &[(&str, &str)] = match group {
+        "theme" => &[
+            ("build", "compile"),
+            ("set", "editor set"),
+            ("undo", "editor undo"),
+            ("show", "editor show"),
+            ("new", "editor new"),
+            ("how", "editor how"),
+            ("explain", "editor how"),
+            ("reset", "editor undo"),
+            ("palette", "editor set"),
+            ("help", "--help"),
+        ],
+        "editor" => &[("explain", "how"), ("reset", "undo"), ("help", "--help"), ("palette", "set")],
+        "preview" => &[("help", "--help")],
+        _ => &[],
+    };
+    table.iter().find(|(w, _)| *w == word).map(|(_, to)| *to)
+}
+
+/// The subcommands of a group its help base serves, in registration order.
+fn available(node: &Node) -> Vec<&Node> {
+    let base = help_base();
+    node.commands.iter().filter(|c| command_available(c, base.as_ref())).collect()
+}
+
+/// `defineGroup(parent, doc)`'s action: bare, the group's help (its JSON
+/// envelope under --json); with a word, the unknown-subcommand error, led by
+/// where a moved name now is, then the nearest subcommands.
+pub fn group(inv: &Invocation, out: &mut Out) -> CmdResult {
+    let node = program::root().at(&inv.name).expect("group");
+    let here = format!("{} {}", crate::cli::env::cli_invocation(&inv.cwd), inv.name);
+    if let Some(first) = inv.all_args.first() {
+        let word = first.to_lowercase();
+        let group = node.name.as_str();
+        let mut ranked: Vec<String> = available(node).iter().map(|c| c.name.clone()).collect();
+        // A stable sort by distance alone keeps ties in registration order.
+        ranked.sort_by_key(|name| levenshtein_distance(&word, name));
+        let typo = ranked.first().filter(|top| normal::typo_of(&word, top)).cloned();
+        let theme_here = || context::editor_themes_at(&crate::commands::template::fsutil::path_str(&inv.cwd)).contains(&word);
+        let moved_to: Option<String> = moved(group, &word).map(String::from).or_else(|| {
+            if typo.is_none() && group == "preview" && theme_here() {
+                Some(format!("add --theme {word}"))
+            } else {
+                None
+            }
+        });
+        let message = match &moved_to {
+            Some(m) => format!("unknown subcommand '{} {first}'; it is {here} {m}", inv.name),
+            None => format!("unknown subcommand '{} {first}'", inv.name),
+        };
+        let mut suggestions: Vec<Suggestion> = Vec::new();
+        if let Some(m) = &moved_to {
+            suggestions.push(Suggestion::new(format!("{here} {m}"), "do this instead"));
+        }
+        suggestions.extend(ranked.iter().map(|name| Suggestion::new(format!("{here} {name}"), "available subcommand")));
+        return out.cli_error(&message, ErrorOpts::code("ERR_UNKNOWN_SUBCOMMAND").suggestions(suggestions));
+    }
+    if inv.json() {
+        let commands: Vec<Value> = available(node)
+            .iter()
+            .map(|c| {
+                let mut m = Map::new();
+                m.insert("name".into(), Value::String(c.name.clone()));
+                let summary = if c.summary.is_empty() { c.description.get(&program::doc_pm(&inv.cwd)).to_string() } else { c.summary.clone() };
+                m.insert("summary".into(), Value::String(summary));
+                Value::Object(m)
+            })
+            .collect();
+        let mut data = Map::new();
+        data.insert("command".into(), Value::String(inv.name.clone()));
+        data.insert("commands".into(), Value::Array(commands));
+        out.json_out("help", None, Value::Object(data), None);
+        return Ok(());
+    }
+    crate::cli::parse::help_for(&inv.name, out, &inv.argv, &inv.cwd)
+}
