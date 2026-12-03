@@ -90,8 +90,9 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
                 .map(|(_, n)| *n)
                 .collect();
         if !ignored.is_empty() {
-            return fail(out, ApiError::new(
+            return fail(out, ApiError::with(
                 &format!("`--list` cannot be combined with {}: it lists templates and does not scaffold.", ignored.join(", ")),
+                each_alone(&["--list"], name.as_deref(), target.as_deref(), package.as_deref()),
                 "ERR_INVALID_ARGUMENT",
             ));
         }
@@ -103,8 +104,9 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
             .map(|(_, n)| *n)
             .collect();
         if !ignored.is_empty() {
-            return fail(out, ApiError::new(
+            return fail(out, ApiError::with(
                 &format!("`--skeleton` cannot be combined with {}: it prints the skeleton and does not write files.", ignored.join(", ")),
+                each_alone(&["--skeleton"], name.as_deref(), target.as_deref(), package.as_deref()),
                 "ERR_INVALID_ARGUMENT",
             ));
         }
@@ -264,6 +266,26 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let replaced = templates.iter().any(|t| t.replaces.as_deref() == Some(m.dir_name.as_str()) && !t.replacement_rejected);
     let ask = super::destination::Ask { command: &command, overwrite, replaced };
     copy(inv, out, json, m, target.as_deref().unwrap_or(""), &ask)
+}
+
+/// `eachAlone(mode, name, targetPath, packageFilter)`: the runs a refused
+/// combination splits into, the mode alone and, when a name and a path were
+/// given, the template scaffolded to the path.
+fn each_alone(mode: &[&str], name: Option<&str>, target: Option<&str>, package: Option<&str>) -> Vec<Suggestion> {
+    use crate::discovery::package_manager::quote_command_argument as quote;
+    let name = name.filter(|n| !n.is_empty());
+    let target = target.filter(|t| !t.is_empty());
+    let scope = package.filter(|p| !p.is_empty()).map(|p| format!(" --package {}", quote(p))).unwrap_or_default();
+    let quoted = name.map(|n| format!(" {}", quote(n))).unwrap_or_default();
+    let mut runs = vec![if mode[0] == "--list" {
+        Suggestion::new(format!("astryx template --list{scope}"), "list the templates")
+    } else {
+        Suggestion::new(format!("astryx template{quoted} {}{scope}", mode.join(" ")), "print it")
+    }];
+    if let (Some(_), Some(t)) = (name, target) {
+        runs.push(Suggestion::new(format!("astryx template{quoted} {}{scope}", quote(t)), "scaffold the template there"));
+    }
+    runs
 }
 
 fn read_source(m: &Template) -> Result<String, ApiError> {

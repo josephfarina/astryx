@@ -1,6 +1,12 @@
 //! `template --cdn`: write the annotated no-build-step starter page.
 
 use super::{fsutil, ApiError};
+use crate::cli::command::Suggestion;
+use crate::discovery::nodepath as np;
+use crate::discovery::path_safety;
+
+/// Where the starter page goes when the caller names no path.
+pub const CDN_TEMPLATE_DEFAULT_PATH: &str = "cdn.template.html";
 
 pub struct CdnResult {
     pub path: String,
@@ -18,12 +24,30 @@ pub fn xds_version(cwd: &std::path::Path) -> Result<String, ApiError> {
 
 /// `templateCdn`.
 pub fn write(cli_root: &std::path::Path, cwd: &std::path::Path, target: Option<&str>, overwrite: bool) -> Result<CdnResult, ApiError> {
-    let target = target.unwrap_or("cdn.template.html");
+    let target_path = target.unwrap_or(CDN_TEMPLATE_DEFAULT_PATH);
     let cwd_s = fsutil::path_str(cwd);
-    let resolved = fsutil::assert_within(target, &cwd_s, "cdn template path").map_err(ApiError::from_path)?;
+    let inside = vec![Suggestion::new(
+        format!("astryx template --cdn {CDN_TEMPLATE_DEFAULT_PATH}"),
+        "write the page inside the project",
+    )];
+    // An absolute path inside the project is the same write as its relative
+    // form. `~/…` names the home folder, as a shell reads it.
+    let target = path_safety::home_relative_path(target_path).unwrap_or_else(|| target_path.to_string());
+    let resolved = path_safety::assert_within(&target, &cwd_s, true, "cdn template path").map_err(|err| {
+        let outside = np::is_absolute(&target) && err.code == "ERR_PATH_TRAVERSAL" && !err.via_symlink;
+        let message = if outside {
+            format!(
+                "Invalid cdn template path \"{target_path}\": it is outside the project root ({}). The page is written only inside the project.",
+                np::resolve1(&cwd_s)
+            )
+        } else {
+            err.message
+        };
+        ApiError::with(&message, inside, "ERR_PATH_TRAVERSAL")
+    })?;
     let rel = {
         let r = fsutil::relative(&cwd_s, &resolved);
-        if r.is_empty() { target.to_string() } else { r }
+        if r.is_empty() { target_path.to_string() } else { r }
     };
     let version = xds_version(cwd)?;
     if std::path::Path::new(&resolved).exists() && !overwrite {
