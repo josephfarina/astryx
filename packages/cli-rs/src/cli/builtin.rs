@@ -4,6 +4,7 @@
 //! unknown subcommand. A command lane may still register any of these in
 //! `crate::commands`; that registration wins.
 
+use crate::cli::bases::{command_available, core_base, help_base, is_available, ActiveBase};
 use crate::cli::command::{CmdResult, ErrorOpts, Handler, Invocation, Out, Suggestion};
 use crate::cli::format::{records, section, text, Field};
 use crate::cli::parse::{help_for, output_help_for};
@@ -169,12 +170,27 @@ fn describe_option(o: &program::OptSpec, pm: &str) -> Value {
     Value::Object(d)
 }
 
-fn describe_command(c: &Node, pm: &str, json_supported: &[String]) -> Option<Value> {
+/// `describeOption` with what the command's doc declares for it: the steps
+/// it requires and whether the base serves it.
+fn describe_command_option(o: &program::OptSpec, pm: &str, base: &ActiveBase) -> Value {
+    let mut d = match describe_option(o, pm) {
+        Value::Object(m) => m,
+        _ => unreachable!(),
+    };
+    let requires = o.requires.as_deref().filter(|r| !r.is_empty());
+    if let Some(r) = requires {
+        d.insert("requires".into(), Value::Array(r.iter().cloned().map(Value::String).collect()));
+    }
+    d.insert("available".into(), Value::Bool(is_available(base, requires, &[])));
+    Value::Object(d)
+}
+
+fn describe_command(c: &Node, pm: &str, json_supported: &[String], base: Option<&ActiveBase>) -> Option<Value> {
     let name = &c.full_name;
     if name.is_empty() || c.hidden || name == "help" {
         return None;
     }
-    let mut subs: Vec<Value> = c.commands.iter().filter_map(|s| describe_command(s, pm, json_supported)).collect();
+    let mut subs: Vec<Value> = c.commands.iter().filter_map(|s| describe_command(s, pm, json_supported, base)).collect();
     let mut e = Map::new();
     e.insert("name".into(), Value::String(name.clone()));
     e.insert("description".into(), Value::String(c.description.get(pm).to_string()));
@@ -187,12 +203,20 @@ fn describe_command(c: &Node, pm: &str, json_supported: &[String]) -> Option<Val
             m.insert("required".into(), Value::Bool(a.required));
             m.insert("variadic".into(), Value::Bool(a.variadic));
             m.insert("description".into(), Value::String(a.description.get(pm).to_string()));
+            if let Some(r) = a.requires.as_ref().filter(|r| !r.is_null()) {
+                m.insert("requires".into(), r.clone());
+            }
             Value::Object(m)
         })
         .collect();
     e.insert("arguments".into(), Value::Array(args));
-    e.insert("options".into(), Value::Array(c.options.iter().map(|o| describe_option(o, pm)).collect()));
+    let shown = base.cloned().unwrap_or_else(core_base);
+    e.insert("options".into(), Value::Array(c.options.iter().map(|o| describe_command_option(o, pm, &shown)).collect()));
     e.insert("json".into(), Value::Bool(json_supported.iter().any(|j| j == name)));
+    if let Some(r) = c.requires.as_deref().filter(|r| !r.is_empty()) {
+        e.insert("requires".into(), Value::Array(r.iter().cloned().map(Value::String).collect()));
+    }
+    e.insert("available".into(), Value::Bool(command_available(c, base)));
     if !c.aliases.is_empty() {
         e.insert("aliases".into(), Value::Array(c.aliases.iter().cloned().map(Value::String).collect()));
     }
@@ -227,7 +251,7 @@ fn describe_command(c: &Node, pm: &str, json_supported: &[String]) -> Option<Val
         }
     }
     if !subs.is_empty() {
-        subs.sort_by(|a, b| crate::cli::collate::locale_compare(a["name"].as_str().unwrap_or(""), b["name"].as_str().unwrap_or("")));
+        subs.sort_by(|a, b| crate::cli::collate::compare_text(a["name"].as_str().unwrap_or(""), b["name"].as_str().unwrap_or("")));
         e.insert("subcommands".into(), Value::Array(subs));
     }
     Some(Value::Object(e))
@@ -247,8 +271,10 @@ pub fn build_manifest(cwd: &std::path::Path) -> Value {
     let pf = program::program_file();
     let pm = program::doc_pm(cwd);
     let root = &pf.program;
-    let mut commands: Vec<Value> = root.commands.iter().filter_map(|c| describe_command(c, &pm, &pf.json_supported)).collect();
-    commands.sort_by(|a, b| crate::cli::collate::locale_compare(a["name"].as_str().unwrap_or(""), b["name"].as_str().unwrap_or("")));
+    let base = help_base();
+    let shown = base.clone().unwrap_or_else(core_base);
+    let mut commands: Vec<Value> = root.commands.iter().filter_map(|c| describe_command(c, &pm, &pf.json_supported, base.as_ref())).collect();
+    commands.sort_by(|a, b| crate::cli::collate::compare_text(a["name"].as_str().unwrap_or(""), b["name"].as_str().unwrap_or("")));
     let mut globals: Vec<Value> = root.options.iter().map(|o| describe_option(o, &pm)).collect();
     if !root.options.iter().any(|o| o.long.as_deref() == Some("--version")) {
         let mut m = Map::new();
@@ -279,7 +305,22 @@ pub fn build_manifest(cwd: &std::path::Path) -> Value {
     m.insert("commands".into(), Value::Array(commands));
     m.insert("jsonSupported".into(), Value::Array(js.into_iter().map(Value::String).collect()));
     m.insert("globalMode".into(), Value::Object(gm));
+    m.insert("base".into(), manifest_base(&shown, cwd));
     m.insert("responseTypes".into(), Value::Object(rt));
+    Value::Object(m)
+}
+
+/// `manifestBase(base)`: the base's name, version and steps.
+fn manifest_base(base: &ActiveBase, cwd: &std::path::Path) -> Value {
+    let version = if base.core {
+        crate::cli::env::answered_by(cwd).get("core").cloned().unwrap_or(Value::Null)
+    } else {
+        base.version.clone().map(Value::String).unwrap_or(Value::Null)
+    };
+    let mut m = Map::new();
+    m.insert("name".into(), Value::String(base.name.clone()));
+    m.insert("version".into(), version);
+    m.insert("steps".into(), Value::Array(base.steps.iter().cloned().map(Value::String).collect()));
     Value::Object(m)
 }
 

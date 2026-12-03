@@ -23,6 +23,9 @@ struct CommanderError {
     code: &'static str,
     message: String,
     exit_code: i32,
+    /// The command Commander rejected the run for (its full name), as the
+    /// shim's exitOverride records it.
+    rejected: Option<String>,
 }
 
 type PResult<T> = Result<T, Stop>;
@@ -96,8 +99,8 @@ impl Run {
         self.sources.insert(node.full_name.clone(), srcs);
     }
 
-    fn error(&mut self, code: &'static str, message: String) -> Stop {
-        Stop::Commander(CommanderError { code, message, exit_code: 1 })
+    fn error(&mut self, node: &Node, code: &'static str, message: String) -> Stop {
+        Stop::Commander(CommanderError { code, message, exit_code: 1, rejected: Some(node.full_name.clone()) })
     }
 
     /// The `option:<name>` event: assign a value (val None = no value given).
@@ -106,7 +109,7 @@ impl Run {
             // The version option prints and exits while parsing.
             let v = node.version.clone().unwrap_or_default();
             self.out.write(&format!("{v}\n"));
-            return Err(Stop::Commander(CommanderError { code: "commander.version", message: v, exit_code: 0 }));
+            return Err(Stop::Commander(CommanderError { code: "commander.version", message: v, exit_code: 0, rejected: Some(node.full_name.clone()) }));
         }
         let key = o.attribute_name.clone();
         let old = self.values.get(&node.full_name).and_then(|m| m.get(&key)).cloned();
@@ -115,7 +118,7 @@ impl Run {
                 if let Some(choices) = &o.choices {
                     if !choices.contains(&v) {
                         let msg = format!("error: option '{}' argument '{}' is invalid. Allowed choices are {}.", o.flags, v, choices.join(", "));
-                        return Err(Stop::Commander(CommanderError { code: "commander.invalidArgument", message: msg, exit_code: 1 }));
+                        return Err(Stop::Commander(CommanderError { code: "commander.invalidArgument", message: msg, exit_code: 1, rejected: Some(node.full_name.clone()) }));
                     }
                     OptValue::Str(v)
                 } else if o.collect {
@@ -182,7 +185,7 @@ impl Run {
                     if o.required {
                         match args.pop_front() {
                             None => {
-                                return Err(self.error("commander.optionMissingArgument", format!("error: option '{}' argument missing", o.flags)));
+                                return Err(self.error(node, "commander.optionMissingArgument", format!("error: option '{}' argument missing", o.flags)));
                             }
                             Some(v) => self.handle_option(node, o, Some(v))?,
                         }
@@ -309,7 +312,7 @@ impl Run {
     fn output_help_if_requested(&mut self, node: &Node, unknown: &[String]) -> PResult<()> {
         if unknown.iter().any(|a| a == "-h" || a == "--help") {
             self.output_help(node, false, &[]);
-            return Err(Stop::Commander(CommanderError { code: "commander.helpDisplayed", message: "(outputHelp)".into(), exit_code: 0 }));
+            return Err(Stop::Commander(CommanderError { code: "commander.helpDisplayed", message: "(outputHelp)".into(), exit_code: 0, rejected: Some(node.full_name.clone()) }));
         }
         Ok(())
     }
@@ -339,7 +342,7 @@ impl Run {
         if code == 0 && error {
             code = 1;
         }
-        Err(Stop::Commander(CommanderError { code: "commander.help", message: "(outputHelp)".into(), exit_code: code }))
+        Err(Stop::Commander(CommanderError { code: "commander.help", message: "(outputHelp)".into(), exit_code: code, rejected: Some(node.full_name.clone()) }))
     }
 
     fn help_envelope(&mut self, node: &Node) -> Value {
@@ -405,7 +408,7 @@ impl Run {
             }
             suggestion = suggest_similar(flag, &candidates);
         }
-        self.error("commander.unknownOption", format!("error: unknown option '{flag}'{suggestion}"))
+        self.error(node, "commander.unknownOption", format!("error: unknown option '{flag}'{suggestion}"))
     }
 
     fn unknown_command(&mut self, node: &Node, all_args: &[String]) -> Stop {
@@ -421,14 +424,14 @@ impl Run {
             candidates.push(h.name.clone());
         }
         let suggestion = suggest_similar(&name, &candidates);
-        self.error("commander.unknownCommand", format!("error: unknown command '{name}'{suggestion}"))
+        self.error(node, "commander.unknownCommand", format!("error: unknown command '{name}'{suggestion}"))
     }
 
     /// `_processArguments()` (with `_checkNumberOfArguments`).
     fn process_arguments(&mut self, node: &Node, args: &[String]) -> PResult<Vec<Arg>> {
         for (i, a) in node.args.iter().enumerate() {
             if a.required && args.get(i).is_none() {
-                return Err(self.error("commander.missingArgument", format!("error: missing required argument '{}'", a.name)));
+                return Err(self.error(node, "commander.missingArgument", format!("error: missing required argument '{}'", a.name)));
             }
         }
         let last_variadic = node.args.last().map(|a| a.variadic).unwrap_or(false);
@@ -436,7 +439,7 @@ impl Run {
             let expected = node.args.len();
             let s = if expected == 1 { "" } else { "s" };
             let for_sub = if node.full_name.is_empty() { String::new() } else { format!(" for '{}'", node.name) };
-            return Err(self.error("commander.excessArguments", format!("error: too many arguments{for_sub}. Expected {expected} argument{s} but got {}.", args.len())));
+            return Err(self.error(node, "commander.excessArguments", format!("error: too many arguments{for_sub}. Expected {expected} argument{s} but got {}.", args.len())));
         }
         let mut out = Vec::new();
         for (i, a) in node.args.iter().enumerate() {
@@ -549,16 +552,50 @@ impl Run {
         if matches!(e.code, "commander.helpDisplayed" | "commander.help" | "commander.version") {
             return e.exit_code;
         }
-        let cleaned = strip_error_prefix(&e.message);
+        let rejected: Option<&'static Node> = e.rejected.as_deref().and_then(|n| program::root().at(n));
+        if e.code == "commander.unknownOption" {
+            if let Some(node) = rejected {
+                return self.answer_stray_option(&e, node);
+            }
+        }
+        self.finish_parse_error(&e, e.code, None, None)
+    }
+
+    /// `answerStrayOption`: the answer to an option a command does not take.
+    fn answer_stray_option(&mut self, e: &CommanderError, rejected: &'static Node) -> i32 {
+        let words = self.argv.clone();
+        let message = strip_error_prefix(&e.message);
+        let answer = crate::cli::stray::stray_option_answer(rejected, &message, &words, &self.cwd);
+        self.finish_parse_error(e, e.code, answer, None)
+    }
+
+    /// The rest of `handleCommanderError` for a parse failure: the message
+    /// and suggestions written, and the exit code.
+    fn finish_parse_error(&mut self, e: &CommanderError, code: &str, read: Option<crate::cli::stray::Answer>, error_code: Option<&str>) -> i32 {
+        let suggestions: Option<Vec<Suggestion>> = match &read {
+            Some(a) => Some(a.suggestions.clone()),
+            None => self.usage_suggestion(e, code),
+        };
+        let cleaned = match &read {
+            Some(a) => a.message.clone(),
+            None => strip_error_prefix(&e.message),
+        };
         if self.json_active() {
             if !self.out.json_handled {
                 self.out.json_handled = true;
-                let code = commander_code_to_error_code(e.code, &cleaned);
-                let env = crate::cli::command::error_envelope(&cleaned, &[], code, None);
+                let code = error_code.unwrap_or_else(|| commander_code_to_error_code(code, &cleaned));
+                let env = crate::cli::command::error_envelope(&cleaned, suggestions.as_deref().unwrap_or(&[]), code, None);
                 self.out.print_json(&env);
             }
         } else {
             self.out.ewrite(&format!("Error: {cleaned}\n"));
+            if let Some(s) = suggestions.as_ref().and_then(|s| s.first()) {
+                let lead = if s.reason.as_deref() == Some("usage") { "Usage" } else { "Run" };
+                self.out.ewrite(&format!("{lead}: {}\n", s.name));
+            }
+            if let Some(s) = suggestions.as_ref().and_then(|s| s.get(1)) {
+                self.out.ewrite(&format!("Run: {}\n", s.name));
+            }
         }
         if e.exit_code == 0 {
             1
@@ -566,6 +603,54 @@ impl Run {
             e.exit_code
         }
     }
+
+    /// `usageSuggestion(err, code)`: the usage line of the rejected command,
+    /// for an option given without its value.
+    fn usage_suggestion(&self, e: &CommanderError, code: &str) -> Option<Vec<Suggestion>> {
+        let cmd = program::root().at(e.rejected.as_deref()?)?;
+        let mut parts = vec![program::root().name.clone()];
+        parts.extend(crate::cli::stray::path_of(cmd));
+        let words = parts[1..].join(" ");
+        let experimental_theme = parts.len() >= 3 && parts[1..3].join(" ") == "experimental theme";
+        if code == "commander.missingArgument" && experimental_theme {
+            let invocation = crate::cli::env::cli_invocation(&self.cwd);
+            return Some(vec![
+                Suggestion::new(format!("{invocation} {words} {}", cmd.usage_str()).trim().to_string(), "usage"),
+                Suggestion::new(format!("{invocation} {words} --help"), "what each argument is"),
+            ]);
+        }
+        if code != "commander.optionMissingArgument" {
+            return None;
+        }
+        let flags = option_argument_missing_flags(&e.message);
+        let option = flags.as_deref().and_then(long_with_value);
+        let usage = match option {
+            Some(o) => cmd.usage_str().replacen("[options]", &format!("{o} [options]"), 1),
+            None => cmd.usage_str(),
+        };
+        Some(vec![Suggestion::new(format!("{} {usage}", parts.join(" ")).trim().to_string(), "usage")])
+    }
+}
+
+/// `/option '([^']+)' argument missing/`: the option's flags.
+fn option_argument_missing_flags(message: &str) -> Option<String> {
+    let mut from = 0;
+    while let Some(i) = message[from..].find("option '") {
+        let start = from + i + "option '".len();
+        if let Some(end) = message[start..].find('\'') {
+            if end > 0 && message[start + end..].starts_with("' argument missing") {
+                return Some(message[start..start + end].to_string());
+            }
+        }
+        from = start;
+    }
+    None
+}
+
+/// `/--[\w-]+(?:\s+[<[][^>\]]*[>\]])?/`: the long flag and its value.
+fn long_with_value(flags: &str) -> Option<String> {
+    let re = regress::Regex::new(r"--[\w-]+(?:\s+[<\[][^>\]]*[>\]])?").ok()?;
+    re.find(flags).map(|m| flags[m.range()].to_string())
 }
 
 /// `Project.load(cwd)` when this process has not loaded the project yet;

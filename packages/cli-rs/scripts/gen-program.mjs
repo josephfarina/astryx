@@ -69,6 +69,12 @@ function perPm(get) {
     : {byPm: values};
 }
 
+/** The CommandDoc entry that declares a Commander option, by its long flag. */
+function declaredOption(docs, option) {
+  const long = flag => flag?.match(/--[a-z0-9-]+/i)?.[0] ?? null;
+  return (docs?.doc.options ?? []).find(o => long(o.flag) === option.long);
+}
+
 function walk(paths, fullName) {
   const cmd = paths.npm;
   const name = cmd.name();
@@ -91,6 +97,7 @@ function walk(paths, fullName) {
       description: perPm(pm => paths[pm].registeredArguments[i].description || ''),
       defaultValue: a.defaultValue,
       choices: a.argChoices ?? null,
+      requires: (docs?.doc.args ?? []).find(d => d.name === a.name())?.requires ?? null,
     })),
     options: cmd.options.map((o, i) => ({
       flags: o.flags,
@@ -108,6 +115,7 @@ function walk(paths, fullName) {
       defaultValueDescription: o.defaultValueDescription ?? null,
       choices: o.argChoices ?? null,
       collect: o.parseArg != null && !o.argChoices,
+      requires: declaredOption(docs, o)?.requires ?? null,
     })),
     beforeHelp: perPm(pm => afterHelp(paths[pm], 'before')),
     afterHelp: perPm(pm => afterHelp(paths[pm], 'after')),
@@ -116,6 +124,7 @@ function walk(paths, fullName) {
     examples: (docs?.doc.examples ?? []).map(e => e.cli),
     exitCodes: (docs?.doc.exitCodes ?? []).map(({code, when}) => ({code, when})),
     outsideProject: docs?.doc.outsideProject ?? null,
+    requires: docs?.doc.requires ?? null,
     commands: cmd.commands.map((sub, i) =>
       walk(
         Object.fromEntries(PMS.map(pm => [pm, paths[pm].commands[i]])),

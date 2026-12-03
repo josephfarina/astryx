@@ -4,6 +4,7 @@
 //!
 //! Owner: the `shell` lane.
 
+pub mod bases;
 pub mod builtin;
 pub mod collate;
 pub mod command;
@@ -14,6 +15,7 @@ pub mod nudge;
 pub mod parse;
 pub mod program;
 pub mod release;
+pub mod stray;
 
 
 /// Exit code the clone uses for a command it does not implement yet. The JS

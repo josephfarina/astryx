@@ -110,7 +110,8 @@
     "hidden": false,
     "defaultValueDescription": null,
     "choices": null,
-    "collect": false
+    "collect": false,
+    "requires": null
    },
    {
     "flags": "--zh",
@@ -126,7 +127,8 @@
     "hidden": false,
     "defaultValueDescription": null,
     "choices": null,
-    "collect": false
+    "collect": false,
+    "requires": null
    },
    {
     "flags": "--dense",
@@ -142,7 +144,8 @@
     "hidden": false,
     "defaultValueDescription": null,
     "choices": null,
-    "collect": false
+    "collect": false,
+    "requires": null
    },
    {
     "flags": "--lang <locale>",
@@ -162,7 +165,8 @@
      "zh",
      "dense"
     ],
-    "collect": false
+    "collect": false,
+    "requires": null
    },
    {
     "flags": "--detail <level>",
@@ -183,7 +187,8 @@
      "compact",
      "brief"
     ],
-    "collect": false
+    "collect": false,
+    "requires": null
    },
    {
     "flags": "--base <package>",
@@ -199,7 +204,8 @@
     "hidden": false,
     "defaultValueDescription": null,
     "choices": null,
-    "collect": false
+    "collect": false,
+    "requires": null
    },
    {
     "flags": "--json",
@@ -215,7 +221,8 @@
     "hidden": false,
     "defaultValueDescription": null,
     "choices": null,
-    "collect": false
+    "collect": false,
+    "requires": null
    }
   ],
   "beforeHelp": "",
@@ -225,6 +232,7 @@
   "examples": [],
   "exitCodes": [],
   "outsideProject": null,
+  "requires": null,
   "commands": [
    {
     "name": "init",
@@ -253,7 +261,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--all",
@@ -269,7 +278,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--to <places>",
@@ -285,7 +295,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--once",
@@ -301,7 +312,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--remove",
@@ -317,7 +329,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--remove-agents",
@@ -333,7 +346,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--user",
@@ -349,7 +363,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--agent <tool>",
@@ -365,7 +380,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--agent-docs-path <path...>",
@@ -381,7 +397,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -413,6 +430,7 @@
      }
     ],
     "outsideProject": "own",
+    "requires": null,
     "commands": []
    },
    {
@@ -432,7 +450,8 @@
       "required": false,
       "variadic": true,
       "description": "One or more exact selectors. Use Name, package/Name, @scope/package/Name, or @scope/package@version/Name. Two or more return one ordered batch. At most 100 selectors are accepted.",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -450,7 +469,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--category <category>",
@@ -466,7 +486,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--props",
@@ -482,7 +503,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--source",
@@ -498,7 +520,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--showcase",
@@ -514,7 +537,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--blocks",
@@ -530,7 +554,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--package <name>",
@@ -546,7 +571,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -578,6 +604,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -597,14 +624,16 @@
       "required": false,
       "variadic": false,
       "description": "",
-      "choices": null
+      "choices": null,
+      "requires": null
      },
      {
       "name": "section",
       "required": false,
       "variadic": false,
       "description": "",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -622,7 +651,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--index",
@@ -638,7 +668,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--full",
@@ -654,7 +685,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--depth <levels>",
@@ -670,7 +702,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -712,6 +745,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -731,7 +765,8 @@
       "required": false,
       "variadic": false,
       "description": "",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [],
@@ -757,6 +792,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -776,7 +812,8 @@
       "required": false,
       "variadic": false,
       "description": "",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -795,7 +832,8 @@
       "defaultValue": "./components/astryx",
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--package <pkg>",
@@ -811,7 +849,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--list",
@@ -827,7 +866,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "-f, --overwrite",
@@ -843,7 +883,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -869,6 +910,7 @@
      }
     ],
     "outsideProject": "refuse",
+    "requires": null,
     "commands": []
    },
    {
@@ -888,7 +930,8 @@
       "required": false,
       "variadic": false,
       "description": "Component or design-system area the gap is about, up to 120 characters. Required unless --list-categories is set.",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -906,7 +949,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--reason <reason>",
@@ -922,7 +966,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--additional-context <text>",
@@ -938,7 +983,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--package <pkg>",
@@ -954,7 +1000,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--confirm-public",
@@ -970,7 +1017,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--to <package>",
@@ -986,7 +1034,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--list-categories",
@@ -1002,7 +1051,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -1028,6 +1078,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -1047,14 +1098,16 @@
       "required": false,
       "variadic": false,
       "description": "Template id (see --list). Omit it to list the templates.",
-      "choices": null
+      "choices": null,
+      "requires": null
      },
      {
       "name": "path",
       "required": false,
       "variadic": false,
       "description": "Where to scaffold the template, inside the project root: a relative path, or an absolute path inside the project, which is written as its relative path. An absolute path in the system temp folder (such as /tmp/dashboard) takes a scratch copy, outside the project. Any other path outside the project is refused. A path that starts with ~/ names the home folder, as a shell reads it, and follows the same rules. A path that ends in .tsx, .ts, .jsx, .js, .mjs, .cjs, .css, .scss, .json, .md or .html is the file to write; any other path is a directory, which receives page.tsx for a page template or the block's own file name for a block. Omit it to print the source.",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -1072,7 +1125,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--type <type>",
@@ -1088,7 +1142,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--package <pkg>",
@@ -1104,7 +1159,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--skeleton",
@@ -1120,7 +1176,10 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": [
+       "templates.skeleton"
+      ]
      },
      {
       "flags": "--cdn [path]",
@@ -1136,7 +1195,10 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": [
+       "templates.standalonePage"
+      ]
      },
      {
       "flags": "-f, --overwrite",
@@ -1152,7 +1214,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -1184,6 +1247,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -1213,7 +1277,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--apply",
@@ -1230,7 +1295,8 @@
       "defaultValue": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--force",
@@ -1247,7 +1313,8 @@
       "defaultValue": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--codemod <name>",
@@ -1263,7 +1330,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--skip-codemod <name...>",
@@ -1279,7 +1347,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--integration <package>",
@@ -1296,7 +1365,8 @@
       "defaultValue": [],
       "defaultValueDescription": null,
       "choices": null,
-      "collect": true
+      "collect": true,
+      "requires": null
      },
      {
       "flags": "--path <dir>",
@@ -1313,7 +1383,8 @@
       "defaultValue": "./src at the project root",
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--install-deps",
@@ -1330,7 +1401,8 @@
       "defaultValue": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--registry",
@@ -1347,7 +1419,8 @@
       "defaultValue": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--list",
@@ -1364,7 +1437,8 @@
       "defaultValue": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -1392,6 +1466,7 @@
      }
     ],
     "outsideProject": "own",
+    "requires": null,
     "commands": []
    },
    {
@@ -1431,6 +1506,7 @@
      }
     ],
     "outsideProject": null,
+    "requires": null,
     "commands": [
      {
       "name": "palette",
@@ -1463,6 +1539,7 @@
        }
       ],
       "outsideProject": null,
+      "requires": null,
       "commands": [
        {
         "name": "generate",
@@ -1481,7 +1558,8 @@
           "required": true,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -1499,7 +1577,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--preview <path>",
@@ -1515,7 +1594,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "-f, --overwrite",
@@ -1531,7 +1611,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "",
@@ -1556,6 +1637,7 @@
          }
         ],
         "outsideProject": "same",
+        "requires": null,
         "commands": []
        }
       ]
@@ -1577,7 +1659,8 @@
         "required": true,
         "variadic": true,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [
@@ -1595,7 +1678,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--family-key <key>",
@@ -1611,7 +1695,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "-o, --out <path>",
@@ -1627,7 +1712,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--icons-specifier <specifier>",
@@ -1643,7 +1729,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "-w, --watch",
@@ -1659,7 +1746,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "-c, --check",
@@ -1675,7 +1763,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -1703,6 +1792,9 @@
        }
       ],
       "outsideProject": "same",
+      "requires": [
+       "themes.compile"
+      ],
       "commands": []
      },
      {
@@ -1732,7 +1824,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -1756,6 +1849,7 @@
        }
       ],
       "outsideProject": "same",
+      "requires": null,
       "commands": []
      },
      {
@@ -1775,7 +1869,8 @@
         "required": false,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [
@@ -1793,7 +1888,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--import",
@@ -1809,7 +1905,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--package <package>",
@@ -1825,7 +1922,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -1850,6 +1948,9 @@
        }
       ],
       "outsideProject": "own",
+      "requires": [
+       "themes.appModule"
+      ],
       "commands": []
      },
      {
@@ -1869,7 +1970,8 @@
         "required": true,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [],
@@ -1893,6 +1995,9 @@
        }
       ],
       "outsideProject": "refuse",
+      "requires": [
+       "themes.appModule"
+      ],
       "commands": []
      },
      {
@@ -1912,7 +2017,8 @@
         "required": true,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [],
@@ -1936,6 +2042,9 @@
        }
       ],
       "outsideProject": "refuse",
+      "requires": [
+       "themes.appModule"
+      ],
       "commands": []
      },
      {
@@ -1955,14 +2064,16 @@
         "required": true,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        },
        {
         "name": "path",
         "required": false,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [
@@ -1980,7 +2091,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--package <package>",
@@ -1996,7 +2108,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -2020,6 +2133,7 @@
        }
       ],
       "outsideProject": "same",
+      "requires": null,
       "commands": []
      },
      {
@@ -2039,7 +2153,8 @@
         "required": false,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [
@@ -2057,7 +2172,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -2081,6 +2197,9 @@
        }
       ],
       "outsideProject": "same",
+      "requires": [
+       "themes.template"
+      ],
       "commands": []
      },
      {
@@ -2100,7 +2219,8 @@
         "required": false,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [],
@@ -2127,6 +2247,9 @@
        }
       ],
       "outsideProject": "same",
+      "requires": [
+       "themes.targets"
+      ],
       "commands": []
      }
     ]
@@ -2164,6 +2287,7 @@
      }
     ],
     "outsideProject": null,
+    "requires": null,
     "commands": [
      {
       "name": "add",
@@ -2182,14 +2306,20 @@
         "required": true,
         "variadic": false,
         "description": "component, doc, template, codemod, agent-doc, or theme",
-        "choices": null
+        "choices": null,
+        "requires": {
+         "theme": [
+          "themes.scaffold"
+         ]
+        }
        },
        {
         "name": "name",
         "required": true,
         "variadic": false,
         "description": "Contribution name: PascalCase for component (AcmeWidget); lowercase kebab-case for template, codemod, and theme (account-card); letters, digits, _ and - for doc; the literal guidance line for agent-doc",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [
@@ -2207,7 +2337,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--type <type>",
@@ -2223,7 +2354,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--replaces <topic>",
@@ -2239,7 +2371,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--extends <topic>",
@@ -2255,7 +2388,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--parent <namespace>",
@@ -2271,7 +2405,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--from <theme>",
@@ -2287,7 +2422,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--to <version>",
@@ -2303,7 +2439,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -2337,6 +2474,7 @@
        }
       ],
       "outsideProject": "refuse",
+      "requires": null,
       "commands": []
      },
      {
@@ -2366,7 +2504,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--next",
@@ -2382,7 +2521,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -2409,6 +2549,7 @@
        }
       ],
       "outsideProject": "own",
+      "requires": null,
       "commands": []
      },
      {
@@ -2445,6 +2586,7 @@
        }
       ],
       "outsideProject": "own",
+      "requires": null,
       "commands": []
      },
      {
@@ -2474,7 +2616,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -2497,6 +2640,7 @@
        }
       ],
       "outsideProject": "own",
+      "requires": null,
       "commands": []
      }
     ]
@@ -2518,7 +2662,8 @@
       "required": false,
       "variadic": false,
       "description": "",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -2536,7 +2681,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--category <category>",
@@ -2552,7 +2698,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--params",
@@ -2568,7 +2715,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -2594,6 +2742,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -2613,7 +2762,8 @@
       "required": false,
       "variadic": true,
       "description": "",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -2631,7 +2781,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--type <kind>",
@@ -2647,7 +2798,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--installed",
@@ -2663,7 +2815,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--available",
@@ -2679,7 +2832,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--limit <n>",
@@ -2695,7 +2849,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -2727,6 +2882,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -2746,7 +2902,8 @@
       "required": true,
       "variadic": true,
       "description": "",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -2764,7 +2921,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--limit <n>",
@@ -2780,7 +2938,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--verbose",
@@ -2796,7 +2955,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -2822,6 +2982,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -2841,7 +3002,8 @@
       "required": false,
       "variadic": false,
       "description": "",
-      "choices": null
+      "choices": null,
+      "requires": null
      }
     ],
     "options": [
@@ -2859,7 +3021,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--limit <n>",
@@ -2875,7 +3038,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      },
      {
       "flags": "--verbose",
@@ -2891,7 +3055,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -2916,6 +3081,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -2945,7 +3111,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -2974,6 +3141,7 @@
      }
     ],
     "outsideProject": "own",
+    "requires": null,
     "commands": [
      {
       "name": "integration",
@@ -3009,6 +3177,7 @@
        }
       ],
       "outsideProject": null,
+      "requires": null,
       "commands": [
        {
         "name": "validate",
@@ -3027,7 +3196,8 @@
           "required": false,
           "variadic": false,
           "description": "Installed integration package name; omit to validate the package in the current directory.",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [],
@@ -3052,6 +3222,7 @@
          }
         ],
         "outsideProject": "own",
+        "requires": null,
         "commands": []
        },
        {
@@ -3071,7 +3242,8 @@
           "required": false,
           "variadic": false,
           "description": "Installed integration package name; omit to check the package in the current directory.",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [],
@@ -3096,6 +3268,7 @@
          }
         ],
         "outsideProject": "same",
+        "requires": null,
         "commands": []
        },
        {
@@ -3115,7 +3288,8 @@
           "required": false,
           "variadic": false,
           "description": "Installed integration package name; omit to check the package in the current directory.",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [],
@@ -3140,6 +3314,7 @@
          }
         ],
         "outsideProject": "same",
+        "requires": null,
         "commands": []
        },
        {
@@ -3159,7 +3334,8 @@
           "required": false,
           "variadic": false,
           "description": "Installed integration package name; omit to check the package in the current directory.",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [],
@@ -3184,6 +3360,7 @@
          }
         ],
         "outsideProject": "same",
+        "requires": null,
         "commands": []
        }
       ]
@@ -3224,6 +3401,7 @@
      }
     ],
     "outsideProject": null,
+    "requires": null,
     "commands": [
      {
       "name": "icon",
@@ -3242,7 +3420,8 @@
         "required": false,
         "variadic": true,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [
@@ -3260,7 +3439,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--set <name>",
@@ -3276,7 +3456,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--limit <n>",
@@ -3292,7 +3473,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--definitions",
@@ -3308,7 +3490,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--all-icons",
@@ -3324,7 +3507,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -3355,6 +3539,7 @@
        }
       ],
       "outsideProject": "same",
+      "requires": null,
       "commands": [
        {
         "name": "use",
@@ -3373,7 +3558,8 @@
           "required": true,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -3391,7 +3577,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--variant <variant>",
@@ -3407,7 +3594,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "",
@@ -3433,6 +3621,7 @@
          }
         ],
         "outsideProject": "refuse",
+        "requires": null,
         "commands": []
        },
        {
@@ -3452,14 +3641,16 @@
           "required": false,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          },
          {
           "name": "icon",
           "required": false,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -3477,7 +3668,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--remove",
@@ -3493,7 +3685,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--pairs <list>",
@@ -3509,7 +3702,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "",
@@ -3535,6 +3729,7 @@
          }
         ],
         "outsideProject": "refuse",
+        "requires": null,
         "commands": []
        },
        {
@@ -3554,7 +3749,8 @@
           "required": false,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -3572,7 +3768,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--definition <name>",
@@ -3588,7 +3785,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--new-definition <name>",
@@ -3604,7 +3802,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--description <text>",
@@ -3620,7 +3819,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--words <list>",
@@ -3636,7 +3836,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--default",
@@ -3652,7 +3853,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--variant <name>",
@@ -3668,7 +3870,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--all",
@@ -3684,7 +3887,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--id <id>",
@@ -3700,7 +3904,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--set <name>",
@@ -3716,7 +3921,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "",
@@ -3745,6 +3951,7 @@
          }
         ],
         "outsideProject": "refuse",
+        "requires": null,
         "commands": []
        },
        {
@@ -3764,7 +3971,8 @@
           "required": true,
           "variadic": false,
           "description": "The set name, in lowercase kebab-case (outline)",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -3782,7 +3990,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--from <module>",
@@ -3798,7 +4007,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--exclude <names>",
@@ -3814,7 +4024,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--adapter <module>#<export>",
@@ -3830,7 +4041,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--variants <list>",
@@ -3846,7 +4058,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--default-variant <variant>",
@@ -3862,7 +4075,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--display-name <text>",
@@ -3878,7 +4092,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--description <text>",
@@ -3894,7 +4109,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "",
@@ -3920,6 +4136,7 @@
          }
         ],
         "outsideProject": "refuse",
+        "requires": null,
         "commands": []
        },
        {
@@ -3939,7 +4156,8 @@
           "required": true,
           "variadic": false,
           "description": "The meaning's name, in camelCase (rocketLaunch) or kebab-case (rocket-launch)",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -3957,7 +4175,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--set <name>",
@@ -3973,7 +4192,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--description <text>",
@@ -3989,7 +4209,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--words <list>",
@@ -4005,7 +4226,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--icon <id>",
@@ -4021,7 +4243,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "",
@@ -4044,6 +4267,7 @@
          }
         ],
         "outsideProject": "refuse",
+        "requires": null,
         "commands": []
        }
       ]
@@ -4065,7 +4289,8 @@
         "required": false,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [
@@ -4083,7 +4308,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--reverse",
@@ -4099,7 +4325,10 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": [
+         "render.reverse"
+        ]
        },
        {
         "flags": "--title <text>",
@@ -4115,7 +4344,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--pictures",
@@ -4131,7 +4361,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--overwrite",
@@ -4147,7 +4378,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -4174,6 +4406,9 @@
        }
       ],
       "outsideProject": "same",
+      "requires": [
+       "render.page"
+      ],
       "commands": []
      },
      {
@@ -4193,7 +4428,8 @@
         "required": false,
         "variadic": false,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [
@@ -4211,7 +4447,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        },
        {
         "flags": "--overwrite",
@@ -4227,7 +4464,8 @@
         "hidden": false,
         "defaultValueDescription": null,
         "choices": null,
-        "collect": false
+        "collect": false,
+        "requires": null
        }
       ],
       "beforeHelp": "",
@@ -4252,6 +4490,9 @@
        }
       ],
       "outsideProject": "same",
+      "requires": [
+       "render.reverse"
+      ],
       "commands": []
      },
      {
@@ -4288,6 +4529,7 @@
        }
       ],
       "outsideProject": null,
+      "requires": null,
       "commands": [
        {
         "name": "editor",
@@ -4323,6 +4565,7 @@
          }
         ],
         "outsideProject": null,
+        "requires": null,
         "commands": [
          {
           "name": "new",
@@ -4341,7 +4584,8 @@
             "required": true,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            }
           ],
           "options": [
@@ -4359,7 +4603,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--png",
@@ -4375,7 +4620,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--corners <rung>",
@@ -4391,7 +4637,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--spacing <rung>",
@@ -4407,7 +4654,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--accent <color>",
@@ -4423,7 +4671,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--neutral <color>",
@@ -4439,7 +4688,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--success <color>",
@@ -4455,7 +4705,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--warning <color>",
@@ -4471,7 +4722,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--danger <color>",
@@ -4487,7 +4739,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--info <color>",
@@ -4503,7 +4756,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--vibrancy <0-100>",
@@ -4519,7 +4773,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--font <font>",
@@ -4535,7 +4790,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--headings <style>",
@@ -4551,7 +4807,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--surfaces <style>",
@@ -4567,7 +4824,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--buttons <style>",
@@ -4583,7 +4841,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--type <style>",
@@ -4599,7 +4858,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--text-size <size>",
@@ -4615,7 +4875,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--mode <modes>",
@@ -4631,7 +4892,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "",
@@ -4656,6 +4918,10 @@
            }
           ],
           "outsideProject": "refuse",
+          "requires": [
+           "themes.targets",
+           "themes.compile"
+          ],
           "commands": []
          },
          {
@@ -4675,21 +4941,24 @@
             "required": true,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            },
            {
             "name": "thing",
             "required": true,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            },
            {
             "name": "value",
             "required": false,
             "variadic": true,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            }
           ],
           "options": [
@@ -4707,7 +4976,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--when <prop:value>",
@@ -4723,7 +4993,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--state <state>",
@@ -4739,7 +5010,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--mode <mode>",
@@ -4755,7 +5027,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--only",
@@ -4771,7 +5044,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--png",
@@ -4787,7 +5061,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "Start here:\n  # A big move with a dial\n  \u0001 experimental theme editor set brand corners pill\n  # Step a dial\n  \u0001 experimental theme editor set brand spacing more\n  # The brand color: its shades are generated, light and dark\n  \u0001 experimental theme editor set brand accent \"#7c3aed\"\n\n",
@@ -4820,6 +5095,10 @@
            }
           ],
           "outsideProject": "refuse",
+          "requires": [
+           "themes.targets",
+           "themes.compile"
+          ],
           "commands": []
          },
          {
@@ -4839,7 +5118,8 @@
             "required": true,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            }
           ],
           "options": [
@@ -4857,7 +5137,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--section <name>",
@@ -4873,7 +5154,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--png",
@@ -4889,7 +5171,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "",
@@ -4915,6 +5198,9 @@
            }
           ],
           "outsideProject": "refuse",
+          "requires": [
+           "themes.compile"
+          ],
           "commands": []
          },
          {
@@ -4934,21 +5220,24 @@
             "required": true,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            },
            {
             "name": "thing",
             "required": false,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            },
            {
             "name": "which",
             "required": false,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            }
           ],
           "options": [
@@ -4966,7 +5255,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--when <prop:value>",
@@ -4982,7 +5272,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--state <state>",
@@ -4998,7 +5289,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--mode <mode>",
@@ -5014,7 +5306,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--only",
@@ -5030,7 +5323,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--png",
@@ -5046,7 +5340,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "",
@@ -5071,6 +5366,9 @@
            }
           ],
           "outsideProject": "refuse",
+          "requires": [
+           "themes.compile"
+          ],
           "commands": []
          },
          {
@@ -5090,7 +5388,8 @@
             "required": false,
             "variadic": true,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            }
           ],
           "options": [
@@ -5108,7 +5407,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--theme <name>",
@@ -5124,7 +5424,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--at <points...>",
@@ -5140,7 +5441,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "Start here:\n  # A part\n  \u0001 experimental theme editor how banner\n  # A question\n  \u0001 experimental theme editor how \"bold white text in the header\"\n  # A question, with commands for one theme\n  \u0001 experimental theme editor how \"remove shadows from cards\" --theme brand\n\n",
@@ -5193,6 +5495,9 @@
            }
           ],
           "outsideProject": "refuse",
+          "requires": [
+           "themes.targets"
+          ],
           "commands": []
          }
         ]
@@ -5229,6 +5534,7 @@
          }
         ],
         "outsideProject": null,
+        "requires": null,
         "commands": [
          {
           "name": "add",
@@ -5247,7 +5553,8 @@
             "required": false,
             "variadic": true,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            }
           ],
           "options": [
@@ -5265,7 +5572,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--template <id>",
@@ -5281,7 +5589,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--top <n>",
@@ -5297,7 +5606,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            },
            {
             "flags": "--path <dir>",
@@ -5313,7 +5623,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "",
@@ -5338,6 +5649,9 @@
            }
           ],
           "outsideProject": "refuse",
+          "requires": [
+           "themes.appModule"
+          ],
           "commands": []
          },
          {
@@ -5357,7 +5671,8 @@
             "required": true,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            }
           ],
           "options": [
@@ -5375,7 +5690,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "",
@@ -5399,6 +5715,10 @@
            }
           ],
           "outsideProject": "own",
+          "requires": [
+           "setup.guide",
+           "themes.appModule"
+          ],
           "commands": []
          },
          {
@@ -5428,7 +5748,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "",
@@ -5451,6 +5772,7 @@
            }
           ],
           "outsideProject": "refuse",
+          "requires": null,
           "commands": []
          },
          {
@@ -5470,7 +5792,8 @@
             "required": false,
             "variadic": false,
             "description": "",
-            "choices": null
+            "choices": null,
+            "requires": null
            }
           ],
           "options": [
@@ -5488,7 +5811,8 @@
             "hidden": false,
             "defaultValueDescription": null,
             "choices": null,
-            "collect": false
+            "collect": false,
+            "requires": null
            }
           ],
           "beforeHelp": "",
@@ -5512,6 +5836,7 @@
            }
           ],
           "outsideProject": "refuse",
+          "requires": null,
           "commands": []
          }
         ]
@@ -5533,7 +5858,8 @@
           "required": true,
           "variadic": true,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -5551,7 +5877,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--family-key <key>",
@@ -5567,7 +5894,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "-o, --out <path>",
@@ -5583,7 +5911,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--icons-specifier <specifier>",
@@ -5599,7 +5928,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "-w, --watch",
@@ -5615,7 +5945,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "-c, --check",
@@ -5631,7 +5962,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "Will replace: astryx theme build\n\nStart here:\n  # Build to a CSS file\n  \u0001 experimental theme compile ./src/themes/ocean.ts --out ./dist/ocean.css\n  # Build one related family for attribute-only switching\n  \u0001 experimental theme compile --family ./themes/ocean.mjs ./themes/ocean-calm.mjs --family-key ocean-family\n  # Build every theme in a directory\n  \u0001 experimental theme compile ./src/themes/*.ts\n\n",
@@ -5659,6 +5991,9 @@
          }
         ],
         "outsideProject": "same",
+        "requires": [
+         "themes.compile"
+        ],
         "commands": []
        },
        {
@@ -5688,7 +6023,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "Will replace: astryx theme list\n\n",
@@ -5712,6 +6048,7 @@
          }
         ],
         "outsideProject": "same",
+        "requires": null,
         "commands": []
        },
        {
@@ -5731,7 +6068,8 @@
           "required": false,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -5749,7 +6087,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--import",
@@ -5765,7 +6104,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--package <package>",
@@ -5781,7 +6121,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "Will replace: astryx theme add\n\n",
@@ -5805,6 +6146,9 @@
          }
         ],
         "outsideProject": "own",
+        "requires": [
+         "themes.appModule"
+        ],
         "commands": []
        },
        {
@@ -5824,7 +6168,8 @@
           "required": true,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [],
@@ -5848,6 +6193,9 @@
          }
         ],
         "outsideProject": "refuse",
+        "requires": [
+         "themes.appModule"
+        ],
         "commands": []
        },
        {
@@ -5867,7 +6215,8 @@
           "required": true,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [],
@@ -5891,6 +6240,9 @@
          }
         ],
         "outsideProject": "refuse",
+        "requires": [
+         "themes.appModule"
+        ],
         "commands": []
        },
        {
@@ -5910,14 +6262,16 @@
           "required": true,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          },
          {
           "name": "path",
           "required": false,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -5935,7 +6289,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          },
          {
           "flags": "--package <package>",
@@ -5951,7 +6306,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "Will replace: astryx theme eject\n\n",
@@ -5975,6 +6331,7 @@
          }
         ],
         "outsideProject": "same",
+        "requires": null,
         "commands": []
        },
        {
@@ -5994,7 +6351,8 @@
           "required": false,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [
@@ -6012,7 +6370,8 @@
           "hidden": false,
           "defaultValueDescription": null,
           "choices": null,
-          "collect": false
+          "collect": false,
+          "requires": null
          }
         ],
         "beforeHelp": "Will replace: astryx theme template\n\n",
@@ -6036,6 +6395,9 @@
          }
         ],
         "outsideProject": "same",
+        "requires": [
+         "themes.template"
+        ],
         "commands": []
        },
        {
@@ -6055,7 +6417,8 @@
           "required": false,
           "variadic": false,
           "description": "",
-          "choices": null
+          "choices": null,
+          "requires": null
          }
         ],
         "options": [],
@@ -6082,6 +6445,9 @@
          }
         ],
         "outsideProject": "same",
+        "requires": [
+         "themes.targets"
+        ],
         "commands": []
        }
       ]
@@ -6103,7 +6469,8 @@
         "required": false,
         "variadic": true,
         "description": "",
-        "choices": null
+        "choices": null,
+        "requires": null
        }
       ],
       "options": [],
@@ -6119,6 +6486,7 @@
        }
       ],
       "outsideProject": null,
+      "requires": null,
       "commands": []
      }
     ]
@@ -6150,7 +6518,8 @@
       "hidden": false,
       "defaultValueDescription": null,
       "choices": null,
-      "collect": false
+      "collect": false,
+      "requires": null
      }
     ],
     "beforeHelp": "",
@@ -6172,6 +6541,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -6206,6 +6576,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    },
    {
@@ -6235,6 +6606,7 @@
      }
     ],
     "outsideProject": "same",
+    "requires": null,
     "commands": []
    }
   ],

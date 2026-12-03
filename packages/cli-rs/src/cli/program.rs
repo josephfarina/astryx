@@ -41,6 +41,9 @@ pub struct ArgSpec {
     #[serde(default)]
     pub default_value: Option<Value>,
     pub choices: Option<Vec<String>>,
+    /// The steps each value declares (`{theme: ["themes.scaffold"]}`).
+    #[serde(default)]
+    pub requires: Option<Value>,
 }
 
 impl ArgSpec {
@@ -74,6 +77,9 @@ pub struct OptSpec {
     pub default_value_description: Option<String>,
     pub choices: Option<Vec<String>>,
     pub collect: bool,
+    /// The base steps the option declares.
+    #[serde(default)]
+    pub requires: Option<Vec<String>>,
 }
 
 impl OptSpec {
@@ -128,6 +134,9 @@ pub struct Node {
     pub examples: Vec<String>,
     pub exit_codes: Vec<ExitCodeDoc>,
     pub outside_project: Option<Value>,
+    /// The base steps the command declares.
+    #[serde(default)]
+    pub requires: Option<Vec<String>>,
     pub commands: Vec<Node>,
     #[serde(default)]
     pub help_command: Option<HelpCommandSpec>,
