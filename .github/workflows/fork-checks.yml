@@ -1,0 +1,144 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# The checks a pull request into this fork's main must pass before it merges.
+#
+# This fork runs its own checks. ci.yml holds its heavy suites until an
+# approving review, and a personal fork has no reviewer, so the fork turns
+# ci.yml off. Main requires two checks: `lint` (lint.yml, unchanged) and
+# `fork-checks` (this file), which passes only when the build, the typecheck
+# and every Node and UI test leg pass.
+#
+# A sync from meta/astryx can bring a new workflow. After every push to main,
+# the `workflows` job turns off each workflow that is not lint.yml or a
+# fork-*.yml file, so the fork runs only its own checks. Name a new fork
+# workflow fork-<name>.yml to keep it on.
+name: Fork checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fork-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The Node legs come from the recorded test times, as in ci.yml.
+  plan:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      node-shards: ${{ steps.legs.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          install: 'false'
+      - name: Plan the Node legs
+        id: legs
+        run: node scripts/vitest-node-legs.mjs plan --github-output
+
+  build:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Build every package
+        run: pnpm build
+      - name: Typecheck every package
+        run: pnpm typecheck
+
+  test-node:
+    needs: plan
+    name: test-node (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.node-shards) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup
+      - name: Build Core
+        run: pnpm -F @astryxdesign/core build
+      - name: Run this leg of the Node tests
+        run: pnpm test:node --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  test-ui:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    name: test-ui (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Run this leg of the UI tests
+        run: pnpm test:ui --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # The one check main requires from this file.
+  fork-checks:
+    if: always() && github.event_name != 'push'
+    needs: [plan, build, test-node, test-ui]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Pass only when every check passed
+        env:
+          SAME_REPOSITORY: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          if [ "$SAME_REPOSITORY" != true ]; then
+            echo "::error::This fork checks only pull requests from its own branches."
+            exit 1
+          fi
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'to_entries | all(.value.result == "success")' > /dev/null
+
+  workflows:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Turn off every workflow except lint.yml and fork-*.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$REPO/actions/workflows" \
+            --jq '.workflows[] | select(.state == "active") | [(.id | tostring), .path] | @tsv' |
+            while IFS=$'\t' read -r id path; do
+              case "$path" in
+                .github/workflows/lint.yml | .github/workflows/fork-*.yml) ;;
+                *)
+                  echo "Turning off $path"
+                  gh api -X PUT "repos/$REPO/actions/workflows/$id/disable"
+                  ;;
+              esac
+            done
