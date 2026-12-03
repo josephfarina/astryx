@@ -16,6 +16,26 @@
   "experimental icon new-definition",
   "experimental export",
   "experimental import",
+  "experimental theme",
+  "experimental theme editor",
+  "experimental theme preview",
+  "experimental theme editor new",
+  "experimental theme editor set",
+  "experimental theme editor undo",
+  "experimental theme editor show",
+  "experimental theme editor how",
+  "experimental theme preview add",
+  "experimental theme preview app",
+  "experimental theme preview list",
+  "experimental theme preview remove",
+  "experimental theme compile",
+  "experimental theme list",
+  "experimental theme add",
+  "experimental theme remove",
+  "experimental theme use",
+  "experimental theme eject",
+  "experimental theme template",
+  "experimental theme targets",
   "build",
   "swizzle",
   "gap-report",
@@ -67,7 +87,7 @@
   "name": "astryx",
   "fullName": "",
   "aliases": [],
-  "description": "Design system CLI — components, themes, and tooling\n\nMaking or changing a theme? Read astryx docs author-a-theme.",
+  "description": "Design system CLI — components, themes, and tooling\n\nMaking or changing a theme? Use the experimental theme editor: astryx experimental theme editor new <name> --like neutral, then editor set / editor how \"<what you want>\"; after each change look at it with astryx experimental theme editor show <name> --png (takes pictures of real components): a theme change is not done until you have looked. No app yet: astryx experimental theme preview app <dir>.",
   "summary": "",
   "hidden": false,
   "usage": null,
@@ -1378,7 +1398,7 @@
     "name": "theme",
     "fullName": "theme",
     "aliases": [],
-    "description": "Add, switch, build, and author themes",
+    "description": "Add, switch, build, and author themes (to make or change one, use experimental theme editor)",
     "summary": "",
     "hidden": false,
     "usage": null,
@@ -1388,10 +1408,11 @@
     "args": [],
     "options": [],
     "beforeHelp": "",
-    "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand or a subcommand failure\n\nExamples:\n  # List available and added themes\n  \u0001 theme list\n  # Import a theme into the app\n  \u0001 theme add ocean\n  # Choose the default\n  \u0001 theme use ocean\n  # Fork source to customize\n  \u0001 theme eject ocean\n  # Generate a palette candidate\n  \u0001 theme palette generate palette.config.json\n  # See what a theme can override\n  \u0001 theme targets\n\nMore: \u0001 docs cli/commands/theme\n\nComponent style overrides:\n  \u0002 theme targets            Every themeable class, with its props and states\n  \u0002 component <Name>         One component's theming table\n  \u0002 docs theme               How component overrides work\n\n",
+    "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand or a subcommand failure\n\nExamples:\n  # Make or change a theme (the experimental theme editor)\n  \u0001 experimental theme editor new brand --like neutral\n  # List available and added themes\n  \u0001 theme list\n  # Import a theme into the app\n  \u0001 theme add ocean\n  # Choose the default\n  \u0001 theme use ocean\n  # Fork source to customize\n  \u0001 theme eject ocean\n  # Generate a palette candidate\n  \u0001 theme palette generate palette.config.json\n  # See what a theme can override\n  \u0001 theme targets\n\nMore: \u0001 docs cli/commands/theme\n\nComponent style overrides:\n  \u0002 theme targets            Every themeable class, with its props and states\n  \u0002 component <Name>         One component's theming table\n  \u0002 docs theme               How component overrides work\n\n",
     "json": false,
     "responseTypes": [],
     "examples": [
+     "astryx experimental theme editor new brand --like neutral",
      "astryx theme list",
      "astryx theme add ocean",
      "astryx theme use ocean",
@@ -3173,7 +3194,7 @@
     "name": "experimental",
     "fullName": "experimental",
     "aliases": [],
-    "description": "[experimental] Try features that may change in a patch release: icon sets, one self-contained HTML file from a page built with Astryx components (not for other pages)",
+    "description": "[experimental] Try features that may change in a patch release: icon sets, one self-contained HTML file from a page built with Astryx components (not for other pages), checked theme editing",
     "summary": "",
     "hidden": false,
     "usage": null,
@@ -3183,13 +3204,14 @@
     "args": [],
     "options": [],
     "beforeHelp": "",
-    "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand or a subcommand failure\n\nExamples:\n  # List the experiments\n  \u0001 experimental\n  # Find an icon by meaning\n  \u0001 experimental icon delete\n  # Export an Astryx page as one HTML file\n  \u0001 experimental export page.tsx\n\nMore: \u0001 docs cli/commands/experimental\n",
+    "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand or a subcommand failure\n\nExamples:\n  # List the experiments\n  \u0001 experimental\n  # Find an icon by meaning\n  \u0001 experimental icon delete\n  # Export an Astryx page as one HTML file\n  \u0001 experimental export page.tsx\n  # Change a theme, checked\n  \u0001 experimental theme editor set brand corners pill\n\nMore: \u0001 docs cli/commands/experimental\n",
     "json": false,
     "responseTypes": [],
     "examples": [
      "astryx experimental",
      "astryx experimental icon delete",
-     "astryx experimental export page.tsx"
+     "astryx experimental export page.tsx",
+     "astryx experimental theme editor set brand corners pill"
     ],
     "exitCodes": [
      {
@@ -4231,6 +4253,1838 @@
       ],
       "outsideProject": "same",
       "commands": []
+     },
+     {
+      "name": "theme",
+      "fullName": "experimental theme",
+      "aliases": [],
+      "description": "[experimental] Themes, experimental. `editor` makes and changes a theme one checked change at a time: every change is checked against what the installed Core's components really read, and a change that cannot take effect is refused. `preview` writes a page into the app that shows the theme on real pages; with no app yet, `preview app <dir>` makes a starter app that shows it. The group also carries experimental copies of the `astryx theme` commands (compile, the copy of theme build; list, add, remove, use, eject, template, targets), with the same functions and output. Colors come from `editor set` (accent, neutral, success, warning, danger, info, vibrancy), which generates them, so the group has no command of its own for that. Experimental: it may change or be removed in a patch release.",
+      "summary": "[experimental] Make and change a theme one checked change at a time, preview it in the app, and the experimental copies of the theme commands",
+      "hidden": false,
+      "usage": null,
+      "hasAction": true,
+      "allowUnknownOption": false,
+      "allowExcessArguments": true,
+      "args": [],
+      "options": [],
+      "beforeHelp": "Start here:\n  # Start a theme\n  \u0001 experimental theme editor new brand --like neutral\n  # No app yet: a starter app that shows the theme\n  \u0001 experimental theme preview app theme-app\n  # Round everything\n  \u0001 experimental theme editor set brand corners pill\n\n",
+      "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand, a refused change, or a subcommand failure\n\nExamples:\n  # Start a theme\n  \u0001 experimental theme editor new brand --like neutral\n  # No app yet: a starter app that shows the theme\n  \u0001 experimental theme preview app theme-app\n  # Round everything\n  \u0001 experimental theme editor set brand corners pill\n  # See the theme and its settings\n  \u0001 experimental theme editor show brand\n\nMore: \u0001 docs cli/commands/experimental-theme\n\nComponent style overrides:\n  \u0002 experimental theme targets          Every themeable class, with its props and states\n  \u0002 experimental theme editor how <part>  What one part reads, and the commands that change it\n  \u0002 component <Name>                    One component's theming table\n\n",
+      "json": true,
+      "responseTypes": [],
+      "examples": [
+       "astryx experimental theme editor new brand --like neutral",
+       "astryx experimental theme preview app theme-app",
+       "astryx experimental theme editor set brand corners pill",
+       "astryx experimental theme editor show brand"
+      ],
+      "exitCodes": [
+       {
+        "code": 0,
+        "when": "help is shown or a subcommand succeeds"
+       },
+       {
+        "code": 1,
+        "when": "an unknown subcommand, a refused change, or a subcommand failure"
+       }
+      ],
+      "outsideProject": null,
+      "commands": [
+       {
+        "name": "editor",
+        "fullName": "experimental theme editor",
+        "aliases": [],
+        "description": "[experimental] A type-safe compiler for themes. A theme lives in themes/<theme>/: <theme>.settings.json holds the checked settings and is owned by this command; <theme>.settings.ts is generated from it on every change; <theme>.theme.ts extends it, is written once and is yours to edit; <theme>.css and <theme>.js are built from it; build them again with `astryx experimental theme compile themes/<theme>/<theme>.theme.ts`, which checks the editor's settings first. Every build also writes the theme's app copy, src/themes/<theme>/: a standard local theme (descriptor, source, built module and stylesheets), never edited by hand, so `astryx theme add <theme>` puts the theme into the app and `theme use`, `remove` and `list` take it as they take any local theme. Your own files in that folder are left as they are and the copy is written around them; a file, folder or link of yours at one of the copy's names, a link on the way to it, or a folder that cannot be written stops it, and every set, undo, show and compile says so (`appCopyStale`), with `compile --check` failing while the copy is behind or gone. Every change is CHECKED against what the installed Core's components really read (derived from Core itself, version for version, and cached under node_modules/.cache/) and against the token's type; a change that cannot take effect is refused, nothing is written, and the error leads with the command that works. The thing you set is a dial (a big move with named rungs: corners, spacing, font, headings, text-size, base, mode; or a color: accent, neutral, success, warning, danger, info, each generating its light and dark shades from one color for the color tokens, and vibrancy, how saturated they are), a design token by name, or a CSS property on a part. Where it applies: --on <part|group>, --when <prop>:<value>, --state <state>, --mode light|dark, --only. Every accepted change rebuilds and writes preview.html (the sample app page); `show` adds the theme-building page with every component. PNG pictures only with --png. Commands on one theme run one after the other, through a lock in node_modules/.cache/astryx-theme/ of the project; when node_modules cannot be written (a read-only install), changes are refused and `show` still reads the last build. `how` answers everything else: what a part, group, setting or aspect does, how the colors are made, plain-words questions (with exact commands), a picture's colors, and lists of what you can set. Experimental: it may change or be removed in a patch release.",
+        "summary": "[experimental] Make and change a theme one checked change at a time (dials, tokens, part styles), with previews",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": true,
+        "args": [],
+        "options": [],
+        "beforeHelp": "Start here:\n  # Start a theme\n  \u0001 experimental theme editor new brand --like neutral\n  # Round everything\n  \u0001 experimental theme editor set brand corners pill\n  # Ask how\n  \u0001 experimental theme editor how \"white text in the banner\"\n\n",
+        "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand, a refused change, or a subcommand failure\n\nExamples:\n  # Start a theme\n  \u0001 experimental theme editor new brand --like neutral\n  # Round everything\n  \u0001 experimental theme editor set brand corners pill\n  # Ask how\n  \u0001 experimental theme editor how \"white text in the banner\"\n  # See it all\n  \u0001 experimental theme editor show brand\n\nMore: \u0001 docs cli/commands/experimental-theme-editor\n",
+        "json": true,
+        "responseTypes": [],
+        "examples": [
+         "astryx experimental theme editor new brand --like neutral",
+         "astryx experimental theme editor set brand corners pill",
+         "astryx experimental theme editor how \"white text in the banner\"",
+         "astryx experimental theme editor show brand"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "help is shown or a subcommand succeeds"
+         },
+         {
+          "code": 1,
+          "when": "an unknown subcommand, a refused change, or a subcommand failure"
+         }
+        ],
+        "outsideProject": null,
+        "commands": [
+         {
+          "name": "new",
+          "fullName": "experimental theme editor new",
+          "aliases": [],
+          "description": "[experimental] Makes themes/<theme>/ with <theme>.settings.json (the settings this command owns), the generated <theme>.settings.ts, <theme>.theme.ts (which extends it and is yours), and the built <theme>.css and <theme>.js (build them again with `astryx experimental theme compile themes/<theme>/<theme>.theme.ts`, which checks the editor settings first), then writes preview.html, the sample app page with the theme. --like builds on a built-in theme (neutral, stone, matcha, y2k, gothic, chocolate, butter; its package must be installed); without it, or with --like none, the theme starts from Astryx defaults. Any `set` dial except base (that is --like) can be a flag too (--accent \"#7c3aed\" --font inter --corners round --vibrancy 60 ...): the same names, values and checks as `set`, all applied in the one build, with one result that lists them. Change the base later with `astryx experimental theme editor set <theme> base <theme|none>`. Afterwards, <theme>.theme.ts is yours: it extends the generated <theme>.settings.ts, and every later change rewrites only the settings files, so your own edits in <theme>.theme.ts survive. A theme name is lowercase letters, digits and dashes, starting with a letter, a dash only between letters or digits (no two in a row, none at the end), 64 characters at most, and not a name Windows reserves (con, prn, aux, nul, com0-com9, lpt0-lpt9, and com¹-com³, lpt¹-lpt³), and not the name of a built-in theme. Experimental: it may change or be removed in a patch release. The result ends with `wiring`: `astryx theme add <theme>` for the app copy of the theme (src/themes/<theme>/, a standard local theme every build writes), the `mode` of a one-mode theme for the `<Theme>`, and what builds it; only when a folder of yours holds src/themes/<theme>/ does it give the imports in the root file and the `<Theme>` by hand.",
+          "summary": "[experimental] Start a theme in themes/<theme>/, optionally on a built-in theme",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": true,
+          "allowExcessArguments": true,
+          "args": [
+           {
+            "name": "theme",
+            "required": true,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           }
+          ],
+          "options": [
+           {
+            "flags": "--like <theme>",
+            "long": "--like",
+            "short": null,
+            "attributeName": "like",
+            "description": "A built-in theme to build on: neutral, stone, matcha, y2k, gothic, chocolate, or butter; or none, for Astryx defaults (the same as leaving it out)",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--png",
+            "long": "--png",
+            "short": null,
+            "attributeName": "png",
+            "description": "Also take PNG pictures of the previews (light and dark): preview.png, the sample page, and sheet-overlays.png, each control at rest, hovered, focused and pressed at its top, then every menu, tooltip, popover and list drawn open (from sheet-overlays.html, which it writes too; a file of yours by that name is left alone and the picture not taken) (show adds a picture of each family of components the theme sets a part of, or of the buttons when it sets none, and show --section <family> --png takes any other family; sheet.html, every component, is not pictured), with no dev server running: it needs a Playwright installed in the project or a Chrome or Chromium found on the machine, and adds a few seconds while the browser starts (a browser that takes longer than 60 seconds, plus 20 seconds for each picture after the first, is stopped, and the result says so); without one, the result says how to get it. Each picture carries the editor stamp and is recorded, by name and content, in themes/<theme>/<theme>.pictures.json; a file of yours named like a picture (preview.png, sheet-overlays.png) is never written over: no picture is taken, and the result names the file",
+            "required": false,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--corners <rung>",
+            "long": "--corners",
+            "short": null,
+            "attributeName": "corners",
+            "description": "How round corners are: square, small, medium, large, round, pill, or a size like 6px. The same value and check as `set <theme> corners`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--spacing <rung>",
+            "long": "--spacing",
+            "short": null,
+            "attributeName": "spacing",
+            "description": "How much room: tight, compact, medium, roomy or spacious. The same value and check as `set <theme> spacing`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--accent <color>",
+            "long": "--accent",
+            "short": null,
+            "attributeName": "accent",
+            "description": "The brand color; its light and dark shades are generated from it. The same value and check as `set <theme> accent`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--neutral <color>",
+            "long": "--neutral",
+            "short": null,
+            "attributeName": "neutral",
+            "description": "The gray of surfaces, text and borders; its shades are generated from it. The same value and check as `set <theme> neutral`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--success <color>",
+            "long": "--success",
+            "short": null,
+            "attributeName": "success",
+            "description": "The success color. The same value and check as `set <theme> success`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--warning <color>",
+            "long": "--warning",
+            "short": null,
+            "attributeName": "warning",
+            "description": "The warning color. The same value and check as `set <theme> warning`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--danger <color>",
+            "long": "--danger",
+            "short": null,
+            "attributeName": "danger",
+            "description": "The danger (error) color. The same value and check as `set <theme> danger`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--info <color>",
+            "long": "--info",
+            "short": null,
+            "attributeName": "info",
+            "description": "The info color. The same value and check as `set <theme> info`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--vibrancy <0-100>",
+            "long": "--vibrancy",
+            "short": null,
+            "attributeName": "vibrancy",
+            "description": "How saturated the generated colors are (50 is the default); needs a color. The same value and check as `set <theme> vibrancy`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--font <font>",
+            "long": "--font",
+            "short": null,
+            "attributeName": "font",
+            "description": "The typeface: a preset, an open font, a family name or a stack. The same value and check as `set <theme> font`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--headings <style>",
+            "long": "--headings",
+            "short": null,
+            "attributeName": "headings",
+            "description": "Heading weight (light to heavy) or tracking (tight, tighter, normal, wide). The same value and check as `set <theme> headings`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--surfaces <style>",
+            "long": "--surfaces",
+            "short": null,
+            "attributeName": "surfaces",
+            "description": "flat, outlined, raised or glass. The same value and check as `set <theme> surfaces`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--buttons <style>",
+            "long": "--buttons",
+            "short": null,
+            "attributeName": "buttons",
+            "description": "solid, outline, soft or caps. The same value and check as `set <theme> buttons`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--type <style>",
+            "long": "--type",
+            "short": null,
+            "attributeName": "type",
+            "description": "compact, standard, editorial or display. The same value and check as `set <theme> type`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--text-size <size>",
+            "long": "--text-size",
+            "short": null,
+            "attributeName": "textSize",
+            "description": "small, medium, large, larger, or a number. The same value and check as `set <theme> text-size`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--mode <modes>",
+            "long": "--mode",
+            "short": null,
+            "attributeName": "mode",
+            "description": "both, light-only or dark-only. The same value and check as `set <theme> mode`",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "",
+          "afterHelp": "\nExit codes:\n  0  the theme is made and built, and its preview is written; or made but not checked, when the components could not be rendered: the output starts with [warn] saved, not checked (ERR_THEME_NOT_CHECKED) and the cause\n  1  a name that breaks the theme-name rule (lowercase letters, digits and dashes, starting with a letter, a dash only between letters or digits (no two in a row, none at the end), 64 characters at most, and not a name Windows reserves (con, prn, aux, nul, com0-com9, lpt0-lpt9, and com¹-com³, lpt¹-lpt³)) or is the name of a built-in theme, a theme that already exists, a --like that is not a built-in theme or is not installed, a setting flag that `set` would refuse, no Core installed in the folder, or a build failure (nothing is left behind)\n\nExamples:\n  # Start on a built-in theme\n  \u0001 experimental theme editor new brand --like neutral\n  # Start from Astryx defaults\n  \u0001 experimental theme editor new brand\n  # Start with settings, in one build\n  \u0001 experimental theme editor new brand --like neutral --accent \"#7c3aed\" --font inter --corners round --vibrancy 60\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-new\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.new"
+          ],
+          "examples": [
+           "astryx experimental theme editor new brand --like neutral",
+           "astryx experimental theme editor new brand",
+           "astryx experimental theme editor new brand --like neutral --accent \"#7c3aed\" --font inter --corners round --vibrancy 60"
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the theme is made and built, and its preview is written; or made but not checked, when the components could not be rendered: the output starts with [warn] saved, not checked (ERR_THEME_NOT_CHECKED) and the cause"
+           },
+           {
+            "code": 1,
+            "when": "a name that breaks the theme-name rule (lowercase letters, digits and dashes, starting with a letter, a dash only between letters or digits (no two in a row, none at the end), 64 characters at most, and not a name Windows reserves (con, prn, aux, nul, com0-com9, lpt0-lpt9, and com¹-com³, lpt¹-lpt³)) or is the name of a built-in theme, a theme that already exists, a --like that is not a built-in theme or is not installed, a setting flag that `set` would refuse, no Core installed in the folder, or a build failure (nothing is left behind)"
+           }
+          ],
+          "outsideProject": "refuse",
+          "commands": []
+         },
+         {
+          "name": "set",
+          "fullName": "experimental theme editor set",
+          "aliases": [],
+          "description": "[experimental] Changes one thing. The thing is a dial (corners, spacing, accent, neutral, success, warning, danger, info, vibrancy, font, headings, surfaces, buttons, badges, type, text-size, base, mode: big moves with named rungs; `more`/`less` step a rung), a design token by name (--color-background-body; `how --list tokens`), or a CSS property on a part (background --on card; needs --on). Every change is CHECKED first against the installed Core: the part, the --when variant and value, the --state, the token's type (color, size, number, font, shadow; only colors may differ by mode; a shadow is one value for both), and whether the part, or a part inside it, actually reads the token for what you mean. A change that cannot take effect is REFUSED: exit 1, an error code, nothing written, and the suggestions lead with the command that works (the token the part really reads, or the property that sets it directly). A text size on a part whose text is drawn by elements inside it that each read a text size token goes into the token its main text reads, the largest (a top nav heading's title, not its supporting line), on that part; the setting is saved as typed and the result names the token. A text size said of a heading's title piece (`top-nav-heading-title` or `side-nav-heading-title`, also `-heading`) goes on that heading, the same way. A text size token said for a part that reads none, where the parts it holds read one size token (a tab list's tabs), goes into that one on the part; the setting is saved as typed and the result names the token. Groups: --on <group> (inputs, checks, containers, menus) styles every member; styling one member of an always-alike group (inputs, checks) styles the whole group unless --only (a height follows the control-height rule below). A height on a control (a button, an input, a selector, an input group, or a group of them) is every control's height at its size: it is written as that size's token (--size-element-sm, -md or -lg; the size --when names, md without one) on controls, and it replaces the other control heights at that size; with --only it stays on its one control; a height written as a size token must be a length (auto is refused there; a height for another variant or a state stays a plain height); a height on a part that is not a control (a text area, which sizes itself by its rows, or a complex selector) stays on that part. A control whose content is taller (a typeahead, a tokenizer) keeps its content's height, and a complex selector keeps its own. A control that grows with its content (a selector, a typeahead, a tokenizer) keeps Core's top and bottom padding, so a padding reaches it at its sides only and never makes it taller than the other controls. A file input's field does too; its drop zone (mode dropzone) pads itself, so a top or bottom padding set for the drop zone reaches it. A height or vertical padding on a bar (the app's header) reaches the one row of items drawn once across it (the top nav; never a menu's or side nav's items, a divider, a trigger or an avatar): the row fills the bar and gives up its own vertical padding, so its items sit in the middle; a value set on the row stays, and a part in the row taller than the bar is a problem with its fixing line. A row that sits in more than one bar takes the reach in every bar that holds it, and none when those bars leave it different heights (different heights, or the same height padded differently, as the app's header pads a safe area). A whole border, border radius or shadow set on a part whose controls sit side by side in a row that frames them (a pager's pages in its control row) is written on that row, so they draw one strip, and the result says so; on a part the theme fills (in every mode and variant, or in the setting's own; a see-through fill is none) it stays on the part, and a fill set or undone later says what moves. A radius there is refused while the row has no edge, with the line that rounds each control. A setting on a part beats a whole-theme dial, and a dial never overwrites one. After building, a plain part setting that a more specific base-theme rule would beat (such as a heading level) is repeated on those variant keys, and the result says so. The result lists resolved token changes, part styles written, contrast problems this theme caused versus its base (text below 4.5:1), notes (the shade a color's main token uses, any shade moved so text reads, and the generated color files; font loading: the exact install line when the font package is missing), and writes themes/<theme>/preview.html. Values with spaces go in quotes: gradients, several shadows, font stacks. Dials: corners square|small|medium|large|round|pill|more|less|<size>; spacing tight|compact|medium|roomy|spacious|more|less; accent, neutral, success, warning, danger, info <color> (a color: the editor generates its light and dark shades from the one color, with the same generator as `theme palette generate`, and points the color tokens at them; a token moves to a nearby shade when it must read: text at 4.5:1, the focus ring at 3:1; the whole theme only, no --on or --mode; `how colors` explains it and the Colors preview page shows every shade); vibrancy 0-100|more|less (how saturated the generated colors are; 50 is the default; needs a color); font <preset, open font, family or stack>; headings light|regular|medium|semibold|bold|heavy or tight|tighter|normal|wide; surfaces flat|outlined|raised|glass; buttons solid|outline|soft|caps; badges solid|soft|outline; type compact|standard|editorial|display; text-size small|medium|large|larger|more|less|<number of pixels, 10 to 32>; base <built-in theme>|none; mode both|light-only|dark-only. `astryx experimental theme editor how --list dials` explains each. An exact token always wins over the generated colors: `set <theme> --color-accent <color>` (with --on or --mode if you need them) is the escape hatch, whatever order the settings were made in. Experimental: it may change or be removed in a patch release.",
+          "summary": "[experimental] Change one thing in a theme: checked against what the components read, built, previewed",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": true,
+          "allowExcessArguments": true,
+          "args": [
+           {
+            "name": "theme",
+            "required": true,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           },
+           {
+            "name": "thing",
+            "required": true,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           },
+           {
+            "name": "value",
+            "required": false,
+            "variadic": true,
+            "description": "",
+            "choices": null
+           }
+          ],
+          "options": [
+           {
+            "flags": "--on <where>",
+            "long": "--on",
+            "short": null,
+            "attributeName": "on",
+            "description": "Where it applies (default: the whole theme): a part (button, card, app-shell-header; how --list parts), a group (inputs, containers, checks, menus, or a family the census reads from each part's structure: button-like, overlays, option-rows, selected-items, accent-fills, inset-fields, status-surfaces, overlay-headers, controls; how --list groups), or for font a role (body, heading, code)",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--when <prop:value>",
+            "long": "--when",
+            "short": null,
+            "attributeName": "when",
+            "description": "Only that variant of the part, such as variant:primary or status:error, or one stripe of a table row, parity:odd or parity:even (the first body row is odd; how <part> lists them); give it once per prop for several at once (--when variant:ghost --when size:sm, or variant:ghost+size:sm); needs --on",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--state <state>",
+            "long": "--state",
+            "short": null,
+            "attributeName": "state",
+            "description": "Only that state of the part: hover, active, focus-visible, disabled, or a state the part lists (selected...); needs --on",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--mode <mode>",
+            "long": "--mode",
+            "short": null,
+            "attributeName": "mode",
+            "description": "light or dark: only that color mode. Colors only; sizes, numbers, fonts and shadows are the same in both modes. A light-only or dark-only theme takes --mode for the other mode only, which applies where Core draws that mode (a toast, a lightbox); its own mode needs no --mode",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--only",
+            "long": "--only",
+            "short": null,
+            "attributeName": "only",
+            "description": "With one member of an always-alike group (inputs, checks), style just that part instead of the whole group",
+            "required": false,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--png",
+            "long": "--png",
+            "short": null,
+            "attributeName": "png",
+            "description": "Also take PNG pictures of the previews (light and dark): preview.png, the sample page, and sheet-overlays.png, each control at rest, hovered, focused and pressed at its top, then every menu, tooltip, popover and list drawn open (from sheet-overlays.html, which it writes too; a file of yours by that name is left alone and the picture not taken) (show adds a picture of each family of components the theme sets a part of, or of the buttons when it sets none, and show --section <family> --png takes any other family; sheet.html, every component, is not pictured), with no dev server running: it needs a Playwright installed in the project or a Chrome or Chromium found on the machine, and adds a few seconds while the browser starts (a browser that takes longer than 60 seconds, plus 20 seconds for each picture after the first, is stopped, and the result says so); without one, the result says how to get it. Each picture carries the editor stamp and is recorded, by name and content, in themes/<theme>/<theme>.pictures.json; a file of yours named like a picture (preview.png, sheet-overlays.png) is never written over: no picture is taken, and the result names the file. A change removes the pictures --png took of the look before it (the preview, the sheet and each section sheet, in each mode) and the result names them; a section sheet's page stays, marked as out of date",
+            "required": false,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "Start here:\n  # A big move with a dial\n  \u0001 experimental theme editor set brand corners pill\n  # Step a dial\n  \u0001 experimental theme editor set brand spacing more\n  # The brand color: its shades are generated, light and dark\n  \u0001 experimental theme editor set brand accent \"#7c3aed\"\n\n",
+          "afterHelp": "\nExit codes:\n  0  the change is written, built and previewed (notes and contrast problems included); or written but not checked, when the components could not be rendered: the output starts with [warn] saved, not checked (ERR_THEME_NOT_CHECKED) and the cause, such as two copies of React\n  1  an unknown option, a refused change (an unknown part, variant, state, token or thing; a value of the wrong type; --mode on something that has no mode; a token the part never reads for that, unless it is a text size token and the parts it holds read one; corners on a part that shows no edge), a theme that does not exist, or a build failure, or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED); nothing is written\n\nExamples:\n  # A big move with a dial\n  \u0001 experimental theme editor set brand corners pill\n  # Step a dial\n  \u0001 experimental theme editor set brand spacing more\n  # The brand color: its shades are generated, light and dark\n  \u0001 experimental theme editor set brand accent \"#7c3aed\"\n  # The gray of surfaces and text\n  \u0001 experimental theme editor set brand neutral \"#64748b\"\n  # How saturated the generated colors are\n  \u0001 experimental theme editor set brand vibrancy 70\n  # An exact accent that wins over the generated colors\n  \u0001 experimental theme editor set brand --color-accent \"#7c3aed\"\n  # A token, dark mode only\n  \u0001 experimental theme editor set brand --color-text-primary \"#e5e7eb\" --mode dark\n  # A CSS property on a part\n  \u0001 experimental theme editor set brand background \"linear-gradient(#f6d365, #fda085)\" --on app-shell-header\n  # One variant in one state\n  \u0001 experimental theme editor set brand background-color \"#f3e8ff\" --on button --when variant:ghost --state hover\n  # Zebra rows: the odd rows of every data-driven table striped (in an isStriped table, also set the even rows transparent with --when parity:even --state striped to clear Core's own stripe)\n  \u0001 experimental theme editor set brand background-color \"#f9f9f9\" --on table-row --when parity:odd\n  # Every input\n  \u0001 experimental theme editor set brand border \"1px solid #9ca3af\" --on inputs\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-set\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.set"
+          ],
+          "examples": [
+           "astryx experimental theme editor set brand corners pill",
+           "astryx experimental theme editor set brand spacing more",
+           "astryx experimental theme editor set brand accent \"#7c3aed\"",
+           "astryx experimental theme editor set brand neutral \"#64748b\"",
+           "astryx experimental theme editor set brand vibrancy 70",
+           "astryx experimental theme editor set brand --color-accent \"#7c3aed\"",
+           "astryx experimental theme editor set brand --color-text-primary \"#e5e7eb\" --mode dark",
+           "astryx experimental theme editor set brand background \"linear-gradient(#f6d365, #fda085)\" --on app-shell-header",
+           "astryx experimental theme editor set brand background-color \"#f3e8ff\" --on button --when variant:ghost --state hover",
+           "astryx experimental theme editor set brand background-color \"#f9f9f9\" --on table-row --when parity:odd",
+           "astryx experimental theme editor set brand border \"1px solid #9ca3af\" --on inputs"
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the change is written, built and previewed (notes and contrast problems included); or written but not checked, when the components could not be rendered: the output starts with [warn] saved, not checked (ERR_THEME_NOT_CHECKED) and the cause, such as two copies of React"
+           },
+           {
+            "code": 1,
+            "when": "an unknown option, a refused change (an unknown part, variant, state, token or thing; a value of the wrong type; --mode on something that has no mode; a token the part never reads for that, unless it is a text size token and the parts it holds read one; corners on a part that shows no edge), a theme that does not exist, or a build failure, or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED); nothing is written"
+           }
+          ],
+          "outsideProject": "refuse",
+          "commands": []
+         },
+         {
+          "name": "show",
+          "fullName": "experimental theme editor show",
+          "aliases": [],
+          "description": "[experimental] With `--on` set to a part, a lookup that writes nothing: what one part of any theme the project builds shows, each property's final value with its tokens and who sets it. An editor theme is read from its saved settings: what its theme file adds by hand below them is not shown yet. Without it, lists every setting with where it applies and its source (dial, token or property), the resolved value of key tokens in each mode, the colors (the vibrancy; each color with its seed and the shade each token uses in light and dark, marked when an exact token setting wins; any shade moved so text reads), contrast problems this theme caused versus its base, font notes, and last the generated color files. Writes two self-contained HTML files: preview.html (the sample app page) and sheet.html (the theme-building page: every component grouped, each variant side by side, overlays open, and real template pages, with an auto/light/dark switch); a file of yours at a page's name (one without the editor's stamp, a link, a folder) is left alone, and the result names it. A theme with no build is built first, and an in-app preview (`preview add`) of the theme has its route and Colors page rewritten. --section limits the sheet to one section. An own change to <theme>.theme.ts since the last build is built first, and the colors mark where it wins over a generated shade; a theme source that no longer builds, or a token in it that is not text, is refused (ERR_THEME_INVALID, exit 1) and the folder stays as it was. Experimental: it may change or be removed in a patch release. The result ends with `wiring`: `astryx theme add <theme>` for the app copy of the theme (src/themes/<theme>/, a standard local theme every build writes), the `mode` of a one-mode theme for the `<Theme>`, and what builds it; only when a folder of yours holds src/themes/<theme>/ does it give the imports in the root file and the `<Theme>` by hand. When show builds the theme again (its build does not match the settings, say after a hand edit), the pictures --png took of the theme as it was are removed, and the result names them.",
+          "summary": "[experimental] Every setting, key values, problems the theme caused, and the theme-building page with every component; with --on, one part's resolved values for any theme",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": true,
+          "allowExcessArguments": true,
+          "args": [
+           {
+            "name": "theme",
+            "required": true,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           }
+          ],
+          "options": [
+           {
+            "flags": "--on <part>",
+            "long": "--on",
+            "short": null,
+            "attributeName": "on",
+            "description": "Only what one part shows, as a lookup that writes nothing: each CSS property the part reads, at rest and in each variant, with its final value (per mode when the modes differ), the declaration that gives it, the tokens it reads, and who decides it (`source`: core, the base theme it extends, or the theme's own file; which setting gives it is not shown yet). The theme may be any theme the project builds: an editor theme, a local theme or an installed theme package (a slug two packages provide is the one the app records). The text lists the part at rest and the first four variant values that differ from it, with how many there are; --json carries every value. An editor theme is read from its saved settings: what its theme file adds by hand below them is not shown yet.",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--section <name>",
+            "long": "--section",
+            "short": null,
+            "attributeName": "section",
+            "description": "Only one section of the sheet: actions, inputs, selection, navigation, feedback, data, containers, overlays, or pages",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--png",
+            "long": "--png",
+            "short": null,
+            "attributeName": "png",
+            "description": "Also take PNG pictures of the previews (light and dark): preview.png, the sample page, and sheet-overlays.png, each control at rest, hovered, focused and pressed at its top, then every menu, tooltip, popover and list drawn open (from sheet-overlays.html, which it writes too; a file of yours by that name is left alone and the picture not taken) (show adds a picture of each family of components the theme sets a part of with --on, or of the buttons when it sets none: sheet-<family>.png, from the sheet-<family>.html it writes beside the full sheet; the families are actions, inputs, selection, navigation, feedback, data and containers, and a family taller than 1600px is cut between rows of parts into pictures of about that height (a row taller than that is a picture of its own), in order (sheet-<family>-1.png, -2 …), so each reads whole. With --section, that section's picture is taken in their place (the pages section, the sample app and each page template, is cut between pages the same way: sheet-pages-1.png, -2 …), so --section <family> --png pictures any other family. sheet.html, every component, is written but not pictured; the open states are taken with a section too), with no dev server running: it needs a Playwright installed in the project or a Chrome or Chromium found on the machine, and adds a few seconds while the browser starts (a browser that takes longer than 60 seconds, plus 20 seconds for each picture after the first, is stopped, and the result says so); without one, the result says how to get it. Each picture carries the editor stamp and is recorded, by name and content, in themes/<theme>/<theme>.pictures.json; a file of yours named like a picture (preview.png, sheet-overlays.png) is never written over: no picture is taken, and the result names the file. Taking pictures changes nothing in the app, except that show first brings the app copy (src/themes/<theme>/) and an in-app preview up to date after a hand edit to <theme>.theme.ts",
+            "required": false,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "",
+          "afterHelp": "\nExit codes:\n  0  the settings are listed and both pages are written, or, with --on, the part's values are listed\n  1  the theme does not exist or its base theme package is not installed (ERR_UNKNOWN_THEME), an unknown --section, an --on that names no part or a group, --on given two different parts, or --on with --png or --section (ERR_INVALID_ARGUMENT), with --on, a theme slug two packages provide that the app records none of (ERR_AMBIGUOUS_THEME; the suggestions add one to the app), a theme source that does not build or parse or a token in it that is not text (ERR_THEME_INVALID), a folder where a built file goes (ERR_FILE_EXISTS), a built file that cannot be read or written (ERR_WRITE_FAILED), another command changing the theme (ERR_THEME_BUSY), a page that does not render (ERR_RENDER_FAILED), or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)\n\nExamples:\n  # Everything\n  \u0001 experimental theme editor show brand\n  # With pictures\n  \u0001 experimental theme editor show brand --png\n  # One part's resolved values, for any theme\n  \u0001 experimental theme editor show neutral --on card\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-show\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.show",
+           "themeEdit.showPart"
+          ],
+          "examples": [
+           "astryx experimental theme editor show brand",
+           "astryx experimental theme editor show brand --png",
+           "astryx experimental theme editor show neutral --on card"
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the settings are listed and both pages are written, or, with --on, the part's values are listed"
+           },
+           {
+            "code": 1,
+            "when": "the theme does not exist or its base theme package is not installed (ERR_UNKNOWN_THEME), an unknown --section, an --on that names no part or a group, --on given two different parts, or --on with --png or --section (ERR_INVALID_ARGUMENT), with --on, a theme slug two packages provide that the app records none of (ERR_AMBIGUOUS_THEME; the suggestions add one to the app), a theme source that does not build or parse or a token in it that is not text (ERR_THEME_INVALID), a folder where a built file goes (ERR_FILE_EXISTS), a built file that cannot be read or written (ERR_WRITE_FAILED), another command changing the theme (ERR_THEME_BUSY), a page that does not render (ERR_RENDER_FAILED), or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)"
+           }
+          ],
+          "outsideProject": "refuse",
+          "commands": []
+         },
+         {
+          "name": "undo",
+          "fullName": "experimental theme editor undo",
+          "aliases": [],
+          "description": "[experimental] With only the theme, it steps back one change: the settings, the generated settings module and the build go back to how they were before the last change (your <theme>.theme.ts is not touched), and the preview is rewritten; the result names what was undone and how many earlier steps are left. When the settings file is damaged (not valid JSON), the step back restores the settings from before the last change without reading it. With a thing, it removes that one setting wherever it is in the settings, and the result says what applies now (`now`): the whole-theme setting for a part setting removed, or the base theme's value; the theme is rebuilt and previewed. Name the setting the way it was set: the same thing and the same --on, --when, --state, --mode and --only (`show` lists every setting that way). A value after the thing removes the setting only when that is its value; a value of several words may be typed unquoted, as set takes it. For the headings dial, name which half: weight or tracking; with no half named it removes the weight half, or the tracking half when that is the only one set. Removing a color (accent, neutral, success, warning, danger, info) stops generating it, and the tokens it fed go back to the base theme; with no color left, the generated color files the editor wrote are deleted; a palette.config.json you made, or one that holds a color of your own, stays. Removing vibrancy makes the colors again at the default, 50; removing the last color removes vibrancy too, as it needs a color. A setting the theme does not have is refused and the error lists the settings it has for that thing. `undo <theme> base` and `undo <theme> mode` go back to the base and mode the theme was made with; when they never changed, that is refused. The history keeps the last 80 steps (in <theme>.history.json); older steps are dropped. Experimental: it may change or be removed in a patch release.",
+          "summary": "[experimental] Step back one change, or remove one setting; the result says what applies instead",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": true,
+          "allowExcessArguments": true,
+          "args": [
+           {
+            "name": "theme",
+            "required": true,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           },
+           {
+            "name": "thing",
+            "required": false,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           },
+           {
+            "name": "which",
+            "required": false,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           }
+          ],
+          "options": [
+           {
+            "flags": "--on <where>",
+            "long": "--on",
+            "short": null,
+            "attributeName": "on",
+            "description": "Where it applies (default: the whole theme): a part (button, card, app-shell-header; how --list parts), a group (inputs, containers, checks, menus, or a family the census reads from each part's structure: button-like, overlays, option-rows, selected-items, accent-fills, inset-fields, status-surfaces, overlay-headers, controls; how --list groups), or for font a role (body, heading, code)",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--when <prop:value>",
+            "long": "--when",
+            "short": null,
+            "attributeName": "when",
+            "description": "Only that variant of the part, such as variant:primary or status:error (how <part> lists them); give it once per prop for several at once (--when variant:ghost --when size:sm, or variant:ghost+size:sm); needs --on",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--state <state>",
+            "long": "--state",
+            "short": null,
+            "attributeName": "state",
+            "description": "Only that state of the part: hover, active, focus-visible, disabled, or a state the part lists (selected...); needs --on",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--mode <mode>",
+            "long": "--mode",
+            "short": null,
+            "attributeName": "mode",
+            "description": "light or dark: only that color mode. Colors only; sizes, numbers, fonts and shadows are the same in both modes. In a light-only or dark-only theme, it removes a setting saved for the other mode (which applies where Core draws that mode)",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--only",
+            "long": "--only",
+            "short": null,
+            "attributeName": "only",
+            "description": "With one member of an always-alike group (inputs, checks), style just that part instead of the whole group",
+            "required": false,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--png",
+            "long": "--png",
+            "short": null,
+            "attributeName": "png",
+            "description": "Also take PNG pictures of the previews (light and dark): preview.png, the sample page, and sheet-overlays.png, each control at rest, hovered, focused and pressed at its top, then every menu, tooltip, popover and list drawn open (from sheet-overlays.html, which it writes too; a file of yours by that name is left alone and the picture not taken) (show adds a picture of each family of components the theme sets a part of, or of the buttons when it sets none, and show --section <family> --png takes any other family; sheet.html, every component, is not pictured), with no dev server running: it needs a Playwright installed in the project or a Chrome or Chromium found on the machine, and adds a few seconds while the browser starts (a browser that takes longer than 60 seconds, plus 20 seconds for each picture after the first, is stopped, and the result says so); without one, the result says how to get it. Each picture carries the editor stamp and is recorded, by name and content, in themes/<theme>/<theme>.pictures.json; a file of yours named like a picture (preview.png, sheet-overlays.png) is never written over: no picture is taken, and the result names the file. A change removes the pictures --png took of the look before it (the preview, the sheet and each section sheet, in each mode) and the result names them; a section sheet's page stays, marked as out of date",
+            "required": false,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "",
+          "afterHelp": "\nExit codes:\n  0  the last change is undone, or the setting is removed\n  1  an unknown option, there is no earlier change, the theme does not set the thing, or the theme does not exist; or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)\n\nExamples:\n  # Step back\n  \u0001 experimental theme editor undo brand\n  # Remove a whole-theme dial\n  \u0001 experimental theme editor undo brand corners\n  # Remove a part setting\n  \u0001 experimental theme editor undo brand background --on app-shell-header\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-undo\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.undo"
+          ],
+          "examples": [
+           "astryx experimental theme editor undo brand",
+           "astryx experimental theme editor undo brand corners",
+           "astryx experimental theme editor undo brand background --on app-shell-header"
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the last change is undone, or the setting is removed"
+           },
+           {
+            "code": 1,
+            "when": "an unknown option, there is no earlier change, the theme does not set the thing, or the theme does not exist; or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)"
+           }
+          ],
+          "outsideProject": "refuse",
+          "commands": []
+         },
+         {
+          "name": "how",
+          "fullName": "experimental theme editor how",
+          "aliases": [],
+          "description": "[experimental] One command for every question. With nothing named, it prints its usage and examples. A part (button, card; --list parts): what it reads for each aspect (text, background, border, corners, shadow, spacing, font, size), each condition written as the --when and --state flags `set` takes or marked not settable with the reason, its variants, every state `set` accepts, the parts inside it (a token set --on the part reaches them), and its group; a part the part data does not have says so, with commands that still apply. A group (inputs, containers, checks, menus): its members and whether styling one styles all. A setting: a dial's rungs and examples, a token's type, default and the parts that read it (and, when none does, whether Core's stylesheet still uses it), or a CSS property and the parts that set it. An aspect (text, background, border, corners, shadow, spacing, font, size): the dial and the whole-theme tokens most parts read for it. `colors` (or `palette`): how the theme's colors are made: one seed per color, light and dark shades generated with the same generator as `theme palette generate`, the shade each token starts from, vibrancy, the Colors preview page and the exact-token escape hatch. A lookup takes any case, a plural, and a token name without its dashes. A question in plain words (\"bold white text in the header\", \"remove shadows from cards\", \"cards: 8px radius; buttons: 4px\"): it reads each clause for the parts (and their variant, size, state or mode), what to change, the values typed (hex, rgb(), lengths, dashed), and whether it asks for more, less or none (\"shouldn't\", \"turn off\", \"never\", \"too sharp\", \"everything except X\" included), and answers with exact commands; a typed value always wins over a color word, and a hex color with the wrong number of digits is refused by name, never replaced with a sample. \"In dark mode\" carries --mode dark to every color command; a change that cannot differ by mode, or a dark-mode ask on a light-only theme, says so instead. A question about what something is (\"what does --color-accent do\") gets the lookup. Several changes in one question come first as one sequence (`sequence: true`: run every command in order, at most 12), with repeated and overwritten steps left out; two asks that contradict each other are offered as choices. Changes come before lookups. A result with `offer: true` is more than the ask (a colored variant changed too): it follows every other result and is never the answer itself, so running the first result's commands never runs one; where what the ask writes is in place already, the first result says so with no command. Every suggested command names the theme (`theme`: the one named with `theme`, the only one, or the one an editor command changed last, said in `themeNote`; `themeChosenBy` says which: named, only, last-changed or none; with none, my-theme, made first), holds a real value, never a placeholder or a comment, and is checked as `set` checks it: a command `set` would refuse, or that changes nothing, is left out and listed in `refused` with the reason. A question with no answer says why in `hint`, with the next commands in `run`, the first of them this help, whose examples labeled \"Asks how understands\" list the kinds of ask it answers. A PNG picture (by any file name; other formats are refused by their bytes): its main colors from every pixel (on an even grid past 4 million), biggest share first, with where each sits, see-through pixels skipped, tRNS included (a number after the file sets how many, default 14), and the look's traits measured from its pixels (control height, the checks' box, corners, edge width, how panels sit, the accent fill, line spacing), each written as the line that sets it where enough boxes agree and otherwise listed as unsure, with the settings that would make it where one exists, or with --at the exact color and alpha at pixel points; a picture over 40 million pixels (20 million at 16 bits), or with pixel data that is damaged or shorter than its header says, is refused before it is decoded. --list <what> lists what a change can name (dials, tokens, parts, groups or properties, in any case, singular or plural; kinds or no word lists those kinds), and the other words filter the list. Experimental: it may change or be removed in a patch release.",
+          "summary": "[experimental] Look up a part, group, setting or aspect; answer a question in plain words; read a picture's colors and look; or list what you can set",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": true,
+          "allowExcessArguments": true,
+          "args": [
+           {
+            "name": "subject",
+            "required": false,
+            "variadic": true,
+            "description": "",
+            "choices": null
+           }
+          ],
+          "options": [
+           {
+            "flags": "--list",
+            "long": "--list",
+            "short": null,
+            "attributeName": "list",
+            "description": "List what a change can name; the word that names a kind says what, wherever it is (any case, singular or plural): dials, tokens (with type, default and how many parts read each), parts (one item per name, with its components, group, variants and states), groups, or properties (the common CSS properties; a filter searches every standard one). The other words filter the list, and may start with --. --list=tokens works too. With no word, or kinds, the kinds it lists",
+            "required": false,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--theme <name>",
+            "long": "--theme",
+            "short": null,
+            "attributeName": "theme",
+            "description": "The theme the suggested commands are for, checked against its settings (default: the only theme the editor made in the app; with several, the one an editor command changed last; with none, a theme named my-theme that the answer makes first). An empty name or --theme given twice is refused, for every subject",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--at <points...>",
+            "long": "--at",
+            "short": null,
+            "attributeName": "at",
+            "description": "With a PNG picture: the exact color and alpha at pixel points x,y (whole numbers inside the picture), given as \"40,20;300,180\", \"40,20 300,180\", a repeated --at, or a flat \"40,20,300,180\"",
+            "required": true,
+            "optional": false,
+            "variadic": true,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "Start here:\n  # A part\n  \u0001 experimental theme editor how banner\n  # A question\n  \u0001 experimental theme editor how \"bold white text in the header\"\n  # A question, with commands for one theme\n  \u0001 experimental theme editor how \"remove shadows from cards\" --theme brand\n\n",
+          "afterHelp": "\nExit codes:\n  0  the usage (nothing named) or the answer (an empty answer or list included)\n  1  an unknown option, an unknown or empty theme, --theme given twice, an unknown --list kind, --list given twice, --at without a picture, a picture that is not a PNG or is damaged or too big, an --at point that is not whole pixel numbers or falls outside the picture, a count beside --at, or a count that is not a positive whole number, or a missing picture; or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)\n\nExamples:\n  # A part\n  \u0001 experimental theme editor how banner\n  # A question\n  \u0001 experimental theme editor how \"bold white text in the header\"\n  # A question, with commands for one theme\n  \u0001 experimental theme editor how \"remove shadows from cards\" --theme brand\n  # A setting\n  \u0001 experimental theme editor how --color-accent\n  # Colors in a picture\n  \u0001 experimental theme editor how target.png --at \"40,20;300,180\"\n  # How the colors are made\n  \u0001 experimental theme editor how colors\n  # A color question in plain words\n  \u0001 experimental theme editor how \"make it more colorful\"\n  # Every dial\n  \u0001 experimental theme editor how --list dials\n  # Accent tokens\n  \u0001 experimental theme editor how accent --list tokens\n  # Asks how understands: change a dial\n  \u0001 experimental theme editor how \"make everything more compact\"\n  # Asks how understands: change a dial\n  \u0001 experimental theme editor how \"make it more colorful\"\n  # Asks how understands: a part's property, by an amount or a value\n  \u0001 experimental theme editor how \"card padding 2 steps more\"\n  # Asks how understands: a part's property, by an amount or a value\n  \u0001 experimental theme editor how \"card padding 24x24px\"\n  # Asks how understands: a direction, with or without a reference\n  \u0001 experimental theme editor how \"make the card background lighter\"\n  # Asks how understands: a direction, with or without a reference\n  \u0001 experimental theme editor how \"make the card padding bigger than 24px\"\n  # Asks how understands: comparisons with another part\n  \u0001 experimental theme editor how \"make primary buttons as round as cards\"\n  # Asks how understands: comparisons with another part\n  \u0001 experimental theme editor how \"make cards 4px rounder than buttons\"\n  # Asks how understands: everything except some parts, or keeping a part\n  \u0001 experimental theme editor how \"make everything rounder except buttons and cards\"\n  # Asks how understands: everything except some parts, or keeping a part\n  \u0001 experimental theme editor how \"make everything rounder but keep cards as they are\"\n  # Asks how understands: prohibitions\n  \u0001 experimental theme editor how \"make everything rounder; never round the inputs\"\n  # Asks how understands: prohibitions\n  \u0001 experimental theme editor how \"never use pure black for text\"\n  # Asks how understands: one mode\n  \u0001 experimental theme editor how \"make shadows darker in dark mode\"\n  # Asks how understands: one mode\n  \u0001 experimental theme editor how \"in dark mode, cards should be #1c1c1e\"\n  # Asks how understands: removals\n  \u0001 experimental theme editor how \"no shadow and no border on dialogs\"\n  # Asks how understands: removals\n  \u0001 experimental theme editor how \"remove the card background\"\n  # Asks how understands: a part's own piece taken away\n  \u0001 experimental theme editor how \"hide the code block copy button\"\n  # Asks how understands: one variant made to look like another\n  \u0001 experimental theme editor how \"ghost buttons look like the default button\"\n  # Asks how understands: several changes in one ask\n  \u0001 experimental theme editor how \"cards: 8px radius; buttons: 4px\"\n  # Asks how understands: several changes in one ask\n  \u0001 experimental theme editor how \"rounder cards without shadows\"\n  # Asks how understands: value questions\n  \u0001 experimental theme editor how \"what is the padding of buttons\"\n  # Asks how understands: value questions\n  \u0001 experimental theme editor how \"how round are the cards now?\"\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-how\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.how"
+          ],
+          "examples": [
+           "astryx experimental theme editor how banner",
+           "astryx experimental theme editor how \"bold white text in the header\"",
+           "astryx experimental theme editor how \"remove shadows from cards\" --theme brand",
+           "astryx experimental theme editor how --color-accent",
+           "astryx experimental theme editor how target.png --at \"40,20;300,180\"",
+           "astryx experimental theme editor how colors",
+           "astryx experimental theme editor how \"make it more colorful\"",
+           "astryx experimental theme editor how --list dials",
+           "astryx experimental theme editor how accent --list tokens",
+           "astryx experimental theme editor how \"make everything more compact\"",
+           "astryx experimental theme editor how \"make it more colorful\"",
+           "astryx experimental theme editor how \"card padding 2 steps more\"",
+           "astryx experimental theme editor how \"card padding 24x24px\"",
+           "astryx experimental theme editor how \"make the card background lighter\"",
+           "astryx experimental theme editor how \"make the card padding bigger than 24px\"",
+           "astryx experimental theme editor how \"make primary buttons as round as cards\"",
+           "astryx experimental theme editor how \"make cards 4px rounder than buttons\"",
+           "astryx experimental theme editor how \"make everything rounder except buttons and cards\"",
+           "astryx experimental theme editor how \"make everything rounder but keep cards as they are\"",
+           "astryx experimental theme editor how \"make everything rounder; never round the inputs\"",
+           "astryx experimental theme editor how \"never use pure black for text\"",
+           "astryx experimental theme editor how \"make shadows darker in dark mode\"",
+           "astryx experimental theme editor how \"in dark mode, cards should be #1c1c1e\"",
+           "astryx experimental theme editor how \"no shadow and no border on dialogs\"",
+           "astryx experimental theme editor how \"remove the card background\"",
+           "astryx experimental theme editor how \"hide the code block copy button\"",
+           "astryx experimental theme editor how \"ghost buttons look like the default button\"",
+           "astryx experimental theme editor how \"cards: 8px radius; buttons: 4px\"",
+           "astryx experimental theme editor how \"rounder cards without shadows\"",
+           "astryx experimental theme editor how \"what is the padding of buttons\"",
+           "astryx experimental theme editor how \"how round are the cards now?\""
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the usage (nothing named) or the answer (an empty answer or list included)"
+           },
+           {
+            "code": 1,
+            "when": "an unknown option, an unknown or empty theme, --theme given twice, an unknown --list kind, --list given twice, --at without a picture, a picture that is not a PNG or is damaged or too big, an --at point that is not whole pixel numbers or falls outside the picture, a count beside --at, or a count that is not a positive whole number, or a missing picture; or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)"
+           }
+          ],
+          "outsideProject": "refuse",
+          "commands": []
+         }
+        ]
+       },
+       {
+        "name": "preview",
+        "fullName": "experimental theme preview",
+        "aliases": [],
+        "description": "[experimental] One route in the app, a normal page that keeps the app's layout, global CSS and providers: an app shell with a side nav item per preview page and a top bar with the theme name and, when it wears a theme made by `editor`, a light, dark and system switch. `add` adds pages (the default pages, the best template pages for a description, or one template) and writes the route the first time; `list` lists them; `remove` removes one, or the whole preview. With no app, `app <dir>` makes a starter app with the preview in it. Pictures of a theme are on `experimental theme editor show`. Experimental: it may change or be removed in a patch release.",
+        "summary": "[experimental] A page in your app that shows the theme on real pages, or a starter app (preview app) when there is none",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": true,
+        "args": [],
+        "options": [],
+        "beforeHelp": "",
+        "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand or a subcommand failure\n\nExamples:\n  # The default pages\n  \u0001 experimental theme preview add\n  # Every page\n  \u0001 experimental theme preview list\n\nMore: \u0001 docs cli/commands/experimental-theme-preview\n",
+        "json": true,
+        "responseTypes": [],
+        "examples": [
+         "astryx experimental theme preview add",
+         "astryx experimental theme preview list"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "help is shown or a subcommand succeeds"
+         },
+         {
+          "code": 1,
+          "when": "an unknown subcommand or a subcommand failure"
+         }
+        ],
+        "outsideProject": null,
+        "commands": [
+         {
+          "name": "add",
+          "fullName": "experimental theme preview add",
+          "aliases": [],
+          "description": "[experimental] Writes the theme preview into the app: one route, a normal page of the app that keeps its layout, global CSS and providers, in an app shell with a side nav item per preview page and a top bar with the theme name and, when it wears a theme made by `editor`, a light, dark and system switch. A description (\"a sales dashboard\") asks the same page ranking `build` uses for the template pages that fit it best (--top of them, default 1), and adds each as a page, saying in `matched` what it picked and why (the words of the description it covers). App frames (the Shell templates) are left out, since the preview is an app shell already. When no page is exactly the one described, the closest is added and `matched` says the rest of the description is not on it; only a description no page relates to is refused, writing nothing and naming the closest pages to add with --template, with the other options repeated. A page the app cannot show (a missing package, or StyleX without a compiler) is skipped and the next match is taken (from the ranking, then the template search), and the result says so. A page's nav label is its template's display name, however it was added; --template names one page template instead; with neither, it adds the default pages: Overview (the theme at a glance, built to show what themes most often break: long and short text, every text level on every surface, every button variant and size with disabled and loading, inputs in their states, selected navigation, status colors, a table, open layers), Components (every component grouped, each with the command that changes it most) and, when the theme sets a color, Colors (each color's shades in light and dark, with the shade number, the hex and the tokens that use each; it reads the theme's generated colors, so it changes with every `editor set`). The route goes in theme-preview/ in the app's routes folder (app/ or src/app/), or in --path; the first add records the pages and the files it wrote in theme-preview.json beside the route, so later calls find it. With no routes folder and no --path, it refuses and names both ways on: --path, or `experimental theme preview app <dir>`, which makes a new starter app with the preview in it. The route fills the whole window with the theme, shell and edges included. Every check (the theme, the template, the ranking and every file it writes) runs before the first write, so a refusal changes nothing. A template page that imports a package the app lacks, or that uses StyleX in an app with no StyleX compiler, is not added: the result names it and the command that installs what it needs. A file the preview did not write is never replaced. The pages wear --theme (default: the only theme under themes/; with none or several, the app's own theme). The pages go in _pages/ beside the route, a folder Next never serves as a route; a preview an older release wrote into pages/ is moved there. theme-preview.json records a hash of each file the preview writes: a file changed by hand since is never replaced (the refusal names it), and a page file that already holds exactly the planned text is taken over. The files are staged and renamed into place together; when a write fails, every file is put back as it was. A damaged theme-preview.json is refused with `ERR_THEME_INVALID`, naming the file. The folder is refused when it is a file, in themes/, node_modules/ or Next's build folder (.next/, out/ or the distDir next.config names), in a Pages Router folder (pages/ or src/pages/), in a folder Next does not route (_private, @slot, [param]), or written with Windows separators, a leading ~ or white space at either end. With no --path and no preview in the default place, a preview recorded for a theme is used; with several, the refusal names each. A theme the preview wore that is gone is replaced by the app's own theme, with a note; a changed theme writes the default pages again. A template page whose package the app's package.json names but nobody installed is skipped like a missing one. Only the first 40 different words of a long description go to the ranking, with a note. The description may be several words without quotes. The project root, src/ and the routes folder itself are refused too: they hold the app. An older preview found there is named, with the remove that clears it. A recorded page whose file is gone is written again (a default page, or the template its id names), or else left out of the nav, with a note. A formatter run (white space, quotes, semicolons, commas) does not count as a change by hand. Refusals never suggest deleting files: they say what to move or rename. Preview commands in one project run one after another. The folder is also refused when it holds a package.json, when another page or route handler of the app already serves its URL (in the folder itself, a route group or the Pages Router), when next.config sets pageExtensions without tsx, when it is in src/app/ while app/ is what Next serves, and when no root layout is above it (an app with its root layout in [locale]/ gets its preview there, opened at /<locale>/theme-preview; an app with a root layout in each route group takes the preview under any of them). A template's needs come from its real import statements, never words in comments or strings; a package the app does not name gets the command that adds it. A theme with no build is built only after every check passed, holding that theme's lock, with a note. An edit inside a string counts as a change by hand; a formatter run does not. Experimental: it may change or be removed in a patch release.",
+          "summary": "[experimental] Add pages to the theme preview in the app: the default pages, the best template pages for a description, or one template",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": false,
+          "allowExcessArguments": true,
+          "args": [
+           {
+            "name": "description",
+            "required": false,
+            "variadic": true,
+            "description": "",
+            "choices": null
+           }
+          ],
+          "options": [
+           {
+            "flags": "--theme <name>",
+            "long": "--theme",
+            "short": null,
+            "attributeName": "theme",
+            "description": "The theme the pages wear: a theme made by experimental theme editor (default: the only one under themes/; with none or several, the app's own theme)",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--template <id>",
+            "long": "--template",
+            "short": null,
+            "attributeName": "template",
+            "description": "Add this page template (astryx template --list --type page) instead of ranking one from a description. A default page (overview, components, colors) adds just that page back when it is missing",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--top <n>",
+            "long": "--top",
+            "short": null,
+            "attributeName": "top",
+            "description": "With a description: how many of the best-fitting page templates to add, 1 to 3 (default 1)",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           },
+           {
+            "flags": "--path <dir>",
+            "long": "--path",
+            "short": null,
+            "attributeName": "path",
+            "description": "The folder of the preview route, inside the project. Default: theme-preview/ in the app's routes folder (app/ or src/app/); later commands find it there, or take the same --path",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "",
+          "afterHelp": "\nExit codes:\n  0  the pages are added\n  1  outside a project, no routes folder and no --path, a --path that is no place for the preview, a file there that the preview did not write or that was changed by hand, a path outside the project, a damaged theme-preview.json, an unknown theme or template, an empty --template, no template page whose packages the app has, a bad --top, a failed write, or another preview command that did not finish within 30 seconds (ERR_THEME_BUSY)\n\nExamples:\n  # The default pages\n  \u0001 experimental theme preview add\n  # The best page for an idea\n  \u0001 experimental theme preview add \"a sales dashboard\" --top 2\n  # One template\n  \u0001 experimental theme preview add --template dashboard\n\nMore: \u0001 docs cli/commands/experimental-theme-preview-add\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.previewAdd"
+          ],
+          "examples": [
+           "astryx experimental theme preview add",
+           "astryx experimental theme preview add \"a sales dashboard\" --top 2",
+           "astryx experimental theme preview add --template dashboard"
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the pages are added"
+           },
+           {
+            "code": 1,
+            "when": "outside a project, no routes folder and no --path, a --path that is no place for the preview, a file there that the preview did not write or that was changed by hand, a path outside the project, a damaged theme-preview.json, an unknown theme or template, an empty --template, no template page whose packages the app has, a bad --top, a failed write, or another preview command that did not finish within 30 seconds (ERR_THEME_BUSY)"
+           }
+          ],
+          "outsideProject": "refuse",
+          "commands": []
+         },
+         {
+          "name": "app",
+          "fullName": "experimental theme preview app",
+          "aliases": [],
+          "description": "[experimental] Writes a new starter app into <dir> (Next.js app router, Core and the neutral theme, with the Astryx packages pinned to this CLI's release; with --theme, Core and the base theme are pinned to the versions this project has, the ones the copied build was made on, with a note), with the theme preview route and its default pages (the sample app page and every component grouped) in src/app/theme-preview/. With --theme, the theme folder is copied into the app's themes/ and the pages wear it; a base theme or font package it needs is added to package.json. No install runs: it prints the install and dev commands and the page to open. <dir> must be new or empty, inside the project folder (from a subfolder too); a folder that is not empty is refused, with a free folder name to use instead. Every check runs before the first write, so a refusal changes nothing. Later pages go in with `experimental theme preview add`, run in the new app. Every open font the theme names is added to package.json, at the version this project has or a pinned range, and the route imports it (a family the CLI does not know to be open, with no package of it in this project, is named in the result instead, with the package that would load it); a theme with generated colors gets the Colors page too, and a one-mode theme starts the route in its mode. The app is written into a temp folder beside the folder and moved into place, so a failure leaves nothing behind. A folder holding only .git, .DS_Store or Thumbs.db counts as empty. The folder is refused when it is a file, a dangling link, inside this app's routes folder, themes/, node_modules/ or Next's build folder (.next/, out/ or the distDir next.config names), or written with Windows separators, white space at either end or a name too long. A theme whose build is missing or older than its settings is built first, with a note. The app's home page links to the preview, and its .gitignore leaves out node_modules, next-env.d.ts and *.tsbuildinfo. Inside a project with a tsconfig.json, a note says to exclude the new folder. It takes one folder; more arguments are refused. With a theme, it holds that theme's lock while it builds and copies it, so an `editor set` on the same theme waits for it. A folder given from a subfolder of the project is taken from where it was given. An app is refused in public/ (served as files at the site root) and under a name Windows does not allow; a base theme passed to --theme is named as a package theme, installed or not, with the command that adds it. Experimental: it may change or be removed in a patch release.",
+          "summary": "[experimental] Make a new starter app with the theme preview inside, ready to install and run",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": false,
+          "allowExcessArguments": false,
+          "args": [
+           {
+            "name": "dir",
+            "required": true,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           }
+          ],
+          "options": [
+           {
+            "flags": "--theme <name>",
+            "long": "--theme",
+            "short": null,
+            "attributeName": "theme",
+            "description": "A theme made by experimental theme editor here: copied into the app, and the pages wear it (default: the app's own neutral theme)",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "",
+          "afterHelp": "\nExit codes:\n  0  the app is written\n  1  no <dir>, a folder that is not empty or is no place for an app, a folder outside the current one, an unknown theme, more than one folder, a failed write, or another command changing the theme that did not finish within 30 seconds (ERR_THEME_BUSY)\n\nExamples:\n  # A new app\n  \u0001 experimental theme preview app theme-app\n  # A new app wearing a theme\n  \u0001 experimental theme preview app theme-app --theme brand\n\nMore: \u0001 docs cli/commands/experimental-theme-preview-app\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.previewApp"
+          ],
+          "examples": [
+           "astryx experimental theme preview app theme-app",
+           "astryx experimental theme preview app theme-app --theme brand"
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the app is written"
+           },
+           {
+            "code": 1,
+            "when": "no <dir>, a folder that is not empty or is no place for an app, a folder outside the current one, an unknown theme, more than one folder, a failed write, or another command changing the theme that did not finish within 30 seconds (ERR_THEME_BUSY)"
+           }
+          ],
+          "outsideProject": "own",
+          "commands": []
+         },
+         {
+          "name": "list",
+          "fullName": "experimental theme preview list",
+          "aliases": [],
+          "description": "[experimental] Lists the pages of the theme preview, in nav order, with the theme they wear and the route folder. With no preview, and with no routes folder for one, it says so and how to add one (the JSON list is empty). A damaged theme-preview.json is refused with `ERR_THEME_INVALID`, naming the file. With no folder given and no preview in the default place, a preview recorded for a theme is listed; with several, the refusal names each. The tip repeats --path. `notes` says when the theme the preview wears is gone. Experimental: it may change or be removed in a patch release.",
+          "summary": "[experimental] The pages of the theme preview in the app",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": false,
+          "allowExcessArguments": false,
+          "args": [],
+          "options": [
+           {
+            "flags": "--path <dir>",
+            "long": "--path",
+            "short": null,
+            "attributeName": "path",
+            "description": "The folder of the preview route, when it is not in the default place",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "",
+          "afterHelp": "\nExit codes:\n  0  the pages are listed (none included)\n  1  outside a project, a damaged theme-preview.json, several recorded previews and no --path, or an argument\n\nExamples:\n  # Every page\n  \u0001 experimental theme preview list\n\nMore: \u0001 docs cli/commands/experimental-theme-preview-list\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.previewList"
+          ],
+          "examples": [
+           "astryx experimental theme preview list"
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the pages are listed (none included)"
+           },
+           {
+            "code": 1,
+            "when": "outside a project, a damaged theme-preview.json, several recorded previews and no --path, or an argument"
+           }
+          ],
+          "outsideProject": "refuse",
+          "commands": []
+         },
+         {
+          "name": "remove",
+          "fullName": "experimental theme preview remove",
+          "aliases": [],
+          "description": "[experimental] Removes one page and its nav item, and rewrites the route. With no page, or for the last page, it removes the whole preview: only the files the preview wrote (theme-preview.json lists them) are deleted, and the folder only when nothing else is in it. A path in theme-preview.json that leads outside the route folder is dropped from the record and named in a note; nothing outside the folder is deleted. Only files the preview wrote are deleted: a page file it did not write, or one changed by hand since it wrote it (by the hash theme-preview.json records), is kept and named in `kept`, with a note; files already gone are named in `missing`, and the route and Colors page written again in `rewritten`. Every check runs before the first delete: the theme the route wears is loaded first, so a theme that does not load is refused with nothing deleted, and the refusal names the whole-preview remove, which needs no theme. A theme that is gone is replaced by the theme of the app itself, with a note. A page id matches in any case. A damaged theme-preview.json (not JSON, the wrong shape, a duplicate page, a folder or an absolute path in its files) is refused with `ERR_THEME_INVALID`, naming the file. With no folder given and no preview in the default place, a preview recorded for a theme is used. It takes one page; more arguments are refused. A whole remove stops, deleting nothing, when page.tsx was changed by hand: it imports the pages. A page whose file is gone leaves the nav, with a note. Refusals never suggest deleting files. Preview commands in one project run one after another. A remove deletes only the route file, the record and the page files of recorded pages (in _pages/, or pages/ for an older release), and only when a recorded hash shows they are as the preview wrote them: any other file the record names, and any file with no recorded hash, is kept and named, so a copied or edited record never deletes a project file. A route that stays keeps the pages it imports. Experimental: it may change or be removed in a patch release.",
+          "summary": "[experimental] Remove one page from the theme preview, or the whole preview",
+          "hidden": false,
+          "usage": null,
+          "hasAction": true,
+          "allowUnknownOption": false,
+          "allowExcessArguments": false,
+          "args": [
+           {
+            "name": "page",
+            "required": false,
+            "variadic": false,
+            "description": "",
+            "choices": null
+           }
+          ],
+          "options": [
+           {
+            "flags": "--path <dir>",
+            "long": "--path",
+            "short": null,
+            "attributeName": "path",
+            "description": "The folder of the preview route, when it is not in the default place",
+            "required": true,
+            "optional": false,
+            "variadic": false,
+            "negate": false,
+            "mandatory": false,
+            "hidden": false,
+            "defaultValueDescription": null,
+            "choices": null,
+            "collect": false
+           }
+          ],
+          "beforeHelp": "",
+          "afterHelp": "\nExit codes:\n  0  the page or the preview is removed\n  1  there is no preview, it has no such page, theme-preview.json is damaged, the theme the route wears does not load (ERR_THEME_INVALID, ERR_UNKNOWN_THEME, ERR_THEME_LOAD), another preview command did not finish within 30 seconds (ERR_THEME_BUSY), the route file was changed by hand, a write failed, more than one page, or outside a project\n\nExamples:\n  # One page\n  \u0001 experimental theme preview remove components\n  # The whole preview\n  \u0001 experimental theme preview remove\n\nMore: \u0001 docs cli/commands/experimental-theme-preview-remove\n",
+          "json": true,
+          "responseTypes": [
+           "themeEdit.previewRemove"
+          ],
+          "examples": [
+           "astryx experimental theme preview remove components",
+           "astryx experimental theme preview remove"
+          ],
+          "exitCodes": [
+           {
+            "code": 0,
+            "when": "the page or the preview is removed"
+           },
+           {
+            "code": 1,
+            "when": "there is no preview, it has no such page, theme-preview.json is damaged, the theme the route wears does not load (ERR_THEME_INVALID, ERR_UNKNOWN_THEME, ERR_THEME_LOAD), another preview command did not finish within 30 seconds (ERR_THEME_BUSY), the route file was changed by hand, a write failed, more than one page, or outside a project"
+           }
+          ],
+          "outsideProject": "refuse",
+          "commands": []
+         }
+        ]
+       },
+       {
+        "name": "compile",
+        "fullName": "experimental theme compile",
+        "aliases": [],
+        "description": "[experimental] Compile standalone themes or one keyed theme family",
+        "summary": "",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": true,
+        "args": [
+         {
+          "name": "files",
+          "required": true,
+          "variadic": true,
+          "description": "",
+          "choices": null
+         }
+        ],
+        "options": [
+         {
+          "flags": "--family",
+          "long": "--family",
+          "short": null,
+          "attributeName": "family",
+          "description": "Build the selected extension family into one keyed CSS, JS, and declaration set, written beside the family root theme file, which must be inside the working directory to build (ERR_PATH_TRAVERSAL); --check only reads, so it compares outputs anywhere. Requires --family-key; refused with --out or --watch (ERR_THEME_INVALID)",
+          "required": false,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         },
+         {
+          "flags": "--family-key <key>",
+          "long": "--family-key",
+          "short": null,
+          "attributeName": "familyKey",
+          "description": "Lower-kebab filename stem required with --family and refused without it; must differ from every member name (ERR_THEME_INVALID)",
+          "required": true,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         },
+         {
+          "flags": "-o, --out <path>",
+          "long": "--out",
+          "short": "-o",
+          "attributeName": "out",
+          "description": "Output CSS file path, relative or absolute; the .js and .d.ts are written beside it (default: <theme name>.css next to the source). A folder, or a path ending in /, writes <theme name>.css into it. The path should end in .css: a TypeScript declaration file (.d.ts) or a stylesheet source map (.css.map) is refused with the .css path to give (ERR_INVALID_ARGUMENT), and nothing is written; any other name still builds, with a warning naming the .css path meant. A build never replaces the theme source (ERR_THEME_INVALID). Beside the source and at a path --out names, it replaces its own earlier outputs (beside the source, those of the CLI before it was named Astryx too), and the output of another theme source with a warning that names both sources; any other existing file, such as your own brand.css beside brand.ts, fails with ERR_FILE_EXISTS naming it, and nothing is written: build with --out, or move or rename the file. Into a folder the theme editor made (folder <slug>/ holds <slug>.settings.json), a source outside that folder builds there too, with a warning; to keep the editor folder to its own theme, build beside the source, or pass an --out outside it. A build writes only inside the working directory, the defaults beside the source too (ERR_PATH_TRAVERSAL); --check writes nothing, so it compares outputs anywhere and refuses only a relative path that escapes the working directory. Single theme only: refused with more than one file or with --family (ERR_THEME_INVALID) An --out in an editor theme's app copy folder (src/themes/<theme>/, the folder itself too) is refused (ERR_INVALID_ARGUMENT): the editor writes that folder after every build",
+          "required": true,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         },
+         {
+          "flags": "--icons-specifier <specifier>",
+          "long": "--icons-specifier",
+          "short": null,
+          "attributeName": "iconsSpecifier",
+          "description": "Override the icon-registry import in the generated JS module, for example ./icons.mjs; the build then does not compile the registry (default: a TypeScript or JSX registry's compiled copy in <name>.modules/, or a plain JavaScript registry's own path). With --family it applies to every member's icon import",
+          "required": true,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         },
+         {
+          "flags": "-w, --watch",
+          "long": "--watch",
+          "short": "-w",
+          "attributeName": "watch",
+          "description": "Rebuild automatically when the theme source, or a local file it imports, changes (Ctrl-C to stop). Refused with --check, --family, or --json (ERR_THEME_INVALID)",
+          "required": false,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         },
+         {
+          "flags": "-c, --check",
+          "long": "--check",
+          "short": "-c",
+          "attributeName": "check",
+          "description": "Verify the committed outputs match the source without writing; exit non-zero if stale. Composes with --family and several files; refused with --watch (ERR_THEME_INVALID)",
+          "required": false,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         }
+        ],
+        "beforeHelp": "Will replace: astryx theme build\n\nStart here:\n  # Build to a CSS file\n  \u0001 experimental theme compile ./src/themes/ocean.ts --out ./dist/ocean.css\n  # Build one related family for attribute-only switching\n  \u0001 experimental theme compile --family ./themes/ocean.mjs ./themes/ocean-calm.mjs --family-key ocean-family\n  # Build every theme in a directory\n  \u0001 experimental theme compile ./src/themes/*.ts\n\n",
+        "afterHelp": "\nExit codes:\n  0  the theme builds, or --check finds the outputs up to date\n  1  a build or validation error (an error envelope), or --check finds stale or missing outputs (the check result, with upToDate false, the stale files and code ERR_THEME_STALE, is still printed: it is a result, not an error). One exception: an editor theme whose settings changed after its build is refused (ERR_THEME_INVALID, an error envelope) before any file is checked, with `editor show <theme>` to build it again. An editor theme run from a folder other than its app root is refused (ERR_INVALID_ARGUMENT) with the `cd` to the root and the same command; `--family` does not take an editor theme (ERR_INVALID_ARGUMENT); its damaged or unbuildable settings are refused (ERR_THEME_INVALID). An editor theme's compile also writes its app copy in src/themes/<theme>/ from what it just built (its font stylesheet from the fonts the theme loads now), and --check also compares that copy once the theme's outputs are current: a copy that is kept back, missing a file or not the current build fails the check with the same check result (upToDate false, code ERR_THEME_STALE) and appCopyStale naming why. The copy's own files, its source included, are not compile targets (ERR_INVALID_ARGUMENT, naming the theme to compile). With --out outside the theme's folder neither themes/<theme>/ nor the copy is written or checked, and the result says so in appCopySkipped; an --out in the theme's own folder, other than its default stylesheet, is refused (ERR_INVALID_ARGUMENT)\n\nExamples:\n  # Build to a CSS file\n  \u0001 experimental theme compile ./src/themes/ocean.ts --out ./dist/ocean.css\n  # Build one related family for attribute-only switching\n  \u0001 experimental theme compile --family ./themes/ocean.mjs ./themes/ocean-calm.mjs --family-key ocean-family\n  # Build every theme in a directory\n  \u0001 experimental theme compile ./src/themes/*.ts\n  # Check for drift (CI)\n  \u0001 experimental theme compile ./src/themes/ocean.ts --check\n  # Build against a separately compiled icon registry\n  \u0001 experimental theme compile ./src/themes/ocean.ts --icons-specifier ./icons.mjs\n\nMore: \u0001 docs cli/commands/experimental-theme-compile\n",
+        "json": true,
+        "responseTypes": [
+         "theme.build",
+         "theme.build.check"
+        ],
+        "examples": [
+         "astryx experimental theme compile ./src/themes/ocean.ts --out ./dist/ocean.css",
+         "astryx experimental theme compile --family ./themes/ocean.mjs ./themes/ocean-calm.mjs --family-key ocean-family",
+         "astryx experimental theme compile ./src/themes/*.ts",
+         "astryx experimental theme compile ./src/themes/ocean.ts --check",
+         "astryx experimental theme compile ./src/themes/ocean.ts --icons-specifier ./icons.mjs"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "the theme builds, or --check finds the outputs up to date"
+         },
+         {
+          "code": 1,
+          "when": "a build or validation error (an error envelope), or --check finds stale or missing outputs (the check result, with upToDate false, the stale files and code ERR_THEME_STALE, is still printed: it is a result, not an error). One exception: an editor theme whose settings changed after its build is refused (ERR_THEME_INVALID, an error envelope) before any file is checked, with `editor show <theme>` to build it again. An editor theme run from a folder other than its app root is refused (ERR_INVALID_ARGUMENT) with the `cd` to the root and the same command; `--family` does not take an editor theme (ERR_INVALID_ARGUMENT); its damaged or unbuildable settings are refused (ERR_THEME_INVALID). An editor theme's compile also writes its app copy in src/themes/<theme>/ from what it just built (its font stylesheet from the fonts the theme loads now), and --check also compares that copy once the theme's outputs are current: a copy that is kept back, missing a file or not the current build fails the check with the same check result (upToDate false, code ERR_THEME_STALE) and appCopyStale naming why. The copy's own files, its source included, are not compile targets (ERR_INVALID_ARGUMENT, naming the theme to compile). With --out outside the theme's folder neither themes/<theme>/ nor the copy is written or checked, and the result says so in appCopySkipped; an --out in the theme's own folder, other than its default stylesheet, is refused (ERR_INVALID_ARGUMENT)"
+         }
+        ],
+        "outsideProject": "same",
+        "commands": []
+       },
+       {
+        "name": "list",
+        "fullName": "experimental theme list",
+        "aliases": [],
+        "description": "[experimental] List themes available to add",
+        "summary": "",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": false,
+        "args": [],
+        "options": [
+         {
+          "flags": "--package <package>",
+          "long": "--package",
+          "short": null,
+          "attributeName": "package",
+          "description": "Show only themes owned by this package",
+          "required": true,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         }
+        ],
+        "beforeHelp": "Will replace: astryx theme list\n\n",
+        "afterHelp": "\nExit codes:\n  0  success\n  1  a bundled or installed theme descriptor cannot be read\n\nExamples:\n  # List available themes\n  \u0001 experimental theme list --json\n  # List one integration package\n  \u0001 experimental theme list --package @acme/themes\n\nMore: \u0001 docs cli/commands/experimental-theme-list\n",
+        "json": true,
+        "responseTypes": [
+         "theme.list"
+        ],
+        "examples": [
+         "astryx experimental theme list --json",
+         "astryx experimental theme list --package @acme/themes"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "success"
+         },
+         {
+          "code": 1,
+          "when": "a bundled or installed theme descriptor cannot be read"
+         }
+        ],
+        "outsideProject": "same",
+        "commands": []
+       },
+       {
+        "name": "add",
+        "fullName": "experimental theme add",
+        "aliases": [],
+        "description": "[experimental] Add a built theme to the app. To copy a theme's source as an editable fork, run `experimental theme eject <slug> [path] [--overwrite]`.",
+        "summary": "",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": false,
+        "args": [
+         {
+          "name": "slug",
+          "required": false,
+          "variadic": false,
+          "description": "",
+          "choices": null
+         }
+        ],
+        "options": [
+         {
+          "flags": "--list",
+          "long": "--list",
+          "short": null,
+          "attributeName": "list",
+          "description": "List available themes",
+          "required": false,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         },
+         {
+          "flags": "--import",
+          "long": "--import",
+          "short": null,
+          "attributeName": "import",
+          "description": "Compatibility no-op; the built theme is added with or without this flag",
+          "required": false,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         },
+         {
+          "flags": "--package <package>",
+          "long": "--package",
+          "short": null,
+          "attributeName": "package",
+          "description": "Select the package that owns the theme",
+          "required": true,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         }
+        ],
+        "beforeHelp": "Will replace: astryx theme add\n\n",
+        "afterHelp": "\nExit codes:\n  0  the theme is listed or added\n  1  the theme, its built imports, its record, or the option combination is invalid\n\nExamples:\n  # Add a built theme to the app\n  \u0001 experimental theme add ocean\n  # Select a package theme over a local theme\n  \u0001 experimental theme add ocean --package @acme/themes\n\nMore: \u0001 docs cli/commands/experimental-theme-add\n",
+        "json": true,
+        "responseTypes": [
+         "theme.app"
+        ],
+        "examples": [
+         "astryx experimental theme add ocean",
+         "astryx experimental theme add ocean --package @acme/themes"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "the theme is listed or added"
+         },
+         {
+          "code": 1,
+          "when": "the theme, its built imports, its record, or the option combination is invalid"
+         }
+        ],
+        "outsideProject": "own",
+        "commands": []
+       },
+       {
+        "name": "remove",
+        "fullName": "experimental theme remove",
+        "aliases": [],
+        "description": "[experimental] Remove a theme from the app",
+        "summary": "",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": false,
+        "args": [
+         {
+          "name": "slug",
+          "required": true,
+          "variadic": false,
+          "description": "",
+          "choices": null
+         }
+        ],
+        "options": [],
+        "beforeHelp": "Will replace: astryx theme remove\n\n",
+        "afterHelp": "\nExit codes:\n  0  the module is regenerated without the theme; or, for the only added theme, the module is removed and the lines the app root must drop are printed\n  1  the theme is not added; it is the default and other themes are still added (choose another default with theme use first); it is the only added theme and its module has changes the CLI did not write; or state is invalid\n\nExamples:\n  # Remove an added theme\n  \u0001 experimental theme remove ocean\n\nMore: \u0001 docs cli/commands/experimental-theme-remove\n",
+        "json": true,
+        "responseTypes": [
+         "theme.app"
+        ],
+        "examples": [
+         "astryx experimental theme remove ocean"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "the module is regenerated without the theme; or, for the only added theme, the module is removed and the lines the app root must drop are printed"
+         },
+         {
+          "code": 1,
+          "when": "the theme is not added; it is the default and other themes are still added (choose another default with theme use first); it is the only added theme and its module has changes the CLI did not write; or state is invalid"
+         }
+        ],
+        "outsideProject": "refuse",
+        "commands": []
+       },
+       {
+        "name": "use",
+        "fullName": "experimental theme use",
+        "aliases": [],
+        "description": "[experimental] Choose the app default from its added themes",
+        "summary": "",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": false,
+        "args": [
+         {
+          "name": "slug",
+          "required": true,
+          "variadic": false,
+          "description": "",
+          "choices": null
+         }
+        ],
+        "options": [],
+        "beforeHelp": "Will replace: astryx theme use\n\n",
+        "afterHelp": "\nExit codes:\n  0  the module is regenerated with the selected default\n  1  the theme is not added or state is invalid\n\nExamples:\n  # Choose the default theme\n  \u0001 experimental theme use ocean\n\nMore: \u0001 docs cli/commands/experimental-theme-use\n",
+        "json": true,
+        "responseTypes": [
+         "theme.app"
+        ],
+        "examples": [
+         "astryx experimental theme use ocean"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "the module is regenerated with the selected default"
+         },
+         {
+          "code": 1,
+          "when": "the theme is not added or state is invalid"
+         }
+        ],
+        "outsideProject": "refuse",
+        "commands": []
+       },
+       {
+        "name": "eject",
+        "fullName": "experimental theme eject",
+        "aliases": [],
+        "description": "[experimental] Fork a theme as editable local source",
+        "summary": "",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": false,
+        "args": [
+         {
+          "name": "slug",
+          "required": true,
+          "variadic": false,
+          "description": "",
+          "choices": null
+         },
+         {
+          "name": "path",
+          "required": false,
+          "variadic": false,
+          "description": "",
+          "choices": null
+         }
+        ],
+        "options": [
+         {
+          "flags": "-f, --overwrite",
+          "long": "--overwrite",
+          "short": "-f",
+          "attributeName": "overwrite",
+          "description": "Replace the existing files of an earlier fork of the same theme. Without it, an existing file fails with ERR_FILE_EXISTS and nothing is written",
+          "required": false,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         },
+         {
+          "flags": "--package <package>",
+          "long": "--package",
+          "short": null,
+          "attributeName": "package",
+          "description": "Select the package that owns the theme",
+          "required": true,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         }
+        ],
+        "beforeHelp": "Will replace: astryx theme eject\n\n",
+        "afterHelp": "\nExit codes:\n  0  all source and descriptor files are written\n  1  the theme is unknown or ambiguous, a path escapes, a source file is missing, a destination exists, or the folder holds another theme\n\nExamples:\n  # Fork a theme into the local root\n  \u0001 experimental theme eject ocean\n  # Fork one package theme elsewhere\n  \u0001 experimental theme eject ocean src/themes/my-ocean --package @acme/themes\n\nMore: \u0001 docs cli/commands/experimental-theme-eject\n",
+        "json": true,
+        "responseTypes": [
+         "theme.eject"
+        ],
+        "examples": [
+         "astryx experimental theme eject ocean",
+         "astryx experimental theme eject ocean src/themes/my-ocean --package @acme/themes"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "all source and descriptor files are written"
+         },
+         {
+          "code": 1,
+          "when": "the theme is unknown or ambiguous, a path escapes, a source file is missing, a destination exists, or the folder holds another theme"
+         }
+        ],
+        "outsideProject": "same",
+        "commands": []
+       },
+       {
+        "name": "template",
+        "fullName": "experimental theme template",
+        "aliases": [],
+        "description": "[experimental] Write the annotated theme template into your project",
+        "summary": "",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": false,
+        "args": [
+         {
+          "name": "path",
+          "required": false,
+          "variadic": false,
+          "description": "",
+          "choices": null
+         }
+        ],
+        "options": [
+         {
+          "flags": "-f, --overwrite",
+          "long": "--overwrite",
+          "short": "-f",
+          "attributeName": "overwrite",
+          "description": "Replace an existing copy of the template or theme source file. Any other .ts file, such as util.ts, or a file the theme editor owns (named after its folder, beside its settings, such as themes/t/t.theme.ts), fails with ERR_FILE_EXISTS and is left as it was; an earlier template in that folder is replaced. A path that is not .ts, such as package.json, fails with ERR_INVALID_ARGUMENT, with or without --overwrite",
+          "required": false,
+          "optional": false,
+          "variadic": false,
+          "negate": false,
+          "mandatory": false,
+          "hidden": false,
+          "defaultValueDescription": null,
+          "choices": null,
+          "collect": false
+         }
+        ],
+        "beforeHelp": "Will replace: astryx theme template\n\n",
+        "afterHelp": "\nExit codes:\n  0  success, including when an existing file was left untouched\n  1  the target path escapes the project, is blank, a folder or not a .ts file, --overwrite names a file that is not a theme template or source, or the file cannot be written\n\nExamples:\n  # Write it at the project root\n  \u0001 experimental theme template\n  # Somewhere else\n  \u0001 experimental theme template src/themes/starter.ts\n\nMore: \u0001 docs cli/commands/experimental-theme-template\n",
+        "json": true,
+        "responseTypes": [
+         "theme.template"
+        ],
+        "examples": [
+         "astryx experimental theme template",
+         "astryx experimental theme template src/themes/starter.ts"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "success, including when an existing file was left untouched"
+         },
+         {
+          "code": 1,
+          "when": "the target path escapes the project, is blank, a folder or not a .ts file, --overwrite names a file that is not a theme template or source, or the file cannot be written"
+         }
+        ],
+        "outsideProject": "same",
+        "commands": []
+       },
+       {
+        "name": "targets",
+        "fullName": "experimental theme targets",
+        "aliases": [],
+        "description": "[experimental] List the component theming targets a theme can override",
+        "summary": "",
+        "hidden": false,
+        "usage": null,
+        "hasAction": true,
+        "allowUnknownOption": false,
+        "allowExcessArguments": false,
+        "args": [
+         {
+          "name": "filter",
+          "required": false,
+          "variadic": false,
+          "description": "",
+          "choices": null
+         }
+        ],
+        "options": [],
+        "beforeHelp": "Will replace: astryx theme targets\n\nStart here:\n  # The whole themeable surface\n  \u0001 experimental theme targets\n  # One component's targets\n  \u0001 experimental theme targets Switch\n  # Search keys\n  \u0001 experimental theme targets thumb\n\n",
+        "afterHelp": "\nExit codes:\n  0  success\n  1  a filter matches no target, or core cannot be resolved\n\nExamples:\n  # The whole themeable surface\n  \u0001 experimental theme targets\n  # One component's targets\n  \u0001 experimental theme targets Switch\n  # Search keys\n  \u0001 experimental theme targets thumb\n  # For a lint or an audit script\n  \u0001 --json experimental theme targets\n\nMore: \u0001 docs cli/commands/experimental-theme-targets\n",
+        "json": true,
+        "responseTypes": [
+         "theme.targets"
+        ],
+        "examples": [
+         "astryx experimental theme targets",
+         "astryx experimental theme targets Switch",
+         "astryx experimental theme targets thumb",
+         "astryx --json experimental theme targets"
+        ],
+        "exitCodes": [
+         {
+          "code": 0,
+          "when": "success"
+         },
+         {
+          "code": 1,
+          "when": "a filter matches no target, or core cannot be resolved"
+         }
+        ],
+        "outsideProject": "same",
+        "commands": []
+       }
+      ]
      },
      {
       "name": "render",
