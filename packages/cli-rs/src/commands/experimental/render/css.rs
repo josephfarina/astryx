@@ -1088,25 +1088,45 @@ mod tests {
 
 #[cfg(test)]
 mod oracle {
+    use crate::json::Value;
+    use crate::recorded::{check_digest, recording};
+
+    /// The stylesheet's class names as scripts/css-cut-oracle.mjs lists them.
+    fn class_names(css: &str) -> Vec<String> {
+        let re = regress::Regex::new(r"\.(-?[A-Za-z_][\w-]*)").unwrap();
+        let mut names: Vec<String> = re.find_iter(css).map(|m| css[m.group(1).unwrap()].to_string()).collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
     #[test]
     fn matches_postcss_cuts() {
-        let Ok(text) = std::fs::read_to_string("/tmp/cutoracle.json") else { return };
-        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-        for c in v["cases"].as_array().unwrap() {
+        let (Value::Array(cases), places) = recording("commands/experimental/render", "css-cut") else { panic!("css-cut: a list of cases") };
+        let mut failures = Vec::new();
+        for c in &cases {
             let file = c["file"].as_str().unwrap();
             let css = std::fs::read_to_string(file).unwrap();
             if let Some(l) = c.get("layer") {
-                assert_eq!(super::layer_order_of(&css), l.as_str().unwrap());
+                if super::layer_order_of(&css) != l.as_str().unwrap() {
+                    failures.push(format!("{file}: layer order {:?}, js {l}", super::layer_order_of(&css)));
+                }
                 continue;
             }
-            let used: std::collections::HashSet<String> =
-                c["used"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
-            let got = super::cut_css(&css, &used).unwrap();
-            let want = c["out"].as_str().unwrap();
-            if got != want {
-                let i = got.bytes().zip(want.bytes()).position(|(a, b)| a != b).unwrap_or(got.len().min(want.len()));
-                panic!("{file} n={} at {i}: got {:?} want {:?}", used.len(), &got[i.saturating_sub(80)..(i + 80).min(got.len())], &want[i.saturating_sub(80)..(i + 80).min(want.len())]);
+            let every = c["every"].as_u64().unwrap() as usize;
+            let used: std::collections::HashSet<String> = if every == 0 {
+                Default::default()
+            } else {
+                class_names(&css).into_iter().enumerate().filter(|(i, _)| i % every == 0).map(|(_, n)| n).collect()
+            };
+            let got = match super::cut_css(&css, &used) {
+                Ok(out) => serde_json::json!({"out": out}),
+                Err(e) => serde_json::json!({"error": e}),
+            };
+            if let Err(e) = check_digest(&places, &got, &c["result"]) {
+                failures.push(format!("{file} every {every}:\n  {e}"));
             }
         }
+        assert!(failures.is_empty(), "{} of {} cuts differ:\n{}", failures.len(), cases.len(), failures.join("\n"));
     }
 }

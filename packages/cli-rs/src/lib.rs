@@ -9,6 +9,8 @@ pub mod commands;
 pub mod discovery;
 pub mod js;
 pub mod json;
+#[cfg(test)]
+pub(crate) mod recorded;
 pub mod route;
 pub mod suggest;
 pub mod text;

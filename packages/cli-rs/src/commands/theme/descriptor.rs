@@ -513,15 +513,23 @@ mod tests {
 
 #[cfg(test)]
 mod oracle {
+    use crate::json::Value;
+    use crate::recorded::{check_digest, recording};
+
     #[test]
     fn matches_js_reads() {
-        let Ok(text) = std::fs::read_to_string("/tmp/defs.json") else { return };
-        let want: serde_json::Value = serde_json::from_str(&text).unwrap();
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../cli/assets/icons/definitions");
-        for (f, v) in want.as_object().unwrap() {
-            let (path, ty, data) = if f.starts_with('/') { (f.clone(), "IconSetDoc", false) } else { (format!("{dir}/{f}"), "IconDefinitionDoc", true) };
-            let got = super::read_static_descriptor_value(&path, "L", ty, data).unwrap();
-            assert_eq!(&got, v, "{f}");
+        let (Value::Array(cases), places) = recording("commands/theme", "descriptor") else { panic!("descriptor: a list of cases") };
+        let mut failures = Vec::new();
+        for c in &cases {
+            let file = c["file"].as_str().unwrap();
+            let got = match super::read_static_descriptor_value(file, "L", c["type"].as_str().unwrap(), c["data"] == true) {
+                Ok(v) => serde_json::json!({"value": v}),
+                Err(e) => serde_json::json!({"error": e}),
+            };
+            if let Err(e) = check_digest(&places, &got, &c["result"]) {
+                failures.push(format!("{file}:\n  {e}"));
+            }
         }
+        assert!(failures.is_empty(), "{} of {} reads differ:\n{}", failures.len(), cases.len(), failures.join("\n"));
     }
 }

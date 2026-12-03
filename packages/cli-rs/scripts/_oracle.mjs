@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Where a test oracle writes what it recorded: src/discovery/testdata/<name>.json,
+// Where a test oracle writes what it recorded: src/<module>/testdata/<name>.json,
 // committed, so the Rust test always runs and never depends on this machine.
 //
 // A recording is {inputs, fixtures, value}. `inputs` holds every file and
@@ -83,7 +83,8 @@ export function digest(hide, value, index, every = 64) {
  * Write the recording for oracle `name`.
  * @param {string} name
  * @param {unknown} value
- * @param {{scratch?: string, hide?: (text: string, escape?: boolean) => string}} [where]
+ * @param {{scratch?: string, hide?: (text: string, escape?: boolean) => string, module?: string}} [where]
+ *   `module`: the crate folder under src/ whose testdata holds it (default discovery)
  */
 export async function record(name, value, where = {}) {
   const hide = where.hide ?? (await placeholders(where.scratch));
@@ -91,7 +92,7 @@ export async function record(name, value, where = {}) {
   for (const rel of Object.keys(inputs.files)) inputs.files[rel] = hide(inputs.files[rel], false);
   const out = {inputs, fixtures: null, value: JSON.parse(hide(JSON.stringify(value), true))};
   out.fixtures = hide.usedFixtures;
-  const file = path.join(crate, 'src', 'discovery', 'testdata', `${name}.json`);
+  const file = path.join(crate, 'src', ...(where.module ?? 'discovery').split('/'), 'testdata', `${name}.json`);
   fs.mkdirSync(path.dirname(file), {recursive: true});
   // One case a line keeps a long recording readable and its diffs small.
   const lines = Array.isArray(out.value) ? `[\n${out.value.map(v => JSON.stringify(v)).join(',\n')}\n]` : JSON.stringify(out.value, null, 1);
