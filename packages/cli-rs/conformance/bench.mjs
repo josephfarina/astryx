@@ -13,7 +13,7 @@
 import {spawn, spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {BIN_DIR, caseEnv, ensureDirs, jsBin, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
+import {BIN_DIR, caseEnv, cloneCliRoot, ensureDirs, jsBin, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
 import {FIXTURES, HERE, setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
@@ -178,7 +178,7 @@ if (argv.includes('--sweep')) {
 }
 
 const js = jsBin().cmd;
-const CLI_ROOTS = [jsBin().cliRoot, path.resolve(RUST, '../../../packages/cli')]
+const CLI_ROOTS = [jsBin().cliRoot, opt('cli-root') ? path.resolve(opt('cli-root')) : cloneCliRoot(RUST)]
   .flatMap(r => [r, fs.realpathSync(r)])
   .sort((a, b) => b.length - a.length);
 const only = opt('only');

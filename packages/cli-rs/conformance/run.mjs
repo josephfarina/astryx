@@ -10,7 +10,7 @@ import {spawn} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {ensureDirs, goldenPath, HERE_REPORT, isIgnored, loadCases, pool, runCase} from './lib.mjs';
+import {cloneCliRoot, ensureDirs, goldenPath, HERE_REPORT, isIgnored, loadCases, pool, runCase} from './lib.mjs';
 import {caseFixtureHash, fixtureHashes, setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
@@ -30,16 +30,9 @@ const showDiff = argv.includes('--show-diff');
 const maxDiffs = Number(opt('max-diffs') ?? (showDiff ? 20 : 5));
 const reportFile = path.resolve(opt('report') ?? HERE_REPORT);
 
-/** The clone's CLI root: packages/cli of the checkout that holds the binary. */
+/** The clone's CLI root: --cli-root, else packages/cli of the checkout that holds the binary. */
 function findCliRoot(bin) {
-  if (opt('cli-root')) return path.resolve(opt('cli-root'));
-  let dir = path.dirname(bin);
-  while (dir !== path.dirname(dir)) {
-    const candidate = path.join(dir, 'packages', 'cli');
-    if (fs.existsSync(path.join(candidate, 'package.json'))) return candidate;
-    dir = path.dirname(dir);
-  }
-  return path.resolve(bin, '../../../../cli');
+  return opt('cli-root') ? path.resolve(opt('cli-root')) : cloneCliRoot(bin);
 }
 
 await setup();

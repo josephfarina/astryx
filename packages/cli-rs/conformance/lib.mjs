@@ -389,6 +389,17 @@ function rmrf(dir) {
   return fs.promises.rm(dir, {recursive: true, force: true}).catch(() => {});
 }
 
+/** A clone binary's CLI root: packages/cli of the checkout that holds the binary. */
+export function cloneCliRoot(bin) {
+  let dir = path.dirname(bin);
+  while (dir !== path.dirname(dir)) {
+    const candidate = path.join(dir, 'packages', 'cli');
+    if (fs.existsSync(path.join(candidate, 'package.json'))) return candidate;
+    dir = path.dirname(dir);
+  }
+  throw new Error(`no packages/cli above ${bin}: build the clone inside a checkout, or pass --cli-root`);
+}
+
 export function jsBin() {
   return {cmd: [process.execPath, JS_CLI], cliRoot: JS_CLI_ROOT};
 }
