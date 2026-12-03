@@ -910,11 +910,28 @@ pub fn project_docs(project: &Project) -> DocsCatalog {
     // Where icon features are on, each installed icon set's own definitions
     // join the `icon-definitions` group, marked with their package.
     if super::icon_set_discovery::icon_feature_gate(project) {
-        let (sets, withdrawn, _) = super::icon_set_discovery::project_icon_sets(project);
+        let (sets, withdrawn, choice) = super::icon_set_discovery::project_icon_sets(project);
         for w in withdrawn.iter().filter(|w| w.kind == "invalid") {
             let r = project.loaded_integrations.iter().find(|r| integ::s(r, "name") == Some(w.package.as_str()));
             let pkg = r.map(super::project::Project::package_label).unwrap_or_else(|| w.package.clone());
             project.push_issue(&pkg, "invalid_icon_set", "error", &w.reason);
+        }
+        // The project's set adds one section to `icons`, in the name of the
+        // package that ships it: how to find an icon from that set.
+        if let Some(set) = choice.set.and_then(|i| sets.get(i)) {
+            let path = crate::cli::env::cli_root().join("assets").join("icons").join("installed-icon-set.doc.mjs");
+            let record = TopicRecord {
+                name: "installed-icon-set".into(),
+                package: set.package.clone(),
+                provider_id: None,
+                path: path.to_string_lossy().to_string(),
+                title: None,
+                description: None,
+                category: None,
+                replaces: None,
+                extends_topic: Some("icons".into()),
+            };
+            let _ = catalog.add(&record);
         }
         for set in &sets {
             if set.definitions.is_empty() {
