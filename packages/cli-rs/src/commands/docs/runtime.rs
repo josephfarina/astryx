@@ -48,6 +48,7 @@ pub fn cli_inputs(inputs: &Value, model_nodes: &[Value]) -> (Vec<NamespaceInput>
                         placement: if d["placement"].is_null() { None } else { Some(d["placement"].clone()) },
                         topic_file,
                         self_doc,
+                        keywords: d["keywords"].as_array().cloned(),
                         rank: 0,
                     }
                 })
@@ -66,6 +67,7 @@ pub fn cli_inputs(inputs: &Value, model_nodes: &[Value]) -> (Vec<NamespaceInput>
             category: if n["parent"] == "foundations" { Some("foundations".into()) } else { None },
             source: format!("{}:{}", s(n, "provider"), s(n, "name")),
             aliases: vec![],
+            keywords: n["keywords"].as_array().cloned(),
         })
         .collect();
     (ns, docs, topics)
@@ -530,6 +532,13 @@ pub fn discover(cwd: &str) -> Option<DocsCatalog> {
     integrated(&catalog).then_some(catalog)
 }
 
+/// The catalog a docs read in `cwd` builds at run time: the project's when
+/// its integrations change anything, else the CLI's own when the project
+/// names its Core release, which the install steps of some reads name.
+pub fn run_time_catalog(cwd: &str) -> Option<DocsCatalog> {
+    discover(cwd).or_else(|| crate::discovery::doc_compiler::links::project_core_release(cwd).map(|_| DocsCatalog::from_builtins()))
+}
+
 fn plain_doc(v: Option<Value>) -> Option<Value> {
     v.and_then(|d| json_plain(&d))
 }
@@ -569,6 +578,7 @@ fn tree_input_doc(m: &Map<String, Value>) -> DocInput {
         placement: if v["placement"].is_null() { None } else { Some(v["placement"].clone()) },
         topic_file: v["ref"]["topicFile"].as_str().map(String::from),
         self_doc: v["ref"].get("selfDoc").and_then(json_plain),
+        keywords: v["keywords"].as_array().cloned(),
         rank: v["rank"].as_i64().unwrap_or(0),
     }
 }
@@ -611,12 +621,13 @@ pub fn build(variant: &Variant, catalog: DocsCatalog, cwd: &str) -> Built {
         t.insert("name".into(), Value::from(e.name.as_str()));
         t.insert("package".into(), Value::from(e.package.as_str()));
         t.insert("providerId".into(), e.provider_id.clone().map(Value::from).unwrap_or(Value::Null));
-        let (title, description, category) = if e.package == CLI && e.replaces.is_none() {
+        let (title, description, category, keywords) = if e.package == CLI && e.replaces.is_none() {
             let n = model_node.copied();
             (
                 n.map(|n| s(n, "title")).unwrap_or_else(|| e.name.clone()),
                 model_topic.map(|t| s(t, "description")).unwrap_or_default(),
                 n.and_then(|n| if n["parent"] == "foundations" { Some("foundations".to_string()) } else { None }),
+                n.and_then(|n| n["keywords"].as_array().cloned()),
             )
         } else {
             let file = load(&e.path, "en").0;
@@ -625,6 +636,7 @@ pub fn build(variant: &Variant, catalog: DocsCatalog, cwd: &str) -> Built {
                 e.title.as_ref().and_then(|x| x.as_str()).map(String::from).or_else(|| pick(&file, "title")).unwrap_or_else(|| e.name.clone()),
                 e.description.as_ref().and_then(|x| x.as_str()).map(String::from).or_else(|| pick(&file, "description")).unwrap_or_default(),
                 e.category.as_ref().and_then(|x| x.as_str()).map(String::from).or_else(|| pick(&file, "category")),
+                file.as_ref().and_then(|d| d.get("keywords")).and_then(|k| k.as_array()).cloned(),
             )
         };
         t.insert("title".into(), Value::from(title.as_str()));
@@ -647,6 +659,7 @@ pub fn build(variant: &Variant, catalog: DocsCatalog, cwd: &str) -> Built {
             category,
             source: format!("{}:{}", e.package, e.name),
             aliases,
+            keywords,
         });
     }
     let mut tree = build_docs_tree(&ns, &docs, &topic_inputs);
@@ -716,7 +729,9 @@ pub fn build(variant: &Variant, catalog: DocsCatalog, cwd: &str) -> Built {
         })
         .collect();
 
-    let units = units_of(&catalog, &tree);
+    let names_release = crate::discovery::doc_compiler::links::project_core_release(cwd).is_some();
+    let project_read = |key: &str| names_release && ["en", "dense", "zh"].iter().any(|lang| variant.is_project_read(&format!("{key}:{lang}")));
+    let units = units_of(&catalog, &tree, &project_read);
     let mut reads = HashMap::new();
     let mut errors: HashMap<String, String> = HashMap::new();
     let finder = Finder { tree: &tree, topics: &finder_topics, data: &data };
@@ -1016,10 +1031,15 @@ fn apply_guide_overlays(tree: &mut DocsTree, catalog: &DocsCatalog) {
 /// Every topic read the catalog and tree build at run time: each topic an
 /// integration wrote, replaced or extended, and each guide an integration
 /// placed, replaced or extended.
-fn units_of(catalog: &DocsCatalog, tree: &DocsTree) -> Vec<Unit> {
+/// The topics a read builds at run time: every one an integration adds,
+/// changes or replaces, and, in a project that names its Core release, each
+/// of the CLI's own whose install steps name that release.
+/// `project_read` says, by `topic:<name>` or `guide:<route>`, which of the
+/// CLI's own topics to build.
+fn units_of(catalog: &DocsCatalog, tree: &DocsTree, project_read: &dyn Fn(&str) -> bool) -> Vec<Unit> {
     let mut units = Vec::new();
     for e in catalog.entries() {
-        if pure_cli(e) {
+        if pure_cli(e) && !project_read(&format!("topic:{}", e.name)) {
             continue;
         }
         units.push(Unit {
@@ -1036,7 +1056,7 @@ fn units_of(catalog: &DocsCatalog, tree: &DocsTree) -> Vec<Unit> {
     }
     let cli_tree_dir = crate::cli::env::cli_root().join("assets").join("docs").join("tree");
     for n in &tree.nodes {
-        if n.kind != "generic" || (n.provider == CLI && n.guide_overlay.is_none()) {
+        if n.kind != "generic" || (n.provider == CLI && n.guide_overlay.is_none() && !project_read(&format!("guide:{}", n.route))) {
             continue;
         }
         let Some(file) = &n.topic_file else { continue };
@@ -1156,7 +1176,7 @@ fn unit_problems(finder: &Finder, u: &Unit) -> Vec<crate::discovery::doc_compile
 /// `docsLinkProblems(catalog, tree, {owner, references})`.
 fn docs_link_problems(built: &Built, catalog: &DocsCatalog, owner: Option<&str>, references: bool) -> Vec<String> {
     let finder = Finder { tree: &built.tree, topics: &built.topics, data: &built.data };
-    let units = units_of(catalog, &built.tree);
+    let units = units_of(catalog, &built.tree, &|_| false);
     let mut out = Vec::new();
     let mut note = |where_: &str, found: Vec<crate::discovery::doc_compiler::links::LinkProblem>| {
         for p in found {

@@ -80,6 +80,9 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let may_list = !g.json && !p.full && !g.dense && lang.as_deref() != Some("dense") && p.section.is_none();
     let pm = doc_package_manager(&inv.cwd);
     crate::discovery::doc_compiler::links::set_doc_pm(&pm);
+    // A docs read is for the project in its folder: its install steps name
+    // that project's Core release.
+    crate::discovery::doc_compiler::links::set_doc_project(Some(&inv.cwd.to_string_lossy()));
     let mut docs = api::Docs::load_project(&pm, &inv.cwd.to_string_lossy());
     let opts = api::DocsOptions {
         lang: lang.clone(),

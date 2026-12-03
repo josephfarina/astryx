@@ -271,7 +271,7 @@ impl Docs {
     /// The project's docs: the CLI's own, plus whatever its integrations
     /// contribute.
     pub fn load_project(pm: &str, cwd: &str) -> Docs {
-        let Some(catalog) = super::runtime::discover(cwd) else { return Docs { cwd: cwd.to_string(), ..Self::load(pm) } };
+        let Some(catalog) = super::runtime::run_time_catalog(cwd) else { return Docs { cwd: cwd.to_string(), ..Self::load(pm) } };
         let variant = Variant::get(pm);
         let built = super::runtime::build(&variant, catalog, cwd);
         let failed = built.tree.error.clone();

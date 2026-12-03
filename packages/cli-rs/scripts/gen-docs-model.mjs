@@ -12,6 +12,7 @@
  * Usage: node scripts/gen-docs-model.mjs [--check]
  */
 
+import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -112,7 +113,7 @@ async function topicRead(catalog, entry, lang) {
   });
 }
 
-async function variant(pm) {
+async function variant(pm, dir = null) {
   return runWithDocPackageManager(pm, async () => {
     const catalog = DocsCatalog.fromBuiltins();
     const tree = await adapter.projectTree(catalog);
@@ -229,7 +230,75 @@ async function variant(pm) {
       };
     }
     return {nodes, topics, reads, authoring, schemaFields};
-  });
+  }, dir);
+}
+
+// A project that names its Core release: an install step in a read for it
+// adds Core, the CLI and each package released with Core at that release.
+// The model holds each read as it renders for no project, and lists the reads
+// that render differently in a project that names a release (`projectReads`),
+// so the clone builds those again for the project it runs in. The project's variants come
+// from a run of this script of their own: a process renders the CLI's tree
+// once, for the first project it reads.
+const IN_PROJECT = '--in-project';
+
+if (process.argv.includes(IN_PROJECT)) {
+  const at = process.argv.indexOf(IN_PROJECT);
+  const [dir, file] = process.argv.slice(at + 1, at + 3);
+  const each = {};
+  for (const pm of PMS) each[pm] = plain(await variant(pm, dir));
+  fs.writeFileSync(file, JSON.stringify(each));
+  process.exit(0);
+}
+
+function projectVariants() {
+  const project = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'astryx-docs-gen-project-'),
+  );
+  const cliVersion = JSON.parse(
+    fs.readFileSync(path.join(cliRoot, 'package.json'), 'utf8'),
+  ).version;
+  fs.writeFileSync(
+    path.join(project, 'package.json'),
+    JSON.stringify({
+      name: 'docs-gen-project',
+      private: true,
+      dependencies: {'@astryxdesign/core': cliVersion},
+    }),
+  );
+  const file = path.join(project, 'variants.json');
+  try {
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(import.meta.url), IN_PROJECT, project, file],
+      {stdio: 'inherit'},
+    );
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } finally {
+    fs.rmSync(project, {recursive: true, force: true});
+  }
+}
+
+/**
+ * @param {any} plainVariant the variant for no project
+ * @param {any} inProject the same variant for a project that names its Core release
+ */
+function markProjectReads(plainVariant, inProject) {
+  for (const part of ['nodes', 'topics', 'authoring', 'schemaFields']) {
+    if (JSON.stringify(plainVariant[part]) !== JSON.stringify(inProject[part])) {
+      throw new Error(
+        `the docs model's ${part} render differently in a project that names its Core release; the model marks only topic reads`,
+      );
+    }
+  }
+  return {
+    ...plainVariant,
+    projectReads: Object.keys(plainVariant.reads).filter(
+      key =>
+        JSON.stringify(plainVariant.reads[key]) !==
+        JSON.stringify(inProject.reads[key]),
+    ),
+  };
 }
 
 // ─── Interned encoding ──────────────────────────────────────────────────────
@@ -280,13 +349,24 @@ const cliTree = plain({
     group: d.group,
     placement: d.placement ?? null,
     topicFile: d.ref?.topicFile ? path.basename(d.ref.topicFile) : null,
+    keywords: d.keywords ?? null,
     stability: d.ref?.selfDoc?.stability ?? null,
   })),
 });
 
 const variants = {};
-for (const pm of PMS) variants[pm] = encode(await variant(pm));
-const text = `${JSON.stringify({strings, cliTree: encode(cliTree), variants})}\n`;
+const inProject = projectVariants();
+for (const pm of PMS) {
+  variants[pm] = encode(markProjectReads(plain(await variant(pm)), inProject[pm]));
+}
+// The official packages this CLI carries a list of, and whether each is
+// released with Core: an install step adds those at the project's Core
+// release.
+const {readOfficialList} = await imp('foundation/discovery/official-list.mjs');
+const officialPackages = (readOfficialList().packages ?? [])
+  .filter(pkg => typeof pkg?.package === 'string')
+  .map(pkg => ({name: pkg.package, withCore: pkg.releasedWithCore === true}));
+const text = `${JSON.stringify({strings, cliTree: encode(cliTree), officialPackages: encode(officialPackages), variants})}\n`;
 
 if (process.argv.includes('--check')) {
   const current = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';

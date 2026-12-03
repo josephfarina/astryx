@@ -18,6 +18,8 @@ struct Raw<'a> {
     strings: Vec<String>,
     #[serde(borrow, rename = "cliTree")]
     cli_tree: &'a serde_json::value::RawValue,
+    #[serde(borrow, rename = "officialPackages")]
+    official_packages: &'a serde_json::value::RawValue,
     #[serde(borrow)]
     variants: HashMap<String, &'a serde_json::value::RawValue>,
 }
@@ -34,6 +36,10 @@ struct RawVariant<'a> {
     authoring: &'a serde_json::value::RawValue,
     #[serde(borrow, rename = "schemaFields")]
     schema_fields: &'a serde_json::value::RawValue,
+    /// The reads that render differently in a project that names its Core
+    /// release, by read key.
+    #[serde(rename = "projectReads")]
+    project_reads: Vec<Value>,
 }
 
 fn raw() -> &'static Raw<'static> {
@@ -74,6 +80,15 @@ pub fn cli_tree_inputs() -> Value {
     decode_raw(raw().cli_tree)
 }
 
+/// The official packages this CLI carries a list of: `(name, withCore)`,
+/// whether Astryx releases each with Core.
+pub fn official_packages() -> Vec<(String, bool)> {
+    match decode_raw(raw().official_packages) {
+        Value::Array(a) => a.iter().map(|p| (p["name"].as_str().unwrap_or("").to_string(), p["withCore"] == true)).collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// One package manager's docs.
 pub struct Variant {
     raw: RawVariant<'static>,
@@ -111,6 +126,12 @@ impl Variant {
     /// Each tree schema's fields by route: `{fieldOrder, fields}`.
     pub fn schema_fields(&self) -> Value {
         decode_raw(self.raw.schema_fields)
+    }
+    /// Whether a read renders differently in a project that names its Core
+    /// release, whose install steps then name that release.
+    pub fn is_project_read(&self, key: &str) -> bool {
+        let strings = &raw().strings;
+        self.raw.project_reads.iter().any(|k| decode(k.clone(), strings).as_str() == Some(key))
     }
     /// One topic read: `topic:<name>:<lang>` or `guide:<route>:<lang>`.
     pub fn read(&self, key: &str) -> Option<Value> {
