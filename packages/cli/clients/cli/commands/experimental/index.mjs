@@ -37,6 +37,10 @@ const SUBCOMMANDS = Object.freeze([
     name: 'import',
     load: async () => (await import('./import.mjs')).registerExperimentalImport,
   },
+  {
+    name: 'theme',
+    load: async () => (await import('./theme.mjs')).registerExperimentalTheme,
+  },
 ]);
 
 /**
@@ -86,6 +90,7 @@ export async function registerExperimental(program, {argv} = {}) {
           'experimental',
           String(extras[0]),
           servedSubcommands(experimental).map(command => command.name()),
+          experimental,
         );
         return cliError(message, {
           suggestions,

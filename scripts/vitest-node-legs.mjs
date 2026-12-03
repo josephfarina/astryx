@@ -143,7 +143,7 @@ export function nodeFileCost(files, seconds, {idle = new Set()} = {}) {
 }
 
 // A Node test file that draws pages in a real Chrome says so with
-// `realRenders(true)`.
+// `realRenders(true)` (packages/cli/test-utils/theme-render-stub.mjs).
 const REAL_CHROME_SOURCE = /\brealRenders\(\s*true\s*\)/;
 
 // A real-Chrome file whose one picture run is near its browser bound even

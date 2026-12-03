@@ -22,7 +22,7 @@ let dir;
 /** @type {string} */
 let register;
 /** @type {string} */
-let registerIcon;
+let registerTheme;
 
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-load-failure-'));
@@ -44,12 +44,12 @@ beforeAll(() => {
     register,
     `import {register} from 'node:module';\nregister(${JSON.stringify(pathToFileURL(hooks).href)});\n`,
   );
-  const iconHooks = path.join(dir, 'icon-hooks.mjs');
+  const themeHooks = path.join(dir, 'theme-hooks.mjs');
   fs.writeFileSync(
-    iconHooks,
+    themeHooks,
     [
       'export async function load(url, context, nextLoad) {',
-      "  if (url.endsWith('/clients/cli/commands/experimental/icon.mjs')) {",
+      "  if (url.endsWith('/clients/cli/commands/experimental/theme.mjs')) {",
       "    throw new Error('simulated load failure');",
       '  }',
       '  return nextLoad(url, context);',
@@ -57,10 +57,10 @@ beforeAll(() => {
       '',
     ].join('\n'),
   );
-  registerIcon = path.join(dir, 'register-icon.mjs');
+  registerTheme = path.join(dir, 'register-theme.mjs');
   fs.writeFileSync(
-    registerIcon,
-    `import {register} from 'node:module';\nregister(${JSON.stringify(pathToFileURL(iconHooks).href)});\n`,
+    registerTheme,
+    `import {register} from 'node:module';\nregister(${JSON.stringify(pathToFileURL(themeHooks).href)});\n`,
   );
 });
 
@@ -124,7 +124,7 @@ describe('a command that fails to load', () => {
 
 describe('an experimental subcommand that fails to load', () => {
   it("lists the group as failed to load in a checkout's help, beside the others", () => {
-    const {status, stdout} = run(['--help'], registerIcon);
+    const {status, stdout} = run(['--help'], registerTheme);
     expect(status).toBe(0);
     expect(stdout).toMatch(
       /experimental\s+\(failed to load: simulated load failure\)/,
@@ -133,12 +133,12 @@ describe('an experimental subcommand that fails to load', () => {
   });
 
   it('answers the group with the load failure, and --json with one envelope, never a stack', () => {
-    const text = run(['experimental'], registerIcon);
+    const text = run(['experimental'], registerTheme);
     expect(text.stderr).toMatch(
       /experimental.*failed to load.*simulated load failure/s,
     );
     expect(text.stderr).not.toMatch(/\n\s+at /);
-    const json = run(['experimental', '--json'], registerIcon);
+    const json = run(['experimental', '--json'], registerTheme);
     expect(json.status).toBe(1);
     expect(json.stderr).toBe('');
     expect(JSON.parse(json.stdout)).toMatchObject({apiVersion: 1});
@@ -147,7 +147,7 @@ describe('an experimental subcommand that fails to load', () => {
   it('leaves a run of another subcommand working, which loads only that one', () => {
     const {stdout} = run(
       ['--json', 'experimental', 'export', 'missing.tsx'],
-      registerIcon,
+      registerTheme,
     );
     const envelope = JSON.parse(stdout);
     expect(envelope.code).not.toBe('ERR_UNKNOWN');

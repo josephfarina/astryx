@@ -3,7 +3,8 @@
 /** @type {import('@astryxdesign/cli/authoring').ReferenceTranslationDoc} */
 
 export const docsDense = {
-  description: 'use + create themes: see use-a-theme and author-a-theme.',
+  description:
+    'how themes work: wrap app in a theme; create/change one (also denser/roomier, one kind of part): astryx experimental theme editor new <name> --like neutral; steps follow, then publish a theme for other teams.',
   sections: [
     {
       section: 'Make or change a theme',
@@ -11,7 +12,7 @@ export const docsDense = {
       content: [
         {
           type: 'prose',
-          text: 'make/change a theme in its theme file, never page code: extend an installed one (`extends` in `defineTheme`); new one: `{@command theme template <path>}` writes an annotated file; `{@command theme build <file>}` after every edit. Steps: {@link generic:author-a-theme}.',
+          text: 'make/change a theme (experimental theme editor): astryx experimental theme editor new <name> --like neutral; editor set|how; theme add <name>.',
         },
       ],
     },
@@ -21,7 +22,7 @@ export const docsDense = {
       content: [
         {
           type: 'prose',
-          text: 'after each change: rebuild, look in both color modes, states you did not write too; not done until you have looked. `{@command doctor}` checks every setting of an added local theme shows as written.',
+          text: 'after each change look: experimental theme editor show <name> --png (takes pictures of real components); not done until you have looked.',
         },
       ],
     },
@@ -31,7 +32,7 @@ export const docsDense = {
       content: [
         {
           type: 'prose',
-          text: 'denser/roomier app = theme change, not page code: spacing + control-height tokens (`--spacing-*`, `--size-element-*` in `tokens`) or container `padding` in `components`; rebuild, look again. See {@link generic:layout-spacing}.',
+          text: 'denser/roomier app = theme: editor set <name> spacing tight|roomy, not page code.',
         },
       ],
     },
@@ -41,7 +42,17 @@ export const docsDense = {
       content: [
         {
           type: 'prose',
-          text: "one kind of part (sidebar, its selected item, form gaps) = theme change, not props/styles on one page: style it in the theme's `components` (`base`, `variant:<value>`, `:hover`), rebuild. `{@command component <Name> --detail full}` lists its public CSS vars.",
+          text: 'one kind of part (sidebar, its selected item, form gaps) = theme too: editor how "<ask>" names set … --on <part>.',
+        },
+      ],
+    },
+    {
+      section: 'The values a part shows',
+      title: 'The values a part shows',
+      content: [
+        {
+          type: 'prose',
+          text: 'before changing a part in a theme, what it draws now (card padding, button corners/colors): experimental theme editor show <theme> --on <part>, not package source; each value per mode + token + who sets it (core/base/theme); writes nothing.',
         },
       ],
     },
@@ -51,7 +62,7 @@ export const docsDense = {
       content: [
         {
           type: 'prose',
-          text: 'a theme shows only inside an app: make a React app, `{@command init}`, `{@command template <name> <path>}`, wrap the page in the theme. Use: use-a-theme; create/customize: author-a-theme.',
+          text: 'experimental theme preview app <dir> = starter app showing the theme. use + create themes: see use-a-theme and author-a-theme.',
         },
       ],
     },

@@ -96,6 +96,7 @@ describe('the Node legs inside their job limit', () => {
       expect.arrayContaining([
         'Install Playwright for theme-family contract',
         'Offline-media browser cases',
+        'Theme editor browser case',
         'Run the theme-family contract',
       ]),
     );

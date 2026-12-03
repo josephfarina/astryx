@@ -10,7 +10,8 @@
  * @position run by picture-chrome.mjs and picture-playwright.mjs for a job
  *   that names parts to measure, once the page is drawn as the picture shows
  *   it; read back by `takePictures` in foundation/pictures/pictures.mjs from
- *   the script's stdout.
+ *   the script's stdout. The theme editor compares two pictures' boxes to name
+ *   what a change of size moves on the page.
  */
 
 /* global document, getComputedStyle -- partBoxes runs in the page */

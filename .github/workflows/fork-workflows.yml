@@ -1,0 +1,42 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# Keeps this fork's Actions to its own checks. A sync from meta/astryx can
+# bring a new workflow, and GitHub turns a new workflow on. After every push to
+# main, this turns off each workflow that is not lint.yml or a fork-*.yml file
+# (the fork's own). Name a new fork workflow fork-<name>.yml to keep it on.
+name: Fork workflows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fork-workflows
+  cancel-in-progress: false
+
+jobs:
+  turn-off:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Turn off every workflow except lint.yml and fork-*.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$REPO/actions/workflows" \
+            --jq '.workflows[] | select(.state == "active") | [(.id | tostring), .path] | @tsv' |
+            while IFS=$'\t' read -r id path; do
+              case "$path" in
+                .github/workflows/lint.yml | .github/workflows/fork-*.yml) ;;
+                *)
+                  echo "Turning off $path"
+                  gh api -X PUT "repos/$REPO/actions/workflows/$id/disable"
+                  ;;
+              esac
+            done

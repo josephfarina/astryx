@@ -103,7 +103,7 @@
         "token-utilities",
         "usetheme-hook"
       ],
-      "skeleton": "ba37b49619ea6c9c1fe6151d2f5584d4f6bee0a5e473254ca089958757c132fc",
+      "skeleton": "4b0666679af9754a52421a42c99d992c90ee62bd37666ff22b726632f979b07b",
       "mentions": []
     },
     "browser-support": {
@@ -259,6 +259,7 @@
         "look-after-each-change",
         "denser-or-roomier",
         "one-kind-of-part",
+        "values-a-part-shows",
         "no-app-yet",
         "share-with-other-teams",
         "quick-start",
@@ -267,7 +268,7 @@
         "light-dark-mode",
         "integration-themes"
       ],
-      "skeleton": "0265677164b16d22adfd3e60e3a7238e4c89b1f27f1a2aab9fcd0ad9bc4042ef",
+      "skeleton": "5a279841589fba38be44c2d05ef19f6d5f9002dd8d8bd538ead8b2907752a353",
       "mentions": []
     },
     "use-a-theme": {

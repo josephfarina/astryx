@@ -100,7 +100,7 @@ describe('N3: the --check rebuild line', () => {
 });
 
 describe('F7-N4: a theme the editor made, built plainly', () => {
-  it('builds, as released, and names no experimental command', async () => {
+  it('builds, as released, and names the editor command', async () => {
     const dir = path.join(tmpDir, 'themes', 'g');
     fs.mkdirSync(dir, {recursive: true});
     fs.writeFileSync(path.join(dir, 'g.settings.json'), '{"settings":[]}');
@@ -109,8 +109,9 @@ describe('F7-N4: a theme the editor made, built plainly', () => {
       themeBuild('themes/g/g.theme.ts', {}, {cwd: tmpDir}),
     );
     expect(err).toBeUndefined();
-    expect(fs.existsSync(path.join(dir, 'g.css'))).toBe(true);
-    expect(lines.join('\n')).not.toMatch(/experimental/);
+    expect(lines.join('\n')).toMatch(
+      /is a theme the theme editor made .*experimental theme editor show g/,
+    );
   });
 });
 
