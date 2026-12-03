@@ -70,6 +70,10 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("integration verify", integration::verify),
 ];
 
+/// Groups that answer for a subcommand called bare, keyed by the group's full
+/// command name (`defineCommand`'s `bareSubcommand`).
+pub const BARE_SUBCOMMANDS: &[(&str, crate::cli::command::BareSubcommand)] = &[];
+
 /// The handler for a full command name, if one is registered.
 pub fn handler(name: &str) -> Option<Handler> {
     HANDLERS.iter().find(|(n, _)| *n == name).map(|(_, h)| *h)
