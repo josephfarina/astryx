@@ -74,6 +74,9 @@ pub const HANDLERS: &[(&str, Handler)] = &[
 /// command name (`defineCommand`'s `bareSubcommand`).
 pub const BARE_SUBCOMMANDS: &[(&str, crate::cli::command::BareSubcommand)] = &[];
 
+/// What the theme editor registers with the parse-error shim, once it lands.
+pub const EDITOR_HOOKS: Option<crate::cli::command::EditorHooks> = None;
+
 /// The handler for a full command name, if one is registered.
 pub fn handler(name: &str) -> Option<Handler> {
     HANDLERS.iter().find(|(n, _)| *n == name).map(|(_, h)| *h)

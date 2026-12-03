@@ -495,6 +495,20 @@ pub enum BareAnswer {
 /// the run's folder, whether the run is in JSON mode, and the output.
 pub type BareSubcommand = fn(sub: &crate::cli::program::Node, cwd: &std::path::Path, json: bool, out: &mut Out) -> BareAnswer;
 
+/// What the theme editor registers with the parse-error shim
+/// (`setEditorThemeList`, `setFreeArgument`, `setUnknownOptionReader`).
+pub struct EditorHooks {
+    /// The editor themes of the app in a folder.
+    pub themes_here: fn(cwd: &std::path::Path) -> Vec<String>,
+    /// The word a theme command missing its one argument is offered, with
+    /// why: the command's words after the program, and the folder.
+    pub free_argument: fn(cwd: &std::path::Path, words: &str) -> Option<(String, String)>,
+    /// How the theme commands read an option they do not take, or one given
+    /// no value (Commander's code says which): the message and suggestions,
+    /// or None for a command the editor does not read.
+    pub unknown_option_reader: fn(cmd: &crate::cli::program::Node, code: &str, argv: &[String], cwd: &std::path::Path) -> Option<(String, Vec<Suggestion>)>,
+}
+
 /// `/^astryx(\s|$)/`.
 fn starts_with_astryx(name: &str) -> bool {
     name.strip_prefix("astryx").map(|rest| rest.is_empty() || rest.starts_with(crate::cli::format::js_ws)).unwrap_or(false)
