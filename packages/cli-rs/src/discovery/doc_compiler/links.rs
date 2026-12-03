@@ -108,19 +108,29 @@ fn regex_escape(s: &str) -> String {
 /// adds `name` at, and whether it saves it exactly, when `name` moves with
 /// Core and the project names a Core release itself.
 fn core_matched_add(cwd: &str, name: &str) -> Option<(String, bool)> {
+    core_matched_add_with(cwd, name, true)
+}
+
+/// `coreMatchedAdd(cwd, name, {projectOnly})`: without `project_only`, a
+/// project that names no Core release takes the answering CLI's release.
+pub fn core_matched_add_with(cwd: &str, name: &str, project_only: bool) -> Option<(String, bool)> {
     use crate::discovery::release::pinned_version;
     if !moves_with_core(name) {
         return None;
     }
     let facts = project_facts(cwd);
-    let release = project_core_release_of(&facts)?;
+    let release = match project_core_release_of(&facts) {
+        Some(r) => r,
+        None if project_only => return None,
+        None => crate::cli::env::cli_version(),
+    };
     let names_one = release == "latest" || pinned_version(Some(&release)).is_some();
     let exact = names_one && pinned_version(facts.declared_core_range.as_deref().or(facts.declared_cli_range.as_deref())).is_some();
     Some((release, exact))
 }
 
 /// `releaseSpec(name, release)`: a range is quoted.
-fn release_spec(name: &str, release: &str) -> String {
+pub fn release_spec(name: &str, release: &str) -> String {
     if crate::discovery::release::pinned_version(Some(release)).is_some() {
         format!("{name}@{release}")
     } else {

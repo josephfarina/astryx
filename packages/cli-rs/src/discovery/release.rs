@@ -520,13 +520,14 @@ pub fn choose_release(cwd: &str, computer: bool) -> ReleaseChoice {
     }
 }
 
-/// `isComputerLevel(argv)`.
-pub fn is_computer_level(argv: &[String]) -> bool {
+/// `isComputerLevel(argv, cwd)`: `init --user`, or `init --to` naming only
+/// computer places, and `docs global[/…]`.
+pub fn is_computer_level(argv: &[String], cwd: &str) -> bool {
     let mut words: Vec<&str> = Vec::new();
     let mut i = 0;
     while i < argv.len() && words.len() < 2 {
         let a = argv[i].as_str();
-        if matches!(a, "--lang" | "--detail" | "--depth") {
+        if matches!(a, "--lang" | "--detail" | "--depth" | "--to" | "--features") {
             i += 2;
             continue;
         }
@@ -536,10 +537,47 @@ pub fn is_computer_level(argv: &[String]) -> bool {
         i += 1;
     }
     match words.first() {
-        Some(&"init") => argv.iter().any(|a| a == "--user"),
+        Some(&"init") => argv.iter().any(|a| a == "--user") || only_computer_places(argv, cwd),
         Some(&"docs") => words.get(1).map(|t| *t == "global" || t.starts_with("global/")).unwrap_or(false),
         _ => false,
     }
+}
+
+/// `onlyComputerPlaces(argv, cwd)`: init's `--to` names only `user` or
+/// folders outside the project, and no feature beyond the agent docs.
+fn only_computer_places(argv: &[String], cwd: &str) -> bool {
+    let value_of = |flag: &str| -> Vec<String> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        let eq = format!("{flag}=");
+        while i < argv.len() {
+            let a = argv[i].as_str();
+            if a == flag {
+                i += 1;
+                if let Some(v) = argv.get(i) {
+                    out.push(v.clone());
+                }
+            } else if let Some(v) = a.strip_prefix(&eq) {
+                out.push(v.to_string());
+            }
+            i += 1;
+        }
+        out
+    };
+    let trim = |s: &str| s.trim_matches(super::paths::js_ws).to_string();
+    let named: Vec<String> = value_of("--to").iter().flat_map(|v| v.split(',').map(trim).collect::<Vec<_>>()).filter(|s| !s.is_empty()).collect();
+    if named.is_empty() || argv.iter().any(|a| a == "--all") {
+        return false;
+    }
+    for v in value_of("--features") {
+        if v.split(',').map(trim).filter(|f| !f.is_empty()).any(|f| f != "agents") {
+            return false;
+        }
+    }
+    use crate::commands::init::{agent_docs, places, user};
+    let project_root = agent_docs::resolve_agent_docs_root(cwd);
+    let home = user::homedir();
+    named.iter().all(|name| name == "user" || places::folder_scope(name, cwd, project_root.as_deref(), &home).map(|(_, s)| s) == Some(places::Scope::Computer))
 }
 
 static RECORDED: std::sync::OnceLock<(String, ReleaseChoice)> = std::sync::OnceLock::new();
@@ -561,7 +599,7 @@ pub fn run_choice(cwd: &str) -> ReleaseChoice {
         }
     }
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    choose_release(cwd, is_computer_level(&argv))
+    choose_release(cwd, is_computer_level(&argv, cwd))
 }
 
 /// `userCacheDir()` (Linux; macOS layout on macOS).

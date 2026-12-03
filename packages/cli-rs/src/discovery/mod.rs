@@ -71,6 +71,7 @@ pub mod icon_set_discovery;
 pub mod icon_set_writer;
 pub mod integration_doc_files;
 pub mod integration_warnings;
+pub mod install_step;
 pub mod integrations;
 pub mod jsort;
 pub mod listing_cache;

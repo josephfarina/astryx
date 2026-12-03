@@ -597,12 +597,30 @@ pub enum Target<'x> {
 /// the whole new file text (`toSource({quote: 'single', reuseWhitespace:
 /// true})`, then a final newline when the source ended with one).
 pub fn append_member(an: &Analysis, target: Target, new_child: NewNode) -> String {
+    reprint_container(an, target, None, Some(new_child))
+}
+
+/// Reprint the object `o` without its member at `index`, as recast does
+/// when a property is spliced out, and return the whole new file text.
+pub fn remove_member(an: &Analysis, o: &ObjInfo, index: usize) -> String {
+    reprint_container(an, Target::Object(o), Some(index), None)
+}
+
+/// A new value as recast prints it, for replacing a property's value.
+pub fn print_value(source: &str, node: &NewNode) -> String {
+    let src = Src::new(source);
+    print_new(node, src.lines.guess_tab_width()).to_string_with(4)
+}
+
+fn reprint_container(an: &Analysis, target: Target, skip: Option<usize>, new_child: Option<NewNode>) -> String {
     let src = Src::new(&an.source);
     let tw = src.lines.guess_tab_width();
     let (cstart, cend, ancestors, children): (u32, u32, &[u32], Vec<(u32, u32)>) = match &target {
         Target::Object(o) => (o.start, o.end, &o.ancestors, o.props.iter().map(|p| (p.start, p.end)).collect()),
         Target::Array(a) => (a.start, a.end, &a.ancestors, a.elems.clone()),
     };
+    let all_children = children;
+    let children: Vec<(u32, u32)> = all_children.iter().enumerate().filter(|(i, _)| Some(*i) != skip).map(|(_, c)| *c).collect();
     let cindent = src.node_indent(ancestors, cstart);
     let attached = attach(&src, &children, &an.comments, cstart, cend);
     let mut child_ancestors = ancestors.to_vec();
@@ -616,17 +634,19 @@ pub fn append_member(an: &Analysis, target: Target, new_child: NewNode) -> Strin
         })
         .collect();
     let new_lines = match (&target, new_child) {
-        (Target::Object(_), NewNode::Object(props)) => {
+        (Target::Object(_), Some(NewNode::Object(props))) => {
             for (k, v) in props {
                 printed.push(Lines::concat(vec![Lines::from_str(&k), Lines::from_str(": "), print_new(&v, tw)]));
             }
             print_object(printed, tw)
         }
-        (Target::Array(_), n) => {
+        (Target::Object(_), None) => print_object(printed, tw),
+        (Target::Array(_), Some(n)) => {
             printed.push(print_new(&n, tw));
             print_array(printed, tw)
         }
-        (Target::Object(_), _) => unreachable!("an object gains properties"),
+        (Target::Array(_), None) => print_array(printed, tw),
+        (Target::Object(_), Some(_)) => unreachable!("an object gains properties"),
     };
     let (cstart, cend, new_lines) = match &target {
         Target::Object(o) if o.export_stmt.is_some() => {

@@ -789,7 +789,8 @@ pub fn icon_feature_gate(project: &super::project::Project) -> bool {
     if ICON_FEATURES_RELEASED {
         return true;
     }
-    let truthy = |v: Option<&Value>| super::paths::js_truthy(v);
+    // A record keeps a JS `undefined` as a marker object, which is falsy.
+    let truthy = |v: Option<&Value>| !super::docmod::is_nullish(v) && super::paths::js_truthy(v);
     if truthy(project.config.get("experimental").and_then(|e| e.get("iconSet"))) {
         return true;
     }

@@ -35,6 +35,35 @@ pub fn computer_agent_text_settings(config_dir: Option<&str>) -> (bool, Vec<Stri
 pub fn record_computer_agent_text_settings(install: bool, links: &[String], config_dir: Option<&str>) -> bool {
     let mut next = read_settings(config_dir);
     next.insert("computerAgentText".into(), serde_json::json!({"install": install, "links": links}));
+    write_settings(next, config_dir)
+}
+
+/// `computerSkillFolders(configDir)`: the folders outside any project the
+/// settings file records in `skills.to`.
+pub fn computer_skill_folders(config_dir: Option<&str>) -> Vec<String> {
+    match read_settings(config_dir).get("skills") {
+        Some(Value::Object(m)) => match m.get("to") {
+            Some(Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+            _ => vec![],
+        },
+        _ => vec![],
+    }
+}
+
+/// `recordComputerSkillFolders(folders, configDir)`.
+pub fn record_computer_skill_folders(folders: &[String], config_dir: Option<&str>) -> bool {
+    let mut settings = read_settings(config_dir);
+    let mut skills = match settings.get("skills") {
+        Some(Value::Object(m)) => m.clone(),
+        _ => Map::new(),
+    };
+    skills.insert("to".into(), Value::Array(folders.iter().cloned().map(Value::String).collect()));
+    settings.insert("skills".into(), Value::Object(skills));
+    write_settings(settings, config_dir)
+}
+
+/// `writeSettings(next, configDir)`.
+fn write_settings(next: Map<String, Value>, config_dir: Option<&str>) -> bool {
     let file = settings_file(config_dir);
     let ok = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(np::dirname(&file))?;

@@ -29,11 +29,11 @@ pub fn is_skills_route(topic: &str) -> bool {
 }
 
 /// One skill this folder has.
-struct Skill {
-    name: String,
-    description: String,
-    package: String,
-    route: Option<String>,
+pub struct Skill {
+    pub name: String,
+    pub description: String,
+    pub package: String,
+    pub route: Option<String>,
 }
 
 /// One integration skill a doc declares.
@@ -127,11 +127,19 @@ fn discover_integration_skills(integrations: &[Record]) -> (Vec<Declared>, Vec<(
 
 /// `projectIntegrationSkills(cwd)`: the integration skills the docs tree
 /// keeps, each with the route of its doc, and why each left out was.
-fn project_integration_skills(cwd: &str) -> (Vec<Skill>, Vec<(String, String)>) {
-    let Ok(project) = crate::discovery::project::Project::load(cwd) else { return (vec![], vec![]) };
+pub fn project_integration_skills(cwd: &str) -> (Vec<Skill>, Vec<(String, String)>) {
+    let (kept, problems, _) = project_integration_skills_read(cwd);
+    (kept, problems)
+}
+
+/// `projectIntegrationSkills(cwd)` with `complete`: false when a package's
+/// skills could not be read.
+fn project_integration_skills_read(cwd: &str) -> (Vec<Skill>, Vec<(String, String)>, bool) {
+    let Ok(project) = crate::discovery::project::Project::load(cwd) else { return (vec![], vec![], true) };
     let (declared, mut problems, unread) = discover_integration_skills(&project.loaded_integrations);
     if declared.is_empty() {
-        return (vec![], problems);
+        let complete = unread.is_empty();
+        return (vec![], problems, complete);
     }
     let (withdrawn, routes) = super::runtime::skill_doc_routes(cwd);
     let mut noted: Vec<String> = unread.clone();
@@ -157,7 +165,40 @@ fn project_integration_skills(cwd: &str) -> (Vec<Skill>, Vec<(String, String)>) 
             Some(route) => kept.push(Skill { name: each.name, description: each.description, package: each.package, route: Some(route.clone()) }),
         }
     }
-    (kept, problems)
+    let complete = noted.is_empty();
+    (kept, problems, complete)
+}
+
+/// One integration skill's SKILL.md.
+pub struct SkillFile {
+    pub name: String,
+    pub package: String,
+    pub text: String,
+}
+
+/// `integrationSkillFiles(projectRoot)`: each integration skill's SKILL.md,
+/// why each left out was, the names to keep, and whether every package's
+/// skills could be read.
+pub fn integration_skill_files(project_root: &str) -> (Vec<SkillFile>, Vec<(String, String)>, Vec<String>, bool) {
+    let (declared, mut problems, complete) = project_integration_skills_read(project_root);
+    let mut files = Vec::new();
+    let pm = crate::discovery::package_manager::doc_package_manager(Some(project_root));
+    let docs = super::api::Docs::load_project(&pm, project_root);
+    let fmt = |c: &str| crate::discovery::package_manager::format_cli_command(c, Some(project_root));
+    for each in &declared {
+        let body = (|| -> Result<String, String> {
+            let route = each.route.as_deref().unwrap_or("");
+            let read = docs.docs(Some(route), None, &super::api::DocsOptions::default(), &fmt).map_err(|e| e.message)?;
+            let ctx = super::text::Ctx { run: crate::cli::env::cli_invocation(std::path::Path::new(project_root)) };
+            Ok(super::text::format_reference_full(&ctx, &read["data"], None, "full"))
+        })();
+        match body.and_then(|b| crate::commands::init::places::render_integration_skill(&each.name, &each.description, &b)) {
+            Ok(text) => files.push(SkillFile { name: each.name.clone(), package: each.package.clone(), text }),
+            Err(m) => problems.push((each.package.clone(), format!("skill \"{}\" could not be read: {m}", each.name))),
+        }
+    }
+    let keep = declared.iter().map(|d| d.name.clone()).collect();
+    (files, problems, keep, complete)
 }
 
 /// `allSkills(cwd)`.

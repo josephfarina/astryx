@@ -62,6 +62,20 @@ fn config_schema() -> Z {
             ),
             ("discover", opt(Z::Custom(is_fn, "Expected a discover source function".into()))),
             (
+                "skills",
+                opt(object(
+                    vec![(
+                        "to",
+                        opt(union(vec![
+                            Z::Str { checks: vec![StrCheck::Min(1, None)], type_msg: None },
+                            Z::Array { item: Box::new(Z::Str { checks: vec![StrCheck::Min(1, None)], type_msg: None }), min: Some(1), min_msg: None, max: None },
+                        ])),
+                    )],
+                    Mode::Strict,
+                )
+                .refine(std::sync::Arc::new(skills_to_problems))),
+            ),
+            (
                 "experimental",
                 opt(object(
                     vec![
@@ -83,6 +97,39 @@ fn config_schema() -> Z {
         ],
         Mode::Strict,
     )
+}
+
+/// `projectPlaceProblem(name)` (authoring/config/skill-places.mjs): why a
+/// saved name is not a project place.
+pub fn project_place_problem(name: &str) -> Option<String> {
+    if ["agents-md", "skills"].contains(&name) {
+        return None;
+    }
+    if name == "." || name.starts_with("./") {
+        return if name.split(['\\', '/']).any(|s| s == "..") {
+            Some(format!("\"{name}\" leaves the project; a folder in skills.to is inside the project."))
+        } else {
+            None
+        };
+    }
+    if name == "user" {
+        return Some("\"user\" is a place for the computer, not the project: `astryx init --to user` saves it in the settings file.".into());
+    }
+    Some(format!("\"{name}\" is not a place. Use 'agents-md', 'skills', or a folder in the project written as './<path>'."))
+}
+
+/// The superRefine on `skills.to`: each name must be a project place.
+fn skills_to_problems(skills: &Value, out: &mut Vec<zod::Issue>) {
+    let names: Vec<String> = match skills.get("to") {
+        Some(Value::String(s)) => vec![s.clone()],
+        Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(String::from)).collect(),
+        _ => return,
+    };
+    for name in names {
+        if let Some(message) = project_place_problem(&name) {
+            out.push(zod::Issue { code: "custom", path: vec![zod::Seg::Key("to".into())], message, cont: true });
+        }
+    }
 }
 
 /// `parseConfig(input, label)`.

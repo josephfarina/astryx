@@ -80,7 +80,7 @@ pub fn start_notice(cwd: &Path, argv: &[String]) -> Option<String> {
     if argv.iter().any(|a| a == "--json") {
         return None;
     }
-    let computer = rel::is_computer_level(argv);
+    let computer = rel::is_computer_level(argv, &s(cwd));
     let choice = rel::choose_release(&s(cwd), computer);
     if choice.unavailable.is_some() {
         return None;
