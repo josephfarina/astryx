@@ -158,7 +158,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
             Err(m) => {
                 let ts = [".ts", ".tsx", ".mts", ".cts"].iter().any(|e| file.ends_with(e));
                 return Err(match crate::js::syntax::babel_error(&source, ts, true) {
-                    Some((msg, line, col)) => rerr("ERR_RENDER_COMPILE", format!("The page does not compile (line {line}): {msg} ({line}:{col})")),
+                    Some((msg, line, col)) => rerr("ERR_RENDER_COMPILE", format!("The page does not compile ({}, line {line}): {msg} ({line}:{col})", site_file(&file, root))),
                     None => rerr("ERR_RENDER_COMPILE", format!("The page does not compile: {m}")),
                 });
             }
@@ -599,4 +599,15 @@ fn missing_export_error(entry: &str, source: &str, line: i32, names: &[String], 
     let file = np::relative(&np::dirname(entry), source);
     let what = module.map(|m| format!(" from {m}")).unwrap_or_default();
     rerr("ERR_RENDER_COMPILE", format!("{file}:{line} imports {}{what}, which is not exported", names.join(", ")))
+}
+
+/// `siteFile(named)`: a file as a compile error names it: a path from the
+/// project, or its name when it lies outside the project.
+pub fn site_file(named: &str, root: &str) -> String {
+    let from_root = np::relative(root, named);
+    if from_root.starts_with("..") || np::is_absolute(&from_root) {
+        np::basename(named)
+    } else {
+        from_root
+    }
 }

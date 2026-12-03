@@ -10,7 +10,9 @@ use crate::json::{Map, Value};
 pub enum Block {
     None,
     Damaged(String),
-    Source { entry: String, files: Vec<(String, Vec<u8>, String)> },
+    /// A file in a render format newer than this CLI reads.
+    Newer { format: i64, cli: Option<String> },
+    Source { entry: String, files: Vec<(String, Vec<u8>, String)>, payload: Value },
 }
 
 pub fn base64_decode(s: &str) -> Vec<u8> {
@@ -43,16 +45,35 @@ pub fn base64_decode(s: &str) -> Vec<u8> {
     out
 }
 
-/// `readSourceBlock(html)`.
+/// The render format this CLI writes and reads (`RENDER_FORMAT`).
+pub const RENDER_FORMAT: i64 = 3;
+
+/// `readSourceBlock(html)`: the last embedded source block, checked.
 pub fn read_source_block(html: &str) -> Block {
-    let re = regress::Regex::with_flags(r#"<script\s+type=["']application\/x\-astryx\-source["'][^>]*>([\s\S]*?)<\/script>"#, "gi").unwrap();
-    let Some(m) = re.find_iter(html).last() else { return Block::None };
-    let body = &html[m.group(1).unwrap()];
-    let Ok(payload) = serde_json::from_str::<Value>(body) else {
+    let Some(block) = super::share_checks::blocks_in(html).pop() else { return Block::None };
+    if !block.closed {
+        return Block::Damaged("its embedded source is cut short: the file ends inside it".into());
+    }
+    let Ok(payload) = serde_json::from_str::<Value>(&block.json) else {
         return Block::Damaged("its embedded source is not valid JSON".into());
     };
+    let semver = |v: &Value| v.as_str().map_or(false, crate::discovery::semver::is_valid_semver);
+    if let Some(cli) = payload.get("cli") {
+        if !semver(cli) {
+            return Block::Damaged("its embedded source names a CLI version that is not a release version".into());
+        }
+    }
+    let version = payload.get("version").and_then(|v| v.as_f64()).filter(|v| v.fract() == 0.0);
+    if let Some(v) = version {
+        if v as i64 > RENDER_FORMAT {
+            return Block::Newer {
+                format: v as i64,
+                cli: payload.get("cli").filter(|c| semver(c)).and_then(|c| c.as_str()).map(String::from),
+            };
+        }
+    }
     let files = payload.get("files").and_then(|f| f.as_array()).cloned().unwrap_or_default();
-    if payload.get("version") != Some(&Value::from(1)) || !payload.get("entry").is_some_and(|e| e.is_string()) || !payload.get("files").is_some_and(|f| f.is_array()) || files.is_empty() {
+    if !version.map_or(false, |v| v >= 1.0) || !payload.get("entry").is_some_and(|e| e.is_string()) || !payload.get("files").is_some_and(|f| f.is_array()) || files.is_empty() {
         return Block::Damaged("its embedded source has an unknown shape".into());
     }
     let mut out = vec![];
@@ -71,7 +92,214 @@ pub fn read_source_block(html: &str) -> Block {
         }
         out.push((p.to_string(), bytes, b64.to_string()));
     }
-    Block::Source { entry: payload["entry"].as_str().unwrap().to_string(), files: out }
+    Block::Source { entry: payload["entry"].as_str().unwrap().to_string(), files: out, payload }
+}
+
+/// `renderedByOf(source, html)`: the CLI version that rendered a file.
+fn rendered_by_of(source: &Value, html: &str) -> Option<String> {
+    let named = source.get("cli").and_then(|v| v.as_str()).map(String::from).or_else(|| {
+        let head = crate::text::js_slice(html, 0, 4096);
+        regress::Regex::new(r#"<meta name="generator" content="Astryx ([^"<>]+)">"#).unwrap().find(&head).map(|m| head[m.group(1).unwrap()].to_string())
+    })?;
+    crate::discovery::semver::is_valid_semver(&named).then_some(named)
+}
+
+/// `packagesOf(source)`: the packages a file says its page rendered with.
+fn packages_of(source: &Value) -> Option<Vec<String>> {
+    let recorded = source.get("packages")?.as_object()?;
+    let name_re = regress::Regex::with_flags(r"^(?:@[a-z0-9][a-z0-9._~!*'()-]*\/)?[a-z0-9][a-z0-9._~!*'()-]*$", "u").unwrap();
+    Some(
+        recorded
+            .iter()
+            .filter(|(n, v)| name_re.find(n).is_some() && v.as_str().map_or(false, crate::discovery::semver::is_valid_semver))
+            .map(|(n, v)| format!("{n}@{}", v.as_str().unwrap()))
+            .collect(),
+    )
+}
+
+/// The most edits a reverse lists (`MAX_EDITS`).
+const MAX_EDITS: usize = 50;
+const MAX_TEXT: usize = 300;
+const MAX_CELLS: usize = 4_000_000;
+
+/// `clip(text)`.
+fn clip(text: &str) -> String {
+    if crate::text::js_len(text) > MAX_TEXT {
+        format!("{}...", crate::text::js_slice(text, 0, MAX_TEXT - 3))
+    } else {
+        text.to_string()
+    }
+}
+
+/// `textEdits(before, after)`: the runs of text that changed, in order.
+fn text_edits(before: &[String], after: &[String]) -> (Vec<(Option<String>, Option<String>)>, usize) {
+    let mut start = 0;
+    while start < before.len() && start < after.len() && before[start] == after[start] {
+        start += 1;
+    }
+    let (mut eb, mut ea) = (before.len(), after.len());
+    while eb > start && ea > start && before[eb - 1] == after[ea - 1] {
+        eb -= 1;
+        ea -= 1;
+    }
+    let a = &before[start..eb];
+    let b = &after[start..ea];
+    let mut hunks: Vec<(Vec<String>, Vec<String>)> = vec![];
+    if a.len() * b.len() > MAX_CELLS {
+        hunks.push((a.to_vec(), b.to_vec()));
+    } else {
+        let width = b.len() + 1;
+        let mut table = vec![0u32; (a.len() + 1) * width];
+        for i in (0..a.len()).rev() {
+            for j in (0..b.len()).rev() {
+                table[i * width + j] = if a[i] == b[j] { table[(i + 1) * width + j + 1] + 1 } else { table[(i + 1) * width + j].max(table[i * width + j + 1]) };
+            }
+        }
+        let mut hunk: (Vec<String>, Vec<String>) = (vec![], vec![]);
+        let (mut i, mut j) = (0, 0);
+        while i < a.len() || j < b.len() {
+            if i < a.len() && j < b.len() && a[i] == b[j] {
+                if !hunk.0.is_empty() || !hunk.1.is_empty() {
+                    hunks.push(std::mem::take(&mut hunk));
+                }
+                i += 1;
+                j += 1;
+            } else if j < b.len() && (i == a.len() || table[i * width + j + 1] >= table[(i + 1) * width + j]) {
+                hunk.1.push(b[j].clone());
+                j += 1;
+            } else {
+                hunk.0.push(a[i].clone());
+                i += 1;
+            }
+        }
+        if !hunk.0.is_empty() || !hunk.1.is_empty() {
+            hunks.push(hunk);
+        }
+    }
+    let mut all = vec![];
+    for (removed, added) in hunks {
+        for k in 0..removed.len().max(added.len()) {
+            all.push((removed.get(k).cloned(), added.get(k).cloned()));
+        }
+    }
+    let more = all.len().saturating_sub(MAX_EDITS);
+    all.truncate(MAX_EDITS);
+    (all, more)
+}
+
+/// `locate(text, files)`: the file and line where a run of text starts, when
+/// it appears exactly once across the files.
+fn locate(text: &str, files: &[(String, String)]) -> Option<(String, usize)> {
+    if text.is_empty() {
+        return None;
+    }
+    let mut found = None;
+    for (file, source) in files {
+        // The module's text with its white space collapsed, and each
+        // character's line.
+        let mut collapsed: Vec<u16> = vec![];
+        let mut lines: Vec<usize> = vec![];
+        let mut line = 1;
+        let mut part = String::new();
+        let mut flush = |part: &mut String, collapsed: &mut Vec<u16>, lines: &mut Vec<usize>, line: &mut usize| {
+            if part.is_empty() {
+                return;
+            }
+            let space = part.starts_with(super::html_reader::js_space);
+            if space {
+                collapsed.push(b' ' as u16);
+                lines.push(*line);
+            } else {
+                for u in part.encode_utf16() {
+                    collapsed.push(u);
+                    lines.push(*line);
+                }
+            }
+            *line += part.matches('\n').count();
+            part.clear();
+        };
+        let mut in_space: Option<bool> = None;
+        for c in source.chars() {
+            let sp = super::html_reader::js_space(c);
+            if in_space.is_some() && in_space != Some(sp) {
+                flush(&mut part, &mut collapsed, &mut lines, &mut line);
+            }
+            in_space = Some(sp);
+            part.push(c);
+        }
+        flush(&mut part, &mut collapsed, &mut lines, &mut line);
+        let needle: Vec<u16> = text.encode_utf16().collect();
+        if needle.len() > collapsed.len() {
+            continue;
+        }
+        for at in 0..=collapsed.len() - needle.len() {
+            if collapsed[at..at + needle.len()] == needle[..] {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some((file.clone(), lines[at]));
+            }
+        }
+    }
+    found
+}
+
+/// `pageChanges(source, html, texts)`.
+fn page_changes(source: &Value, html: &str, texts: &[(String, String)], m: &mut Map<String, Value>) {
+    let Some(recorded) = source.get("markup").filter(|r| r.get("sha256").is_some_and(|v| v.is_string())) else { return };
+    let parsed = |t: &str| t.replace("\r\n", "\n").replace('\r', "\n");
+    let markup_now = super::share_checks::rendered_markup_of(html);
+    let now = markup_now.as_deref().map(parsed);
+    let (title, style) = super::share_checks::rendered_head_of(html);
+    let text: Option<(Option<String>, Vec<String>)> = recorded.get("text").and_then(|t| t.as_str()).and_then(|t| {
+        let parsed: Value = serde_json::from_slice(&base64_decode(t)).ok()?;
+        Some((
+            parsed.get("title").and_then(|v| v.as_str()).map(String::from),
+            parsed.get("runs").and_then(|r| r.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
+        ))
+    });
+    let title_now = title.map(|t| parsed(&super::html_reader::decode(&t)));
+    let recorded_title = text.as_ref().and_then(|t| t.0.clone());
+    let title_edited = recorded_title.as_ref().map_or(false, |t| title_now.as_deref() != Some(parsed(t).as_str()));
+    let styles_edited = recorded.get("style").and_then(|v| v.as_str()).map(|sha| style.as_ref().map_or(true, |s| sha256_hex(parsed(s).as_bytes()) != sha));
+    let markup_edited = now.as_ref().map_or(true, |n| Some(sha256_hex(n.as_bytes()).as_str()) != recorded["sha256"].as_str());
+    let edited = markup_edited || title_edited || styles_edited == Some(true);
+    m.insert("edited".into(), Value::Bool(edited));
+    if let Some(se) = styles_edited {
+        m.insert("stylesEdited".into(), Value::Bool(se));
+    }
+    if !edited {
+        return;
+    }
+    let (edits, more) = if markup_edited {
+        text_edits(&text.as_ref().map(|t| t.1.clone()).unwrap_or_default(), &super::html_reader::text_runs(now.as_deref().unwrap_or("")))
+    } else {
+        (vec![], 0)
+    };
+    let title_edit = (recorded_title.clone(), title_now.clone());
+    let title_again = edits.iter().any(|e| *e == title_edit);
+    let mut all = vec![];
+    if title_edited && !title_again {
+        all.push(title_edit);
+    }
+    all.extend(edits);
+    let list: Vec<Value> = all
+        .iter()
+        .map(|(was, now)| {
+            let mut e = Map::new();
+            e.insert("was".into(), was.as_deref().map(|w| Value::String(clip(w))).unwrap_or(Value::Null));
+            e.insert("now".into(), now.as_deref().map(|w| Value::String(clip(w))).unwrap_or(Value::Null));
+            if let Some((file, line)) = was.as_deref().filter(|w| !w.is_empty()).and_then(|w| locate(w, texts)) {
+                e.insert("file".into(), Value::String(file));
+                e.insert("line".into(), Value::from(line));
+            }
+            Value::Object(e)
+        })
+        .collect();
+    m.insert("edits".into(), Value::Array(list));
+    if more > 0 {
+        m.insert("moreEdits".into(), Value::from(more));
+    }
 }
 
 const RESOLVE_EXTENSIONS: [&str; 6] = [".tsx", ".ts", ".jsx", ".js", ".mjs", ".json"];
@@ -499,13 +727,46 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
         }
         Ok(())
     };
+    let rendered = regress::Regex::new(r#"<meta name="generator" content="Astryx[ "]"#).unwrap().find(&html).is_some();
+    let found = !matches!(block, Block::None);
+    if (found || rendered || super::html_reader::is_astryx_markup(&html))
+        && regress::Regex::with_flags(r"^<{7}(?: |$)", "m").unwrap().find(&html).is_some()
+        && regress::Regex::with_flags(r"^>{7}(?: |$)", "m").unwrap().find(&html).is_some()
+    {
+        return Err(err(
+            format!("{} holds unresolved merge conflict markers (<<<<<<< and >>>>>>>), so it holds two versions at once; nothing was written. Keep the whole file from one side, or render the merged page again, then run this again.", shown(cwd, input)),
+            vec![],
+            "ERR_RENDER_SOURCE_DAMAGED",
+        ));
+    }
     match block {
+        Block::Newer { format, cli } => {
+            let shown_input = shown(cwd, input);
+            let command = format!(
+                "{} experimental import {}",
+                super::file_header::cli_command(Some(cli.as_deref().unwrap_or("latest"))),
+                crate::text::shell_arg::shell_arg(&shown_input)
+            );
+            Err(err(
+                format!(
+                    "{shown_input} is in render format {format}{}, which is newer than this CLI reads (render format {RENDER_FORMAT}, @astryxdesign/cli {}); nothing was written. Give it back with {}: {command}",
+                    cli.as_deref().map(|c| format!(", written by @astryxdesign/cli {c}")).unwrap_or_default(),
+                    crate::cli::env::cli_version(),
+                    if cli.is_some() { "the CLI that wrote it" } else { "the latest CLI" }
+                ),
+                vec![crate::cli::command::Suggestion::new(
+                    command.clone(),
+                    if cli.is_some() { "give it back with the CLI version that wrote the file" } else { "give it back with the latest CLI" },
+                )],
+                "ERR_RENDER_NEWER_FORMAT",
+            ))
+        }
         Block::Damaged(d) => Err(err(
             format!("{} carries an Astryx page source, but {d}, so it cannot be given back exactly.", shown(cwd, input)),
             vec![],
             "ERR_RENDER_SOURCE_DAMAGED",
         )),
-        Block::Source { files, .. } => {
+        Block::Source { files, payload, .. } => {
             for (i, f) in files.iter().enumerate() {
                 if let Some(problem) = embedded_path_problem(&f.0, i == 0) {
                     return Err(err(
@@ -656,9 +917,32 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
             if !missing.is_empty() {
                 m.insert("missing".into(), Value::Array(missing.into_iter().map(Value::String).collect()));
             }
+            m.insert("format".into(), payload["version"].clone());
+            if let Some(by) = rendered_by_of(&payload, &html) {
+                m.insert("renderedBy".into(), Value::String(by));
+            }
+            if let Some(p) = packages_of(&payload) {
+                m.insert("packages".into(), Value::Array(p.into_iter().map(Value::String).collect()));
+            }
+            if let Some(t) = payload.get("title").filter(|t| t.is_string()) {
+                m.insert("title".into(), t.clone());
+            }
+            let texts: Vec<(String, String)> = writes
+                .iter()
+                .filter(|w| [".tsx", ".jsx", ".ts", ".js", ".mjs", ".mts", ".cts", ".cjs", ".json"].contains(&np::extname(&w.0).to_lowercase().as_str()))
+                .map(|w| (shown(cwd, &w.0), String::from_utf8_lossy(&w.1).into_owned()))
+                .collect();
+            page_changes(&payload, &html, &texts, &mut m);
             Ok(Value::Object(m))
         }
         Block::None => {
+            if rendered && regress::Regex::with_flags(r"<\/html>", "i").unwrap().find(&html).is_none() {
+                return Err(err(
+                    format!("{} is cut short: it ends before its embedded source, so the page cannot be given back; nothing was written. Get the whole file again.", shown(cwd, input)),
+                    vec![],
+                    "ERR_RENDER_SOURCE_DAMAGED",
+                ));
+            }
             let astryx = regress::Regex::new(r#"\sclass="(?:[^"]*\s)?astryx-[a-z0-9]"#).unwrap().find(&html).is_some();
             let generated = regress::Regex::new(r#"<meta name="generator" content="Astryx[ "]"#).unwrap().find(&html).is_some();
             if !astryx && generated {

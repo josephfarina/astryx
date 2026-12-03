@@ -208,13 +208,7 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
     };
     let root = render_page::project_of(&dir).unwrap_or_else(|| dir.clone());
     let scope = render_page::carry_scope_of(&dir, cwd);
-    let as_err = |e: page::RenderError| {
-        let suggestions = match (&e.code[..], &e.package) {
-            ("ERR_RENDER_MISSING_DEPENDENCY", Some(p)) => vec![Suggestion::new(format!("npm install {p}"), "install the package the page imports")],
-            _ => vec![],
-        };
-        RenderError { message: e.message, suggestions, code: leak(&e.code) }
-    };
+    let as_err = |e: page::RenderError| as_astryx_error(e, &dir, cwd);
     let esbuild_dir = find_esbuild().ok_or_else(|| {
         as_err(page::rerr("ERR_RENDER_MISSING_DEPENDENCY", format!("The render builds the page's script, but {ESBUILD_MISSING}; nothing was written.")))
     })?;
@@ -295,6 +289,46 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
     checks.insert("roundTrip".into(), share_checks::round_trip(&written, input, &rendered.files));
     d.insert("checks".into(), Value::Object(checks));
     Ok(Value::Object(d))
+}
+
+/// `asAstryxError(e, pageDir, cwd)`: a render error as the command reports
+/// it, with the install step a missing package needs.
+fn as_astryx_error(e: page::RenderError, page_dir: &str, cwd: &str) -> RenderError {
+    let mut message = e.message.clone();
+    let mut suggestions = vec![];
+    if e.code == "ERR_RENDER_MISSING_DEPENDENCY" {
+        if let Some(pkg) = &e.package {
+            let packages = vec![pkg.clone()];
+            let needs = format!("install {}, which this render needs", packages.join(", "));
+            let what = if packages.len() == 1 { "install the package the page imports" } else { "install the packages the page imports" };
+            let page_root = crate::discovery::paths::find_package_root(page_dir);
+            let run_root = crate::discovery::paths::find_package_root(cwd);
+            let same_package = matches!((&page_root, &run_root), (Some(a), Some(b)) if np::resolve1(a) == np::resolve1(b));
+            let it = if packages.len() == 1 { "it" } else { "them" };
+            match &page_root {
+                None => message = format!("{message}. Install {it} in the project that uses this page."),
+                Some(root) => {
+                    let step = crate::commands::doctor::notices::install_command_for(&packages, page_dir);
+                    let guidance = if same_package { step.guidance.clone() } else { None };
+                    if let Some(g) = guidance {
+                        suggestions.push(Suggestion::new(g, needs));
+                    } else {
+                        let line = step.guidance.clone().or(step.command.clone());
+                        match line {
+                            Some(l) if same_package => suggestions.push(Suggestion::new(l, what)),
+                            Some(l) => {
+                                let rel = np::relative(cwd, root);
+                                let where_ = if rel.is_empty() { ".".to_string() } else { rel };
+                                message = format!("{message}. Install {it} in {where_}, the package that holds this page: from there, run {l}");
+                            }
+                            None => {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    RenderError { message, suggestions, code: leak(&e.code) }
 }
 
 /// `writeOutput(file, content, cwd, {replace: true, mode})`: the bytes go to

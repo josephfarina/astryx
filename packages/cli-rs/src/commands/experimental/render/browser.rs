@@ -179,12 +179,12 @@ fn apply(text: &str, mut edits: Vec<Edit>) -> String {
     out
 }
 
-fn compile_error(file: &str, source: &str) -> RenderError {
+fn compile_error(file: &str, source: &str, root: &str) -> RenderError {
     let ts = [".ts", ".tsx", ".mts", ".cts"].iter().any(|e| file.ends_with(e));
     match crate::js::syntax::babel_error(source, ts, true) {
         Some((msg, line, col)) => super::page::rerr(
             "ERR_RENDER_COMPILE",
-            format!("The page does not compile ({}, line {line}): {msg} ({line}:{col})", np::basename(file)),
+            format!("The page does not compile ({}, line {line}): {msg} ({line}:{col})", super::worker::site_file(file, root)),
         ),
         None => super::page::rerr("ERR_RENDER_COMPILE", "The page does not compile".to_string()),
     }
@@ -200,12 +200,12 @@ pub fn browser_source(file: &str, page: &PageScope) -> Result<Option<Compiled>, 
             Ok(None) => source.clone(),
             Err(e) => {
                 return Err(match e.0.strip_prefix("compile:") {
-                    Some(_) => compile_error(file, &source),
+                    Some(_) => compile_error(file, &source, &page.root),
                     None => super::page::rerr("ERR_RENDER_FAILED", format!("The page threw while rendering: {}", e.0)),
                 })
             }
         };
-        let text = page_module_for_browser(&compiled, file, page).map_err(|_| compile_error(file, &source))?;
+        let text = page_module_for_browser(&compiled, file, page).map_err(|_| compile_error(file, &source, &page.root))?;
         return Ok(Some(Compiled { contents: text, loader: loader_of(file) }));
     }
     if !script_ext(file) {

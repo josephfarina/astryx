@@ -572,7 +572,7 @@ pub fn rebuild_page(html: &str, from_dir: &str) -> Rebuilt {
     let title_node = find(&doc, "title").map(|t| text_of(&Node::El(t.clone()))).unwrap_or_default();
     let title = crate::commands::gap_report::api::js_trim(&decode(&title_node)).to_string();
     let mut src = vec![
-        format!("// Rebuilt by astryx experimental render --reverse from rendered markup{}.", if title.is_empty() { String::new() } else { format!(": {}", one_line(&title)) }),
+        format!("// Rebuilt by astryx experimental import from rendered markup{}.", if title.is_empty() { String::new() } else { format!(": {}", one_line(&title)) }),
         "// Text and layout come from the markup; styling, state and behavior do not,".into(),
         "// so review it before use.".into(),
         String::new(),
