@@ -126,6 +126,44 @@ pub fn component_override_warnings(theme: &Value, cli_root: &str) -> Vec<String>
             }
         }
     }
+    // Style keys no element can carry: a pseudo-class or pseudo-element
+    // written as a style key, and a value a closed prop never takes.
+    let mut layers: Vec<Map<String, Value>> = component_layers(theme).into_iter().map(|l| l.1).collect();
+    for v in adaptation_rule_values(theme) {
+        if let Some(c) = as_obj(v.get("components")) {
+            layers.push(c.clone());
+        }
+    }
+    let values_index = coredocs::known_values_index(cli_root);
+    for components in layers {
+        for (component, rules) in components {
+            let Some(props) = known.get(&component) else { continue };
+            let Value::Object(rules) = &rules else { continue };
+            if rules.contains_key("__js") {
+                continue;
+            }
+            for key in rules.keys() {
+                if key == "base" {
+                    continue;
+                }
+                for pair in key.split('+') {
+                    let Some(colon) = pair.find(':') else { continue };
+                    let (prop, value) = (&pair[..colon], &pair[colon + 1..]);
+                    if prop.is_empty() {
+                        push(format!("Style key \"{key}\" on component \"{component}\" is no prop or state: a pseudo-class or pseudo-element goes inside a style key, such as base: {{'{key}': {{…}}}}. As written it builds a selector nothing matches."));
+                        continue;
+                    }
+                    if !props.iter().any(|p| p == prop) {
+                        continue;
+                    }
+                    let values = values_index.get(&component).and_then(|k| k.get(prop)).cloned().unwrap_or_default();
+                    if !values.is_empty() && matches!(coredocs::classify(cli_root, &component, prop, value), coredocs::ValueClass::Unresolved) {
+                        push(format!("Style key \"{key}\" on component \"{component}\": {prop} takes {}, and a theme cannot add a value to it, so \"{value}\" builds a selector nothing matches.", values.join(", ")));
+                    }
+                }
+            }
+        }
+    }
     warnings
 }
 

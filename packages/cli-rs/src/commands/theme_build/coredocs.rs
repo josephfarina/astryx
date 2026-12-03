@@ -118,7 +118,7 @@ thread_local! {
     static KNOWN_VALUES: RefCell<Option<IndexMap<String, IndexMap<String, Vec<String>>>>> = const { RefCell::new(None) };
 }
 
-fn known_values_index(cli_root: &str) -> IndexMap<String, IndexMap<String, Vec<String>>> {
+pub fn known_values_index(cli_root: &str) -> IndexMap<String, IndexMap<String, Vec<String>>> {
     if let Some(v) = KNOWN_VALUES.with(|k| k.borrow().clone()) {
         return v;
     }
