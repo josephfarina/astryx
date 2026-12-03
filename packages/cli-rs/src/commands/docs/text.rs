@@ -675,6 +675,35 @@ pub fn emit_tree(ctx: &Ctx, node: &Value, detail: &str, child_detail: &str) -> V
     blocks
 }
 
+pub fn emit_skills(ctx: &Ctx, result: &Value) -> Vec<Block> {
+    let rows: Vec<Fields> = arr(&result["data"])
+        .iter()
+        .map(|each| {
+            vec![
+                ("topic".into(), Field::Str(format!("skills/{}", cell_str(&each["name"])))),
+                ("description".into(), Field::from_json(&each["description"])),
+                ("package".into(), Field::from_json(&each["package"])),
+            ]
+        })
+        .collect();
+    let mut blocks = vec![section("Skills", None), inline(&rows), text(&format!("Read one: {} docs skills/<name>", ctx.run))];
+    let notes = arr(&result["meta"]["notes"]);
+    if !notes.is_empty() {
+        blocks.push(section("Left out", None));
+        let rows: Vec<Fields> = notes.iter().map(|r| vec![("package".into(), Field::from_json(&r["package"])), ("message".into(), Field::from_json(&r["message"]))]).collect();
+        blocks.push(inline(&rows));
+    }
+    blocks
+}
+
+pub fn emit_skill(ctx: &Ctx, result: &Value) -> Vec<Block> {
+    vec![
+        crate::cli::format::record(&[("package".to_string(), Field::from_json(&result["package"])), ("skill".to_string(), Field::from_json(&result["data"]["name"]))]),
+        code(&cell_str(&result["data"]["text"])),
+        text(&format!("Up: {} docs skills", ctx.run)),
+    ]
+}
+
 fn flatten_namespaces(rows: &[Value], out: &mut Vec<Fields>) {
     for row in rows {
         let desc = cell_str(&row["description"]);

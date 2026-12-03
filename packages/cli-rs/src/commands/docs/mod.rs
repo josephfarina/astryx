@@ -4,6 +4,7 @@ pub mod api;
 pub mod model;
 pub mod runtime;
 pub mod sections;
+pub mod skills;
 pub mod text;
 
 pub use runtime::{link_resolver, LinkResolver};
@@ -115,6 +116,8 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let pkg = result["package"].as_str().unwrap_or("").to_string();
     let blocks = match result["type"].as_str().unwrap_or("") {
         "docs.list" => text::emit_list(&ctx, &result),
+        "docs.skills" => text::emit_skills(&ctx, &result),
+        "docs.skill" => text::emit_skill(&ctx, &result),
         "docs.index" => text::emit_index(&ctx, &result["data"], &pkg),
         "docs.detail" => text::emit_detail(&ctx, &result["data"], &pkg, &detail),
         "docs.detail.section" => text::emit_section(&ctx, &result["data"], &pkg, &detail),

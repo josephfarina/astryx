@@ -251,6 +251,8 @@ pub struct Docs {
     /// The error building the project's docs tree throws: every read fails
     /// with it.
     failed: Option<String>,
+    /// The folder the read is about.
+    cwd: String,
 }
 
 enum Owner<'a> {
@@ -263,13 +265,13 @@ impl Docs {
         let variant = Variant::get(pm);
         let tree = Tree::new(variant.nodes());
         let topics = variant.topics().into_iter().map(|v| Topic { v }).collect();
-        Docs { variant, tree, topics, extra_reads: HashMap::new(), issues: vec![], not_loaded_suffix: String::new(), runtime: false, failed: None }
+        Docs { variant, tree, topics, extra_reads: HashMap::new(), issues: vec![], not_loaded_suffix: String::new(), runtime: false, failed: None, cwd: String::new() }
     }
 
     /// The project's docs: the CLI's own, plus whatever its integrations
     /// contribute.
     pub fn load_project(pm: &str, cwd: &str) -> Docs {
-        let Some(catalog) = super::runtime::discover(cwd) else { return Self::load(pm) };
+        let Some(catalog) = super::runtime::discover(cwd) else { return Docs { cwd: cwd.to_string(), ..Self::load(pm) } };
         let variant = Variant::get(pm);
         let built = super::runtime::build(&variant, catalog, cwd);
         let failed = built.tree.error.clone();
@@ -282,6 +284,7 @@ impl Docs {
             not_loaded_suffix: String::new(),
             runtime: true,
             failed,
+            cwd: cwd.to_string(),
         }
     }
 
@@ -578,6 +581,17 @@ impl Docs {
             _ => return Ok(self.list(options.depth)),
         };
         match self.resolve_argument(topic) {
+            // The skills route answers unless a doc holds that name itself.
+            None if super::skills::is_skills_route(topic) => {
+                if section.is_some_and(|s| !s.is_empty()) {
+                    return Err(err("A skill has no sections: read it whole.".into(), vec![], "ERR_INVALID_ARGUMENT"));
+                }
+                if topic == super::skills::SKILLS_ROUTE {
+                    Ok(super::skills::skills(&self.cwd))
+                } else {
+                    super::skills::skill(&topic[super::skills::SKILLS_ROUTE.len() + 1..], &self.cwd, self, format_cmd)
+                }
+            }
             // A name that names nothing still goes to the section read when a
             // section is given, and that read checks the section name first.
             None => match section.filter(|s| !s.is_empty()) {

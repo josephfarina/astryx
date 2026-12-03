@@ -929,6 +929,31 @@ pub fn link_resolver(cwd: &str) -> LinkResolver {
     LinkResolver { tree: built.tree, topics: built.topics, data: built.data }
 }
 
+/// For skills (`projectIntegrationSkills`): the packages whose docs the
+/// catalog withdrew, and the route of each doc file the project's tree holds,
+/// as a topic, a guide, or a guide's replacement.
+pub fn skill_doc_routes(cwd: &str) -> (Vec<String>, HashMap<String, String>) {
+    let Some(catalog) = discover(cwd) else { return (vec![], HashMap::new()) };
+    let withdrawn: Vec<String> = catalog.issues.iter().map(|(p, _)| p.clone()).collect();
+    let lookup = catalog.clone();
+    let pm = crate::discovery::package_manager::doc_package_manager(Some(cwd));
+    let built = build(&Variant::get(&pm), catalog, cwd);
+    let mut routes = HashMap::new();
+    for n in &built.tree.nodes {
+        let file = n
+            .guide_overlay
+            .as_ref()
+            .and_then(|o| o.replacement.as_ref())
+            .and_then(|r| r.get("path").and_then(|p| p.as_str()).map(String::from))
+            .or_else(|| n.topic_file.clone())
+            .or_else(|| n.flat_topic.as_ref().and_then(|t| lookup.resolve(t)).map(|e| e.path.clone()));
+        if let Some(f) = file {
+            routes.insert(crate::discovery::nodepath::resolve1(&f), n.route.clone());
+        }
+    }
+    (withdrawn, routes)
+}
+
 /// What integrations do to a guide the tree places, by its route (or the
 /// route it moved from): a replacement reads in its place, extensions merge
 /// onto it (`buildProjectTree`).
