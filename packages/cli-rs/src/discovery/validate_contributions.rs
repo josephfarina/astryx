@@ -19,16 +19,21 @@ pub struct Finding {
     pub severity: &'static str,
     pub message: String,
     pub listed: bool,
+    /// `issueNote`: information, never counted; `Some(next)`.
+    pub note: Option<bool>,
 }
 
 fn err(code: &str, m: impl Into<String>) -> Finding {
-    Finding { code: code.into(), severity: "error", message: m.into(), listed: false }
+    Finding { code: code.into(), severity: "error", message: m.into(), listed: false, note: None }
 }
 fn warn(code: &str, m: impl Into<String>) -> Finding {
-    Finding { code: code.into(), severity: "warning", message: m.into(), listed: false }
+    Finding { code: code.into(), severity: "warning", message: m.into(), listed: false, note: None }
 }
 fn listed(code: &str, m: impl Into<String>) -> Finding {
-    Finding { code: code.into(), severity: "warning", message: m.into(), listed: true }
+    Finding { code: code.into(), severity: "warning", message: m.into(), listed: true, note: None }
+}
+fn noted(code: &str, m: impl Into<String>, next: bool) -> Finding {
+    Finding { code: code.into(), severity: "warning", message: m.into(), listed: false, note: Some(next) }
 }
 
 fn nullish(v: Option<&Value>) -> bool {
@@ -100,9 +105,10 @@ fn check_unknown_keys(r: &Record, out: &mut Vec<Finding>) {
         } else {
             format!("Fix: rename \"{key}\" to \"{known}\" in {}.", manifest_name(r))
         };
-        out.push(warn(
+        out.push(noted(
             "unknown_manifest_key",
             format!("This CLI does not know the manifest key \"{key}\", so it is ignored. Did you mean `{known}`? {fix} If it is a key from a newer Astryx CLI instead, upgrading @astryxdesign/cli picks it up."),
+            edit_distance(&key.encode_utf16().collect::<Vec<_>>(), &known.encode_utf16().collect::<Vec<_>>()) <= 1,
         ));
     }
     let rest: Vec<&String> = keys.iter().filter(|k| !typos.iter().any(|(t, _)| t == *k)).collect();
@@ -110,7 +116,7 @@ fn check_unknown_keys(r: &Record, out: &mut Vec<Finding>) {
         return;
     }
     let one = rest.len() == 1;
-    out.push(warn(
+    out.push(noted(
         "unknown_manifest_key",
         format!(
             "This CLI does not know the manifest {} {}, so {} ignored \u{2014} everything else in the manifest still applies. This usually means the integration was published against a newer Astryx CLI than this project resolves; upgrading @astryxdesign/cli picks it up.",
@@ -118,6 +124,7 @@ fn check_unknown_keys(r: &Record, out: &mut Vec<Finding>) {
             rest.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(", "),
             if one { "it is" } else { "they are" }
         ),
+        false,
     ));
 }
 
@@ -328,7 +335,7 @@ fn check_templates(r: &Record, out: &mut Vec<Finding>) {
             Some("warning") => "warning",
             _ => "error",
         };
-        out.push(Finding { code: e.code.unwrap_or_else(|| "invalid_template".into()), severity, message: e.message, listed: false });
+        out.push(Finding { code: e.code.unwrap_or_else(|| "invalid_template".into()), severity, message: e.message, listed: false, note: None });
     }
     let shared = usable_root(r, "components").map(|c| np::resolve1(c) == np::resolve1(root)).unwrap_or(false);
     for file in template_source_only_candidates(root) {
@@ -603,7 +610,7 @@ fn check_docs(r: &Record, out: &mut Vec<Finding>) {
 
 /// `validateLoadedIntegration(record)`: the counted findings.
 pub fn validate_loaded(r: &Record) -> Vec<(String, String, String)> {
-    all_findings(r).into_iter().filter(|f| !f.listed).map(|f| (f.code, f.severity.to_string(), f.message)).collect()
+    all_findings(r).into_iter().filter(|f| !f.listed && f.note.is_none()).map(|f| (f.code, f.severity.to_string(), f.message)).collect()
 }
 
 fn validator(_p: &Project, r: &Record) -> Result<Vec<(String, String, String)>, String> {
