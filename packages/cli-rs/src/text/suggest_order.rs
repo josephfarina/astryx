@@ -429,3 +429,53 @@ mod tests {
         assert_eq!(name_words("ABC"), vec!["abc"]);
     }
 }
+
+/// A name's words joined: one form for every case and separator (`foldedName`).
+fn folded_name(text: &str) -> String {
+    name_words(text).join("")
+}
+
+/// `matchWholeName(typed, names)` with its default options: the one name a
+/// typed name means, read whole. First a name with the same folded words; else
+/// the only name whose folded words are one edit away (an adjacent swap is
+/// one edit), when both have six letters or more. None when no name, or more
+/// than one in the same tier, matches.
+pub fn match_whole_name<'a>(typed: &str, names: &'a [String]) -> Option<&'a str> {
+    const MAX_DISTANCE: usize = 1;
+    const MIN_LENGTH: usize = 6;
+    let folded = folded_name(typed);
+    if folded.is_empty() {
+        return None;
+    }
+    let fl = js_len(&folded);
+    let mut exact: Option<&str> = None;
+    let mut near: Option<&str> = None;
+    let mut near_count = 0;
+    for n in names {
+        let f = folded_name(n);
+        if f == folded {
+            if exact.is_some() {
+                return None;
+            }
+            exact = Some(n);
+        } else {
+            let l = js_len(&f);
+            if fl >= MIN_LENGTH
+                && l >= MIN_LENGTH
+                && l.abs_diff(fl) <= MAX_DISTANCE
+                && levenshtein_within(&folded, &f, MAX_DISTANCE, true) <= MAX_DISTANCE
+            {
+                near = Some(n);
+                near_count += 1;
+            }
+        }
+    }
+    if exact.is_some() {
+        return exact;
+    }
+    if near_count == 1 {
+        near
+    } else {
+        None
+    }
+}

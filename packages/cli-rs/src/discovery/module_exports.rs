@@ -74,6 +74,59 @@ pub fn resolve_local_module(specifier: &str, from_file: &Path) -> Option<PathBuf
     candidates.into_iter().find(|c| super::nodepath::is_file(&c.to_string_lossy()))
 }
 
+/// `TS_SOURCES` (foundation/render/ts-paths.mjs): the TypeScript files a
+/// `.js`-family specifier may name.
+fn ts_sources(ext: &str) -> &'static [&'static str] {
+    match ext {
+        ".js" => &[".ts", ".tsx"],
+        ".jsx" => &[".tsx", ".ts"],
+        ".mjs" => &[".mts"],
+        ".cjs" => &[".cts"],
+        _ => &[],
+    }
+}
+
+/// `resolveLocalModule(specifier, fromFile, {bundler: true})`: as an app's
+/// bundler resolves a relative import.
+pub fn resolve_local_module_bundler(specifier: &str, from_file: &Path) -> Option<PathBuf> {
+    if !specifier.starts_with('.') {
+        return None;
+    }
+    let extensions: Vec<&str> = MODULE_EXTENSIONS.iter().copied().chain([".json"]).collect();
+    let written = match specifier.find(|c| c == '?' || c == '#') {
+        Some(i) => &specifier[..i],
+        None => specifier,
+    };
+    let base = normalize(&from_file.parent()?.join(written));
+    let base_s = base.to_string_lossy().into_owned();
+    let mut candidates: Vec<PathBuf> = vec![base.clone()];
+    let ext = super::nodepath::extname(&base_s);
+    for typed in ts_sources(&ext) {
+        candidates.push(PathBuf::from(format!("{}{typed}", &base_s[..base_s.len() - ext.len()])));
+    }
+    for e in &extensions {
+        candidates.push(PathBuf::from(format!("{base_s}{e}")));
+    }
+    let pj = base.join("package.json");
+    if super::nodepath::is_file(&pj.to_string_lossy()) {
+        if let Some(pkg) = std::fs::read_to_string(&pj).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) {
+            for field in ["module", "main"] {
+                let Some(f) = pkg.get(field).and_then(|v| v.as_str()) else { continue };
+                let entry = normalize(&base.join(f));
+                let es = entry.to_string_lossy().into_owned();
+                candidates.push(entry);
+                for e in &extensions {
+                    candidates.push(PathBuf::from(format!("{es}{e}")));
+                }
+            }
+        }
+    }
+    for e in &extensions {
+        candidates.push(base.join(format!("index{e}")));
+    }
+    candidates.into_iter().find(|c| super::nodepath::is_file(&c.to_string_lossy()))
+}
+
 /// `path.resolve` without touching the disk.
 pub fn normalize(p: &Path) -> PathBuf {
     let mut out = PathBuf::new();

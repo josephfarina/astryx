@@ -18,6 +18,8 @@ pub struct Template {
     pub keywords: Vec<String>,
     pub category: String,
     pub is_ready: bool,
+    /// The doc's `isHiddenFromOverview === true` (Core pages).
+    pub hidden: bool,
     pub scaffold: Option<bool>,
     pub aspect_ratio: Option<Value>,
     pub example_for: Option<String>,
@@ -190,6 +192,7 @@ pub fn discover_pages(cli_root: &Path) -> Vec<Template> {
             keywords: strs(get(&doc, "keywords")),
             is_ready: b_or(&doc, "isReady", true),
             scaffold: Some(b_or(&doc, "scaffold", false)),
+            hidden: matches!(get(&doc, "isHiddenFromOverview"), Some(Value::Bool(true))),
             icons: get(&doc, "icons").filter(truthy),
             file_path: fsutil::join(&dir_path, "page.tsx"),
             doc_path,

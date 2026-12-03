@@ -79,6 +79,7 @@ pub fn result_json(r: &SearchResult, c: &Candidate, outside: bool) -> Value {
                 "command".into(),
                 s(&format!("astryx template {} --type {}", c.command_name.as_deref().unwrap_or(&c.name), kind)),
             );
+            m.insert("isReady".into(), Value::Bool(!c.not_ready));
         }
         "theme" => {
             if let Some(d) = c.display_name.as_ref() {

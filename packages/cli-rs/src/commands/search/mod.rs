@@ -19,5 +19,5 @@ pub use words::{stem, STOPWORDS_LIST as STOPWORDS, SYNONYMS};
 #[cfg(test)]
 mod golden_test;
 
-pub use api::{component_keywords, search_core, try_component_keywords};
+pub use api::{component_keywords, search_core, search_core_with, try_component_keywords};
 pub use command::run;

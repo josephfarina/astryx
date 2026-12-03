@@ -15,7 +15,7 @@ pub struct Gathered {
     pub catalog: Catalog,
     pub core_skipped_code: Option<String>,
     /// The component candidates' `(name, keywords)` when components were read.
-    pub components: Vec<(String, Vec<String>)>,
+    pub components: Vec<gather::ComponentWords>,
 }
 
 /// The gathered candidates as JSON (for checks against an exported index).
@@ -33,7 +33,7 @@ pub fn gather_candidates(cwd: &Path, type_: Option<&str>) -> Result<Gathered, Se
     })
 }
 
-type Raw = (Vec<Value>, bool, bool, Option<String>, Option<String>, Vec<(String, Vec<String>)>);
+type Raw = (Vec<Value>, bool, bool, Option<String>, Option<String>, Vec<gather::ComponentWords>);
 
 fn gather_raw(cwd: &Path, type_: Option<&str>) -> Result<Raw, SearchError> {
     let cwd_s = cwd.to_string_lossy().to_string();
@@ -73,15 +73,7 @@ fn gather_raw(cwd: &Path, type_: Option<&str>) -> Result<Raw, SearchError> {
     } else {
         Vec::new()
     };
-    let component_kw: Vec<(String, Vec<String>)> = components
-        .iter()
-        .map(|c| {
-            (
-                c["name"].as_str().unwrap_or("").to_string(),
-                c["keywords"].as_array().map(|a| a.iter().map(super::cand::js_str).collect()).unwrap_or_default(),
-            )
-        })
-        .collect();
+    let component_kw: Vec<gather::ComponentWords> = components.iter().map(gather::component_words).collect();
     all.extend(components);
     if wants("hook") {
         all.extend(gather::gather_hooks(core.as_deref().unwrap()));
@@ -128,13 +120,29 @@ pub struct CoreAnswer {
     /// Each result's JSON, with its coverage `(matched, total)`.
     pub results: Vec<(Value, Option<(usize, usize)>)>,
     /// The components the search read (`searchedComponents`), when it read them.
-    pub searched_components: Option<Vec<(String, Vec<String>)>>,
+    pub searched_components: Option<Vec<gather::ComponentWords>>,
     pub response: Value,
 }
 
 pub fn search_core(query: &str, cwd: &Path, type_: Option<&str>, limit: Option<f64>) -> Result<CoreAnswer, SearchError> {
+    search_core_with(query, cwd, type_, limit, false)
+}
+
+/// `searchCore(query, {cwd, type, limit, readyTemplatesOnly})`: with
+/// `ready_only`, every page template that is not ready yet is left out of the
+/// entries ranked, as if it were absent (only build sets it).
+pub fn search_core_with(
+    query: &str,
+    cwd: &Path,
+    type_: Option<&str>,
+    limit: Option<f64>,
+    ready_only: bool,
+) -> Result<CoreAnswer, SearchError> {
     check_search_args(query, type_, limit)?;
-    let g = gather_candidates(cwd, type_)?;
+    let mut g = gather_candidates(cwd, type_)?;
+    if ready_only {
+        g.catalog.all.retain(|c| !(c.not_ready && c.kind.as_ref().and_then(|k| k.as_str()) == Some("page")));
+    }
     let lex: Lexical = rank_lexical(query, limit.map_or(20, to_limit), &g.catalog);
     let response = response_json(&lex, &g.catalog, &lex.results);
     let results = response["data"]["results"]
@@ -156,13 +164,13 @@ pub fn search_core(query: &str, cwd: &Path, type_: Option<&str>, limit: Option<f
 
 /// `componentKeywords(coreDir, cwd)`: every component with its keywords
 /// (empty when Core cannot be listed; see [`try_component_keywords`]).
-pub fn component_keywords(core_dir: &Path, cwd: &Path) -> Vec<(String, Vec<String>)> {
+pub fn component_keywords(core_dir: &Path, cwd: &Path) -> Vec<gather::ComponentWords> {
     try_component_keywords(core_dir, cwd).unwrap_or_default()
 }
 
 /// `componentKeywords(coreDir, cwd)`, with the error Node throws when Core's
 /// `src` cannot be listed.
-pub fn try_component_keywords(core_dir: &Path, cwd: &Path) -> Result<Vec<(String, Vec<String>)>, SearchError> {
+pub fn try_component_keywords(core_dir: &Path, cwd: &Path) -> Result<Vec<gather::ComponentWords>, SearchError> {
     gather::component_keywords(core_dir, cwd)
         .map_err(|m| SearchError { message: m, suggestions: Vec::new(), code: "ERR_UNKNOWN".into() })
 }

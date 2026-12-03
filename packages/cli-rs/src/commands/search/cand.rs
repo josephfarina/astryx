@@ -82,6 +82,10 @@ pub struct Candidate {
     pub display_name: Option<Value>,
     pub family: Option<String>,
     pub family_index: Option<f64>,
+    /// A template whose doc sets `isReady: false` (`_notReady`).
+    pub not_ready: bool,
+    /// The category a component's doc files it under (`_category`).
+    pub category: String,
     pub kind: Option<Value>,
     pub result_name: Option<String>,
     pub command_name: Option<String>,
@@ -140,6 +144,8 @@ impl Candidate {
             family: opt_str(v, "_family"),
             family_index: v.get("_familyIndex").and_then(|x| x.as_f64()),
             kind: v.get("_kind").cloned(),
+            not_ready: v.get("_notReady") == Some(&Value::Bool(true)),
+            category: opt_str(v, "_category").unwrap_or_default(),
             result_name: opt_str(v, "_resultName"),
             command_name: opt_str(v, "_commandName"),
             deprecated: v.get("_deprecated").filter(|d| truthy(d)).cloned(),

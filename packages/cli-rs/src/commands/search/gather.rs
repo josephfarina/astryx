@@ -282,6 +282,7 @@ pub fn gather_core_components(core_dir: &Path) -> Vec<Value> {
         let mut description = Value::String(String::new());
         let mut guidance = Vec::new();
         let mut deprecated = None;
+        let mut category = String::new();
         if let Some(readme) = &layout.readmes[ci] {
             if readme.to_string_lossy().ends_with(".doc.mjs") {
                 let loaded = load_module_doc(readme, "components");
@@ -291,6 +292,7 @@ pub fn gather_core_components(core_dir: &Path) -> Vec<Value> {
                     description = description_of(doc);
                     guidance = guidance_from(doc);
                     deprecated = doc.get("deprecated").filter(|d| super::cand::truthy(d)).cloned();
+                    category = doc.get("category").and_then(|c| c.as_str()).unwrap_or("").to_string();
                 }
                 family_places(&loaded, &mut places);
             }
@@ -301,6 +303,7 @@ pub fn gather_core_components(core_dir: &Path) -> Vec<Value> {
         if let Some(d) = deprecated {
             m.insert("_deprecated".into(), d);
         }
+        m.insert("_category".into(), Value::String(category));
         m.insert("_package".into(), CORE_PACKAGE.into());
         m.insert("_import".into(), Value::String(layout.imports[ci].clone()));
         out.push(m);
@@ -418,6 +421,10 @@ fn gather_integration_components(integrations: &[LoadedIntegration]) -> Integrat
                     m.insert("_deprecated".into(), d.clone());
                 }
             }
+            m.insert(
+                "_category".into(),
+                Value::String(if has_doc { doc.get("category").and_then(|c| c.as_str()).unwrap_or("").to_string() } else { String::new() }),
+            );
             if let Some((fam, i)) = places.get(&rec.name) {
                 m.insert("_family".into(), Value::String(fam.clone()));
                 m.insert("_familyIndex".into(), Value::from(*i));
@@ -536,20 +543,15 @@ pub fn scandir_check(dir: &Path) -> Result<(), String> {
 
 /// `componentKeywords(coreDir, cwd)`: every component the project can use,
 /// with the keywords its own doc declares.
-pub fn component_keywords(core_dir: &Path, cwd: &Path) -> Result<Vec<(String, Vec<String>)>, String> {
+pub fn component_keywords(core_dir: &Path, cwd: &Path) -> Result<Vec<ComponentWords>, String> {
     scandir_check(&core_dir.join("src"))?;
     preload_core(core_dir, true, false);
     let integrations = deps::load_integrations_safely(cwd);
     let list_cmd = crate::cli::env::format_cli_command_at(cwd, "component --list");
     let replacements =
         crate::discovery::component_replacement::resolve_component_replacements(Some(core_dir), &integrations, &list_cmd);
-    let kw = |c: &Value| -> (String, Vec<String>) {
-        (
-            c["name"].as_str().unwrap_or("").to_string(),
-            c["keywords"].as_array().map(|a| a.iter().map(super::cand::js_str).collect()).unwrap_or_default(),
-        )
-    };
-    let mut out: Vec<(String, Vec<String>)> = gather_core_components(core_dir)
+    let kw = component_words;
+    let mut out: Vec<ComponentWords> = gather_core_components(core_dir)
         .iter()
         .filter(|c| replacements.for_target(c["name"].as_str().unwrap_or("")).is_none())
         .map(kw)
@@ -557,6 +559,18 @@ pub fn component_keywords(core_dir: &Path, cwd: &Path) -> Result<Vec<(String, Ve
     let ig = gather_integration_components(&integrations);
     out.extend(ig.candidates.iter().map(|m| kw(&Value::Object(m.clone()))));
     Ok(out)
+}
+
+/// A component's name, keywords and category, as `componentKeywords` and
+/// `searchedComponents` give them.
+pub type ComponentWords = (String, Vec<String>, String);
+
+pub fn component_words(c: &Value) -> ComponentWords {
+    (
+        c["name"].as_str().unwrap_or("").to_string(),
+        c["keywords"].as_array().map(|a| a.iter().map(super::cand::js_str).collect()).unwrap_or_default(),
+        c.get("_category").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+    )
 }
 
 /// `subjectName(t)`: the display name as another name and title, when it
@@ -618,6 +632,9 @@ fn template_candidate(t: &crate::commands::template::discovery::Template) -> Val
     m.insert("_displayName".into(), Value::String(t.name.clone()));
     m.insert("_package".into(), Value::String(t.pkg().to_string()));
     m.insert("_kind".into(), Value::String(t.kind.clone()));
+    if !t.is_ready {
+        m.insert("_notReady".into(), Value::Bool(true));
+    }
     m.insert("_resultName".into(), Value::String(t.dir_name.clone()));
     m.insert("_commandName".into(), Value::String(command_name));
     Value::Object(m)
