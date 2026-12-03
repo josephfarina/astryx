@@ -17,8 +17,10 @@ pub mod module;
 pub mod validate;
 pub mod watch;
 pub mod palette;
+pub mod source;
 
-use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out};
+use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};
+use crate::discovery::package_manager::{get_cli_invocation, quote_command_argument};
 use crate::cli::format::{code, section, text};
 
 /// `theme palette generate <config>`.
@@ -64,75 +66,271 @@ pub fn palette_generate(inv: &Invocation, out: &mut Out) -> CmdResult {
     Ok(())
 }
 
-/// `theme build <files...>`.
+/// The options `theme build` was given, as Commander hands them over.
+pub struct BuildFlags {
+    pub out: Option<String>,
+    pub watch: bool,
+    pub check: bool,
+    pub icons_specifier: Option<String>,
+    pub family: bool,
+    pub family_key: Option<String>,
+}
+
+impl BuildFlags {
+    fn from(inv: &Invocation) -> BuildFlags {
+        BuildFlags {
+            out: inv.opt_str("out").map(String::from),
+            watch: inv.flag("watch"),
+            check: inv.flag("check"),
+            icons_specifier: inv.opt_str("iconsSpecifier").map(String::from),
+            family: inv.flag("family"),
+            family_key: inv.opt_str("familyKey").map(String::from),
+        }
+    }
+    /// `options.out`, when truthy.
+    pub fn out_t(&self) -> Option<&str> {
+        self.out.as_deref().filter(|s| !s.is_empty())
+    }
+    fn icons_t(&self) -> Option<&str> {
+        self.icons_specifier.as_deref().filter(|s| !s.is_empty())
+    }
+    fn key_t(&self) -> Option<&str> {
+        self.family_key.as_deref().filter(|s| !s.is_empty())
+    }
+    /// The mode a suggested build keeps (`BuildMode` from the options).
+    pub fn mode(&self) -> source::BuildMode {
+        source::BuildMode { check: self.check, out: self.out_t().map(String::from), icons_specifier: self.icons_t().map(String::from) }
+    }
+}
+
+/// `themeCommand(words, sub, args, reason)`: a command of this CLI as this
+/// project runs it, each argument quoted for the shell.
+pub fn theme_command(cwd: &str, sub: &str, args: &[String], reason: &str) -> Suggestion {
+    let mut parts = vec![get_cli_invocation(Some(cwd)), "theme".to_string(), sub.to_string()];
+    parts.extend(args.iter().map(|a| quote_command_argument(a)));
+    Suggestion::new(parts.join(" "), reason)
+}
+
+/// `vet(list)` under `theme`, which has no preflight: two guesses that lead
+/// to the same line are offered once.
+pub fn vet(list: Vec<Suggestion>) -> Vec<Suggestion> {
+    let mut out: Vec<Suggestion> = Vec::new();
+    for s in list {
+        if !out.iter().any(|x| x.name == s.name) {
+            out.push(s);
+        }
+    }
+    out
+}
+
+/// `refuseTheme(err, words, fallback)`: an API refusal, with `fallback` when
+/// it names no command.
+pub fn refuse_theme(out: &mut Out, e: build_impl::ApiError, fallback: Vec<Suggestion>) -> CmdResult {
+    let given = vet(e.suggestions);
+    let suggestions = if given.is_empty() { vet(fallback) } else { given };
+    out.cli_error(&e.message, ErrorOpts::code(e.code).suggestions(suggestions))
+}
+
+fn refuse(out: &mut Out, message: &str, code: &str, suggestions: Vec<Suggestion>) -> CmdResult {
+    out.cli_error(message, ErrorOpts::code(code).suggestions(vet(suggestions)))
+}
+
+/// `buildWithout(drop, reason, only)`: this build again without some of its
+/// options.
+pub fn build_without(cwd: &str, files: &[String], o: &BuildFlags, drop: &[&str], reason: &str) -> Suggestion {
+    let mut args: Vec<String> = Vec::new();
+    if o.family && !drop.contains(&"family") {
+        args.push("--family".into());
+        args.extend(files.iter().cloned());
+        args.push("--family-key".into());
+        args.push(o.family_key.clone().unwrap_or_else(|| "undefined".into()));
+    } else {
+        args.extend(files.iter().cloned());
+    }
+    if let Some(v) = o.out_t() {
+        if !drop.contains(&"out") {
+            args.push("--out".into());
+            args.push(v.into());
+        }
+    }
+    if o.check && !drop.contains(&"check") {
+        args.push("--check".into());
+    }
+    if o.watch && !drop.contains(&"watch") {
+        args.push("--watch".into());
+    }
+    if let Some(v) = o.icons_t() {
+        args.push("--icons-specifier".into());
+        args.push(v.into());
+    }
+    theme_command(cwd, "build", &args, reason)
+}
+
+/// `globSources(pattern)`: the theme sources a glob matches.
+fn glob_sources(pattern: &str, cwd: &str) -> Vec<String> {
+    let ext = regress::Regex::new(r"\.(?:[cm]?[jt]sx?)$").expect("regex");
+    let stub = regress::Regex::new(r"\.d\.[cm]?ts$").expect("regex");
+    source::expand_glob(pattern, cwd)
+        .into_iter()
+        .filter(|f| {
+            ext.find(f).is_some()
+                && stub.find(f).is_none()
+                && !source::file_head(&nodepath::resolve(cwd, &[f])).contains(source::GENERATED_MARKER)
+        })
+        .take(8)
+        .collect()
+}
+
+/// `globSuggestions(pattern, options, words)`.
+fn glob_suggestions(pattern: &str, o: &BuildFlags, cwd: &str) -> Vec<Suggestion> {
+    let sources = glob_sources(pattern, cwd);
+    let reason = format!(
+        "{} {pattern} matches (globs are expanded by your shell, not in quotes)",
+        if sources.len() > 1 { "theme sources" } else { "a theme source" }
+    );
+    let mode = o.mode();
+    if o.family {
+        if sources.is_empty() {
+            return vec![];
+        }
+        let shape = source::Shape { family: true, family_key: o.key_t().map(String::from), ..Default::default() };
+        return vec![Suggestion::new(source::build_suggestion(&sources, &mode, cwd, &shape), reason)];
+    }
+    sources.iter().map(|s| Suggestion::new(source::build_one(s, &mode, cwd), reason.clone())).collect()
+}
+
+/// `theme build <files...>` (the build action of `clients/cli/commands/theme.mjs`).
 pub fn build(inv: &Invocation, out: &mut Out) -> CmdResult {
     let files = inv.arg_list(0);
     let cwd = inv.cwd.to_string_lossy().into_owned();
     let json = inv.json();
+    let o = BuildFlags::from(inv);
+    let invalid = "ERR_THEME_INVALID";
+
     for file in &files {
         let file_path = nodepath::resolve(&cwd, &[file]);
-        if std::path::Path::new(&file_path).exists() {
+        if std::fs::metadata(&file_path).is_ok() {
             continue;
         }
         let globby = file.chars().any(|c| matches!(c, '*' | '?' | '[' | ']' | '{' | '}'));
-        let mut opts = ErrorOpts::code("ERR_FILE_NOT_FOUND");
-        if globby {
-            opts = opts.suggestions(vec![crate::cli::command::Suggestion::new(
-                format!("astryx theme build {}", file.replace(['\'', '"'], "")),
-                "globs are expanded by your shell; pass the pattern unquoted, or list the files",
-            )]);
+        let guesses = if globby { vec![] } else { source::theme_source_guesses(file, &cwd) };
+        let by = if globby || !guesses.is_empty() { None } else { source::generated_source_command(&file_path) };
+        if let Some(by) = by {
+            let suggestions = match by.strip_prefix("astryx") {
+                Some(rest) if rest.is_empty() || rest.starts_with(char::is_whitespace) => vec![Suggestion::new(
+                    format!("{} {}", get_cli_invocation(Some(&cwd)), rest.trim_start()).trim().to_string(),
+                    "the command that writes these files",
+                )],
+                _ => vec![],
+            };
+            return refuse(
+                out,
+                &format!("File not found: {file_path}. It is a generated file: the files beside it are written by {by}, so rebuild it with the command that made it."),
+                "ERR_FILE_NOT_FOUND",
+                suggestions,
+            );
         }
-        return out.cli_error(&format!("File not found: {file_path}"), opts);
+        let suggestions = if globby {
+            glob_suggestions(file, &o, &cwd)
+        } else if !guesses.is_empty() {
+            guesses.iter().map(|g| Suggestion::new(source::build_one(g, &o.mode(), &cwd), "a theme source that exists")).collect()
+        } else {
+            vec![theme_command(&cwd, "template", &["theme.template.ts".into()], "start a theme source from the annotated template")]
+        };
+        return refuse(out, &format!("File not found: {file_path}"), "ERR_FILE_NOT_FOUND", suggestions);
     }
-    let family = inv.flag("family");
-    let family_key = inv.opt_str("familyKey").filter(|s| !s.is_empty());
-    let out_path = inv.opt_str("out").filter(|s| !s.is_empty());
-    let watch = inv.flag("watch");
-    let check = inv.flag("check");
-    let invalid = |out: &mut Out, m: &str| out.cli_error(m, ErrorOpts::code("ERR_THEME_INVALID"));
-    if family != family_key.is_some() {
-        return invalid(out, if family { "--family requires --family-key <key>" } else { "--family-key requires --family" });
+
+    let build_fallback = if o.out_t().is_some() {
+        vec![build_without(&cwd, &files, &o, &["out"], "write the outputs beside the source")]
+    } else {
+        vec![theme_command(&cwd, "template", &["theme.template.ts".into()], "an annotated theme source that builds, to compare with")]
+    };
+
+    let real = |f: &str| {
+        let p = nodepath::resolve(&cwd, &[f]);
+        std::fs::canonicalize(&p).map(|r| r.to_string_lossy().into_owned()).unwrap_or(p)
+    };
+    let keys: Vec<String> = files.iter().map(|f| real(f)).collect();
+    for (i, key) in keys.iter().enumerate() {
+        if keys[..i].contains(key) {
+            let once: Vec<String> = files
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| keys.iter().position(|k| k == &keys[*j]) == Some(*j))
+                .map(|(_, f)| f.clone())
+                .collect();
+            return refuse(
+                out,
+                &format!("{} is given more than once. Select each theme file once.", files[i]),
+                invalid,
+                vec![build_without(&cwd, &once, &o, &[], "each file once")],
+            );
+        }
     }
-    if family && out_path.is_some() {
-        return invalid(out, "--family cannot be combined with --out");
+
+    if o.family != o.key_t().is_some() {
+        let mut args = files.clone();
+        if let Some(v) = o.out_t() {
+            if files.len() == 1 {
+                args.push("--out".into());
+                args.push(v.into());
+            }
+        }
+        if let Some(v) = o.icons_t() {
+            args.push("--icons-specifier".into());
+            args.push(v.into());
+        }
+        if o.check {
+            args.push("--check".into());
+        }
+        return refuse(
+            out,
+            if o.family { "--family requires --family-key <key>" } else { "--family-key requires --family" },
+            invalid,
+            vec![theme_command(&cwd, "build", &args, "build each theme on its own")],
+        );
     }
-    if family && watch {
-        return invalid(out, "--family cannot be combined with --watch");
+    if o.family && o.out_t().is_some() {
+        return refuse(out, "--family cannot be combined with --out", invalid, vec![build_without(&cwd, &files, &o, &["out"], "family outputs go beside the family root")]);
     }
-    if check && watch {
-        return invalid(out, "--check cannot be combined with --watch");
+    if o.family && o.watch {
+        return refuse(out, "--family cannot be combined with --watch", invalid, vec![build_without(&cwd, &files, &o, &["watch"], "build the family once")]);
     }
-    if out_path.is_some() && files.len() > 1 {
-        return invalid(
+    if o.check && o.watch {
+        return refuse(out, "--check cannot be combined with --watch", invalid, vec![build_without(&cwd, &files, &o, &["watch"], "check once")]);
+    }
+    if o.out_t().is_some() && files.len() > 1 {
+        return refuse(
             out,
             &format!(
                 "--out takes a single output path and {} theme files were given. Build them without --out (each theme writes <name>.css next to its source), or run one invocation per theme.",
                 files.len()
             ),
+            invalid,
+            vec![build_without(&cwd, &files, &o, &["out"], "each theme writes <name>.css next to its source")],
         );
     }
-    if watch && json {
-        return invalid(out, "--watch is not supported with --json");
-    }
-    if watch {
+    if o.watch {
+        if json {
+            return refuse(out, "--watch is not supported with --json", invalid, vec![build_without(&cwd, &files, &o, &["watch"], "build once, with a JSON result")]);
+        }
         let opts = watch::WatchOptions {
-            out: out_path.map(String::from),
-            icons_specifier: inv.opt_str("iconsSpecifier").map(String::from),
+            out: o.out_t().map(String::from),
+            icons_specifier: o.icons_specifier.clone(),
             detail: build_impl::detail_chosen(inv).then(|| inv.globals.detail.clone()),
         };
         watch::run(&cwd, &files, &opts);
         return Ok(());
     }
-    if family {
+    if o.family {
         let mut pve = false;
-        let json_mode = json;
         let result = {
-            let mut log = build_impl::Logger { out: &mut *out, silent: json_mode };
+            let mut log = build_impl::Logger { out: &mut *out, silent: json };
             familybuild::theme_build_family(
                 &files,
-                family_key.unwrap_or_default(),
-                check,
-                inv.opt_str("iconsSpecifier"),
+                o.key_t().unwrap_or_default(),
+                o.check,
+                o.icons_specifier.as_deref(),
                 &cwd,
                 &inv.cli_root.to_string_lossy(),
                 &mut log,
@@ -141,7 +339,7 @@ pub fn build(inv: &Invocation, out: &mut Out) -> CmdResult {
         };
         return match result {
             Ok(r) => {
-                if json_mode {
+                if json {
                     out.json_out_response(&r);
                 }
                 if pve || (r["type"] == "theme.build.check" && r["data"]["upToDate"] == false) {
@@ -149,8 +347,11 @@ pub fn build(inv: &Invocation, out: &mut Out) -> CmdResult {
                 }
                 Ok(())
             }
-            Err(e) => out.cli_error(&e.message, ErrorOpts::code(e.code)),
+            Err(e) => {
+                let fallback = vec![build_without(&cwd, &files, &o, &["family"], "build each theme on its own")];
+                refuse_theme(out, e, fallback)
+            }
         };
     }
-    build_impl::run(inv, out, &files)
+    build_impl::run(inv, out, &files, build_fallback)
 }

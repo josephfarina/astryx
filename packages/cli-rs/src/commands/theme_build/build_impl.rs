@@ -18,10 +18,19 @@ use std::path::Path;
 pub struct ApiError {
     pub message: String,
     pub code: &'static str,
+    pub suggestions: Vec<crate::cli::command::Suggestion>,
+}
+
+impl ApiError {
+    /// The error with these suggestions (`new AstryxError(message, suggestions, code)`).
+    pub fn with(mut self, suggestions: Vec<crate::cli::command::Suggestion>) -> ApiError {
+        self.suggestions = suggestions;
+        self
+    }
 }
 
 pub fn err(message: impl Into<String>, code: &'static str) -> ApiError {
-    ApiError { message: message.into(), code }
+    ApiError { message: message.into(), code, suggestions: Vec::new() }
 }
 
 /// The shared `logger`: silent in JSON mode.
@@ -676,10 +685,29 @@ pub fn theme_build_internal(
     private_var_error: &mut bool,
     mut family: Option<&mut FamilyLoad>,
 ) -> Result<Option<Value>, ApiError> {
-    let file_path = nodepath::resolve(cwd, &[file]);
-    if !Path::new(&file_path).exists() {
-        return Err(err(format!("File not found: {file_path}"), "ERR_FILE_NOT_FOUND"));
+    if let Some(o) = &opts.out {
+        if o.trim().is_empty() {
+            let without = super::source::BuildMode { check: opts.check, out: None, icons_specifier: opts.icons_specifier.clone() };
+            return Err(err(
+                format!("--out is {}; name a file or folder, or leave out --out to write beside the source. Nothing was written.", if o.is_empty() { "empty" } else { "blank" }),
+                "ERR_INVALID_ARGUMENT",
+            )
+            .with(vec![crate::cli::command::Suggestion::new(super::source::build_one(file, &without, cwd), "do this instead")]));
+        }
     }
+    let opts_owned;
+    let opts = if opts.out.as_deref().is_some_and(|o| o.contains('\\')) {
+        opts_owned = BuildOptions { out: opts.out.as_ref().map(|o| o.replace('\\', "/")), ..opts.clone() };
+        &opts_owned
+    } else {
+        opts
+    };
+    let mode = super::source::BuildMode { check: opts.check, out: opts.out.clone(), icons_specifier: opts.icons_specifier.clone() };
+    if let Some(problem) = super::source::build_input_problem(file, &mode, cwd) {
+        return Err(problem);
+    }
+    let file_path = nodepath::resolve(cwd, &[file]);
+    super::source::assert_theme_source_file(&file_path, cwd, &mode)?;
     let rel_source = nodepath::relative(cwd, cwd, &file_path);
     if !compact {
         log.log(&format!("\nBuilding theme from {rel_source}..."));
@@ -1299,7 +1327,7 @@ pub fn detail_chosen(inv: &Invocation) -> bool {
 }
 
 /// The action's non-watch, non-family path: build each theme in order.
-pub fn run(inv: &Invocation, out: &mut Out, files: &[String]) -> CmdResult {
+pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crate::cli::command::Suggestion>) -> CmdResult {
     let json = inv.json();
     let cwd = inv.cwd.to_string_lossy().into_owned();
     let cli_root = inv.cli_root.to_string_lossy().into_owned();
@@ -1370,8 +1398,34 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String]) -> CmdResult {
         } else if report {
             print_batch_trailer(&mut log, &trailers, &cwd);
         }
-        let message = if files.len() > 1 { format!("{file}: {}", e.message) } else { e.message };
-        return out.cli_error(&message, ErrorOpts::code(e.code));
+        let mut e = e;
+        if files.len() > 1 {
+            e.message = format!("{file}: {}", e.message);
+        }
+        // The themes built before this one are written (a check writes
+        // nothing): the refusal says so.
+        let written: Vec<String> = if check {
+            vec![]
+        } else {
+            results
+                .iter()
+                .filter_map(|(_, r)| r.as_ref())
+                .filter(|r| r["type"] == "theme.build")
+                .flat_map(|r| match r["data"].get("outputs") {
+                    Some(Value::Object(m)) => m.values().filter_map(|v| v.as_str().map(String::from)).collect::<Vec<_>>(),
+                    _ => vec![],
+                })
+                .collect()
+        };
+        if !written.is_empty() {
+            let re = regress::Regex::new(r"\s*Nothing was written\.?$").expect("regex");
+            let m = match re.find(&e.message) {
+                Some(m) => format!("{}{}", &e.message[..m.start()], format_args!(" Nothing was written for {file}.")),
+                None => e.message.clone(),
+            };
+            e.message = format!("{m} The themes before it were built and written: {}.", written.join(", "));
+        }
+        return super::refuse_theme(out, e, fallback);
     }
     if json {
         if files.len() == 1 {
