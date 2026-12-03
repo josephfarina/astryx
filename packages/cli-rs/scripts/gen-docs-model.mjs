@@ -351,6 +351,9 @@ const cliTree = plain({
     topicFile: d.ref?.topicFile ? path.basename(d.ref.topicFile) : null,
     keywords: d.keywords ?? null,
     stability: d.ref?.selfDoc?.stability ?? null,
+    selfDocKeywords: Array.isArray(d.ref?.selfDoc?.keywords)
+      ? d.ref.selfDoc.keywords
+      : null,
   })),
 });
 

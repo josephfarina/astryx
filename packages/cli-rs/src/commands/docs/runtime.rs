@@ -32,6 +32,9 @@ pub fn cli_inputs(inputs: &Value, model_nodes: &[Value]) -> (Vec<NamespaceInput>
                         if let Some(st) = d["stability"].as_str() {
                             m.insert("stability".into(), Value::from(st));
                         }
+                        if let Some(k) = d["selfDocKeywords"].as_array() {
+                            m.insert("keywords".into(), Value::Array(k.clone()));
+                        }
                         Some(Value::Object(m))
                     } else {
                         None
