@@ -413,7 +413,7 @@ fn data_refine(data: &Value, issues: &mut Vec<Issue>) {
             if !camel {
                 issues.push(custom(
                     vec![key("map"), key(name)],
-                    format!("\"{name}\" is not an icon definition name: definitions are camelCase"),
+                    format!("\"{name}\" is not an icon meaning name: meanings are camelCase"),
                 ));
             }
             let id = id.as_str().unwrap_or("");
@@ -530,7 +530,7 @@ fn read_icon_set(root: &str, name: &str, owner: &str) -> Result<DiscoveredIconSe
                 continue;
             }
             return Err(format!(
-                "{label} data file is invalid: map \"{dname}\" (icon \"{}\") is not an icon definition. Declare it in definitions/{dname}.doc.mjs, or use an Astryx icon definition (astryx docs cli/experimental/icon-definitions).",
+                "{label} data file is invalid: map \"{dname}\" (icon \"{}\") is not an icon meaning. Declare it in definitions/{dname}.doc.mjs, or use an Astryx icon meaning (astryx docs cli/experimental/icon-definitions).",
                 id.as_str().unwrap_or("")
             ));
         }

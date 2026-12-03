@@ -269,7 +269,7 @@ fn check_definitions(set: &DiscoveredIconSet) -> Vec<Value> {
         issues.push(err(
             ICON_BUILTIN_DEFINITION_MISSING,
             format!(
-                "{label} maps no icon to the built-in icon definition \"{}\" ({} Words: {}.). Every set maps every built-in definition: run `astryx experimental icon map {} <icon id> --set {}` with the icon that draws it{}.{hint}",
+                "{label} maps no icon to the built-in icon meaning \"{}\" ({} Words: {}.). Every set maps every built-in meaning: run `astryx experimental icon map {} <icon id> --set {}` with the icon that draws it{}.{hint}",
                 doc.name,
                 doc.description,
                 doc.words.join(", "),
@@ -285,7 +285,7 @@ fn check_definitions(set: &DiscoveredIconSet) -> Vec<Value> {
             issues.push(warn(
                 ICON_DEFINITION_SHADOWED,
                 format!(
-                    "{label} declares the icon definition \"{}\", which Astryx now has. Map your icon to Astryx's definition and remove definitions/{}.doc.mjs; Astryx's is the one templates use.",
+                    "{label} declares the icon meaning \"{}\", which Astryx now has. Map your icon to Astryx's meaning and remove definitions/{}.doc.mjs; Astryx's is the one templates use.",
                     doc.name, doc.name
                 ),
             ));
@@ -294,7 +294,7 @@ fn check_definitions(set: &DiscoveredIconSet) -> Vec<Value> {
             issues.push(warn(
                 ICON_DEFINITION_UNUSED,
                 format!(
-                    "{label} declares the icon definition \"{}\", but \"map\" names no icon for it. Map it with `astryx experimental icon map {} <icon id> --set {}`, or remove definitions/{}.doc.mjs.{sug}",
+                    "{label} declares the icon meaning \"{}\", but \"map\" names no icon for it. Map it with `astryx experimental icon map {} <icon id> --set {}`, or remove definitions/{}.doc.mjs.{sug}",
                     doc.name, doc.name, set.name, doc.name
                 ),
             ));
@@ -644,7 +644,7 @@ fn check_exports(set: &DiscoveredIconSet, package_dir: &str, package_name: &str,
         issues.push(err(
             ICON_THEME_MAP_MISMATCH,
             format!(
-                "{label} maps the built-in icon definitions {} but names no \"themeMap\". Export an object keyed by exactly those names and name it in {}.icons.json.",
+                "{label} maps the built-in icon meanings {} but names no \"themeMap\". Export an object keyed by exactly those names and name it in {}.icons.json.",
                 fillers.iter().map(|f| f.0.as_str()).collect::<Vec<_>>().join(", "),
                 set.name
             ),
