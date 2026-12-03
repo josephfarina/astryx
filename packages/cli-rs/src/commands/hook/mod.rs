@@ -42,7 +42,7 @@ fn load_hook(path: &Path, zh: bool, lang: Option<&str>) -> Result<Value, String>
     deps::read_doc_view(path, &ReadOpts { root: "hooks", lang: deps::locale_of(zh, false, lang), strict: false })
 }
 
-fn resolve_hook_doc(core_dir: &Path, name: &str, zh: bool, lang: Option<&str>) -> Result<Value, ApiError> {
+fn resolve_hook_doc(core_dir: &Path, cwd: &Path, name: &str, zh: bool, lang: Option<&str>) -> Result<Value, ApiError> {
     let Some(doc_path) = find_hook_doc(core_dir, name) else {
         let needle = name.to_lowercase();
         let mut sugg: Vec<(String, usize)> = get_all_hook_names(core_dir)
@@ -59,9 +59,45 @@ fn resolve_hook_doc(core_dir: &Path, name: &str, zh: bool, lang: Option<&str>) -
             .take(5)
             .map(|(n, d)| Suggestion::new(n, format!("similar name (distance {d})")))
             .collect();
+        let sugg = with_other_command_hint(name, sugg, core_dir, cwd);
         return Err(ApiError::new(format!("No hook named \"{name}\""), Some(sugg), "ERR_UNKNOWN_HOOK"));
     };
     load_hook(&doc_path, zh, lang).map_err(|m| ApiError::new(m, None, "ERR_UNKNOWN"))
+}
+
+/// `withOtherCommandHint(name, suggestions, {coreDir, cwd})`: the
+/// unknown-hook suggestions with the command that reads a component, template
+/// or docs topic matching that name, in the place the shared hint gives it.
+fn with_other_command_hint(name: &str, suggestions: Vec<Suggestion>, core_dir: &Path, cwd: &Path) -> Vec<Suggestion> {
+    use crate::suggest::{find_other_command, with_other_command, HintContext, Lookup, PlaceOptions, Placed};
+    let routes = |at: &Path, _: &[crate::discovery::integrations::Record]| -> Vec<String> {
+        let pm = crate::commands::docs::doc_package_manager(at);
+        let docs = crate::commands::docs::api::Docs::load_project(&pm, &at.to_string_lossy());
+        docs.tree.nodes.iter().filter(|n| !n.experimental()).map(|n| n.route().to_string()).collect()
+    };
+    let ctx = HintContext {
+        from: Some(Lookup::Hook),
+        cwd,
+        core_dir: Some(core_dir.to_path_buf()),
+        integrations: None,
+        docs_routes: Some(&routes),
+        tail: Vec::new(),
+    };
+    let Some(found) = find_other_command(name, &ctx) else { return suggestions };
+    let names_of = |s: &Suggestion| vec![s.name.clone()];
+    let keywords_of = |_: &Suggestion| Vec::new();
+    with_other_command(
+        &suggestions,
+        Some(&found),
+        name,
+        &PlaceOptions { from: Lookup::Hook, alone: false, names_of: &names_of, keywords_of: &keywords_of, pinned: 0 },
+    )
+    .into_iter()
+    .map(|p| match p {
+        Placed::Own(s) => s,
+        Placed::Hint(h) => Suggestion::new(h.name, h.reason),
+    })
+    .collect()
 }
 
 fn compact_entry(core_dir: &Path, name: &str, zh: bool, lang: Option<&str>) -> Value {
@@ -138,7 +174,7 @@ pub fn hook_api(
         return Ok(Response { kind: "hook.list".into(), package: Some(CORE_PACKAGE.into()), data: Value::Object(data) });
     }
     let name = name.unwrap();
-    let docs = resolve_hook_doc(&core_dir, name, zh, lang)?;
+    let docs = resolve_hook_doc(&core_dir, cwd, name, zh, lang)?;
     if params {
         let p = docs.get("params").filter(|v| truthy(Some(v))).cloned().unwrap_or(Value::Array(vec![]));
         return Ok(Response { kind: "hook.detail.params".into(), package: Some(CORE_PACKAGE.into()), data: p });
