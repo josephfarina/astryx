@@ -1,0 +1,234 @@
+//! `keyPathIndex` and `keyPathLine` (`api/theme/build/null-values.mjs`): the
+//! line a theme source writes a key path at, read from the source's syntax
+//! tree. The JS CLI reads a Babel tree; this reads oxc's, walked in the same
+//! order with the same rules.
+
+use oxc::allocator::Allocator;
+use oxc::ast::ast::*;
+use oxc::ast_visit::{walk, Visit};
+use oxc::parser::Parser;
+use oxc::span::SourceType;
+use std::collections::{HashMap, HashSet};
+
+/// One literal property: its keys from the outermost object, its line, and
+/// the root object it sits in.
+struct Entry {
+    stack: Vec<String>,
+    line: usize,
+}
+
+/// The key paths a source writes, by their last key.
+#[derive(Default)]
+pub struct KeyIndex {
+    by_key: HashMap<String, Vec<Entry>>,
+}
+
+impl KeyIndex {
+    /// The line of the first property whose keys end in `key_path`.
+    pub fn line(&self, key_path: &[String]) -> Option<usize> {
+        let last = key_path.last()?;
+        for e in self.by_key.get(last)? {
+            if e.stack.len() >= key_path.len() && key_path.iter().enumerate().all(|(i, k)| &e.stack[e.stack.len() - key_path.len() + i] == k) {
+                return Some(e.line);
+            }
+        }
+        None
+    }
+}
+
+/// `keyPathLine(source, keyPath, file)`.
+pub fn key_path_line(source: &str, key_path: &[String], file: &str) -> Option<usize> {
+    key_path_index(source, file).line(key_path)
+}
+
+/// `sourcePlugins(file)`: `.ts`, `.mts` and `.cts` read without JSX.
+fn source_type(file: &str) -> SourceType {
+    let lower = file.to_ascii_lowercase();
+    let ts_only = lower.ends_with(".ts") || lower.ends_with(".mts") || lower.ends_with(".cts");
+    if ts_only { SourceType::ts() } else { SourceType::tsx() }.with_module(true)
+}
+
+/// `keyPathIndex(source, file)`: every literal property of the source, read
+/// once. A value given through a call's argument, a const of the module or
+/// a spread keeps the key it sits under.
+pub fn key_path_index(source: &str, file: &str) -> KeyIndex {
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, source_type(file)).parse();
+    if !ret.diagnostics.is_empty() {
+        return KeyIndex::default();
+    }
+    let program = ret.program;
+    let mut consts: HashMap<String, &Expression> = HashMap::new();
+    for stmt in &program.body {
+        let decl = match stmt {
+            Statement::VariableDeclaration(d) => Some(&**d),
+            Statement::ExportDeclaration(e) => match &e.declaration {
+                Declaration::VariableDeclaration(d) => Some(&**d),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(d) = decl {
+            for v in &d.declarations {
+                if let (BindingPattern::BindingIdentifier(id), Some(init)) = (&v.id, &v.init) {
+                    consts.insert(id.name.to_string(), init);
+                }
+            }
+        }
+    }
+    let mut lines = vec![0usize];
+    for (i, b) in source.bytes().enumerate() {
+        if b == b'\n' {
+            lines.push(i + 1);
+        }
+    }
+    let mut w = Walker { source, line_starts: lines, consts, following: HashSet::new(), roots: 0, index: KeyIndex::default() };
+    w.visit_program(&program);
+    w.index
+}
+
+struct Walker<'s, 'r, 'a> {
+    source: &'s str,
+    line_starts: Vec<usize>,
+    consts: HashMap<String, &'r Expression<'a>>,
+    following: HashSet<String>,
+    roots: usize,
+    index: KeyIndex,
+}
+
+fn is_wrapper<'r, 'a>(e: &'r Expression<'a>) -> Option<&'r Expression<'a>> {
+    match e {
+        Expression::ParenthesizedExpression(p) => Some(&p.expression),
+        Expression::TSAsExpression(p) => Some(&p.expression),
+        Expression::TSSatisfiesExpression(p) => Some(&p.expression),
+        Expression::TSNonNullExpression(p) => Some(&p.expression),
+        Expression::TSTypeAssertion(p) => Some(&p.expression),
+        _ => None,
+    }
+}
+
+impl<'s, 'r, 'a> Walker<'s, 'r, 'a> {
+    fn line_of(&self, offset: u32) -> usize {
+        let _ = self.source;
+        match self.line_starts.binary_search(&(offset as usize)) {
+            Ok(i) => i + 1,
+            Err(i) => i,
+        }
+    }
+
+    fn key_of(key: &PropertyKey) -> Option<String> {
+        match key {
+            PropertyKey::StaticIdentifier(id) => Some(id.name.to_string()),
+            PropertyKey::StringLiteral(s) => Some(s.value.as_str().unwrap_or("").to_string()),
+            PropertyKey::NumericLiteral(n) => Some(crate::json::js_number_to_string(n.value)),
+            _ => None,
+        }
+    }
+
+    /// `value(node, stack, root)`.
+    fn value(&mut self, e: &Expression<'a>, stack: &[String], root: usize) {
+        if let Some(inner) = is_wrapper(e) {
+            return self.value(inner, stack, root);
+        }
+        match e {
+            Expression::Identifier(id) => {
+                let name = id.name.to_string();
+                if let Some(init) = self.consts.get(&name).copied() {
+                    if !self.following.contains(&name) {
+                        self.following.insert(name.clone());
+                        self.value(init, stack, root);
+                        self.following.remove(&name);
+                    }
+                }
+            }
+            Expression::CallExpression(c) => {
+                self.node(&c.callee, &[], root);
+                for a in &c.arguments {
+                    match a {
+                        // A spread argument is no object: its children start again.
+                        Argument::SpreadElement(s) => self.visit_expression_children_of_spread(s),
+                        other => self.value(other.to_expression(), stack, root),
+                    }
+                }
+            }
+            _ => self.node(e, stack, root),
+        }
+    }
+
+    fn visit_expression_children_of_spread(&mut self, s: &SpreadElement<'a>) {
+        self.visit_expression(&s.argument);
+    }
+
+    /// `visit(node, stack, root)` for an expression.
+    fn node(&mut self, e: &Expression<'a>, stack: &[String], root: usize) {
+        match e {
+            Expression::ObjectExpression(o) => {
+                let own = if stack.is_empty() && root == 0 {
+                    self.roots += 1;
+                    self.roots
+                } else {
+                    root
+                };
+                for p in &o.properties {
+                    match p {
+                        ObjectPropertyKind::SpreadProperty(s) => self.value(&s.argument, stack, own),
+                        ObjectPropertyKind::ObjectProperty(p) => {
+                            if p.method || p.kind != PropertyKind::Init {
+                                // Babel's ObjectMethod: no property to place.
+                                continue;
+                            }
+                            let k = if p.computed { None } else { Self::key_of(&p.key) };
+                            let Some(k) = k else { continue };
+                            let mut next = stack.to_vec();
+                            next.push(k.clone());
+                            let line = self.line_of(p.span.start);
+                            self.index.by_key.entry(k).or_default().push(Entry { stack: next.clone(), line });
+                            self.value(&p.value, &next, own);
+                        }
+                    }
+                }
+            }
+            Expression::ArrayExpression(a) => {
+                for (i, el) in a.elements.iter().enumerate() {
+                    let mut next = stack.to_vec();
+                    next.push(i.to_string());
+                    match el {
+                        ArrayExpressionElement::SpreadElement(s) => self.visit_expression(&s.argument),
+                        ArrayExpressionElement::Elision(_) => {}
+                        other => self.node(other.to_expression(), &next, root),
+                    }
+                }
+            }
+            _ => {
+                if let Some(inner) = is_wrapper(e) {
+                    return self.node(inner, stack, root);
+                }
+                walk::walk_expression(self, e);
+            }
+        }
+    }
+}
+
+impl<'s, 'r, 'a> Visit<'a> for Walker<'s, 'r, 'a> {
+    fn visit_expression(&mut self, e: &Expression<'a>) {
+        self.node(e, &[], 0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn p(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+    #[test]
+    fn lines() {
+        let src = "const r = {multiplier: 2};\nexport default defineTheme({\n  name: 'x',\n  radius: {base: 4},\n  tokens: {...r},\n});\n";
+        let idx = key_path_index(src, "t.mjs");
+        assert_eq!(idx.line(&p(&["name"])), Some(3));
+        assert_eq!(idx.line(&p(&["radius"])), Some(4));
+        assert_eq!(idx.line(&p(&["radius", "base"])), Some(4));
+        assert_eq!(idx.line(&p(&["tokens", "multiplier"])), Some(1));
+        assert_eq!(idx.line(&p(&["nope"])), None);
+    }
+}

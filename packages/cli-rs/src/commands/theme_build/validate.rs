@@ -374,3 +374,56 @@ pub fn adaptation_enrollment_errors(theme: &Value, cli_root: &str) -> Vec<String
     }
     errors
 }
+
+/// `radiusInputProblems(radius)` (`radius-values.mjs`): each problem of a
+/// theme's own radius scale, by its path.
+pub fn radius_input_problems(radius: &Value) -> Vec<(Vec<String>, String)> {
+    let mut out = Vec::new();
+    let field_help = |f: &str| match f {
+        "base" => "the step in pixels, such as radius: {base: 4, multiplier: …}",
+        _ => "how far each step is scaled, such as radius: {base: …, multiplier: 1}",
+    };
+    let text = |v: &Value| crate::json::stringify(v, 0);
+    if radius.is_null() || crate::commands::theme_build::build_impl::is_undef(Some(radius)) {
+        return out;
+    }
+    let falsy = match radius {
+        Value::Bool(b) => !b,
+        Value::Number(n) => n.as_f64().map(|f| f == 0.0 || f.is_nan()).unwrap_or(false),
+        Value::String(s) => s.is_empty(),
+        _ => false,
+    };
+    if falsy {
+        out.push((vec!["radius".into()], format!("Core skips a radius of {} and builds no corner token from it, so the theme keeps its base theme's corners; for square corners give radius: {{base: 0, multiplier: 1}}", text(radius))));
+        return out;
+    }
+    let Value::Object(r) = radius else {
+        out.push((vec!["radius".into()], format!("radius is a block of a base and a multiplier, such as radius: {{base: 4, multiplier: 1}}, and Core reads {} as one with neither, so it builds every scaled corner as NaNpx, which the browser drops", text(radius))));
+        return out;
+    };
+    for field in ["base", "multiplier"] {
+        let value = r.get(field).filter(|v| !crate::commands::theme_build::build_impl::is_undef(Some(v)));
+        match value {
+            None => out.push((
+                vec!["radius".into()],
+                format!("the radius scale is given no {field}, and Core builds each corner from the base and the multiplier together, so every scaled corner is NaNpx, which the browser drops (the corners go square): add {}", field_help(field)),
+            )),
+            Some(v) => {
+                let num = match v {
+                    Value::Number(n) => n.as_f64(),
+                    Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+                    Value::Null => Some(0.0),
+                    Value::String(s) => Some(crate::commands::build::js_to_number(s)),
+                    _ => None,
+                };
+                if !num.map(|n| n.is_finite()).unwrap_or(false) {
+                    out.push((
+                        vec!["radius".into(), field.into()],
+                        format!("the radius scale's {field} is a number, and Core builds every scaled corner from {} as NaNpx, which the browser drops: give {}", text(v), field_help(field)),
+                    ));
+                }
+            }
+        }
+    }
+    out
+}

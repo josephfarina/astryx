@@ -42,6 +42,12 @@ fn input_of(s: &mut LiveSession, pair: &JsObject) -> Option<JsObject> {
     s.get(pair, "0").as_object().map(|o| o.clone())
 }
 
+/// `inputOf(theme)`: the raw `defineTheme()` argument that produced a theme.
+pub fn input_of_theme(s: &mut LiveSession, rec: &FamilyLoad, theme: &JsObject) -> Option<JsObject> {
+    let pair = lineage_for(s, rec, theme)?;
+    input_of(s, &pair)
+}
+
 /// `lineageOf(theme)`.
 pub fn lineage_of(s: &mut LiveSession, rec: &FamilyLoad, theme: &JsValue) -> Vec<JsObject> {
     let mut out: Vec<JsObject> = Vec::new();

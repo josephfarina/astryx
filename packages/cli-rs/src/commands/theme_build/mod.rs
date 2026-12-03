@@ -18,6 +18,7 @@ pub mod validate;
 pub mod watch;
 pub mod palette;
 pub mod source;
+pub mod keypath;
 
 use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};
 use crate::discovery::package_manager::{get_cli_invocation, quote_command_argument};

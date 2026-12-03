@@ -19,6 +19,9 @@ pub struct ApiError {
     pub message: String,
     pub code: &'static str,
     pub suggestions: Vec<crate::cli::command::Suggestion>,
+    /// The refusal of a theme that sets a private var (`isPrivateVarRefusal`),
+    /// which doctor reports in its own check.
+    pub private_var: bool,
 }
 
 impl ApiError {
@@ -30,7 +33,7 @@ impl ApiError {
 }
 
 pub fn err(message: impl Into<String>, code: &'static str) -> ApiError {
-    ApiError { message: message.into(), code, suggestions: Vec::new() }
+    ApiError { message: message.into(), code, suggestions: Vec::new(), private_var: false }
 }
 
 /// The shared `logger`: silent in JSON mode.
@@ -412,6 +415,10 @@ struct Loaded {
     export_name: String,
     /// The one color mode the module exports beside the theme.
     color_modes: Option<String>,
+    /// The module's other theme exports, which this build leaves out.
+    others: Vec<String>,
+    /// The keys of a default export that holds themes, not a theme.
+    default_holds: Vec<String>,
 }
 
 /// Why a theme module gave no theme (`ThemeShapeError`, `ThemeNameError`,
@@ -666,7 +673,13 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
     };
     let has_default = s.has_own(&ns, "default");
     let default_export = if has_default { s.get(&ns, "default") } else { JsValue::undefined() };
-    let found = |theme: JsValue, name: &str, cm: &Option<String>| Loaded { theme: theme.as_object().unwrap().clone(), export_name: name.to_string(), color_modes: cm.clone() };
+    let found = |theme: JsValue, name: &str, cm: &Option<String>| Loaded {
+        theme: theme.as_object().unwrap().clone(),
+        export_name: name.to_string(),
+        color_modes: cm.clone(),
+        others: vec![],
+        default_holds: vec![],
+    };
     if is_theme_object(s, &default_export) {
         return Ok(found(default_export, "default", &color_modes));
     }
@@ -682,14 +695,22 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
             }
         }
     }
+    let mut themes: Vec<(String, JsValue)> = Vec::new();
     for k in &keys {
         if k == "default" || k == "module.exports" {
             continue;
         }
         let v = s.get(&ns, k);
         if is_theme_object(s, &v) {
-            return Ok(found(v, k, &color_modes));
+            themes.push((k.clone(), v));
         }
+    }
+    if let Some((name, theme)) = themes.first().cloned() {
+        let others = themes[1..].iter().filter(|(_, v)| !v.strict_equals(&theme)).map(|(n, _)| n.clone()).collect();
+        let mut l = found(theme, &name, &color_modes);
+        l.others = others;
+        l.default_holds = held;
+        return Ok(l);
     }
     if !held.is_empty() {
         return Err(LoadFailure::Shape(format!(
@@ -729,9 +750,8 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
         let name = s.get(&o, "name");
         if tokens.as_object().is_some() && !name.is_string() {
             let text = std::fs::read_to_string(file).unwrap_or_default();
-            // TEMP: replace with the null-values keyPathLine port; the line of
-            // a written `name` key is not read yet, only the defineTheme call.
-            let line = regress::Regex::new(r"\bdefineTheme\s*\(").expect("regex").find(&text).map(|m| text[..m.start()].split('\n').count());
+            let line = super::keypath::key_path_line(&text, &["name".to_string()], file)
+                .or_else(|| regress::Regex::new(r"\bdefineTheme\s*\(").expect("regex").find(&text).map(|m| text[..m.start()].split('\n').count()));
             let stem = regress::Regex::new(r"(?:\.theme)?\.[cm]?[jt]sx?$").expect("regex");
             let base = nodepath::basename(file);
             let stem = match stem.find(&base) {
@@ -1047,6 +1067,7 @@ pub fn theme_build_internal(
     let source = if compact { format!("{rel_source}: ") } else { String::new() };
 
     let mut color_modes: Option<String> = None;
+    let mut left_out: (Vec<String>, Vec<String>) = (vec![], vec![]);
     let (core, theme_js, theme, export_name, before, has_adapt, local) = with_live(|s| -> Result<(Core, JsValue, Value, String, String, bool, Option<FamilyLoad>), ApiError> {
         let core = select_core(s, cwd, cli_root)?;
 
@@ -1115,6 +1136,7 @@ pub fn theme_build_internal(
             return Err(failed(format!("{file_path} changed while it was loading. Build again once it is saved."), None, None));
         }
         color_modes = loaded.color_modes.clone();
+        left_out = (loaded.others.clone(), loaded.default_holds.clone());
         let theme_js: JsValue = loaded.theme.clone().into();
         let theme = s.to_value(&theme_js).map_err(|m| err(m, "ERR_THEME_LOAD"))?;
         Ok((core, theme_js, theme, loaded.export_name, before, has_adapt, local))
@@ -1127,12 +1149,31 @@ pub fn theme_build_internal(
                 Some(v) if !is_undef(Some(v)) && !v.is_null() => crate::cli::format::js_string(v),
                 _ => nodepath::basename(&file_path),
             };
-            return Err(err(format!("Theme \"{shown}\" exact family ancestry could not be observed during CLI loading."), "ERR_THEME_INVALID"));
+            let rel = nodepath::relative(cwd, cwd, &file_path);
+            return Err(err(
+                format!("Theme \"{shown}\" in {rel} is a plain object, so a family build cannot see which theme it extends. A family member is made with defineTheme(...) from @astryxdesign/core/theme; build a plain-object theme on its own."),
+                "ERR_THEME_INVALID",
+            )
+            .with(vec![crate::cli::command::Suggestion::new(super::source::build_one(&rel, &mode, cwd), "build this theme on its own")]));
         }
         source_parent = Some(parent);
     }
     use super::interception as ic;
     let rec: Option<&FamilyLoad> = family.as_deref().or(local.as_ref());
+    // `interception.inputOf(themeDef)`, `isDefinedTheme(themeDef)` and
+    // whether the theme has a base (`themeDef.extends ?? parentOf`).
+    let (rec_input_radius, theme_is_defined, has_parent) = with_live(|s| {
+        let obj = theme_js.as_object().map(|o| o.clone());
+        let defined = obj.as_ref().map(|o| is_defined_theme(s, o)).unwrap_or(false);
+        let input = match (rec, &obj) {
+            (Some(r), Some(o)) => super::interception::input_of_theme(s, r, o),
+            _ => None,
+        };
+        let radius = input.as_ref().map(|i| s.get(i, "radius")).filter(|v| !v.is_undefined() && !v.is_null()).and_then(|v| s.to_value(&v).ok());
+        let own_extends = obj.as_ref().map(|o| !s.get(o, "extends").is_undefined()).unwrap_or(false);
+        let input_extends = input.as_ref().map(|i| s.has_own(i, "extends") && !s.get(i, "extends").is_undefined()).unwrap_or(false);
+        (radius, defined, own_extends || input_extends)
+    });
     let degradation = ic::Degradation {
         top_level_await: rec.is_some() && ic::has_top_level_await(&file_path),
         common_js: rec.is_some() && !ic::common_js_covered(&file_path),
@@ -1213,14 +1254,75 @@ pub fn theme_build_internal(
         log.warn(&format!("  [warn] {source}{w}"));
         warnings.push(w);
     }
-    let private_errors = super::validate::private_vars(&theme);
-    for e in &private_errors {
-        warnings.push(e.clone());
-        log.warn(&format!("  [error] {source}{e}"));
+    let mut more: Vec<String> = Vec::new();
+    if family.is_none() {
+        if let Some(v) = opts.icons_specifier.as_deref().filter(|v| v.trim().is_empty()) {
+            more.push(format!(
+                "--icons-specifier is {}, so the built module imports its icon registry from {}, which nothing loads: name the registry module, or leave out --icons-specifier to keep the theme source's own import",
+                if v.is_empty() { "empty" } else { "blank" },
+                json::stringify(&Value::String(v.to_string()), 0)
+            ));
+        }
     }
+    let (others, holds) = &left_out;
+    if !others.is_empty() || !holds.is_empty() {
+        let lead = if !holds.is_empty() {
+            format!(
+                "has a default export that holds themes ({}), not a theme, and exports {} {} by name",
+                holds.join(", "),
+                others.len() + 1,
+                if others.is_empty() { "theme" } else { "themes" }
+            )
+        } else {
+            format!("exports {} themes and no default", others.len() + 1)
+        };
+        let all: Vec<String> = std::iter::once(export_name.clone()).chain(others.iter().cloned()).collect();
+        more.push(format!(
+            "{lead} ({}), and this build builds {export_name} only: export default the theme to build, or give each theme its own file",
+            all.join(", ")
+        ));
+    }
+    // A radius scale missing a field builds every scaled corner as NaNpx.
+    // TEMP: replace the source read (input-fields `sourceInputField`) when it
+    // is ported; until then a defined theme without a recorded input is not
+    // judged.
+    let radius_input = match rec_input_radius {
+        Some(v) => Some(v),
+        None if !theme_is_defined => theme.get("radius").cloned().filter(|v| !is_undef(Some(v))),
+        None => None,
+    };
+    if let Some(r) = &radius_input {
+        let keys = super::keypath::key_path_index(&before, &file_path);
+        for (path, why) in super::validate::radius_input_problems(r) {
+            let line = keys.line(&path).or_else(|| keys.line(&["radius".to_string()]));
+            let at = match line {
+                Some(l) => format!(" (line {l})"),
+                None => format!(
+                    " (not written in this file as it is: computed in it, or from {}a module it imports)",
+                    if has_parent { "" } else { "the theme it extends or " }
+                ),
+            };
+            more.push(format!("{}{at}: {why}", path.join(".")));
+        }
+    }
+    for w in more {
+        if warnings.contains(&w) {
+            continue;
+        }
+        log.warn(&format!("  [warn] {source}{w}"));
+        warnings.push(w);
+    }
+    // A theme that sets a private var directly is refused before anything
+    // is written (a --check too).
+    let private_errors = super::validate::private_vars(&theme);
+    let _ = &private_var_error;
     if !private_errors.is_empty() {
-        *private_var_error = true;
-        log.warn(&format!("\n  {source}{} private var error(s). Use standard CSS properties instead.", private_errors.len()));
+        let mut refusal = err(
+            format!("{}\n{} private var error(s). Use standard CSS properties instead.", private_errors.join("\n"), private_errors.len()),
+            "ERR_THEME_INVALID",
+        );
+        refusal.private_var = true;
+        return Err(refusal);
     }
     let mut heading_errors = super::validate::custom_heading_types_errors(&theme);
     heading_errors.extend(super::validate::heading_augmentation_support(&theme, cli_root));
