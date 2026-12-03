@@ -941,8 +941,29 @@ fn check_cli_on_path(rows: &[env::SearchPathCommand]) -> Check {
 fn check_computer_agent_text(cwd: &str, rows: Option<&[env::SearchPathCommand]>) -> Check {
     let st = env::computer_agent_text_state();
     let base = |m: String| Check::new("computer-agent-text", "Computer-level agent text", Status::Info, m);
+    let pick_folders = |states: &[&str]| st.folders.iter().filter(|f| states.contains(&f.state)).map(|f| f.path.clone()).collect::<Vec<_>>();
+    let stale_folders = pick_folders(&["differs"]);
+    let deleted_folders = pick_folders(&["absent"]);
+    let kept_folders = pick_folders(&["edited", "foreign"]);
+    let mut folder_note = String::new();
+    if !st.folders.is_empty() {
+        folder_note.push_str(&format!(" Also in the folders `init --to` saved: {}.", st.folders.iter().map(|f| f.path.clone()).collect::<Vec<_>>().join(", ")));
+    }
+    if !stale_folders.is_empty() {
+        folder_note.push_str(&format!(
+            " From another release there: {}; the CLI installed for the computer refreshes them after its next upgrade, and `{}` writes one now.",
+            stale_folders.join(", "),
+            fmt("init --to <folder>", cwd)
+        ));
+    }
+    if !deleted_folders.is_empty() {
+        folder_note.push_str(&format!(" Deleted there, so not refreshed: {}; `{}` writes one again.", deleted_folders.join(", "), fmt("init --to <folder>", cwd)));
+    }
+    if !kept_folders.is_empty() {
+        folder_note.push_str(&format!(" Kept as they are (edited, or not written by Astryx): {}.", kept_folders.join(", ")));
+    }
     if !st.install {
-        return base("The computer-level agent text is turned off (`astryx init --user --remove-agents`), so the CLI installed for the computer does not write it.".into())
+        return base(format!("The computer-level agent text is turned off (`astryx init --user --remove-agents`), so the CLI installed for the computer does not write it.{folder_note}"))
             .fix(format!("To turn it back on, run `{}`.", fmt("astryx init --user", cwd)));
     }
     let fix = format!("Run `{}`.", fmt("astryx init --user", cwd));
@@ -955,7 +976,7 @@ fn check_computer_agent_text(cwd: &str, rows: Option<&[env::SearchPathCommand]>)
     let skipped = pick(&["foreign", "edited"]);
     let dangling = pick(&["dangling"]);
     let missing = pick(&["absent", "differs"]);
-    let mut note = String::new();
+    let mut note = folder_note.clone();
     if !linked.is_empty() {
         note.push_str(&format!(" Linked into: {}.", linked.join(", ")));
     }
@@ -1014,19 +1035,27 @@ fn check_computer_integrations_outside(cwd: &str) -> Check {
     if found.is_empty() {
         return Check::new(id, label, Status::Info, "No integration is installed beside the CLI installed for this computer.");
     }
-    let (loaded, own): (Vec<String>, Vec<String>) = match crate::discovery::project::Project::load_with(cwd, true) {
+    let (loaded, own, issues): (Vec<String>, Vec<String>, Vec<(String, String)>) = match crate::discovery::project::Project::load_with(cwd, true) {
         Ok(p) => {
             let name = |r: &crate::discovery::integrations::Record| r.get("name").map(crate::cli::format::js_string).unwrap_or_default();
-            (
-                p.loaded_integrations
-                    .iter()
-                    .filter(|r| truthy(r.get("__computer")) && !has_load_error(&Value::Object((*r).clone())))
-                    .map(name)
-                    .collect(),
-                p.loaded_integrations.iter().filter(|r| !truthy(r.get("__computer"))).map(name).collect(),
-            )
+            let used: Vec<String> = p
+                .loaded_integrations
+                .iter()
+                .filter(|r| truthy(r.get("__computer")) && !has_load_error(&Value::Object((*r).clone())))
+                .map(name)
+                .collect();
+            // `pointsToDoctor`: never a duplicate provider. TEMP: discovery's
+            // issues do not carry `needsCore`, so none is left out where
+            // doctor reads no Core.
+            let issues = p
+                .issues()
+                .into_iter()
+                .filter(|i| used.contains(&i.package) && i.code != "duplicate_provider")
+                .map(|i| (i.package, i.message))
+                .collect();
+            (used, p.loaded_integrations.iter().filter(|r| !truthy(r.get("__computer"))).map(name).collect(), issues)
         }
-        Err(_) => (vec![], vec![]),
+        Err(_) => (vec![], vec![], vec![]),
     };
     let lbl = |c: &env::ComputerIntegration| c.version.as_ref().map(|v| format!("{}@{v}", c.name)).unwrap_or_else(|| c.name.clone());
     let shadowed: Vec<&env::ComputerIntegration> = found.iter().filter(|c| own.contains(&c.name)).collect();
@@ -1034,9 +1063,15 @@ fn check_computer_integrations_outside(cwd: &str) -> Check {
     let used: Vec<&&env::ComputerIntegration> = rest.iter().filter(|c| c.incompatible.is_none() && loaded.contains(&c.name)).collect();
     let skipped: Vec<&&env::ComputerIntegration> = rest.iter().filter(|c| c.incompatible.is_some()).collect();
     let failed: Vec<&&env::ComputerIntegration> = rest.iter().filter(|c| c.incompatible.is_none() && !loaded.contains(&c.name)).collect();
+    let issues_of = |name: &str| issues.iter().filter(|(p, _)| p == name).map(|(_, m)| m.clone()).collect::<Vec<_>>();
+    let with_issues: Vec<&&&env::ComputerIntegration> = used.iter().filter(|c| !issues_of(&c.name).is_empty()).collect();
     let mut notes = Vec::new();
     if !used.is_empty() {
         notes.push(format!("Used outside a project: {}.", used.iter().map(|c| lbl(c)).collect::<Vec<_>>().join(", ")));
+    }
+    for c in &with_issues {
+        let messages = issues_of(&c.name);
+        notes.push(format!("{} has {} integration issue{}: {}", lbl(c), messages.len(), if messages.len() == 1 { "" } else { "s" }, messages.join(" ")));
     }
     for c in &shadowed {
         notes.push(format!("{} is not used here: this folder loads its own copy of {}.", lbl(c), c.name));
@@ -1049,11 +1084,33 @@ fn check_computer_integrations_outside(cwd: &str) -> Check {
     }
     let mut fixes: Vec<String> = skipped.iter().map(|c| format!("install a release of {} that supports this CLI", c.name)).collect();
     fixes.extend(failed.iter().map(|c| format!("run `{}`", fmt(&format!("astryx doctor integration validate {}", c.name), cwd))));
-    let check = Check::new(id, label, if skipped.len() + failed.len() > 0 { Status::Warn } else { Status::Pass }, notes.join(" "));
-    if fixes.is_empty() {
+    // The issues are in the package's own files: its maintainer fixes them,
+    // so anyone else needs a newer release. (No hosted run starts this
+    // binary, so no tool updates the package for it.)
+    let cli_root = crate::discovery::paths::cli_root().to_string();
+    let global_copy = crate::discovery::package_manager::is_global_copy(&cli_root);
+    let advice = with_issues.iter().map(|c| {
+        let one = issues_of(&c.name).len() == 1;
+        let how = if global_copy { env::global_update_beside_cli(&cli_root, &c.name) } else { None }
+            .map(|command| format!(" To get one, run `{command}`."))
+            .unwrap_or_default();
+        format!(
+            "If you maintain {name}, the {} yours. Otherwise, a newer release of {name} needs to fix {}.{how}",
+            if one { "fix in the issue is" } else { "fixes in the issues are" },
+            if one { "it" } else { "them" },
+            name = c.name
+        )
+    });
+    let mut fix: Vec<String> = Vec::new();
+    if !fixes.is_empty() {
+        fix.push(format!("To fix: {}.", fixes.join("; ")));
+    }
+    fix.extend(advice);
+    let check = Check::new(id, label, if with_issues.len() + skipped.len() + failed.len() > 0 { Status::Warn } else { Status::Pass }, notes.join(" "));
+    if fix.is_empty() {
         check
     } else {
-        check.fix(format!("To fix: {}.", fixes.join("; ")))
+        check.fix(fix.join(" "))
     }
 }
 

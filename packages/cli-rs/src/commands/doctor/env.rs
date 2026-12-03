@@ -331,24 +331,46 @@ fn is_runner_place(root: &str) -> bool {
 
 /// `globalUpgradeCommand(cliRoot)` (`foundation/release/notices.mjs`).
 pub fn global_upgrade_command(cli_root: &str) -> String {
+    global_install_command(cli_root, "@astryxdesign/cli@latest")
+}
+
+fn is_volta_path(at: &str) -> bool {
+    crate::doctor_re!(r"[\\/]\.volta[\\/]", "iu").find(at).is_some()
+}
+
+/// `globalInstallCommand(cliRoot, spec)`: the command that installs `spec`
+/// into the folder that holds the CLI installed for the computer.
+fn global_install_command(cli_root: &str, spec: &str) -> String {
     let at = np::realpath(cli_root).unwrap_or_else(|| cli_root.to_string());
-    let latest = "@astryxdesign/cli@latest";
-    if crate::doctor_re!(r"[\\/]\.volta[\\/]", "iu").find(&at).is_some() {
-        return format!("volta install {latest}");
+    if is_volta_path(&at) {
+        return format!("volta install {spec}");
     }
     let global = pm::global_folder_of(&at);
     match global.as_ref().map(|g| g.0) {
-        Some("bun") => return format!("bun add -g {latest}"),
-        Some("yarn") => return format!("yarn global add {latest}"),
+        Some("bun") => return format!("bun add -g {spec}"),
+        Some("yarn") => return format!("yarn global add {spec}"),
         _ => {}
     }
     if global.as_ref().map(|g| g.0) == Some("pnpm") || crate::doctor_re!(r"[\\/]pnpm[\\/]|[\\/]global[\\/]v?\d+[\\/]", "iu").find(&at).is_some() {
-        return format!("pnpm add -g {latest}");
+        return format!("pnpm add -g {spec}");
     }
     match npm_own_prefix(&at) {
-        Some(prefix) => format!("npm i -g --prefix {prefix} {latest}"),
-        None => format!("npm i -g {latest}"),
+        Some(prefix) => format!("npm i -g --prefix {prefix} {spec}"),
+        None => format!("npm i -g {spec}"),
     }
+}
+
+/// `globalUpdateBesideCli(cliRoot, name)`: the command that updates an
+/// integration installed beside the CLI for the computer; None for an
+/// official package (it moves with the CLI) or a Volta install.
+pub fn global_update_beside_cli(cli_root: &str, name: &str) -> Option<String> {
+    if super::notices::official_package_names().iter().any(|n| n == name) {
+        return None;
+    }
+    if is_volta_path(&np::realpath(cli_root).unwrap_or_else(|| cli_root.to_string())) {
+        return None;
+    }
+    Some(global_install_command(cli_root, &format!("{name}@latest")))
 }
 
 /// `npmOwnPrefix(at)` on macOS and Linux: the npm prefix holding the CLI,
@@ -469,6 +491,9 @@ pub struct AgentTextState {
     pub entries: Vec<AgentTextEntry>,
     pub command: Option<String>,
     pub install_step: Option<String>,
+    /// Each folder outside a project that `init --to <folder>` saved, with
+    /// its skill file's state.
+    pub folders: Vec<AgentTextEntry>,
 }
 
 const WORKFLOW_TITLE: &str = "WORKFLOW \u{2014} start every page from a template, never from scratch:";
@@ -644,7 +669,31 @@ pub fn computer_agent_text_state() -> AgentTextState {
         let state = if *copy && ls != "linked" { copy_state_of(&p, &expected) } else { ls };
         entries.push(AgentTextEntry { path: p, state });
     }
-    AgentTextState { install, links, entries, command, install_step }
+    // The folders outside any project `init --to <folder>` saved
+    // (`computerSkillFolders`), each file against this release's text.
+    let saved: Vec<String> = settings
+        .as_ref()
+        .and_then(|s| s.get("skills"))
+        .filter(|v| v.is_object())
+        .and_then(|v| v.get("to"))
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    let folders = saved
+        .into_iter()
+        .map(|folder| {
+            let dir = if folder == "~" {
+                home.clone()
+            } else if let Some(rest) = folder.strip_prefix("~/").or_else(|| folder.strip_prefix("~\\")) {
+                np::join2(&home, rest)
+            } else {
+                np::resolve(&[&home, &folder])
+            };
+            let file = np::join(&[&dir, "astryx", "SKILL.md"]);
+            AgentTextEntry { path: folder, state: state_of(&file, &expected) }
+        })
+        .collect();
+    AgentTextState { install, links, entries, command, install_step, folders }
 }
 
 /// `displayHomePath(file)`.

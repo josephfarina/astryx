@@ -95,6 +95,11 @@ fn official_packages() -> Vec<(String, bool)> {
         .unwrap_or_default()
 }
 
+/// The names of the official packages this CLI lists.
+pub fn official_package_names() -> Vec<String> {
+    official_packages().into_iter().map(|(n, _)| n).collect()
+}
+
 fn released_with_core_packages() -> Vec<String> {
     official_packages().into_iter().filter(|(_, w)| *w).map(|(n, _)| n).collect()
 }
