@@ -256,19 +256,72 @@ fn manager_name(pm: &str) -> &'static str {
 
 /// `renderStep(step, {stem, pm})`: the command and an optional note.
 pub fn render_step(step: &Step, stem: &str, pm: &str) -> (String, Option<String>) {
+    render_step_pinned(step, stem, pm, None)
+}
+
+/// The version a reader's project installs a package at (`DocPin`): the
+/// install's spec for it and whether the project saves it exactly, or
+/// nothing to leave the package as the doc writes it.
+pub type Pin<'a> = &'a dyn Fn(&str) -> Option<(String, bool)>;
+
+/// `renderStep(step, {stem, pm, pin})`.
+pub fn render_step_pinned(step: &Step, stem: &str, pm: &str, pin: Option<Pin>) -> (String, Option<String>) {
     match step {
         Step::Command(args) => (std::iter::once(stem.to_string()).chain(args.iter().cloned()).collect::<Vec<_>>().join(" "), None),
         Step::PmOnly { manager, reason, args } => (
             std::iter::once(binary(manager).to_string()).chain(args.iter().cloned()).collect::<Vec<_>>().join(" "),
             Some(format!("only with {}: {reason}", manager_name(manager))),
         ),
-        Step::Pm { verb, args, flags } => (render_pm_step(verb, args, flags, pm), None),
+        Step::Pm { verb, args, flags } => {
+            let (args, flags) = pin_step(verb, args, flags, pin);
+            (render_pm_step(verb, &args, &flags, pm), None)
+        }
     }
+}
+
+/// A package name with no version after it; a `<placeholder>` may stand for
+/// part of the name.
+fn bare_package_re() -> &'static regress::Regex {
+    static R: OnceLock<regress::Regex> = OnceLock::new();
+    R.get_or_init(|| regress::Regex::with_flags(r"^(?:@[a-z0-9][\w.<>-]*\/)?[a-z0-9<][\w.<>-]*$", "u").unwrap())
+}
+
+/// `pinStep(step, pin)`: each package an install adds by bare name at the
+/// version `pin` gives it, saved exactly when every package it adds is
+/// pinned to one exact release, and nothing saved exactly when one pinned
+/// package is saved as written.
+fn pin_step(verb: &str, args: &[String], flags: &[String], pin: Option<Pin>) -> (Vec<String>, Vec<String>) {
+    let unchanged = (args.to_vec(), flags.to_vec());
+    let Some(pin) = pin else { return unchanged };
+    if verb != "install" || flags.iter().any(|f| f == "--global") {
+        return unchanged;
+    }
+    let pinned: Vec<Option<(String, bool)>> = args.iter().map(|a| if bare_package_re().find(a).is_some() { pin(a) } else { None }).collect();
+    if pinned.iter().all(|p| p.is_none()) {
+        return unchanged;
+    }
+    let mut flags = flags.to_vec();
+    if pinned.iter().all(|p| matches!(p, Some((_, true)))) {
+        if !flags.iter().any(|f| f == "--exact") {
+            flags.push("--exact".into());
+        }
+    } else if pinned.iter().any(|p| matches!(p, Some((_, false)))) {
+        flags.retain(|f| f != "--exact");
+    }
+    let args = args.iter().zip(&pinned).map(|(a, p)| p.as_ref().map(|(spec, _)| spec.clone()).unwrap_or_else(|| a.clone())).collect();
+    (args, flags)
+}
+
+/// `/(?:^|&&|;|\|\|)\s*(?:cd|pushd)\s/u`: where a shell line moves to
+/// another folder.
+fn changes_folder_re() -> &'static regress::Regex {
+    static R: OnceLock<regress::Regex> = OnceLock::new();
+    R.get_or_init(|| regress::Regex::with_flags(r"(?:^|&&|;|\|\|)\s*(?:cd|pushd)\s", "u").unwrap())
 }
 
 const SHELL_LANGS: &[&str] = &["", "bash", "sh", "shell", "zsh", "console"];
 
-fn render_part(part: &str, stem: &str, pm: &str, notes: &mut Vec<String>, wrap: bool) -> String {
+fn render_part(part: &str, stem: &str, pm: &str, pin: Option<Pin>, notes: &mut Vec<String>, wrap: bool) -> String {
     let re = token_re();
     let mut out = String::new();
     let mut last = 0;
@@ -291,7 +344,7 @@ fn render_part(part: &str, stem: &str, pm: &str, notes: &mut Vec<String>, wrap: 
             out.push_str(whole);
             continue;
         };
-        let (command, note) = render_step(&step, stem, pm);
+        let (command, note) = render_step_pinned(&step, stem, pm, pin);
         match note {
             Some(n) if wrap => out.push_str(&format!("`{command}` ({n})")),
             Some(n) => {
@@ -359,16 +412,35 @@ fn split_spans(line: &str, newline_ok: bool) -> Vec<String> {
 
 /// `renderCommandTokens(text, {stem, pm}, lang)`.
 pub fn render_command_tokens(text: &str, stem: &str, pm: &str, lang: Option<&str>) -> String {
+    render_command_tokens_pinned(text, stem, pm, None, lang)
+}
+
+/// `renderCommandTokens(text, {stem, pm, pin}, lang)`. After a shell block
+/// changes folder, its steps run in another project than the reader's, so
+/// they take no release from the reader's project.
+pub fn render_command_tokens_pinned(text: &str, stem: &str, pm: &str, pin: Option<Pin>, lang: Option<&str>) -> String {
     if !text.contains("{@") {
         return text.to_string();
     }
     if let Some(lang) = lang {
         let shell = SHELL_LANGS.contains(&lang.to_lowercase().as_str());
+        let mut moved = false;
         return text
             .split('\n')
             .map(|line| {
                 let mut notes = Vec::new();
-                let out = render_part(line, stem, pm, &mut notes, false);
+                let here = if moved { None } else { pin };
+                let at = if shell { changes_folder_re().find(line).map(|m| m.start()) } else { None };
+                let out = match at {
+                    None => render_part(line, stem, pm, here, &mut notes, false),
+                    Some(at) => {
+                        let head = render_part(&line[..at], stem, pm, here, &mut notes, false);
+                        head + &render_part(&line[at..], stem, pm, None, &mut notes, false)
+                    }
+                };
+                if at.is_some() {
+                    moved = true;
+                }
                 if notes.is_empty() {
                     out
                 } else if shell {
@@ -386,7 +458,7 @@ pub fn render_command_tokens(text: &str, stem: &str, pm: &str, lang: Option<&str
             .map(|part| {
                 let mut notes = Vec::new();
                 let is_span = part.chars().count() > 1 && part.starts_with('`') && part.ends_with('`');
-                let out = render_part(part, stem, pm, &mut notes, !is_span);
+                let out = render_part(part, stem, pm, pin, &mut notes, !is_span);
                 if notes.is_empty() {
                     out
                 } else {
@@ -395,20 +467,27 @@ pub fn render_command_tokens(text: &str, stem: &str, pm: &str, lang: Option<&str
             })
             .collect::<String>()
     };
-    let mut fence: Option<(String, String)> = None;
+    // (marker, lang, moved)
+    let mut fence: Option<(String, String, bool)> = None;
     text.split('\n')
         .map(|line| {
             if let Some((marker, l)) = fence_marker(line) {
                 match &fence {
-                    None => fence = Some((marker, l.to_lowercase())),
-                    Some((m, _)) if marker.starts_with(m.as_str()) => fence = None,
+                    None => fence = Some((marker, l.to_lowercase(), false)),
+                    Some((m, _, _)) if marker.starts_with(m.as_str()) => fence = None,
                     _ => {}
                 }
                 return line.to_string();
             }
-            match &fence {
+            match &mut fence {
                 None => prose(line),
-                Some((_, l)) => render_command_tokens(line, stem, pm, Some(l)),
+                Some((_, l, moved)) => {
+                    let out = render_command_tokens_pinned(line, stem, pm, if *moved { None } else { pin }, Some(l));
+                    if SHELL_LANGS.contains(&l.as_str()) && changes_folder_re().find(line).is_some() {
+                        *moved = true;
+                    }
+                    out
+                }
             }
         })
         .collect::<Vec<_>>()

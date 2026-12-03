@@ -424,6 +424,11 @@ pub fn core_version_of(f: &ReleaseFacts) -> Option<String> {
     f.declared_core_range.as_deref().and_then(exact_version)
 }
 
+/// `pinnedVersion(spec)`: the one release a spec names, or nothing.
+pub fn pinned_version(spec: Option<&str>) -> Option<String> {
+    spec.and_then(exact_version)
+}
+
 fn exact_version(spec: &str) -> Option<String> {
     let t = spec.trim_matches(paths::js_ws);
     let t = t.strip_prefix('=').unwrap_or(t);
