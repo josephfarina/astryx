@@ -334,6 +334,44 @@ struct Catalog {
     phrases: Vec<(String, Vec<(Vec<String>, f64)>)>,
 }
 
+/// A text's side for `matchOf`: its word vector over the vocabulary, and
+/// that vector through one matrix, scaled (`sideOf`).
+pub struct Side {
+    pub vector: Vec<(usize, f64)>,
+    pub projected: Vec<f64>,
+}
+
+/// `docSideOf(text, weights)`: search scores its entries' own docs with it.
+pub fn doc_side_of(text: &str, w: &BlockPickerWeights) -> Side {
+    let vector = vector_of(&terms_of(text), w);
+    let projected = project(&vector, &w.doc, w.doc_scale, w.dims);
+    Side { vector, projected }
+}
+
+/// `requestSideOf(request, weights)`.
+pub fn request_side_of(request: &str, w: &BlockPickerWeights) -> Side {
+    let vector = vector_of(&terms_of(request), w);
+    let projected = project(&vector, &w.request, w.request_scale, w.dims);
+    Side { vector, projected }
+}
+
+/// `matchOf(request, doc, weights).match`, with the vectors keyed by
+/// vocabulary index: the projections' dot product plus the lexical weight
+/// times the plain overlap.
+pub fn match_of(request: &Side, doc: &Side, w: &BlockPickerWeights) -> f64 {
+    let mut s = 0.0;
+    for k in 0..w.dims {
+        s += request.projected[k] * doc.projected[k];
+    }
+    let mut overlap = 0.0;
+    for &(i, x) in &request.vector {
+        if let Some(y) = get_sparse(&doc.vector, i) {
+            overlap += x * y;
+        }
+    }
+    s + w.lexical * overlap
+}
+
 fn read_catalog(catalog: &[BlockTemplate], components: &[ComponentWords], w: &BlockPickerWeights) -> Catalog {
     let mut names: Vec<String> = components.iter().map(|c| c.name.clone()).collect();
     // Stable sort by UTF-16 length, longest first.
