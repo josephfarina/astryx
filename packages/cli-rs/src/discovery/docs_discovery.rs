@@ -895,10 +895,9 @@ pub fn project_docs(project: &Project) -> DocsCatalog {
         };
         catalog.add_tree_inputs(TreeInputs { namespaces: with_rank(found.namespaces), guides: with_rank(found.guides) });
     }
-    // With the opt-in, each installed icon set's own definitions join the
-    // `icon-definitions` group, marked with their package.
-    let opted_in = super::paths::js_truthy(project.config.get("experimental").and_then(|e| e.get("iconSet")));
-    if opted_in {
+    // Where icon features are on, each installed icon set's own definitions
+    // join the `icon-definitions` group, marked with their package.
+    if super::icon_set_discovery::icon_feature_gate(project) {
         let (sets, withdrawn, _) = super::icon_set_discovery::project_icon_sets(project);
         for w in withdrawn.iter().filter(|w| w.kind == "invalid") {
             let r = project.loaded_integrations.iter().find(|r| integ::s(r, "name") == Some(w.package.as_str()));

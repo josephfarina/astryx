@@ -670,6 +670,23 @@ pub fn order_icon_sets(mut sets: Vec<DiscoveredIconSet>, choice: &mut IconSetCho
     sets
 }
 
+/// Whether icon features are released to every project (`ICON_FEATURES_RELEASED`).
+pub const ICON_FEATURES_RELEASED: bool = false;
+
+/// `iconFeatureGate(project).on`: icon features are on once released, when
+/// astryx.config sets `experimental.iconSet`, or when an installed package
+/// that loaded ships icon sets.
+pub fn icon_feature_gate(project: &super::project::Project) -> bool {
+    if ICON_FEATURES_RELEASED {
+        return true;
+    }
+    let truthy = |v: Option<&Value>| super::paths::js_truthy(v);
+    if truthy(project.config.get("experimental").and_then(|e| e.get("iconSet"))) {
+        return true;
+    }
+    project.loaded_integrations.iter().any(|r| truthy(r.get("iconSets")) && !truthy(r.get("__local")) && !truthy(r.get("__loadError")) && !truthy(r.get("__providerConflict")))
+}
+
 /// `project.iconSets({experimental: true})` over a loaded project: every
 /// loaded integration's sets (skipping failed loads and provider
 /// conflicts), the withdrawn ones, and the project's choice. Issues the JS
