@@ -416,7 +416,7 @@ pub fn generate_compressed_index(version: &str, o: &IndexOptions) -> Result<Stri
     lines.push(String::new());
     lines.push(WORKFLOW_TITLE.into());
     lines.extend(WORKFLOW_STEPS.iter().map(|s| s.to_string()));
-    lines.push("Changing an existing page? Keep it: skip step 2 and add blocks/components inside its sections.".into());
+    lines.push("Changing an existing page? Keep it: skip step 2 and add components inside its sections; read a block example when it helps.".into());
     if o.built_check {
         lines.push("Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails.".into());
     }
@@ -430,7 +430,7 @@ pub fn generate_compressed_index(version: &str, o: &IndexOptions) -> Result<Stri
         "tailwind" => lines.push("- Style with component props first, then Tailwind utilities backed by tokens. No raw hex/px.".into()),
         _ => lines.push("- Style with component props first, then tokens (var(--color-*|--spacing-*|--radius-*)). No raw hex/px. No StyleX/Tailwind compiler here — don't use xstyle/utility classes directly. Some templates use StyleX and need a compiler plugin; see `astryx docs styling-overview`.".into()),
     }
-    lines.push("- Palettes and custom colors go through the theme, never :root overrides. Run `astryx theme add <slug>` to import; `theme eject <slug>` only forks source. See `astryx docs theme`.".into());
+    lines.push("- THEMES: palettes and custom colors go through the theme, never :root overrides; so does a denser or roomier app (`editor set <name> spacing tight`), never gap and padding changes page by page. A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too, not props on one page: `editor how \"<ask>\"` names the `set … --on <part>` line. No app yet: `astryx experimental theme preview app <dir>` makes a starter app that shows the theme. To make or change a theme (colors, fonts, corners, spacing, a look from a picture), prefer the experimental theme editor over hand-written theme files: `astryx experimental theme editor new <name> --like neutral`, then `editor set <name> <thing> <value>` or `editor how \"<what you want>\"`; in a theme made with the editor, make every change with `editor set` and hand-edit `<slug>.theme.ts` only for what `editor how` says it can't set; wire it with `astryx theme add <name>`; after each change look at it with `astryx experimental theme editor show <name> --png` (takes pictures of real components) and open the PNGs it writes; a theme change is not done until you have looked at the pictures. In code, extend an imported theme to customize it; `theme eject <slug>` only forks source. See `astryx docs theme`.".into());
     let fix = match o.styling {
         "stylex" => "replace any className=, style={{…}}, raw <div>/<span>, imported .css/@apply, or hardcoded #hex/px with the component or the xstyle prop + a token",
         "tailwind" => "replace any style={{…}}, raw <div>/<span>, imported .css/@apply, or hardcoded/arbitrary value (bg-[#fff], p-[13px]) with the component or a token-backed utility",
