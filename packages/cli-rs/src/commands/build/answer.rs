@@ -78,8 +78,8 @@ pub fn kit_answer(signals: &KitSignals, blocks: Option<&[String]>, picked: &Hash
         d.insert("pages".into(), Value::Array(signals.pages.clone()));
         d.insert("blocks".into(), Value::Array(list.to_vec()));
         d.insert("domain".into(), Value::Array(signals.domain.clone()));
-        d.insert("frame".into(), Value::Array(FRAME.iter().map(|x| Value::String(x.to_string())).collect()));
-        d.insert("foundation".into(), Value::Array(FOUNDATION.iter().map(|x| Value::String(x.to_string())).collect()));
+        d.insert("frame".into(), Value::Array(signals.frame.iter().cloned().map(Value::String).collect()));
+        d.insert("foundation".into(), Value::Array(signals.foundation.iter().cloned().map(Value::String).collect()));
         if let Some(h) = &hint {
             d.insert("hint".into(), h.clone());
         }

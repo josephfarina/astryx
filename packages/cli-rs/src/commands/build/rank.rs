@@ -1,10 +1,12 @@
 //! The page ranker behind build's START (`api/build/kit/rank.mjs`).
 
 use super::js::{self, num_cmp};
+use super::weights::{named_outright, tie_reading};
 use super::words::{
-    containers_of, family_words_of, head_end, modifiers_of, normalized, pairs_of, synonyms_of, terms, IdeaKind,
-    PageTemplate, SHELL_FAMILY,
+    containers_of, family_words_of, frames_of, head_end, is_app_shell, keyword_units, keyword_words_for, modifiers_of,
+    normalized, pairs_of, read_page_names, synonyms_of, terms, IdeaKind, PageTemplate,
 };
+use crate::text::compare_text::compare_text;
 use indexmap::{IndexMap, IndexSet};
 use std::collections::HashMap;
 
@@ -19,8 +21,12 @@ pub struct RankedPage {
     pub family: String,
     pub base: bool,
     pub matched: IndexSet<String>,
+    pub typical: f64,
+    pub hidden: bool,
 }
 
+/// `FIELD_WEIGHT.keywords`.
+const KEYWORD_WEIGHT: f64 = 2.0;
 const SYNONYM_SHARE: f64 = 0.5;
 const CONTAINER: f64 = 2.0;
 const MODIFIER: f64 = 0.5;
@@ -34,10 +40,13 @@ struct Doc {
     family: String,
     bag: HashMap<String, f64>,
     bag_order: Vec<String>,
+    phrases: Vec<String>,
     pairs: IndexSet<String>,
 }
 
-pub fn rank_pages(query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
+pub fn rank_pages(idea: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
+    let query_owned = read_page_names(idea, pages);
+    let query = query_owned.as_str();
     let docs: Vec<Doc> = pages
         .iter()
         .map(|page| {
@@ -45,13 +54,17 @@ pub fn rank_pages(query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
             let family = parts.next().unwrap_or("").to_string();
             let variant = parts.collect::<Vec<_>>().join(" - ");
             let id = page.name.replace('-', " ");
-            let keywords = page.keywords.join(", ");
+            let phrases: Vec<String> = keyword_units(&page.keywords, terms).into_iter().filter(|u| u.contains(' ')).collect();
+            // A one-word keyword is a term like any other. A longer one gives
+            // its words only to an idea that names the whole phrase.
+            let keywords = page.keywords.iter().filter(|k| terms(k).len() == 1).cloned().collect::<Vec<_>>().join(", ");
+            let all_keywords = page.keywords.join(", ");
             let fields: [(&str, f64); 6] = [
                 (&id, 3.0),
                 (&variant, 3.0),
                 (&family, 2.0),
                 (&page.display_name, 2.0),
-                (&keywords, 2.0),
+                (&keywords, KEYWORD_WEIGHT),
                 (&page.description, 1.0),
             ];
             let mut bag: HashMap<String, f64> = HashMap::new();
@@ -71,8 +84,10 @@ pub fn rank_pages(query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
                     }
                 }
             }
-            let texts: Vec<&str> = fields.iter().map(|(t, _)| *t).collect();
-            Doc { family: super::words::js_trim(&family), bag, bag_order, pairs: pairs_of(&texts) }
+            // Each keyword is its own phrase: a pair never spans two of them.
+            let mut texts: Vec<&str> = fields.iter().map(|(t, _)| *t).collect();
+            texts.push(&all_keywords);
+            Doc { family: super::words::js_trim(&family), bag, bag_order, phrases, pairs: pairs_of(&texts) }
         })
         .collect();
 
@@ -83,26 +98,38 @@ pub fn rank_pages(query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
         }
     }
     let n = docs.len() as f64;
-    let idf = |t: &str| -> f64 {
-        match df.get(t) {
-            Some(&d) if d > 0 => {
-                let d = d as f64;
-                js::ln(1.0 + (n - d + 0.5) / (d + 0.5))
-            }
-            _ => 0.0,
+    // `own` is 1 when the template carries `t` only through a phrase keyword
+    // the idea names, so it counts among the templates that carry `t`.
+    let idf = |t: &str, own: usize| -> f64 {
+        let d = df.get(t).copied().unwrap_or(0) + own;
+        if d > 0 {
+            let d = d as f64;
+            js::ln(1.0 + (n - d + 0.5) / (d + 0.5))
+        } else {
+            0.0
         }
     };
+    // How many templates of each family carry each term.
+    let mut family_df: HashMap<&str, HashMap<&str, usize>> = HashMap::new();
+    for d in &docs {
+        let counts = family_df.entry(d.family.as_str()).or_default();
+        for t in &d.bag_order {
+            *counts.entry(t.as_str()).or_insert(0) += 1;
+        }
+    }
 
     let family_of_word = family_words_of(pages);
     let families_in = |ts: &[String]| -> IndexSet<String> {
         ts.iter().filter_map(|t| family_of_word.get(t).cloned()).collect()
     };
 
-    let query_terms: Vec<String> = terms(query).into_iter().collect::<IndexSet<_>>().into_iter().collect();
+    let query_words = terms(query);
+    let query_terms: Vec<String> = query_words.iter().cloned().collect::<IndexSet<_>>().into_iter().collect();
     let head_families = families_in(&terms(&js::split_first(query, head_end())));
     let named_families = families_in(&query_terms);
     let modifiers: IndexMap<String, IndexSet<String>> = modifiers_of(query);
     let containers = containers_of(query);
+    let frames = frames_of(query);
     let syn = synonyms_of();
 
     let mut ranked: Vec<RankedPage> = docs
@@ -114,19 +141,24 @@ pub fn rank_pages(query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
             let mut container_matched = false;
             let mut matched = IndexSet::new();
             let bag = |t: &str| doc.bag.get(t).copied().unwrap_or(0.0);
+            // The words of the phrase keywords this idea names count as keywords.
+            let phrase_words: std::collections::HashSet<String> =
+                keyword_words_for(&doc.phrases, &query_words).into_iter().collect();
+            let weight_of = |t: &str| js_max2(bag(t), if phrase_words.contains(t) { KEYWORD_WEIGHT } else { 0.0 });
             for t in &query_terms {
                 let discounted = match modifiers.get(t) {
                     Some(modified) => !modified.iter().any(|n| doc.pairs.contains(&format!("{t} {n}"))),
                     None => false,
                 };
-                let direct = idf(t) * bag(t) * if discounted { MODIFIER } else { 1.0 };
+                let own = if doc.bag.contains_key(t) { 0 } else { phrase_words.contains(t) as usize };
+                let direct = idf(t, own) * weight_of(t) * if discounted { MODIFIER } else { 1.0 };
                 let mut via_synonym = 0.0f64;
                 if let Some(set) = syn.get(t) {
                     for s in set {
                         if query_terms.contains(s) {
                             continue;
                         }
-                        via_synonym = js_max2(via_synonym, SYNONYM_SHARE * idf(s) * bag(s));
+                        via_synonym = js_max2(via_synonym, SYNONYM_SHARE * idf(s, 0) * bag(s));
                     }
                 }
                 let value = js_max2(direct, via_synonym) * if containers.contains(t) { CONTAINER } else { 1.0 };
@@ -134,7 +166,9 @@ pub fn rank_pages(query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
                     score += value;
                     hits += 1;
                     matched.insert(t.clone());
-                    if containers.contains(t) {
+                    // A frame is start evidence only when it holds the
+                    // template's family itself, not a part placed on some page.
+                    if frames.get(t).map(|h| h.iter().any(|h| family_of_word.get(h) == Some(&doc.family))).unwrap_or(false) {
                         container_matched = true;
                     }
                 }
@@ -150,8 +184,15 @@ pub fn rank_pages(query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
             if family_named && base {
                 score += FAMILY_BASE;
             }
+            let in_family = family_df.get(doc.family.as_str());
+            let mut shared = 0usize;
+            for t in &doc.bag_order {
+                shared += in_family.and_then(|f| f.get(t.as_str())).copied().unwrap_or(1) - 1;
+            }
             RankedPage {
                 name: page.name.clone(),
+                typical: if doc.bag.is_empty() { 0.0 } else { shared as f64 / doc.bag.len() as f64 },
+                hidden: page.hidden,
                 score,
                 hits,
                 family_named,
@@ -163,12 +204,44 @@ pub fn rank_pages(query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
             }
         })
         .collect();
-    ranked.sort_by(|a, b| {
-        num_cmp(b.score - a.score)
-            .then_with(|| a.name.split('-').count().cmp(&b.name.split('-').count()))
-            .then_with(|| js::locale_compare(&a.name, &b.name))
-    });
-    base_first(ranked)
+    ranked.sort_by(|a, b| num_cmp(b.score - a.score).then_with(|| (b.base as i32).cmp(&(a.base as i32))));
+    base_first(settle_ties(ranked, query, pages))
+}
+
+/// `settleTies`: order each run of templates the ranker scores exactly the
+/// same (all bases or all variants): the one the idea names outright first,
+/// then by how strongly each one's own descriptor answers the idea, then by
+/// how typical of its family it is, then by name.
+fn settle_ties(ranked: Vec<RankedPage>, query: &str, pages: &[PageTemplate]) -> Vec<RankedPage> {
+    let mut out = Vec::with_capacity(ranked.len());
+    let mut i = 0;
+    while i < ranked.len() {
+        let mut j = i + 1;
+        while j < ranked.len() && ranked[j].score == ranked[i].score && ranked[j].base == ranked[i].base {
+            j += 1;
+        }
+        let mut run: Vec<RankedPage> = ranked[i..j].to_vec();
+        if run.len() > 1 {
+            let names: Vec<String> = run.iter().map(|r| r.name.clone()).collect();
+            let reading = tie_reading(&names, query, pages);
+            let named = named_outright(&names, query, pages);
+            let mut keyed: Vec<(RankedPage, f64, bool)> =
+                run.into_iter().zip(reading).zip(named).map(|((r, a), o)| (r, a, o)).collect();
+            keyed.sort_by(|a, b| {
+                (b.2 as i32 - a.2 as i32)
+                    .cmp(&0)
+                    .then_with(|| num_cmp(b.1 - a.1))
+                    .then_with(|| num_cmp(b.0.typical - a.0.typical))
+                    .then_with(|| compare_text(&a.0.name, &b.0.name))
+            });
+            run = keyed.into_iter().map(|k| k.0).collect();
+        } else {
+            run.sort_by(|a, b| compare_text(&a.name, &b.name));
+        }
+        out.extend(run);
+        i = j;
+    }
+    out
 }
 
 /// `Math.max(a, b)` for non-NaN numbers.
@@ -186,8 +259,9 @@ fn base_first(ranked: Vec<RankedPage>) -> Vec<RankedPage> {
     if base.score < START_SCORE || (base.hits < START_TERMS && !base.head_named) {
         return ranked;
     }
+    // The frame is what a template is, and pickStart takes it as evidence.
     let own = top.matched.iter().filter(|t| !base.matched.contains(*t)).count();
-    if own >= START_TERMS {
+    if own >= START_TERMS || (top.container_matched && !base.container_matched) {
         return ranked;
     }
     let mut out = Vec::with_capacity(ranked.len());
@@ -209,15 +283,17 @@ pub fn pick_alternatives(ranked: &[RankedPage], start_name: &str, count: usize) 
         .collect()
 }
 
-pub fn pick_start(ranked: &[RankedPage], kind: IdeaKind) -> Option<RankedPage> {
+pub fn pick_start(ranked: &[RankedPage], kind: IdeaKind, piece_words: &std::collections::HashSet<String>) -> Option<RankedPage> {
     if kind != IdeaKind::Page {
-        if kind == IdeaKind::Part {
-            if let Some(host) = ranked.iter().find(|r| r.base && r.family_named) {
-                return Some(host.clone());
-            }
+        let lead = ranked.first();
+        // A family word that heads the idea and is also a component's name
+        // names the piece, not its place.
+        let names_piece = lead.map(|l| l.head_named && terms(&l.family).iter().any(|t| piece_words.contains(t))).unwrap_or(false);
+        if let Some(l) = lead.filter(|l| kind == IdeaKind::Part && l.base && l.family_named && !names_piece) {
+            return Some(l.clone());
         }
-        let lead = pick_start(ranked, IdeaKind::Page);
-        return lead.filter(|l| l.family == SHELL_FAMILY);
+        let shell = pick_start(ranked, IdeaKind::Page, piece_words);
+        return if is_app_shell(shell.as_ref()) { shell } else { None };
     }
     let top = ranked.first()?;
     if top.score < START_SCORE {

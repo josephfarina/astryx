@@ -246,6 +246,57 @@ fn get_sparse(v: &Sparse, i: usize) -> Option<f64> {
     v.iter().find(|(j, _)| *j == i).map(|(_, x)| *x)
 }
 
+/// A text's word-keyed unit vector for the plain overlap (`wordVectorOf`):
+/// (1 + ln count) x idf, a single word outside the vocabulary weighing as
+/// much as the vocabulary's rarest word, and counting only when `known` has
+/// it. A word pair counts only when the vocabulary has it.
+fn word_vector_of(terms: &[String], d: &BlockPickerWeights, known: Option<&HashSet<String>>) -> WordVector {
+    let mut counts: Vec<(String, f64)> = Vec::new();
+    let mut pos: HashMap<&str, usize> = HashMap::new();
+    for t in terms {
+        match pos.get(t.as_str()) {
+            Some(&p) => counts[p].1 += 1.0,
+            None => {
+                pos.insert(t.as_str(), counts.len());
+                counts.push((t.clone(), 1.0));
+            }
+        }
+    }
+    let rarest = d.idf.iter().fold(0.0f64, |a, &x| crate::route::js_max(&[a, x]));
+    let mut v: Vec<(String, f64)> = Vec::new();
+    let mut sq = 0.0;
+    for (t, c) in counts {
+        let i = d.index.get(&t).copied();
+        if i.is_none() && (t.contains('_') || known.map(|k| !k.contains(&t)).unwrap_or(false)) {
+            continue;
+        }
+        let x = (1.0 + js::ln(c)) * i.map(|i| d.idf[i]).unwrap_or(rarest);
+        v.push((t, x));
+        sq += x * x;
+    }
+    let mut norm = js::sqrt(sq);
+    if norm == 0.0 || norm.is_nan() {
+        norm = 1.0;
+    }
+    for e in v.iter_mut() {
+        e.1 /= norm;
+    }
+    let index = v.iter().enumerate().map(|(k, (t, _))| (t.clone(), k)).collect();
+    WordVector { entries: v, index }
+}
+
+/// A word-keyed sparse vector, in insertion order.
+struct WordVector {
+    entries: Vec<(String, f64)>,
+    index: HashMap<String, usize>,
+}
+
+impl WordVector {
+    fn get(&self, t: &str) -> Option<f64> {
+        self.index.get(t).map(|&k| self.entries[k].1)
+    }
+}
+
 fn project(v: &Sparse, m: &[i8], scale: f64, dims: usize) -> Vec<f64> {
     let mut out = vec![0.0f64; dims];
     for &(i, x) in v {
@@ -273,8 +324,8 @@ fn component_of(block: &BlockTemplate, names: &[String]) -> String {
 
 struct CatBlock {
     component: String,
-    vector: Sparse,
     projected: Vec<f64>,
+    words: WordVector,
 }
 
 struct Catalog {
@@ -309,10 +360,12 @@ fn read_catalog(catalog: &[BlockTemplate], components: &[ComponentWords], w: &Bl
             kw.join(" "),
         ]
         .join(" ");
-        let vector = vector_of(&terms_of(&text), w);
+        let terms = terms_of(&text);
+        let vector = vector_of(&terms, w);
         let projected = project(&vector, &w.doc, w.doc_scale, w.dims);
+        let words = word_vector_of(&terms, w, None);
         by_name.insert(b.name.clone(), blocks.len());
-        blocks.push((b.name.clone(), CatBlock { component, vector, projected }));
+        blocks.push((b.name.clone(), CatBlock { component, projected, words }));
     }
     let mut shared: HashMap<String, usize> = HashMap::new();
     for c in components {
@@ -422,19 +475,18 @@ pub fn pick_blocks(request: &str, s: &PickInput, w: &BlockPickerWeights) -> (Vec
     let cat = read_catalog(s.catalog, s.components, w);
     let q = vector_of(&terms_of(request), w);
     let eq = project(&q, &w.request, w.request_scale, w.dims);
-    let qmap: HashMap<usize, f64> = q.iter().copied().collect();
-    let dot = |v: &Sparse| -> f64 {
-        // Iterate q in its order, as the JS does.
-        let vm: HashMap<usize, f64> = v.iter().copied().collect();
+    // Every word the catalog's block docs use.
+    let doc_words: HashSet<String> = cat.blocks.iter().flat_map(|(_, b)| b.words.entries.iter().map(|e| e.0.clone())).collect();
+    let words = word_vector_of(&terms_of(request), w, Some(&doc_words));
+    let dot = |v: &WordVector| -> f64 {
         let mut sum = 0.0;
-        for &(i, x) in &q {
-            if let Some(y) = vm.get(&i) {
+        for (t, x) in &words.entries {
+            if let Some(y) = v.get(t) {
                 sum += x * y;
             }
         }
         sum
     };
-    let _ = &qmap;
     // name -> (match, overlap), in catalog order.
     let mut scored: Vec<(String, f64, f64)> = Vec::new();
     let mut scored_at: HashMap<String, usize> = HashMap::new();
@@ -443,7 +495,7 @@ pub fn pick_blocks(request: &str, s: &PickInput, w: &BlockPickerWeights) -> (Vec
         for k in 0..w.dims {
             sum += eq[k] * b.projected[k];
         }
-        let overlap = dot(&b.vector);
+        let overlap = dot(&b.words);
         scored_at.insert(name.clone(), scored.len());
         scored.push((name.clone(), sum + w.lexical * overlap, overlap));
     }
@@ -518,8 +570,8 @@ pub fn pick_blocks(request: &str, s: &PickInput, w: &BlockPickerWeights) -> (Vec
         .collect();
     final_.sort_by(|a, b| js::num_cmp(b.2 - a.2).then(a.1.cmp(&b.1)));
     let foreign: HashSet<&str> = s.foreign.iter().map(|x| x.as_str()).collect();
-    let words = words_of(request);
-    let keeps: Vec<bool> = own.iter().map(|b| foreign.contains(b.as_str()) || writes_name(&words, b)).collect();
+    let request_words = words_of(request);
+    let keeps: Vec<bool> = own.iter().map(|b| foreign.contains(b.as_str()) || writes_name(&request_words, b)).collect();
     let kept: HashSet<&str> = own.iter().zip(&keeps).filter(|(_, k)| **k).map(|(b, _)| b.as_str()).collect();
     let order: Vec<String> = final_
         .iter()
@@ -562,17 +614,18 @@ pub fn pick_blocks(request: &str, s: &PickInput, w: &BlockPickerWeights) -> (Vec
         let sc = crate::route::js_max(&[1.0, js::round(100.0 * js::exp(x.2 - max))]);
         e.insert("score".into(), crate::json::num(sc));
         let cb = cat.by_name.get(name).map(|&i| &cat.blocks[i].1);
-        e.insert("reason".into(), Value::String(reason_for(request, cb, w)));
+        e.insert("reason".into(), Value::String(reason_for(request, &q, &words, cb, w)));
         e.insert("description".into(), Value::String(block.description.clone()));
         e.insert("displayName".into(), Value::String(block.display_name.clone()));
         e.insert("kind".into(), Value::String("block".into()));
         e.insert("command".into(), Value::String(block.command.clone()));
+        e.insert("isReady".into(), Value::Bool(block.is_ready));
         entries.insert(name.clone(), Value::Object(e));
     }
     (out, entries)
 }
 
-fn reason_for(request: &str, block: Option<&CatBlock>, w: &BlockPickerWeights) -> String {
+fn reason_for(request: &str, q: &Sparse, words: &WordVector, block: Option<&CatBlock>, w: &BlockPickerWeights) -> String {
     let Some(block) = block else { return "fits by meaning".into() };
     let raw = runs2(&js::lower(request));
     let mut word_of: HashMap<String, String> = HashMap::new();
@@ -581,19 +634,21 @@ fn reason_for(request: &str, block: Option<&CatBlock>, w: &BlockPickerWeights) -
             word_of.entry(stem_of(x)).or_insert_with(|| x.clone());
         }
     }
-    let q = vector_of(&terms_of(request), w);
     let mut parts: Vec<(String, f64)> = Vec::new();
-    for &(i, x) in &q {
-        let term = &w.vocab[i];
+    for (term, x) in &words.entries {
         if term.contains('_') {
             continue;
         }
-        let mut s = 0.0;
-        let row = i * w.dims;
-        for k in 0..w.dims {
-            s += w.request[row + k] as f64 * block.projected[k];
+        let mut s = w.lexical * x * block.words.get(term).unwrap_or(0.0);
+        let i = w.index.get(term).copied();
+        if let Some((i, v)) = i.and_then(|i| get_sparse(q, i).map(|v| (i, v))) {
+            let row = i * w.dims;
+            let mut dot = 0.0;
+            for k in 0..w.dims {
+                dot += w.request[row + k] as f64 * block.projected[k];
+            }
+            s += v * dot * w.request_scale;
         }
-        s = x * s * w.request_scale + w.lexical * x * get_sparse(&block.vector, i).unwrap_or(0.0);
         if s > 0.0 {
             parts.push((word_of.get(term).cloned().unwrap_or_else(|| term.clone()), s));
         }

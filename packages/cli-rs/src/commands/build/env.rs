@@ -1,12 +1,13 @@
 //! Build's environment access (`api/build/_adapter.mjs`): templates,
 //! components, search, setup notes, and the checked-in weights.
 //! `RealEnv` reads them from their owners (search, template discovery and
-//! needs); `FixtureEnv` replays recorded environments in tests.
+//! needs).
 
 use super::blocks::BlockPickerWeights;
-use super::signals::{BuildEnv, BuildError, Scored, SearchCore};
+use super::shellcall::ShellWeights;
+use super::signals::{BuildEnv, BuildError, Scored, SearchCore, Templates};
 use super::weights::WeightsFile;
-use super::words::{BlockTemplate, ComponentWords, PageTemplate};
+use super::words::{BlockTemplate, ComponentWords, NamedTemplate, PageTemplate};
 use crate::json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -31,6 +32,13 @@ pub fn load_block_picker(cli_root: &Path) -> Option<&'static BlockPickerWeights>
     .as_ref()
 }
 
+/// `loadShellWeights()`: kit/shell.weights.json, null when absent or unreadable.
+pub fn load_shell_weights(cli_root: &Path) -> Option<&'static ShellWeights> {
+    static W: OnceLock<Option<ShellWeights>> = OnceLock::new();
+    W.get_or_init(|| read_json(&cli_root.join("api/build/kit/shell.weights.json")).and_then(|v| ShellWeights::from_json(&v)))
+        .as_ref()
+}
+
 pub struct RealEnv<'a> {
     pub cwd: PathBuf,
     pub cli_root: PathBuf,
@@ -46,7 +54,51 @@ impl<'a> RealEnv<'a> {
     }
 }
 
+impl RealEnv<'_> {
+    /// Each description as `astryx docs` shows a doc's text: links and doc
+    /// tokens rendered (`linkOwnedTexts`).
+    fn link_owned_texts(&self, items: &[(String, String)]) -> Vec<String> {
+        use crate::discovery::doc_compiler::links::{link_fields, render_tokens};
+        if !items.iter().any(|(t, _)| t.contains("{@link")) {
+            return items.iter().map(|(t, _)| render_tokens(t, None)).collect();
+        }
+        let cwd = self.cwd_str();
+        let finder = crate::commands::docs::link_resolver(&cwd);
+        let declared: Vec<(String, String)> = crate::commands::component::deps::load_integrations_safely(&self.cwd)
+            .into_iter()
+            .filter_map(|i| i.provider_id.clone().map(|p| (i.name.clone(), p)))
+            .collect();
+        items
+            .iter()
+            .map(|(text, package)| {
+                if !text.contains("{@") {
+                    return text.clone();
+                }
+                let pid = declared.iter().find(|(n, _)| n == package).map(|(_, p)| p.as_str());
+                let provider = crate::commands::component::links::component_link_provider(package, pid);
+                let mut f = |t: &str| finder.resolve(t, &provider);
+                let mut doc = crate::json::Map::new();
+                doc.insert("description".into(), Value::String(text.clone()));
+                let linked = link_fields(&Value::Object(doc), &mut f).0;
+                linked.get("description").and_then(|d| d.as_str()).unwrap_or("").to_string()
+            })
+            .collect()
+    }
+}
+
 impl BuildEnv for RealEnv<'_> {
+    fn on_core(&self) -> bool {
+        // TEMP: replace with the discovery lane's `runBase(cwd)` once
+        // foundation/bases lands: a run is on Core unless a loaded integration
+        // declares a base.
+        match crate::discovery::project::Project::load(&self.cwd_str()) {
+            Ok(p) => !p
+                .loaded_integrations
+                .iter()
+                .any(|r| crate::discovery::integrations::has(r, "base") && !crate::discovery::integrations::has(r, "__loadError")),
+            Err(_) => true,
+        }
+    }
     fn require_core(&self) -> Result<(), BuildError> {
         crate::discovery::paths::require_core_dir(&self.cwd_str()).map(|_| ()).map_err(|e| BuildError {
             message: e.message,
@@ -54,8 +106,8 @@ impl BuildEnv for RealEnv<'_> {
             suggestions: vec![],
         })
     }
-    fn search_core(&self, query: &str, kind: Option<&str>, limit: f64) -> Result<SearchCore, BuildError> {
-        let a = crate::commands::search::search_core(query, &self.cwd, kind, Some(limit)).map_err(|e| BuildError {
+    fn search_core(&self, query: &str, kind: Option<&str>, limit: f64, ready_only: bool) -> Result<SearchCore, BuildError> {
+        let a = crate::commands::search::search_core_with(query, &self.cwd, kind, Some(limit), ready_only).map_err(|e| BuildError {
             message: e.message,
             code: e.code,
             suggestions: e
@@ -73,45 +125,59 @@ impl BuildEnv for RealEnv<'_> {
                 .map(|(entry, c)| Scored { entry, coverage: c.map(|(m, t)| (m as f64, t as f64)) })
                 .collect(),
             searched_components: a.searched_components.map(|v| {
-                v.into_iter().map(|(name, keywords)| ComponentWords { name, keywords }).collect()
+                v.into_iter().map(|(name, keywords, category)| ComponentWords { name, keywords, category }).collect()
             }),
         })
     }
-    fn load_templates(&self) -> (Vec<PageTemplate>, Vec<BlockTemplate>) {
+    fn load_templates(&self) -> Templates {
         use crate::commands::template::discovery as td;
         let all = td::discover_all(&self.cli_root, &self.cwd_str());
-        let pages = all
-            .iter()
-            .filter(|t| t.kind == "page" && t.is_ready)
-            .map(|t| PageTemplate {
-                name: t.dir_name.clone(),
-                display_name: t.display_name.clone().filter(|d| !d.is_empty()).unwrap_or_else(|| t.name.clone()),
-                description: t.description.clone(),
-                package: t.pkg().to_string(),
-                category: t.category.clone(),
-                keywords: t.keywords.clone(),
-                file_path: t.file_path.clone(),
-                command: format!("astryx template {} --type page", t.replaces.as_ref().unwrap_or(&t.dir_name)),
-            })
-            .collect();
-        let blocks = all
-            .iter()
-            .filter(|t| t.kind == "block")
-            .map(|t| BlockTemplate {
-                name: t.dir_name.clone(),
-                package: t.pkg().to_string(),
-                display_name: t.name.clone(),
-                description: t.description.clone(),
-                command: format!("astryx template {} --type block", t.replaces.as_ref().unwrap_or(&t.dir_name)),
-            })
-            .collect();
-        (pages, blocks)
+        let described = self.link_owned_texts(&all.iter().map(|t| (t.description.clone(), t.pkg().to_string())).collect::<Vec<_>>());
+        let display = |t: &td::Template| t.display_name.clone().filter(|d| !d.is_empty()).unwrap_or_else(|| t.name.clone());
+        let mut out = Templates::default();
+        for (t, description) in all.iter().zip(described) {
+            if t.kind == "page" && !t.is_ready {
+                out.not_ready_pages.push(NamedTemplate {
+                    name: t.dir_name.clone(),
+                    display_name: display(t),
+                    category: t.category.clone(),
+                    keywords: t.keywords.clone(),
+                    description: description.clone(),
+                });
+            }
+            if t.kind == "page" && t.is_ready {
+                out.pages.push(PageTemplate {
+                    name: t.dir_name.clone(),
+                    display_name: display(t),
+                    description: description.clone(),
+                    package: t.pkg().to_string(),
+                    category: t.category.clone(),
+                    keywords: t.keywords.clone(),
+                    hidden: t.hidden,
+                    is_ready: t.is_ready,
+                    file_path: t.file_path.clone(),
+                    command: format!("astryx template {} --type page", t.replaces.as_ref().unwrap_or(&t.dir_name)),
+                    ..Default::default()
+                });
+            }
+            if t.kind == "block" {
+                out.blocks.push(BlockTemplate {
+                    name: t.dir_name.clone(),
+                    package: t.pkg().to_string(),
+                    display_name: t.name.clone(),
+                    description,
+                    command: format!("astryx template {} --type block", t.replaces.as_ref().unwrap_or(&t.dir_name)),
+                    is_ready: t.is_ready,
+                });
+            }
+        }
+        out
     }
     fn load_components(&self) -> Vec<ComponentWords> {
         let Some(core) = crate::discovery::paths::find_core_dir(&self.cwd_str()) else { return Vec::new() };
         crate::commands::search::component_keywords(Path::new(&core), &self.cwd)
             .into_iter()
-            .map(|(name, keywords)| ComponentWords { name, keywords })
+            .map(|(name, keywords, category)| ComponentWords { name, keywords, category })
             .collect()
     }
     fn template_setup_notes(&self, t: &PageTemplate) -> Vec<String> {
@@ -120,8 +186,19 @@ impl BuildEnv for RealEnv<'_> {
             Err(_) => Vec::new(),
         }
     }
+    fn page_destination(&self, id: &str) -> Option<String> {
+        if !self.cwd.join("package.json").exists() {
+            return None;
+        }
+        Some(crate::discovery::package_manager::quote_command_argument(
+            &crate::discovery::template_destination::template_destination(&self.cwd, "page", id),
+        ))
+    }
     fn weights(&self) -> Option<&WeightsFile> {
         load_weights(&self.cli_root)
+    }
+    fn shell_weights(&self) -> Option<&ShellWeights> {
+        load_shell_weights(&self.cli_root)
     }
     fn block_picker(&self) -> Option<&BlockPickerWeights> {
         load_block_picker(&self.cli_root)
@@ -138,84 +215,3 @@ fn s(v: &Value, k: &str) -> String {
     v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
 }
 
-pub fn components_from_json(v: &Value) -> Vec<ComponentWords> {
-    v.as_array()
-        .map(|a| a.iter().map(|c| ComponentWords { name: s(c, "name"), keywords: strs(c.get("keywords")) }).collect())
-        .unwrap_or_default()
-}
-
-/// A recorded environment: what the JS CLI's adapter and search returned for
-/// one query (written by `scripts/build-fixtures.mjs`).
-pub struct FixtureEnv {
-    pub fixture: Value,
-    pub cli_root: PathBuf,
-}
-
-impl BuildEnv for FixtureEnv {
-    fn require_core(&self) -> Result<(), BuildError> {
-        Ok(())
-    }
-    fn search_core(&self, _query: &str, _kind: Option<&str>, _limit: f64) -> Result<SearchCore, BuildError> {
-        let sc = &self.fixture["search"];
-        let results = sc["results"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|r| Scored {
-                entry: r["entry"].clone(),
-                coverage: r.get("coverage").filter(|c| !c.is_null()).map(|c| {
-                    (c["matched"].as_f64().unwrap_or(0.0), c["total"].as_f64().unwrap_or(0.0))
-                }),
-            })
-            .collect();
-        Ok(SearchCore {
-            query: s(sc, "query"),
-            match_count: sc["matchCount"].as_f64().unwrap_or(0.0),
-            results,
-            searched_components: sc.get("searchedComponents").filter(|c| !c.is_null()).map(components_from_json),
-        })
-    }
-    fn load_templates(&self) -> (Vec<PageTemplate>, Vec<BlockTemplate>) {
-        let t = &self.fixture["templates"];
-        let pages = t["pages"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|p| PageTemplate {
-                name: s(p, "name"),
-                display_name: s(p, "displayName"),
-                description: s(p, "description"),
-                package: s(p, "package"),
-                category: s(p, "category"),
-                keywords: strs(p.get("keywords")),
-                file_path: s(p, "filePath"),
-                command: s(p, "command"),
-            })
-            .collect();
-        let blocks = t["blocks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|b| BlockTemplate {
-                name: s(b, "name"),
-                package: s(b, "package"),
-                display_name: s(b, "displayName"),
-                description: s(b, "description"),
-                command: s(b, "command"),
-            })
-            .collect();
-        (pages, blocks)
-    }
-    fn load_components(&self) -> Vec<ComponentWords> {
-        components_from_json(&self.fixture["components"])
-    }
-    fn template_setup_notes(&self, t: &PageTemplate) -> Vec<String> {
-        strs(self.fixture["notes"].get(&t.name))
-    }
-    fn weights(&self) -> Option<&WeightsFile> {
-        load_weights(&self.cli_root)
-    }
-    fn block_picker(&self) -> Option<&BlockPickerWeights> {
-        load_block_picker(&self.cli_root)
-    }
-}

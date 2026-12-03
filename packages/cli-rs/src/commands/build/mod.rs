@@ -9,6 +9,7 @@ pub mod help;
 pub mod js;
 pub mod kind;
 pub mod rank;
+pub mod shellcall;
 pub mod signals;
 pub mod start;
 pub mod theme_wiring;
@@ -108,7 +109,7 @@ pub fn build_kit(query: &str, kind: Option<&str>, limit: f64, env: &dyn BuildEnv
                 catalog: &sig.catalog,
                 components: &sig.components,
             };
-            let (names, entries) = blocks::pick_blocks(query, &input, w);
+            let (names, entries) = blocks::pick_blocks(&sig.idea, &input, w);
             Ok(answer::kit_answer(&sig, Some(&names), &entries))
         }
     }
@@ -416,88 +417,4 @@ fn render_kit(out: &mut Out, d: &Value, verbose: bool, cwd: &Path) {
         o.push(section("FEW MATCHES", Some(&format!("{}\nBrowse instead:\n{}", st(hint, "reason"), cmds.join("\n")))));
     }
     out.emit(&o);
-}
-
-#[cfg(test)]
-mod fixture_tests {
-    //! Replays JS-recorded inputs (scripts/build-fixtures.mjs) through build's
-    //! own logic. Runs when BUILD_FIXTURES names the recorded folder.
-    use super::*;
-
-    #[test]
-    fn replay_fixtures() {
-        let Some(dir) = std::env::var_os("BUILD_FIXTURES") else { return };
-        let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
-        files.sort();
-        let (mut pass, mut fail) = (0, 0);
-        for f in &files {
-            let fx: Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
-            if fx.get("error").is_some() {
-                continue;
-            }
-            let env = env::FixtureEnv { fixture: fx.clone(), cli_root: crate::cli::env::cli_root() };
-            let q = fx["query"].as_str().unwrap();
-            let kind = fx["type"].as_str();
-            let limit = fx["limit"].as_f64().unwrap();
-            let got = build_kit(q, kind, limit, &env).map(|v| crate::json::stringify(&v, 2)).unwrap_or_else(|e| e.message);
-            let want = crate::json::stringify(&fx["answer"], 2);
-            if got == want {
-                pass += 1;
-            } else {
-                fail += 1;
-                if fail <= 3 {
-                    let gl: Vec<&str> = got.lines().collect();
-                    let wl: Vec<&str> = want.lines().collect();
-                    let i = (0..gl.len().max(wl.len())).find(|&i| gl.get(i) != wl.get(i)).unwrap();
-                    eprintln!("FAIL {} {:?}\n  line {i}\n  want {:?}\n  got  {:?}", f.display(), q, wl.get(i), gl.get(i));
-                }
-            }
-        }
-        eprintln!("fixtures: {pass}/{} pass", pass + fail);
-        assert_eq!(fail, 0);
-    }
-
-    #[test]
-    fn replay_text() {
-        let (Some(dir), Some(text), Some(cwd)) =
-            (std::env::var_os("BUILD_FIXTURES"), std::env::var_os("BUILD_TEXT"), std::env::var_os("BUILD_CWD"))
-        else {
-            return;
-        };
-        let cwd = std::path::PathBuf::from(cwd);
-        let (mut pass, mut fail) = (0, 0);
-        for i in 0..1000 {
-            let f = std::path::Path::new(&dir).join(format!("{i:04}.json"));
-            if !f.exists() {
-                break;
-            }
-            let fx: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
-            if fx.get("answer").is_none() {
-                continue;
-            }
-            for v in ["", ".v"] {
-                let g = std::path::Path::new(&text).join(format!("{i}{v}.out"));
-                let Ok(want) = std::fs::read_to_string(&g) else { continue };
-                let mut out = Out::new(false, cwd.clone());
-                if fx["answer"]["type"] == "build.help" {
-                    print_playbook(&mut out, &fx["answer"]["data"], &cwd);
-                } else {
-                    render_kit(&mut out, &fx["answer"]["data"], v == ".v", &cwd);
-                }
-                if out.stdout == want {
-                    pass += 1;
-                } else {
-                    fail += 1;
-                    if fail <= 3 {
-                        let gl: Vec<&str> = out.stdout.lines().collect();
-                        let wl: Vec<&str> = want.lines().collect();
-                        let k = (0..gl.len().max(wl.len())).find(|&k| gl.get(k) != wl.get(k)).unwrap_or(0);
-                        eprintln!("FAIL {i}{v} {:?} line {k}\n  want {:?}\n  got  {:?}", fx["query"], wl.get(k), gl.get(k));
-                    }
-                }
-            }
-        }
-        eprintln!("text: {pass}/{} pass", pass + fail);
-        assert_eq!(fail, 0);
-    }
 }

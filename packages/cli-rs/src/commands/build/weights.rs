@@ -1,10 +1,15 @@
 //! Word weights for build's START (`api/build/kit/weights.mjs`): checked-in
-//! per-template word weights, blended with the page ranker's scores.
+//! per-template word weights, blended with the page ranker's scores. The call
+//! model (the file's top-level tables and blend) decides page or app shell;
+//! an optional pick model (`pick`) chooses which page once the call model
+//! calls a page.
 
 use super::js::{self, re};
 use super::rank::RankedPage;
 use super::vocab::stopwords;
-use super::words::PageTemplate;
+use super::words::{keyword_units, keyword_words_for, read_page_names, PageTemplate};
+use crate::text::compare_text::compare_text;
+use indexmap::IndexSet;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -23,14 +28,72 @@ pub struct WeightTable {
 }
 
 #[derive(Debug, Clone)]
+pub struct PickModel {
+    pub tables: Option<Vec<WeightTable>>,
+    pub blend: Vec<f64>,
+}
+
+#[derive(Debug, Clone)]
 pub struct WeightsFile {
     pub candidates: Vec<String>,
     pub tables: Vec<WeightTable>,
     pub blend: Vec<f64>,
+    pub pick: Option<PickModel>,
+}
+
+fn num(v: &serde_json::Value) -> Option<f64> {
+    v.as_f64().filter(|x| x.is_finite())
+}
+
+/// A word model's tables, each with a weight per candidate (`isWordModel`).
+fn parse_tables(v: &serde_json::Value, n: usize) -> Option<Vec<WeightTable>> {
+    let tables_v = v.as_array()?;
+    if tables_v.is_empty() {
+        return None;
+    }
+    let mut tables = Vec::new();
+    for t in tables_v {
+        let words: Vec<String> =
+            t.get("words")?.as_array()?.iter().map(|w| w.as_str().map(str::to_string)).collect::<Option<_>>()?;
+        let rows_v = t.get("rows")?.as_array()?;
+        if rows_v.len() != words.len() {
+            return None;
+        }
+        let mut rows = Vec::new();
+        for r in rows_v {
+            let u: Vec<u16> = r.as_str()?.encode_utf16().collect();
+            if u.len() != n {
+                return None;
+            }
+            rows.push(u);
+        }
+        let bias: Vec<f64> = t.get("bias")?.as_array()?.iter().map(num).collect::<Option<_>>()?;
+        if bias.len() != n {
+            return None;
+        }
+        let clip = num(t.get("clip")?)?;
+        let step = num(t.get("step")?)?;
+        // `new Map(words.map((w, i) => [w, i]))`: a repeated word keeps its last row.
+        let mut index = HashMap::new();
+        for (i, w) in words.iter().enumerate() {
+            index.insert(w.clone(), i);
+        }
+        tables.push(WeightTable { words, bias, clip, step, rows, index });
+    }
+    Some(tables)
+}
+
+/// A word model's blend: three numbers per member (the tables plus the
+/// ranker) and one for the shell.
+fn parse_blend(v: &serde_json::Value, tables: usize) -> Option<Vec<f64>> {
+    let blend: Vec<f64> = v.as_array()?.iter().map(num).collect::<Option<_>>()?;
+    (blend.len() == 3 * (tables + 1) + 1).then_some(blend)
 }
 
 impl WeightsFile {
-    /// Parse and validate a weights file as `isWeightsFile` does.
+    /// Parse and validate a weights file as `isWeightsFile` does. A malformed
+    /// `pick` block is ignored, so one model then does both decisions
+    /// (`hasPickModel`).
     pub fn from_json(file: &serde_json::Value) -> Option<WeightsFile> {
         let candidates: Vec<String> =
             file.get("candidates")?.as_array()?.iter().map(|c| c.as_str().map(str::to_string)).collect::<Option<_>>()?;
@@ -38,47 +101,45 @@ impl WeightsFile {
         if n == 0 {
             return None;
         }
-        let tables_v = file.get("tables")?.as_array()?;
-        if tables_v.is_empty() {
-            return None;
-        }
-        let num = |v: &serde_json::Value| v.as_f64().filter(|x| x.is_finite());
-        let mut tables = Vec::new();
-        for t in tables_v {
-            let words: Vec<String> =
-                t.get("words")?.as_array()?.iter().map(|w| w.as_str().map(str::to_string)).collect::<Option<_>>()?;
-            let rows_v = t.get("rows")?.as_array()?;
-            if rows_v.len() != words.len() {
-                return None;
-            }
-            let mut rows = Vec::new();
-            for r in rows_v {
-                let s = r.as_str()?;
-                let u: Vec<u16> = s.encode_utf16().collect();
-                if u.len() != n {
-                    return None;
-                }
-                rows.push(u);
-            }
-            let bias: Vec<f64> = t.get("bias")?.as_array()?.iter().map(num).collect::<Option<_>>()?;
-            if bias.len() != n {
-                return None;
-            }
-            let clip = num(t.get("clip")?)?;
-            let step = num(t.get("step")?)?;
-            // `new Map(words.map((w, i) => [w, i]))`: a repeated word keeps its last row.
-            let mut index = HashMap::new();
-            for (i, w) in words.iter().enumerate() {
-                index.insert(w.clone(), i);
-            }
-            tables.push(WeightTable { words, bias, clip, step, rows, index });
-        }
-        let blend: Vec<f64> = file.get("blend")?.as_array()?.iter().map(num).collect::<Option<_>>()?;
-        if blend.len() != 3 * (tables.len() + 1) + 1 {
-            return None;
-        }
-        Some(WeightsFile { candidates, tables, blend })
+        let tables = parse_tables(file.get("tables")?, n)?;
+        let blend = parse_blend(file.get("blend")?, tables.len())?;
+        let pick = file.get("pick").filter(|p| !p.is_null()).and_then(|p| {
+            let own = match p.get("tables") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(t) => Some(parse_tables(t, n)?),
+            };
+            let count = own.as_ref().map_or(tables.len(), |t| t.len());
+            let blend = parse_blend(p.get("blend")?, count)?;
+            Some(PickModel { tables: own, blend })
+        });
+        Some(WeightsFile { candidates, tables, blend, pick })
     }
+
+    fn has_pick_model(&self) -> bool {
+        self.pick.is_some()
+    }
+
+    /// The call model: the file's top-level tables and blend.
+    fn call(&self) -> Model<'_> {
+        Model { candidates: &self.candidates, tables: &self.tables, blend: &self.blend }
+    }
+
+    /// `pickModel(weights)`: its `pick` blend, over its own tables or else the
+    /// top-level ones; else the file's own model.
+    fn pick_model(&self) -> Model<'_> {
+        match &self.pick {
+            Some(p) => Model { candidates: &self.candidates, tables: p.tables.as_deref().unwrap_or(&self.tables), blend: &p.blend },
+            None => self.call(),
+        }
+    }
+}
+
+/// One word model over a weights file's candidates.
+#[derive(Clone, Copy)]
+struct Model<'a> {
+    candidates: &'a [String],
+    tables: &'a [WeightTable],
+    blend: &'a [f64],
 }
 
 // The Porter (1980) stemmer.
@@ -299,12 +360,16 @@ fn member_features(v: &[Option<f64>]) -> Vec<[f64; 3]> {
         sd = 1.0;
     }
     let val: Vec<f64> = v.iter().map(|x| x.unwrap_or(-1e9)).collect();
-    let mut order: Vec<usize> = (0..v.len()).collect();
-    order.sort_by(|&a, &b| js::num_cmp(val[b] - val[a]));
-    let mut rank = vec![0usize; v.len()];
-    for (r, &ci) in order.iter().enumerate() {
-        rank[ci] = r;
-    }
+    // Equal values share the average of the ranks they span, so the
+    // candidates' order in the weights file never decides.
+    let rank: Vec<f64> = val
+        .iter()
+        .map(|&x| {
+            let above = val.iter().filter(|&&y| y > x).count() as f64;
+            let equal = val.iter().filter(|&&y| y == x).count() as f64;
+            above + (equal - 1.0) / 2.0
+        })
+        .collect();
     v.iter()
         .enumerate()
         .map(|(i, x)| {
@@ -317,8 +382,8 @@ fn member_features(v: &[Option<f64>]) -> Vec<[f64; 3]> {
                         crate::route::js_max(&[-4.0, js_min(4.0, z)])
                     }
                 },
-                1.0 / (rank[i] as f64 + 1.0),
-                if rank[i] == 0 { 1.0 } else { 0.0 },
+                1.0 / (rank[i] + 1.0),
+                if rank[i] == 0.0 { 1.0 } else { 0.0 },
             ]
         })
         .collect()
@@ -334,13 +399,31 @@ fn js_min(a: f64, b: f64) -> f64 {
     }
 }
 
-fn own_words(name: &str, catalog: &[PageTemplate], words: &HashSet<String>) -> usize {
+/// `contentWords(text)`: a text's words, stemmed, less search's stopwords.
+fn content_words(text: &str) -> Vec<String> {
+    weight_words(text).into_iter().filter(|w| !stopwords().contains(w.as_str())).map(|w| porter(&w)).collect()
+}
+
+/// `descriptorWordsFor(texts, keywords, order)`.
+fn descriptor_words_for(texts: &[&str], keywords: &[String], order: &[String]) -> HashSet<String> {
+    let mut out: HashSet<String> = content_words(&texts.join(" ")).into_iter().collect();
+    out.extend(keyword_words_for(&keyword_units(keywords, content_words), order));
+    out
+}
+
+/// How many of the idea's words a template's own descriptor names: its
+/// display name, its category, and its keywords.
+fn own_words(name: &str, catalog: &[PageTemplate], order: &[String]) -> usize {
     let Some(t) = catalog.iter().find(|c| c.name == name) else { return 0 };
-    let mut text = vec![t.display_name.clone(), t.category.clone()];
-    text.extend(t.keywords.iter().cloned());
-    let own: HashSet<String> =
-        weight_words(&text.join(" ")).into_iter().filter(|w| !stopwords().contains(w.as_str())).map(|w| porter(&w)).collect();
-    words.iter().filter(|w| own.contains(*w)).count()
+    let own = descriptor_words_for(&[&t.display_name, &t.category], &t.keywords, order);
+    let said: IndexSet<&String> = order.iter().collect();
+    said.iter().filter(|w| own.contains(**w)).count()
+}
+
+/// A template's family: the part of its category before ` - `.
+fn family_of(name: &str, catalog: &[PageTemplate]) -> String {
+    let cat = catalog.iter().find(|c| c.name == name).map(|t| t.category.as_str()).unwrap_or("");
+    super::words::js_trim(cat.split(" - ").next().unwrap_or(""))
 }
 
 const FAMILY_SLACK: usize = 2;
@@ -362,7 +445,7 @@ struct Blend {
     position: HashMap<String, usize>,
 }
 
-fn blend(idea: &str, ranked: &[RankedPage], pick: Option<&RankedPage>, catalog: &[PageTemplate], weights: &WeightsFile) -> Blend {
+fn blend(idea: &str, ranked: &[RankedPage], pick: Option<&RankedPage>, catalog: &[PageTemplate], weights: Model) -> Blend {
     let ready: HashSet<&str> = catalog.iter().map(|t| t.name.as_str()).collect();
     let shell_ids: HashSet<&str> = ranked.iter().filter(|r| r.family == SHELL_FAMILY).map(|r| r.name.as_str()).collect();
     let mut cands: Vec<String> =
@@ -376,9 +459,10 @@ fn blend(idea: &str, ranked: &[RankedPage], pick: Option<&RankedPage>, catalog: 
     for (i, c) in weights.candidates.iter().enumerate() {
         position.insert(c.clone(), i);
     }
-    // A Set of stems, iterated in insertion order.
+    // A template the idea names in any case or with a swapped pair of
+    // letters reads as its id's words, as the page ranker reads it.
     let mut words: Vec<String> = Vec::new();
-    for w in weight_words(idea) {
+    for w in weight_words(&read_page_names(idea, catalog)) {
         let s = porter(&w);
         if !words.contains(&s) {
             words.push(s);
@@ -414,6 +498,186 @@ fn blend(idea: &str, ranked: &[RankedPage], pick: Option<&RankedPage>, catalog: 
     Blend { cands, scores, position }
 }
 
+/// `typicalOfTie(name, ranked, cands)`: the most typical of the ready
+/// templates the ranker ties with `name` in its family.
+fn typical_of_tie(name: &str, ranked: &[RankedPage], cands: &[String]) -> String {
+    let Some(me) = ranked.iter().find(|r| r.name == name) else { return name.to_string() };
+    if me.family == SHELL_FAMILY || me.family.is_empty() {
+        return name.to_string();
+    }
+    let mut chosen = me;
+    for r in ranked {
+        if r.score == me.score && r.family == me.family && r.base == me.base && cands.contains(&r.name) && r.typical > chosen.typical {
+            chosen = r;
+        }
+    }
+    chosen.name.clone()
+}
+
+/// The words a template's whole descriptor gives an idea: its display name,
+/// category, keywords, description, and the components its page composes.
+fn descriptor_words(t: &PageTemplate, order: &[String]) -> HashSet<String> {
+    let components: Vec<String> =
+        t.components().iter().map(|c| camel_spaced(c)).collect();
+    let mut texts: Vec<&str> = vec![&t.display_name, &t.category, &t.description];
+    texts.extend(components.iter().map(|s| s.as_str()));
+    descriptor_words_for(&texts, &t.keywords, order)
+}
+
+/// `namedOutright(names, idea, catalog)`: which of a set of templates the
+/// idea names by its whole name, display name or id, as consecutive words.
+pub fn named_outright(names: &[String], idea: &str, catalog: &[PageTemplate]) -> Vec<bool> {
+    let said: Vec<String> = weight_words(idea).iter().map(|w| porter(w)).collect();
+    let holds = |phrase: &[String]| {
+        !phrase.is_empty() && (0..said.len()).any(|i| phrase.iter().enumerate().all(|(k, w)| said.get(i + k) == Some(w)))
+    };
+    names
+        .iter()
+        .map(|name| {
+            let display = catalog.iter().find(|c| &c.name == name).map(|t| t.display_name.clone()).unwrap_or_default();
+            [display, name.replace('-', " ")]
+                .iter()
+                .any(|text| holds(&weight_words(text).iter().map(|w| porter(w)).collect::<Vec<_>>()))
+        })
+        .collect()
+}
+
+/// `tieReading(names, idea, catalog)`: how strongly each tied template's own
+/// descriptor answers the idea.
+pub fn tie_reading(names: &[String], idea: &str, catalog: &[PageTemplate]) -> Vec<f64> {
+    let families: HashSet<String> = names.iter().map(|n| family_of(n, catalog)).collect();
+    let pool: Vec<&PageTemplate> = catalog.iter().filter(|t| families.contains(&family_of(&t.name, catalog))).collect();
+    let order = content_words(idea);
+    let mut words: HashMap<&str, HashSet<String>> = HashMap::new();
+    for t in &pool {
+        words.insert(&t.name, descriptor_words(t, &order));
+    }
+    let df = |w: &str| pool.iter().filter(|t| words.get(t.name.as_str()).map(|s| s.contains(w)).unwrap_or(false)).count();
+    let said: IndexSet<&String> = order.iter().collect();
+    let empty = HashSet::new();
+    let own: Vec<&HashSet<String>> = names.iter().map(|n| words.get(n.as_str()).unwrap_or(&empty)).collect();
+    let n = pool.len() as f64;
+    (0..names.len())
+        .map(|i| {
+            let mut s = 0.0;
+            for w in &said {
+                if !own[i].contains(*w) || own.iter().all(|o| o.contains(*w)) {
+                    continue;
+                }
+                let d = df(w) as f64;
+                s += js::ln(1.0 + (n - d + 0.5) / (d + 0.5));
+            }
+            s
+        })
+        .collect()
+}
+
+/// `fullerOfTie(name, idea, ranked, cands, catalog)`: settles an exact tie in
+/// the ranker by the tied templates' own descriptors.
+fn fuller_of_tie(name: &str, idea: &str, ranked: &[RankedPage], cands: &[String], catalog: &[PageTemplate]) -> String {
+    let Some(me) = ranked.iter().find(|r| r.name == name) else { return name.to_string() };
+    if me.family == SHELL_FAMILY || me.family.is_empty() {
+        return name.to_string();
+    }
+    let tied: Vec<&RankedPage> = ranked
+        .iter()
+        .filter(|r| r.score == me.score && r.family == me.family && r.base == me.base && cands.contains(&r.name))
+        .collect();
+    if tied.len() < 2 {
+        return name.to_string();
+    }
+    let tied_names: Vec<String> = tied.iter().map(|r| r.name.clone()).collect();
+    let named = named_outright(&tied_names, idea, catalog);
+    if named.iter().filter(|b| **b).count() == 1 {
+        return tied[named.iter().position(|b| *b).unwrap()].name.clone();
+    }
+    let score = tie_reading(&tied_names, idea, catalog);
+    let top = crate::route::js_max(&score);
+    if top == 0.0 {
+        return typical_of_tie(name, ranked, cands);
+    }
+    let leaders: Vec<&RankedPage> = tied.iter().enumerate().filter(|(i, _)| score[*i] >= top - 1e-9).map(|(_, r)| *r).collect();
+    if leaders.len() == 1 {
+        return leaders[0].name.clone();
+    }
+    let lead = if leaders.iter().any(|r| r.name == name) { me } else { leaders[0] };
+    let leader_names: Vec<String> = leaders.iter().map(|r| r.name.clone()).collect();
+    typical_of_tie(&lead.name, ranked, &leader_names)
+}
+
+/// `bestPage(...)`: the pick model's best ready, non-shell template that `ok`
+/// accepts.
+fn best_page(
+    idea: &str,
+    ranked: &[RankedPage],
+    pick: Option<&RankedPage>,
+    catalog: &[PageTemplate],
+    weights: &WeightsFile,
+    ok: &dyn Fn(&str) -> bool,
+) -> Option<String> {
+    pick_order(idea, ranked, pick, catalog, weights).into_iter().find(|c| ok(c))
+}
+
+/// `pickOrder(...)`: every ready, non-shell template in the pick model's
+/// order, best first; an exact tie is ordered as the ranker orders one.
+fn pick_order(idea: &str, ranked: &[RankedPage], pick: Option<&RankedPage>, catalog: &[PageTemplate], weights: &WeightsFile) -> Vec<String> {
+    let b = blend(idea, ranked, pick, catalog, weights.pick_model());
+    let mut sorted: Vec<(String, f64)> =
+        b.cands.iter().enumerate().map(|(i, c)| (c.clone(), b.scores[i])).filter(|x| x.0 != SHELL).collect();
+    sorted.sort_by(|x, y| js::num_cmp(y.1 - x.1));
+    let typical: HashMap<&str, f64> = ranked.iter().map(|r| (r.name.as_str(), r.typical)).collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < sorted.len() {
+        let mut j = i + 1;
+        while j < sorted.len() && sorted[j].1 == sorted[i].1 {
+            j += 1;
+        }
+        let mut run: Vec<String> = sorted[i..j].iter().map(|x| x.0.clone()).collect();
+        if run.len() > 1 {
+            let reading = tie_reading(&run, idea, catalog);
+            let named = named_outright(&run, idea, catalog);
+            let at: HashMap<String, f64> = run.iter().cloned().zip(reading).collect();
+            let outright: HashMap<String, bool> = run.iter().cloned().zip(named).collect();
+            run.sort_by(|a, b| {
+                (outright[b] as i32 - outright[a] as i32)
+                    .cmp(&0)
+                    .then_with(|| js::num_cmp(at[b] - at[a]))
+                    .then_with(|| {
+                        js::num_cmp(typical.get(b.as_str()).copied().unwrap_or(0.0) - typical.get(a.as_str()).copied().unwrap_or(0.0))
+                    })
+                    .then_with(|| compare_text(a, b))
+            });
+        }
+        out.extend(run);
+        i = j;
+    }
+    out
+}
+
+/// `pickFit(...)`: the pick model's probability for a page template among
+/// the ready, non-shell templates.
+pub fn pick_fit(
+    name: &str,
+    idea: &str,
+    ranked: &[RankedPage],
+    pick: Option<&RankedPage>,
+    catalog: &[PageTemplate],
+    weights: Option<&WeightsFile>,
+) -> Option<f64> {
+    let weights = weights?;
+    let b = blend(&read_page_names(idea, catalog), ranked, pick, catalog, weights.pick_model());
+    if !b.position.contains_key(name) {
+        return None;
+    }
+    let pages: Vec<f64> = b.cands.iter().zip(&b.scores).filter(|(c, _)| *c != SHELL).map(|(_, s)| *s).collect();
+    let at = b.cands.iter().filter(|c| *c != SHELL).position(|c| c == name)?;
+    let top = crate::route::js_max(&pages);
+    let sum = pages.iter().fold(0.0, |t, s| t + js::exp(s - top));
+    Some(round4(js::exp(pages[at] - top) / sum))
+}
+
+/// Every ready, non-shell template in the pick model's order, best first.
 pub fn blend_order(
     idea: &str,
     ranked: &[RankedPage],
@@ -422,11 +686,7 @@ pub fn blend_order(
     weights: Option<&WeightsFile>,
 ) -> Option<Vec<String>> {
     let weights = weights?;
-    let b = blend(idea, ranked, pick, catalog, weights);
-    let mut xs: Vec<(String, f64, usize)> =
-        b.cands.iter().enumerate().map(|(i, c)| (c.clone(), b.scores[i], i)).filter(|x| x.0 != SHELL).collect();
-    xs.sort_by(|x, y| js::num_cmp(y.1 - x.1).then(x.2.cmp(&y.2)));
-    Some(xs.into_iter().map(|x| x.0).collect())
+    Some(pick_order(&read_page_names(idea, catalog), ranked, pick, catalog, weights))
 }
 
 /// Where an idea starts, by the blended weights: `Some(Some(id))` a template,
@@ -440,7 +700,8 @@ pub fn weigh_start(
     new_page: bool,
 ) -> Option<Option<String>> {
     let weights = weights?;
-    let b = blend(idea, ranked, pick, catalog, weights);
+    let read = read_page_names(idea, catalog);
+    let b = blend(&read, ranked, pick, catalog, weights.call());
     let best = |ok: &dyn Fn(&str) -> bool| -> Option<String> {
         let mut at: Option<usize> = None;
         for c in 0..b.cands.len() {
@@ -450,39 +711,85 @@ pub fn weigh_start(
         }
         at.map(|i| b.cands[i].clone())
     };
-    let kept = pick
-        .filter(|p| p.family != SHELL_FAMILY && b.cands.contains(&p.name))
-        .map(|p| p.name.clone());
+    let kept = pick.filter(|p| p.family != SHELL_FAMILY && b.cands.contains(&p.name)).map(|p| p.name.clone());
     if kept.is_some() && pick.map(|p| p.container_matched).unwrap_or(false) {
         return Some(kept);
     }
     if let Some(k) = kept.as_ref().filter(|k| !b.position.contains_key(*k)) {
-        let listed = best(&|c| c != SHELL && b.position.contains_key(c));
-        let Some(listed) = listed else { return Some(kept) };
-        let content: Vec<String> = weight_words(idea).into_iter().filter(|w| !stopwords().contains(w.as_str())).collect();
-        let said: HashSet<String> = content.iter().map(|w| porter(w)).collect();
-        let mine = own_words(k, catalog, &said);
-        let theirs = own_words(&listed, catalog, &said);
-        if mine >= theirs {
+        let Some(listed) = best_page(&read, ranked, pick, catalog, weights, &|c| b.position.contains_key(c)) else {
             return Some(kept);
+        };
+        let order = content_words(&read);
+        let mine = own_words(k, catalog, &order);
+        let theirs = own_words(&listed, catalog, &order);
+        let stays = mine >= theirs
+            || (family_at(k, catalog, &order) < family_at(&listed, catalog, &order) && mine + FAMILY_SLACK >= theirs);
+        if !stays {
+            return Some(Some(listed));
         }
-        let order: Vec<String> = content.iter().map(|w| porter(w)).collect();
-        return Some(Some(
-            if family_at(k, catalog, &order) < family_at(&listed, catalog, &order)
-                && mine + FAMILY_SLACK >= theirs
-            {
-                k.clone()
-            } else {
-                listed
-            },
-        ));
+        return Some(Some(fuller_of_tie(k, &read, ranked, &b.cands, catalog)));
     }
     let top = best(&|_| true);
     if top.as_deref() != Some(SHELL) {
-        return Some(top);
+        return Some(best_page(&read, ranked, pick, catalog, weights, &|_| true).or(top));
     }
     if new_page && kept.is_some() {
         return Some(kept);
     }
     Some(None)
+}
+
+/// `blendSummary(...)`: the call model's scores for the app shell, the best
+/// non-shell template and the runner-up, with the page to start from.
+pub struct BlendSummary {
+    pub shell: f64,
+    pub best: Option<String>,
+    pub best_score: f64,
+    pub second_score: f64,
+}
+
+pub fn blend_summary(
+    idea: &str,
+    ranked: &[RankedPage],
+    pick: Option<&RankedPage>,
+    catalog: &[PageTemplate],
+    weights: Option<&WeightsFile>,
+) -> Option<BlendSummary> {
+    let weights = weights?;
+    let read = read_page_names(idea, catalog);
+    let b = blend(&read, ranked, pick, catalog, weights.call());
+    let mut shell = 0.0;
+    let mut rest: Vec<(String, f64, usize)> = Vec::new();
+    for i in 0..b.cands.len() {
+        if b.cands[i] == SHELL {
+            shell = b.scores[i];
+        } else {
+            rest.push((b.cands[i].clone(), b.scores[i], i));
+        }
+    }
+    rest.sort_by(|x, y| js::num_cmp(y.1 - x.1).then(x.2.cmp(&y.2)));
+    Some(BlendSummary {
+        shell,
+        best: if weights.has_pick_model() {
+            best_page(&read, ranked, pick, catalog, weights, &|_| true)
+        } else {
+            rest.first().map(|r| r.0.clone())
+        },
+        best_score: rest.first().map(|r| r.1).unwrap_or(0.0),
+        second_score: rest.get(1).map(|r| r.1).unwrap_or(0.0),
+    })
+}
+
+/// `name.replace(/([a-z0-9])([A-Z])/g, '$1 $2')`.
+pub fn camel_spaced(name: &str) -> String {
+    let mut out = String::new();
+    let mut prev: Option<char> = None;
+    for c in name.chars() {
+        if c.is_ascii_uppercase() && prev.map(|p| p.is_ascii_lowercase() || p.is_ascii_digit()).unwrap_or(false) {
+            out.push(' ');
+        }
+        out.push(c);
+        prev = Some(c);
+    }
+    out
 }
