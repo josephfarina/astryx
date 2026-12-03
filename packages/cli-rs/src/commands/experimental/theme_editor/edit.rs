@@ -669,3 +669,14 @@ fn undo_theme(cwd: &Path, theme: &str, o: &UndoOptions) -> R<Value> {
         Err(e) => Err(e),
     }
 }
+
+/// `themeEditNew(name, options)` at the project root.
+pub fn theme_edit_new(cwd: &Path, _name: &str, _like: Option<&str>, _settings: &[(String, Vec<String>)], _png: bool) -> R<Value> {
+    match require_project(cwd) {
+        // vetNewLines reads the project's context, which a folder with no
+        // project has none of: the refusal stands as it is.
+        Err(Fail::A(e)) => Err(Fail::A(e)),
+        Err(e) => Err(e),
+        Ok(()) => not_cloned("experimental theme editor: new in an app"),
+    }
+}

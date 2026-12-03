@@ -3,12 +3,16 @@
 //! readers and receipts) over the theme-edit API in `api/theme-edit/`.
 
 pub mod adapter;
+pub mod css_color;
+pub mod dials;
 pub mod edit;
+pub mod how;
 pub mod err;
 pub mod jsr;
 pub mod names;
 pub mod normal;
 pub mod project;
+pub mod render;
 pub mod settings;
 pub mod tables;
 
@@ -74,10 +78,38 @@ fn not_cloned_exit(out: &mut Out, what: &str) -> CmdResult {
     Err(Exit(crate::cli::NOT_CLONED))
 }
 
-/// `run(program, call, render)`: errors become the CLI error envelope.
+/// `run(program, call, render)` for a change, whose receipt is not cloned
+/// yet.
 fn run(inv: &Invocation, out: &mut Out, result: R<crate::json::Value>) -> CmdResult {
+    run_with(inv, out, result, |_| Err(Fail::NotCloned("experimental theme editor: the receipt of a change".into())))
+}
+
+/// `run(program, call, render)`: errors become the CLI error envelope,
+/// results go to JSON or to `render`.
+fn run_with(inv: &Invocation, out: &mut Out, result: R<crate::json::Value>, render: impl Fn(&crate::json::Value) -> R<Vec<render::Piece>>) -> CmdResult {
     match result {
-        Ok(_) => not_cloned_exit(out, "experimental theme editor: the receipt of a change"),
+        Ok(v) => {
+            if inv.globals.json {
+                out.json_out_response(&v);
+                return Ok(());
+            }
+            let change = matches!(v.get("type").and_then(|t| t.as_str()), Some("themeEdit.set" | "themeEdit.undo" | "themeEdit.new"));
+            let short = change && (inv.globals.detail == "compact" || inv.globals.detail == "brief" || inv.globals.dense || inv.globals.lang.as_deref() == Some("dense"));
+            let not_checked: Vec<String> = match v.get("data").and_then(|d| d.get("notChecked")).filter(|n| !n.is_null()) {
+                Some(n) => vec![format!("[warn] saved, not checked ({}): {}", crate::cli::format::js_string(&n["code"]), crate::cli::format::js_string(&n["cause"]))],
+                None => vec![],
+            };
+            let pieces = match render(&v) {
+                Ok(p) => p,
+                Err(Fail::NotCloned(w)) => return not_cloned_exit(out, &w),
+                Err(Fail::A(e)) => return run(inv, out, Err(Fail::A(e))),
+            };
+            let mut lines: Vec<String> = not_checked.clone();
+            lines.extend(pieces.iter().map(|p| p.render()));
+            let lines = if short { lines[..(not_checked.len() + 1).min(lines.len())].to_vec() } else { lines };
+            print(inv, out, &lines);
+            Ok(())
+        }
         Err(Fail::NotCloned(what)) => not_cloned_exit(out, &what),
         Err(Fail::A(e)) => {
             let suggestions = e.suggestions.into_iter().map(|s| Suggestion { name: escape_controls(&cmd(&inv.cwd, &s.name)), reason: s.reason }).collect();
@@ -644,6 +676,94 @@ pub fn undo(inv: &Invocation, out: &mut Out) -> CmdResult {
     run(inv, out, result)
 }
 
+/// The dial flags `new` takes, as (flag, Commander key), in its doc's order.
+fn new_dial_flags(d: &Doc) -> Vec<(String, String)> {
+    d.options
+        .iter()
+        .filter(|(_, p)| p.as_deref() == Some("options.settings"))
+        .map(|(f, _)| {
+            let flag = f.split(' ').next().unwrap_or("")[2..].to_string();
+            let key = jsr::replace_fn("-([a-z])", "g", &flag, |g| g[1].unwrap().to_uppercase());
+            (flag, key)
+        })
+        .collect()
+}
+
+/// `newFlagList(like, settings, png)`.
+pub fn new_flag_list(like: Option<&str>, settings: &[(String, Vec<String>)], png: bool) -> Vec<String> {
+    let mut v = Vec::new();
+    if let Some(l) = like.filter(|l| !l.is_empty()) {
+        v.push(format!("--like {}", quote_command_argument(l)));
+    }
+    for (k, vals) in settings {
+        for x in vals {
+            v.push(format!("--{k} {}", quote_command_argument(x)));
+        }
+    }
+    if png {
+        v.push("--png".into());
+    }
+    v
+}
+
+/// `newFlagLine(o)` with one dial's value replaced (`{...o, [key]: fits}`).
+fn new_flag_line(inv: &Invocation, d: &Doc, like: Option<&str>, replace: Option<(&str, Option<String>)>) -> String {
+    let mut settings: Vec<(String, Vec<String>)> = Vec::new();
+    for (flag, key) in new_dial_flags(d) {
+        let value = match replace {
+            Some((k, ref v)) if k == key => v.clone(),
+            _ => opt_s(inv, &key),
+        };
+        if let Some(v) = value {
+            settings.push((flag, vec![v]));
+        }
+    }
+    let parts = new_flag_list(like, &settings, inv.flag("png"));
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" {}", parts.join(" "))
+    }
+}
+
+/// `newSettings(o, themeName)`.
+fn new_settings(inv: &Invocation, d: &Doc, theme: &str) -> R<Vec<(String, Vec<String>)>> {
+    let likes = flag_values(&inv.argv, "like");
+    if unique_len(&likes) > 1 {
+        let like = likes.iter().map(|l| l.to_lowercase()).find(|l| tables::like().contains(l));
+        let line = cmd(&inv.cwd, &format!("{EDITOR} new {theme}{}", new_flag_line(inv, d, like.as_deref(), None)));
+        return Err(err::aerr(
+            format!("--like was given twice ({}); give it once. Nothing was changed.", likes.join(", ")),
+            vec![sugg(line, if like.is_some() { "do this instead: the first built-in theme given" } else { "do this instead: none of them is a built-in theme" })],
+            "ERR_INVALID_ARGUMENT",
+        ));
+    }
+    let mut out = Vec::new();
+    for (flag, key) in new_dial_flags(d) {
+        let Some(value) = opt_s(inv, &key) else { continue };
+        let all = flag_values(&inv.argv, &flag);
+        if flag == "headings" && all.len() > 1 {
+            out.push((flag, all));
+        } else if unique_len(&all) > 1 {
+            let read: Vec<Option<String>> = all.iter().map(|v| if dials::dial_value_fits(&flag, v) { Some(v.clone()) } else if flag == "mode" { dials::mode_dial_value(v) } else { None }).collect();
+            let both = flag == "mode" && read.iter().any(|r| r.as_deref() == Some("light-only")) && read.iter().any(|r| r.as_deref() == Some("dark-only"));
+            let fits = if both { None } else { read.iter().flatten().next().cloned() };
+            let line = cmd(&inv.cwd, &format!("{EDITOR} new {theme}{}", new_flag_line(inv, d, opt_s(inv, "like").as_deref(), Some((&key, fits.clone())))));
+            let reason = if both {
+                "do this instead: a light and a dark mode together are both modes, the default".to_string()
+            } else if fits.is_some() {
+                "do this instead: the first value it takes".to_string()
+            } else {
+                format!("do this instead: none of them is a value --{flag} takes")
+            };
+            return Err(err::aerr(format!("--{flag} was given twice ({}); give it once. Nothing was changed.", all.join(", ")), vec![sugg(line, reason)], "ERR_INVALID_ARGUMENT"));
+        } else {
+            out.push((flag, vec![value]));
+        }
+    }
+    Ok(out)
+}
+
 /// `experimental theme editor new <theme>`.
 pub fn new_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     let d = doc("new");
@@ -653,15 +773,48 @@ pub fn new_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         Ok(Some(r)) => return print_refusal(out, r),
         Ok(None) => {}
     }
-    not_cloned_exit(out, "experimental theme editor new")
+    let name = inv.arg(0).unwrap_or("").to_string();
+    let result = (|| -> R<crate::json::Value> {
+        let takes: Vec<String> = d.flags().iter().flat_map(|f| jsr::split(r"[\s,]+", "", f).into_iter().filter(|w| w.starts_with('-')).map(|w| jsr::replace(r"[<\[].*$", "", &w, ""))).collect();
+        let args: Vec<String> = inv.all_args.iter().skip(1).cloned().collect();
+        if let Some(stray) = args.iter().find(|w| w.starts_with('-') && !takes.contains(&w.split('=').next().unwrap_or("").to_string())) {
+            return Err(err::aerr(format!("unknown option '{stray}'."), vec![sugg(format!("{EDITOR} new --help"), "every option it takes")], "ERR_INVALID_OPTION"));
+        }
+        let extra = args;
+        {
+            let argv = &inv.argv;
+            let g = index_of(argv, "editor", 0).map(|i| i + 1).unwrap_or(0);
+            if let Some(from) = index_of(argv, "new", g) {
+                if let Some(at) = index_of(argv, &name, from + 1) {
+                    if extra.is_empty() && at > from + 2 {
+                        let before = &argv[at - 2];
+                        let dial = new_dial_flags(&d).into_iter().find(|(f, _)| format!("--{f}") == *before);
+                        if let Some((flag, key)) = dial {
+                            if !argv[from + 1..at].iter().any(|w| w == "--") && (!slug_ok(&name) || !dials::dial_value_fits(&flag, &opt_s(inv, &key).unwrap_or_default())) {
+                                return err::not_cloned("experimental theme editor: new with the name read as more of a dial's value");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !extra.is_empty() {
+            return err::not_cloned("experimental theme editor: new with words after the name");
+        }
+        let settings = new_settings(inv, &d, &name)?;
+        let like = opt_s(inv, "like");
+        let png = inv.flag("png");
+        adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, &adapter::Again::Unported, |root, _ro| edit::theme_edit_new(root, &name, like.as_deref(), &settings, png))
+    })();
+    run(inv, out, result)
 }
 
 /// `experimental theme editor how [words...]`.
 pub fn how(inv: &Invocation, out: &mut Out) -> CmdResult {
     let words = inv.arg_list(0);
-    let list = inv.flag("list");
+    let list_flag = inv.flag("list");
     let at = inv.opt_list("at").unwrap_or_default();
-    if words.is_empty() && !list && at.is_empty() {
+    if words.is_empty() && !list_flag && at.is_empty() {
         if inv.globals.json {
             crate::cli::parse::output_help_for(&inv.name, out, &inv.argv, &inv.cwd);
             return Ok(());
@@ -675,5 +828,51 @@ pub fn how(inv: &Invocation, out: &mut Out) -> CmdResult {
         print(inv, out, &lines);
         return Ok(());
     }
-    not_cloned_exit(out, "experimental theme editor how")
+    let raw = &inv.argv;
+    let list_flags = raw.iter().filter(|w| *w == "--list" || w.starts_with("--list=")).count();
+    let theme_flags = raw.iter().filter(|w| *w == "--theme" || w.starts_with("--theme=")).count();
+    if theme_flags > 1 {
+        return out.cli_error("--theme is given twice; give it once.", ErrorOpts::code("ERR_INVALID_ARGUMENT").suggestions(vec![sugg(cmd(&inv.cwd, &format!("{HOW} --help")), "give --theme once")]));
+    }
+    if list_flags > 1 {
+        return out.cli_error("--list is given twice; give it once.", ErrorOpts::code("ERR_INVALID_ARGUMENT").suggestions(vec![sugg(cmd(&inv.cwd, &format!("{HOW} --list tokens accent")), "one list, then the filter")]));
+    }
+    let mut list = list_flag;
+    let mut rest = words.clone();
+    if let Some(eq) = rest.iter().find(|w| w.starts_with("--list=")).cloned() {
+        list = true;
+        let mut r = vec![eq["--list=".len()..].to_string()];
+        r.extend(rest.iter().filter(|w| **w != eq).cloned());
+        rest = r;
+    }
+    let theme = opt_s(inv, "theme");
+    let render = |v: &crate::json::Value| -> R<Vec<render::Piece>> { Ok(render::lookup_blocks(v["data"].as_object().unwrap())) };
+    if list {
+        let kinds = r"^(dials?|tokens?|parts?|groups?|propert(y|ies)|kinds?)$";
+        let at_k = rest.iter().position(|w| jsr::test(kinds, "i", w));
+        let kind = match at_k {
+            Some(i) => rest[i].clone(),
+            None => rest.first().cloned().unwrap_or_default(),
+        };
+        let filter_words: Vec<String> = match at_k {
+            Some(i) => rest.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, w)| w.clone()).collect(),
+            None => rest.iter().skip(1).cloned().collect(),
+        };
+        let filter = filter_words.into_iter().filter(|w| w != "--").collect::<Vec<_>>().join(" ");
+        let o = how::HowOptions { list: Some(kind), at: at.clone(), theme: theme.clone(), ..Default::default() };
+        return run_with(inv, out, how::theme_edit_how(&inv.cwd, &filter, &o), render);
+    }
+    let picture = jsr::test(r"\.png$", "i", rest.first().map(|s| s.as_str()).unwrap_or(""));
+    if !picture {
+        let d = doc("how");
+        if let Some(r) = read_options(inv, "how", &d) {
+            return print_refusal(out, r);
+        }
+        let tail: Vec<String> = rest.iter().skip(1).cloned().collect();
+        if let Some(r) = stray_option(inv, "how", &d, &tail) {
+            return print_refusal(out, r);
+        }
+    }
+    let o = how::HowOptions { at: at.clone(), words: Some(rest.clone()), theme: theme.clone(), ..Default::default() };
+    run_with(inv, out, how::theme_edit_how(&inv.cwd, &rest.join(" "), &o), render)
 }
