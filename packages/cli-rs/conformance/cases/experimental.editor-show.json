@@ -912,5 +912,181 @@
     "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"both\",\n  \"settings\": [\n    {\n      \"thing\": \"corners pill\",\n      \"value\": \"\",\n      \"source\": \"dial\"\n    }\n  ]\n}\n"
    }
   ]
+ },
+ {
+  "id": "editor-show_section_actions",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--section",
+   "actions"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_section_overlays_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--section",
+   "overlays",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_preview_in_the_way",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/preview.html",
+    "text": "<p>mine</p>\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_sheet_in_the_way_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/sheet.html",
+    "text": "<p>mine</p>\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_css_edited_by_hand",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.css",
+    "text": ":root{}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_module_damaged",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.js",
+    "text": "export const = ;\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_app_copy_written_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "teal"
+   ],
+   {
+    "write": "src/themes/brand/brand.css",
+    "text": "/* mine */\n"
+   }
+  ]
  }
 ]
