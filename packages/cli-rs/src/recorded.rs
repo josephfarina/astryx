@@ -98,6 +98,13 @@ pub fn recording(module: &str, name: &str) -> (Value, Places) {
     (serde_json::from_str(&value).unwrap(), Places { scratch, fixtures, repo })
 }
 
+/// The conformance fixtures folder setup.mjs built last, when it is built.
+pub fn current_fixtures() -> Option<std::path::PathBuf> {
+    let current = std::fs::read_to_string(conformance_data().join("fixtures-current")).ok()?;
+    let dir = conformance_data().join(current.trim());
+    dir.join(".complete").exists().then_some(dir)
+}
+
 /// The conformance harness's data folder (conformance/setup.mjs `DATA`).
 fn conformance_data() -> std::path::PathBuf {
     match std::env::var_os("ASTRYX_CONFORMANCE_DATA") {
