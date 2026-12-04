@@ -1020,6 +1020,7 @@ fn babel_at_eof(src: &str) -> Option<String> {
             let list = match prev {
                 Some("export" | "import") => true,
                 Some("default") => before_prev == Some("export"),
+                Some("type") if matches!(before_prev, Some("import" | "export")) => true,
                 Some(p) if p.starts_with(is_id_start) => matches!(p, "return" | "typeof" | "instanceof" | "in" | "of" | "delete" | "void" | "throw" | "case" | "yield" | "await"),
                 Some(p) => !matches!(p, ")" | "]" | "}" | "{" | ";" | "=>") && !p.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '\'' | '"' | '`')),
                 None => false,
