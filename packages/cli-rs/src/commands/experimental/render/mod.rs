@@ -610,7 +610,7 @@ fn as_astryx_error(e: page::RenderError, page_dir: &str, cwd: &str) -> RenderErr
             match &page_root {
                 None => message = format!("{message}. Install {it} in the project that uses this page."),
                 Some(root) => {
-                    let step = crate::commands::doctor::notices::install_command_for(&packages, page_dir);
+                    let step = crate::discovery::install_step::install_command_for(&packages, page_dir, cwd);
                     let _ = &what;
                     let guidance = if same_package { step.guidance.clone() } else { None };
                     if let Some(g) = guidance {
