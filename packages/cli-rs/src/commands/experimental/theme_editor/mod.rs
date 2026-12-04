@@ -17,6 +17,7 @@ pub mod partvalues;
 pub mod preview;
 pub mod context;
 pub mod css;
+pub mod contrast;
 pub mod css_color;
 pub mod dials;
 pub mod edit;
