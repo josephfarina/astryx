@@ -2790,7 +2790,7 @@ pub fn load_theme_input_full(s: &mut LiveSession, cwd: &str, cli_root: &str, fil
         }
         out
     };
-    match load_theme(s, &file, vec![], Some(id)) {
+    match load_theme(s, &file, vec![], Some(id), false) {
         Ok(loaded) => {
             let input: JsValue = super::interception::input_of_theme(s, &rec, &loaded.theme).map(JsValue::from).unwrap_or(JsValue::null());
             let chain = chain_of(s, &input);
