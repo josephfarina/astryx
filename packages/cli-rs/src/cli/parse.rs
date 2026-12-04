@@ -422,10 +422,13 @@ impl Run {
         let mut suggestion = String::new();
         if flag.starts_with("--") {
             let mut candidates: Vec<String> = Vec::new();
+            // Commander offers the options help lists: under a base other
+            // than Core, not the ones the base leaves out.
+            let base = crate::cli::bases::help_base();
             let mut cur = Some(node.full_name.clone());
             while let Some(name) = cur {
                 let n = program::root().at(&name).expect("node");
-                candidates.extend(n.options.iter().filter(|o| !o.hidden).filter_map(|o| o.long.clone()));
+                candidates.extend(n.options.iter().filter(|o| !o.hidden && crate::cli::bases::option_available(n, o, base.as_ref())).filter_map(|o| o.long.clone()));
                 if n.find_option("--help").is_none() {
                     candidates.push("--help".into());
                 }
