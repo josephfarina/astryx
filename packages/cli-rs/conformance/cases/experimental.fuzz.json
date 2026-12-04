@@ -172,5 +172,41 @@
       "targets"
     ],
     "fixture": "yarnpnpzip"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-themes-brand.mjs_--json_--family-key_ocean-family@themes_7c9a45",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/themes/brand.mjs",
+      "--json",
+      "--family-key",
+      "ocean-family",
+      "-c",
+      "--family"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_theme_eject_gothic_src-theme_--json_pre_582661",
+    "args": [
+      "experimental",
+      "theme",
+      "eject",
+      "gothic",
+      "src/theme",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "experimental",
+        "theme",
+        "eject",
+        "matcha",
+        "src/theme"
+      ]
+    ]
   }
 ]
