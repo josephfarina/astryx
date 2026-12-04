@@ -272,6 +272,22 @@ fn rank_items(items: Vec<SearchItem>, q: &Query, type_: Option<&str>, only: Opti
     }
 }
 
+/// `answersAny(packages, query, {items, type})`: whether `search` would list
+/// any match. The cut after the ranking keeps the items that match every word
+/// when there are some, so the list is empty exactly when no item matches.
+pub fn answers_any(packages: &[InstalledPackage], query: &str, items: Vec<SearchItem>, type_: Option<&str>) -> bool {
+    if js_trim(query).is_empty() {
+        return false;
+    }
+    let q = query_of(query);
+    let may = MayMatch::new(&q);
+    let mut ctx = QueryCtx::new(&q.term, q.tokens.clone(), q.words.clone());
+    installed_components_of(packages)
+        .into_iter()
+        .chain(items)
+        .any(|item| type_.is_none_or(|t| item.kind == t) && may.test(&item) && rank(&mut ctx, &item).is_some())
+}
+
 /// `installedComponentsOf(packages)`.
 fn installed_components_of(packages: &[InstalledPackage]) -> Vec<SearchItem> {
     packages

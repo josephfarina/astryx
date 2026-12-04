@@ -92,14 +92,14 @@ fn discover_hint(run: &str, query: &str, type_: Option<&str>, addable: Option<bo
 }
 
 /// Whether `astryx discover <query>` would list a match, read from the saved
-/// copies of the discover catalogs, or `None` when that is not known.
-// TEMP: replace with discover's `wouldAnswer` (src/commands/discover) once it
-// reads the kept saved-search record; until then nothing is known.
-fn discover_answers(_query: &str, type_: Option<&str>) -> Option<bool> {
+/// copies of the discover catalogs, or `None` when that is not known. No
+/// discover source is called.
+fn discover_answers(inv: &Invocation, query: &str, type_: Option<&str>) -> Option<bool> {
     if type_ == Some("hook") {
         return None;
     }
-    None
+    let env = crate::commands::discover::env_at(&inv.cwd, &inv.cli_root).ok()?;
+    crate::commands::discover::api::would_answer(&env, query, type_)
 }
 
 pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
@@ -155,7 +155,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
             "Try a broader term, or browse: {run} {}",
             if note.is_empty() { "component --list" } else { "docs" }
         )));
-        blocks.extend(discover_hint(&run, q, type_, discover_answers(&query, type_)));
+        blocks.extend(discover_hint(&run, q, type_, discover_answers(inv, &query, type_)));
         out.emit(&blocks);
         return Ok(());
     }
@@ -211,7 +211,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
     };
     let mut blocks = vec![section(&heading, None), records(&items)];
     blocks.extend(note);
-    blocks.extend(discover_hint(&run, q, type_, discover_answers(&query, type_)));
+    blocks.extend(discover_hint(&run, q, type_, discover_answers(inv, &query, type_)));
     out.emit(&blocks);
     Ok(())
 }

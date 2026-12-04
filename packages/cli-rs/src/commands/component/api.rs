@@ -347,8 +347,7 @@ fn component_detail_showcase(dir_name: &str, cwd: &Path, name: &str, package_sco
     // Handed-out source, not a copy: demo content becomes the placeholder a
     // copy writes, and each icon placeholder the library import that draws it.
     let handed_out = super::templates::replace_demo_content(&text);
-    let cli_root = PathBuf::from(crate::discovery::paths::cli_root());
-    m.insert("source".into(), Value::String(super::placeholders::fill_template_placeholders(&handed_out, &cli_root)));
+    m.insert("source".into(), Value::String(crate::commands::template::placeholders::fill_template_placeholders(&handed_out).source));
     Ok(Response::new("component.detail.showcase", Some(owner_package), Value::Object(m)))
 }
 

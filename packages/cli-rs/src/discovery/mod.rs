@@ -77,6 +77,7 @@ pub mod install_step;
 pub mod integrations;
 pub mod jsort;
 pub mod listing_cache;
+pub mod may_have_integrations;
 pub mod official_list;
 pub mod module_exports;
 pub mod module_origins;
