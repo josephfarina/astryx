@@ -122,6 +122,9 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   or symbol key, or a named write at a megamorphic site, to a writable own
   data property of an ordinary object (itself the receiver) replaces the
   value directly; anything else takes the general path.
+- `vm/inline_cache/mod.rs`, `object/shape/*.rs`: an inline cache hit
+  compares the cached weak shape's pointer with the object's shape
+  (`WeakGc::points_to`, see boa_gc) instead of upgrading each entry.
 - `value/equality.rs`, `value/inner/*.rs`: `===` answers from the bits
   when both operands have the same bits (the same pointer or immediate:
   equal unless NaN) or are two objects (equal only when the same), without
@@ -164,6 +167,13 @@ Patches (speed only; results unchanged):
   `analyze_module_scope` (and the script pair) split
   `parse_module_with_source` in two, so the parse can run on a worker
   thread.
+
+## boa_gc (continued)
+
+- `src/pointers/weak.rs`: `WeakGc::points_to`, whether a weak pointer
+  points to a given live `Gc`, read without upgrading (a collection that
+  frees the target clears the weak pointer, so a match means the same
+  live allocation).
 
 ## boa_string 0.22.0
 

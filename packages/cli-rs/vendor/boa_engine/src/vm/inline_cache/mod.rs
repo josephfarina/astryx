@@ -105,24 +105,16 @@ impl InlineCache {
             return None;
         }
 
-        let mut entries = self.entries.borrow_mut();
-        let mut i = 0;
-        let mut result = None;
-        let shape_addr = shape.to_addr_usize();
-
-        while i < entries.len() {
-            if let Some(upgraded) = entries[i].shape.upgrade() {
-                if upgraded.to_addr_usize() == shape_addr {
-                    result = Some((upgraded, entries[i].slot));
-                    break;
-                }
-                i += 1;
-            } else {
-                // Opportunistically clean up stale weak shapes.
-                entries.swap_remove(i);
+        // A hit compares pointers only: no reference count changes.
+        {
+            let entries = self.entries.borrow();
+            if let Some(entry) = entries.iter().find(|e| e.shape.points_to(shape)) {
+                return Some((shape.clone(), entry.slot));
             }
         }
 
-        result
+        // Opportunistically clean up stale weak shapes.
+        self.entries.borrow_mut().retain(|e| e.shape.is_alive());
+        None
     }
 }

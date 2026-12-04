@@ -29,6 +29,18 @@ impl<T: Trace + ?Sized> WeakGc<T> {
         self.inner.key()
     }
 
+    /// Whether this points to `value`'s allocation, which is then live.
+    /// Reads the pointer without upgrading (no reference counts change):
+    /// a collection that frees the target clears it.
+    #[inline]
+    #[must_use]
+    pub fn points_to(&self, value: &Gc<T>) -> bool {
+        // SAFETY: the ephemeron box is valid while `self` lives, and nothing
+        // mutates its data outside a collection.
+        let key = unsafe { self.inner.inner().key_ptr() };
+        key.is_some_and(|key| std::ptr::addr_eq(key.as_ptr(), value.inner_ptr().as_ptr()))
+    }
+
     /// Check if the [`WeakGc`] can be upgraded.
     #[inline]
     #[must_use]

@@ -287,6 +287,16 @@ impl WeakUniqueShape {
             inner: self.inner.upgrade()?,
         })
     }
+
+    /// Whether the shape is still alive.
+    pub(crate) fn is_alive(&self) -> bool {
+        self.inner.is_upgradable()
+    }
+
+    /// Whether this points to `shape` (see `WeakGc::points_to`).
+    pub(crate) fn points_to(&self, shape: &UniqueShape) -> bool {
+        self.inner.points_to(&shape.inner)
+    }
 }
 
 impl From<&UniqueShape> for WeakUniqueShape {

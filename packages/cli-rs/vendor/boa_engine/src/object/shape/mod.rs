@@ -287,6 +287,25 @@ impl WeakShape {
     }
 }
 
+impl WeakShape {
+    /// Whether this points to `shape`, without upgrading.
+    pub(crate) fn points_to(&self, shape: &Shape) -> bool {
+        match (self, &shape.inner) {
+            (WeakShape::Shared(w), Inner::Shared(s)) => w.points_to(s),
+            (WeakShape::Unique(w), Inner::Unique(s)) => w.points_to(s),
+            _ => false,
+        }
+    }
+
+    /// Whether the shape is still alive.
+    pub(crate) fn is_alive(&self) -> bool {
+        match self {
+            WeakShape::Shared(w) => w.is_alive(),
+            WeakShape::Unique(w) => w.is_alive(),
+        }
+    }
+}
+
 impl From<&Shape> for WeakShape {
     fn from(value: &Shape) -> Self {
         match &value.inner {
