@@ -153,8 +153,6 @@ const data = {
   },
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   // The font dial's presets and the families the font readers know.
-  fonts: tables.FONTS,
-  openFonts: tables.OPEN_FONTS,
   cssWideKeywords: tables.CSS_WIDE_KEYWORDS,
   fontGenerics: check.GENERIC_FAMILIES,
   systemFamilies: fontWarning.systemFontFamilies(),

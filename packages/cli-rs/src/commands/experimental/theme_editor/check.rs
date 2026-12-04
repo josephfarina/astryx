@@ -862,7 +862,7 @@ fn check_font(slug: &str, v: &str, step: bool, s: &mut Map<String, Value>) -> R<
         }
     }
     let probe = from_package.clone().unwrap_or_else(|| value.clone()).to_lowercase();
-    let open_keys: Vec<String> = tables::data()["openFonts"].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    let open_keys: Vec<String> = super::compile::js::table("openFonts").as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
     if let Some(k) = open_keys.iter().find(|k| super::font::open_font(k).map(|f| f.2.split('/').nth(1) == Some(probe.as_str())).unwrap_or(false)) {
         value = k.clone();
     }

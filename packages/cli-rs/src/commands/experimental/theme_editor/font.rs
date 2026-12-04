@@ -9,20 +9,20 @@ use super::jsr;
 use super::tables;
 use crate::json::Value;
 
+use super::compile::fonts;
+
 /// `FONTS[w]`: a preset's family and fallbacks.
 pub fn font_preset(w: &str) -> Option<(String, String)> {
-    let a = tables::data()["fonts"].get(w)?.as_array()?;
-    Some((a[0].as_str()?.to_string(), a[1].as_str()?.to_string()))
+    fonts::preset(w)
 }
 
 /// `OPEN_FONTS[w]`: an open font's family, fallbacks and package.
 pub fn open_font(w: &str) -> Option<(String, String, String)> {
-    let o = tables::data()["openFonts"].get(w)?;
-    Some((o["family"].as_str()?.to_string(), o["fallbacks"].as_str()?.to_string(), o["pkg"].as_str()?.to_string()))
+    fonts::open_font(w).map(|f| (f.family, f.fallbacks, f.pkg.unwrap_or_default()))
 }
 
 fn keys(k: &str) -> Vec<String> {
-    tables::data()[k].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default()
+    super::compile::js::table(k).as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default()
 }
 
 /// The preset names the font dial takes: `FONTS` then `OPEN_FONTS`.
@@ -75,22 +75,9 @@ pub fn font_stack(word: &str) -> Option<String> {
     Some(format!("{}, {fallbacks}", if jsr::test(r"\s", "", &family) { format!("\"{family}\"") } else { family }))
 }
 
-/// `fontsourcePackageOf(family)`: the Fontsource package a family is in.
+/// `fontsourcePackageOf(family)`.
 pub fn fontsource_package_of(family: &str) -> Option<String> {
-    let name = jsr::trim(&crate::commands::doctor::fonts::css_unescape(&jsr::replace(r#"["']"#, "g", family, ""))).to_string();
-    for k in keys("openFonts") {
-        let (f, _, pkg) = open_font(&k)?;
-        if jsr::trim(&jsr::replace(r#"["']"#, "g", &f, "")).to_lowercase() == name.to_lowercase() {
-            return Some(pkg);
-        }
-    }
-    let slug = |n: &str| jsr::replace(r"^-+|-+$", "g", &jsr::replace("[^a-z0-9]+", "g", &n.to_lowercase(), "-"), "");
-    let variable = jsr::exec(r"^(.+?)\s+variable$", "i", &name);
-    let base = slug(variable.as_ref().and_then(|m| m[1].as_deref()).unwrap_or(&name));
-    if base.is_empty() {
-        return None;
-    }
-    Some(if variable.is_some() { format!("@fontsource-variable/{base}") } else { format!("@fontsource/{base}") })
+    fonts::fontsource_package_of(family)
 }
 
 /// `knownFamily(ctx, family)`: a system family, an open font or a preset's
