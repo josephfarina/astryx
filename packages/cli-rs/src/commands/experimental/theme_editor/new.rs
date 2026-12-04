@@ -67,6 +67,11 @@ fn new_flags(like: Option<&str>, png: bool) -> String {
 }
 
 /// `onBuiltInSteps(cwd, base, line)`.
+/// `onBuiltInSteps(cwd, base, line)`, for the damaged-file refusals.
+pub fn on_built_in_steps_pub(cwd: &Path, base: &str, line: &str) -> Vec<Suggestion> {
+    on_built_in_steps(cwd, base, line)
+}
+
 fn on_built_in_steps(cwd: &Path, base: &str, line: &str) -> Vec<Suggestion> {
     let installed = super::project::base_installed(cwd, base);
     on_built_in(cwd, base, line)

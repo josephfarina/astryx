@@ -8,7 +8,7 @@
 
 use super::compile::js::{has, js_str, json, quote, sf, top, Obj};
 use super::compile::saved::{describe, drop_earlier_of_read_pub, key_of, only_height_shape, only_read_note_pub, value_problem};
-use super::err::{aerr, not_cloned, sugg, R};
+use super::err::{aerr, sugg, R};
 use super::jsr;
 use super::settings::{exists, shown, theme_files};
 use super::tables;
@@ -545,6 +545,16 @@ fn th(s: &Obj) -> String {
     js_str(s.get("thing"))
 }
 
+/// `topFieldNames(data)`, for the damaged-file readers.
+pub fn top_field_names_pub(data: &mut Value) -> Vec<String> {
+    top_field_names(data)
+}
+
+/// `readTypedEntries(data, notes)`, for the damaged-file readers.
+pub fn read_typed_entries_pub(data: &mut Value, notes: &mut Vec<String>) {
+    read_typed_entries(data, notes)
+}
+
 /// `onlyReads(s)`.
 fn only_reads(s: &Obj) -> bool {
     sf(s, "on").map(|on| super::compile::js::only_means(Some(on)) != "group").unwrap_or(false)
@@ -607,6 +617,11 @@ pub fn skips(s: &Obj, skip: &Skip) -> bool {
                 && same("mode")
         }
     }
+}
+
+/// `JSON.stringify(v)` inside a template: `undefined` for a field not there.
+fn json_or_undefined(v: Option<&Value>) -> String {
+    v.map(json).unwrap_or_else(|| "undefined".into())
 }
 
 /// `unreadFieldsText(s)`.
@@ -688,10 +703,7 @@ pub fn settings_problem(data: &Value, skip: &Skip) -> Option<String> {
             return Some(format!(
                 "{} has only, which is for one member of a group ({})",
                 describe(&q).replacen(" = ?", "", 1),
-                match sf(o, "on").filter(|x| !x.is_empty()) {
-                    Some(on) => format!("not the {on} group itself"),
-                    None => "it names no part".into(),
-                }
+                if super::compile::js::truthy(o, "on") { format!("not the {} group itself", js_str(o.get("on"))) } else { "it names no part".into() }
             ));
         }
         let key = key_of(o);
@@ -702,8 +714,8 @@ pub fn settings_problem(data: &Value, skip: &Skip) -> Option<String> {
                 return Some(format!(
                     "{} is listed twice ({}, {})",
                     describe(&q).replacen(" = ?", "", 1),
-                    json(first.get("value").unwrap_or(&Value::Null)),
-                    json(o.get("value").unwrap_or(&Value::Null))
+                    json_or_undefined(first.get("value")),
+                    json_or_undefined(o.get("value"))
                 ));
             }
         }
@@ -895,14 +907,17 @@ pub fn load_saved(cwd: &Path, slug: &str, skip: &Skip) -> R<ThemeData> {
     let f = theme_files(cwd, slug);
     super::commit::refuse_links(cwd, slug)?;
     refuse_unreadable_files(cwd, slug)?;
-    let _steps = read_history(cwd, &f.history)?;
+    let steps = read_history(cwd, &f.history)?.len();
     let text = std::fs::read_to_string(&f.settings).map_err(|e| super::files::io_fail(&e, &f.settings))?;
-    let Some(mut data) = settings_json(&text) else {
-        return not_cloned("experimental theme editor: a settings file that is not valid JSON");
-    };
-    let field_notes = top_field_names(&mut data);
+    let parsed = settings_json(&text);
+    let mut data = parsed.clone().unwrap_or(Value::Null);
+    let field_notes = if parsed.is_some() { top_field_names(&mut data) } else { vec![] };
+    let recover = super::damaged::recover_of(cwd, slug, parsed.as_ref().map(|_| &data), steps);
+    if parsed.is_none() {
+        return Err(super::damaged::not_json(slug, &recover));
+    }
     if !settings_shape_ok(&data) {
-        return not_cloned("experimental theme editor: a settings file of the wrong shape");
+        return Err(super::damaged::bad_shape(slug, &data, &recover));
     }
     let (mut notes, saved_states) = read_entry_words(&mut data, field_notes);
     let d = data.as_object_mut().unwrap();
@@ -910,23 +925,33 @@ pub fn load_saved(cwd: &Path, slug: &str, skip: &Skip) -> R<ThemeData> {
         d.shift_remove("like");
     }
     d.insert("name".into(), Value::String(slug.to_string()));
-    // (readMeaninglessOnly ends readEntryWords: before the checks.)
+    // (readMeaninglessOnly ends readEntryWords: before the checks. An entry
+    // that is no object rides along as it is.)
+    const ORIGINAL: &str = "\u{0}original";
     let settings: Vec<Setting> = d["settings"]
         .as_array()
         .unwrap()
         .iter()
         .zip(saved_states)
-        .map(|(s, st)| Setting { fields: s.as_object().cloned().unwrap_or_default(), saved_state: st, loaded_state: None })
+        .map(|(s, st)| {
+            let fields = match s.as_object() {
+                Some(o) => o.clone(),
+                None => {
+                    let mut m = Map::new();
+                    m.insert(ORIGINAL.into(), s.clone());
+                    m
+                }
+            };
+            Setting { fields, saved_state: st, loaded_state: None }
+        })
         .collect();
     let mut out = ThemeData { name: slug.to_string(), settings, ..Default::default() };
-    if d["settings"].as_array().unwrap().iter().all(|s| s.is_object()) {
-        read_meaningless_only(&mut out, &mut notes);
-        d.insert("settings".into(), Value::Array(out.settings.iter().map(|s| Value::Object(s.fields.clone())).collect()));
-    } else if d["settings"].as_array().unwrap().iter().any(|s| s.get("only") == Some(&Value::Bool(true))) {
-        return not_cloned("experimental theme editor: a settings list with entries that are no objects beside only");
-    }
-    if settings_problem(&data, skip).is_some() {
-        return not_cloned("experimental theme editor: a settings file with a setting the editor does not accept");
+    read_meaningless_only(&mut out, &mut notes);
+    d.insert("settings".into(), Value::Array(out.settings.iter().map(|s| s.fields.get(ORIGINAL).cloned().unwrap_or_else(|| Value::Object(s.fields.clone()))).collect()));
+    if let Some(problem) = settings_problem(&data, skip) {
+        if let Some(refusal) = super::damaged::problem_refusal(cwd, slug, &data, &problem, skip, &recover) {
+            return Err(refusal);
+        }
     }
     let d = data.as_object().unwrap();
     out.like = d.get("like").and_then(|l| l.as_str()).map(String::from);

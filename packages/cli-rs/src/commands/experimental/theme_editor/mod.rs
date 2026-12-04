@@ -15,6 +15,7 @@ pub mod compiler;
 pub mod parts;
 pub mod partvalues;
 pub mod load;
+pub mod damaged;
 pub mod stale;
 pub mod colors_page;
 pub mod wear;
