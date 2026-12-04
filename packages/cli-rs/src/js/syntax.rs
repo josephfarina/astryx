@@ -23,8 +23,26 @@ pub enum Dialect {
 }
 
 /// The first syntax error in `source` as `(name, message)`, or `None` when
-/// oxc finds none.
+/// oxc finds none. jiti words babel's error as its message up to the first
+/// `(` of `<message> (<line>:<column>)`, then the file and place.
 pub fn syntax_error(source: &str, path: &Path, dialect: Dialect, ts: bool, jsx: bool) -> Option<(String, String)> {
+    Some(match first_error(source, dialect, ts, jsx)? {
+        Found::Babel { message, line, col } => {
+            let full = format!("{message} ({line}:{col})");
+            let head = &full[..full.find('(').unwrap_or(full.len())];
+            ("Error".into(), format!("ParseError: {head} \n {}:{line}:{col}", path.display()))
+        }
+        Found::V8(message) => ("SyntaxError".into(), message),
+    })
+}
+
+enum Found {
+    /// babel's message, its 1-based line and 0-based UTF-16 column.
+    Babel { message: String, line: usize, col: usize },
+    V8(String),
+}
+
+fn first_error(source: &str, dialect: Dialect, ts: bool, jsx: bool) -> Option<Found> {
     let allocator = Allocator::default();
     let mut st = if ts { SourceType::ts() } else if dialect == Dialect::V8Script { SourceType::cjs() } else { SourceType::mjs() };
     st = st.with_jsx(jsx);
@@ -41,7 +59,7 @@ pub fn syntax_error(source: &str, path: &Path, dialect: Dialect, ts: bool, jsx: 
     if dialect == Dialect::Jiti && jsx && !ret.diagnostics.is_empty() {
         if let Some(pos) = babel_unterminated_jsx(source) {
             let (line, col) = line_col(source, pos);
-            return Some(("Error".into(), format!("ParseError: Unterminated JSX contents.  \n {}:{line}:{col}", path.display())));
+            return Some(Found::Babel { message: "Unterminated JSX contents.".into(), line, col });
         }
     }
     let first = ret.diagnostics.iter().find(|d| !lenient(&d.message));
@@ -57,11 +75,11 @@ pub fn syntax_error(source: &str, path: &Path, dialect: Dialect, ts: bool, jsx: 
     Some(match dialect {
         Dialect::Jiti => {
             JSX_ON.with(|j| j.set(jsx));
-            let (msg, pos) = babel_message(source, &message, &labels, at);
+            let (message, pos) = babel_message(source, &message, &labels, at);
             let (line, col) = line_col(source, pos);
-            ("Error".into(), format!("ParseError: {msg}  \n {}:{line}:{col}", path.display()))
+            Found::Babel { message, line, col }
         }
-        _ => ("SyntaxError".into(), v8_message(source, &message, &labels, at, dialect)),
+        _ => Found::V8(v8_message(source, &message, &labels, at, dialect)),
     })
 }
 
@@ -69,13 +87,10 @@ pub fn syntax_error(source: &str, path: &Path, dialect: Dialect, ts: bool, jsx: 
 /// jiti rewords it): the message without its `(line:column)` suffix, the
 /// 1-based line and the 0-based column. `None` when the source parses.
 pub fn babel_error(source: &str, ts: bool, jsx: bool) -> Option<(String, usize, usize)> {
-    let (_, m) = syntax_error(source, Path::new(""), Dialect::Jiti, ts, jsx)?;
-    let body = m.strip_prefix("ParseError: ")?;
-    let (msg, loc) = body.split_once("  \n ")?;
-    let mut parts = loc.rsplitn(3, ':');
-    let col = parts.next()?.parse().ok()?;
-    let line = parts.next()?.parse().ok()?;
-    Some((msg.to_string(), line, col))
+    match first_error(source, Dialect::Jiti, ts, jsx)? {
+        Found::Babel { message, line, col } => Some((message, line, col)),
+        Found::V8(_) => None,
+    }
 }
 
 /// 1-based line and 0-based UTF-16 column of a byte offset, as babel counts.
@@ -674,6 +689,145 @@ fn jsx_element(b: &[u8], i: usize, texts: &mut Vec<(usize, usize)>) -> Result<us
     }
 }
 
+/// The tokens of `src[from..to]` as byte spans, skipping whitespace and
+/// comments. A string, a template (with its `${}` parts) and a regex are
+/// one token each; a `/` starts a regex where an expression can start.
+fn lex(src: &str, from: usize, to: usize) -> Vec<(usize, usize)> {
+    let b = src.as_bytes();
+    let to = to.min(src.len());
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    let mut pos = from;
+    loop {
+        pos = skip_trivia(src, pos);
+        if pos >= to {
+            return out;
+        }
+        let rest = &src[pos..];
+        let c = rest.chars().next().unwrap_or(' ');
+        let end = if c == '\'' || c == '"' {
+            skip_quoted(b, pos)
+        } else if c == '`' {
+            skip_template(b, pos)
+        } else if is_id_start(c) || c == '\\' {
+            pos + rest.char_indices().find(|(i, ch)| *i > 0 && !is_id_part(*ch)).map_or(rest.len(), |(i, _)| i)
+        } else if c.is_ascii_digit() || (c == '.' && rest[1..].starts_with(|d: char| d.is_ascii_digit())) {
+            pos + rest.char_indices().find(|(i, ch)| *i > 0 && !(ch.is_ascii_alphanumeric() || *ch == '.' || *ch == '_')).map_or(rest.len(), |(i, _)| i)
+        } else if c == '/' && regex_can_start(src, out.last().copied()) {
+            skip_regex(b, pos)
+        } else {
+            pos + PUNCTS.iter().find(|p| rest.starts_with(**p)).map_or(c.len_utf8(), |p| p.len())
+        };
+        let end = end.min(src.len()).max(pos + c.len_utf8());
+        out.push((pos, end));
+        pos = end;
+    }
+}
+
+/// Skip a template literal starting at `i` (its backtick), `${}` parts included.
+fn skip_template(b: &[u8], i: usize) -> usize {
+    let mut j = i + 1;
+    while j < b.len() {
+        match b[j] {
+            b'\\' => j += 2,
+            b'`' => return j + 1,
+            b'$' if b.get(j + 1) == Some(&b'{') => {
+                let mut depth = 1usize;
+                j += 2;
+                while j < b.len() && depth > 0 {
+                    match b[j] {
+                        b'{' => depth += 1,
+                        b'}' => depth -= 1,
+                        b'\'' | b'"' => {
+                            j = skip_quoted(b, j);
+                            continue;
+                        }
+                        b'`' => {
+                            j = skip_template(b, j);
+                            continue;
+                        }
+                        _ => {}
+                    }
+                    j += 1;
+                }
+            }
+            _ => j += 1,
+        }
+    }
+    b.len()
+}
+
+/// Can a `/` after the token `prev` start a regex (rather than divide)?
+fn regex_can_start(src: &str, prev: Option<(usize, usize)>) -> bool {
+    let Some((s, e)) = prev else { return true };
+    let t = &src[s..e];
+    match t {
+        ")" | "]" | "}" => false,
+        _ if t.starts_with(is_id_start) => {
+            matches!(t, "return" | "typeof" | "instanceof" | "in" | "of" | "new" | "delete" | "void" | "throw" | "case" | "do" | "else" | "yield" | "await")
+        }
+        _ if t.starts_with(|c: char| c.is_ascii_digit() || c == '\'' || c == '"' || c == '`' || c == '.') => false,
+        _ => true,
+    }
+}
+
+/// Where babel stops `a ?? b && c` (MixingCoalesceWithLogical): the first
+/// `??`, `&&` or `||` outside brackets in the span that mixes with an
+/// earlier one of the other kind.
+fn mixed_logical_at(src: &str, start: usize, len: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    let (mut coalesce, mut logical) = (false, false);
+    for (s, e) in lex(src, start, start + len) {
+        match &src[s..e] {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth -= 1,
+            "??" if depth == 0 => {
+                if logical {
+                    return Some(s);
+                }
+                coalesce = true;
+            }
+            "&&" | "||" if depth == 0 => {
+                if coalesce {
+                    return Some(s);
+                }
+                logical = true;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The innermost bracket still open at the end of `src`, with the token
+/// before it.
+fn open_bracket_at_end(src: &str) -> Option<(char, Option<String>)> {
+    let tokens = lex(src, 0, src.len());
+    let mut stack: Vec<usize> = Vec::new();
+    for (k, (s, e)) in tokens.iter().enumerate() {
+        match &src[*s..*e] {
+            "(" | "[" | "{" => stack.push(k),
+            ")" | "]" | "}" => {
+                stack.pop();
+            }
+            _ => {}
+        }
+    }
+    let k = *stack.last()?;
+    let (s, _) = tokens[k];
+    let prev = k.checked_sub(1).map(|p| src[tokens[p].0..tokens[p].1].to_string());
+    Some((src[s..].chars().next()?, prev))
+}
+
+/// Does a `{` after the token `prev` open an object literal (not a block,
+/// a function body or a class body)?
+fn brace_opens_object(prev: Option<&str>) -> bool {
+    let Some(t) = prev else { return false };
+    if t.starts_with(is_id_start) {
+        return matches!(t, "return" | "typeof" | "instanceof" | "in" | "of" | "delete" | "void" | "throw" | "case" | "yield" | "await");
+    }
+    !matches!(t, ")" | "]" | "}" | "{" | ";" | "=>") && !t.starts_with(|c: char| c.is_ascii_digit() || c == '\'' || c == '"' || c == '`')
+}
+
 fn babel_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize) -> (String, usize) {
     let m = message;
     if m.starts_with("Unterminated string") {
@@ -692,6 +846,37 @@ fn babel_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize)
     if m.starts_with("Invalid Character") || m.starts_with("Invalid character") {
         let c = src[at..].chars().next().unwrap_or(' ');
         return (format!("Unexpected character '{c}'."), at);
+    }
+    if m.starts_with("Logical expressions and coalesce expressions cannot be mixed") {
+        let (start, len) = labels.first().copied().unwrap_or((at, 0));
+        return ("Nullish coalescing operator(??) requires parens when mixing with logical operators.".into(), mixed_logical_at(src, start, len).unwrap_or(at));
+    }
+    if m.starts_with("Empty parenthesized expression") {
+        // babel stops at the `)`, which no arrow follows.
+        let (start, len) = labels.first().copied().unwrap_or((at, 1));
+        return ("Unexpected token".into(), (start + len).saturating_sub(1).max(start));
+    }
+    if m.starts_with("Expected `;` but found") {
+        // `for (const x` with no `=`, `in` or `of` after the binding.
+        let tokens = lex(src, 0, at);
+        let n = tokens.len();
+        if n >= 4 {
+            let t = |k: usize| &src[tokens[k].0..tokens[k].1];
+            if t(n - 4) == "for" && t(n - 3) == "(" && t(n - 2) == "const" && t(n - 1).starts_with(is_id_start) {
+                return ("Missing initializer in const declaration.".into(), tokens[n - 1].1);
+            }
+        }
+    }
+    if m == "Unexpected token" && word_before(src, at) == "export" && matches!(token_at(src, at), Tok::Ident(_)) {
+        return ("Unexpected token, expected \"{\"".into(), at);
+    }
+    if m == "Expected `}` but found `EOF`" {
+        // babel reads the next property of an object literal after a comma.
+        if let Some(('{', prev)) = open_bracket_at_end(src) {
+            if brace_opens_object(prev.as_deref()) {
+                return ("Unexpected token, expected \",\"".into(), at);
+            }
+        }
     }
     if m.starts_with("Missing initializer in const declaration") {
         return ("Missing initializer in const declaration.".into(), at + labels.first().map(|l| l.1).unwrap_or(0));
