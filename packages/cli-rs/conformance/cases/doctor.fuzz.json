@@ -75,5 +75,12 @@
       "components"
     ],
     "fixture": "iconlooks"
+  },
+  {
+    "id": "fuzz_doctor@iconapp_d2944c",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "iconapp"
   }
 ]
