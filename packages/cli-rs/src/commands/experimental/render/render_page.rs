@@ -739,6 +739,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     let mut ordered = vec![entry.to_string()];
     ordered.extend(files.iter().filter(|f| *f != entry).cloned());
     let mut embedded: Vec<(String, Vec<u8>)> = vec![];
+    let mut carried_at: Vec<(String, String)> = vec![];
     let mut left_out: Vec<String> = vec![];
     for f in &ordered {
         let rel = np::relative(&base, f);
@@ -751,6 +752,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
             });
             continue;
         }
+        carried_at.push((np::resolve(&[f]), rel.clone()));
         embedded.push((rel, std::fs::read(f).unwrap_or_default()));
     }
     for asset in &not_carried_set {
@@ -927,8 +929,28 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
             pk.insert(n.clone(), Value::String(v.clone()));
         }
         record.insert("packages".into(), Value::Object(pk));
+        // The carried file each path-alias import names, so a reverse in a
+        // project without the alias still finds it.
+        let mut alias_imports = message.alias_imports.clone();
+        alias_imports.sort_by(|a, b| crate::text::code_unit_cmp(&a.0, &b.0));
+        let mut aliases = Map::new();
+        for (spec, named) in &alias_imports {
+            let Some((_, rel)) = carried_at.iter().find(|(abs, _)| *abs == np::resolve(&[named])) else { continue };
+            if super::reverse::alias_only(spec) {
+                aliases.insert(spec.clone(), Value::String(rel.clone()));
+            }
+        }
+        if !aliases.is_empty() {
+            record.insert("aliases".into(), Value::Object(aliases));
+        }
         if !left_out.is_empty() {
             record.insert("notCarried".into(), Value::Array(left_out.iter().cloned().map(Value::String).collect()));
+        }
+        // The public/ folder the render read `/` paths from, when the file
+        // carries files from it.
+        let public_rel = np::relative(&base, &np::join2(&site, "public"));
+        if !public_rel.is_empty() && !public_rel.starts_with("..") && !np::is_absolute(&public_rel) && embedded.iter().any(|(p, _)| p.starts_with(&format!("{public_rel}/"))) {
+            record.insert("publicDir".into(), Value::String(public_rel));
         }
         let mut text = Map::new();
         text.insert("title".into(), Value::String(title.clone()));

@@ -78,6 +78,8 @@ pub struct WorkerOut {
     pub prop_names: Vec<(crate::commands::doctor::core_props::PropUse, (usize, usize))>,
     pub prop_values: Vec<super::prop_values::PropValue>,
     pub literals: super::remote_literals::Literals,
+    /// Every path-alias import a local module makes, with the file it names.
+    pub alias_imports: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone)]

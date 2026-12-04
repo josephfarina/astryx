@@ -82,6 +82,8 @@ pub struct Plan {
     pub prop_names: Vec<(crate::commands::doctor::core_props::PropUse, (usize, usize))>,
     pub prop_values: Vec<super::prop_values::PropValue>,
     pub literals: super::remote_literals::Literals,
+    /// Every path-alias import a local module makes, with the file it names.
+    pub alias_imports: Vec<(String, String)>,
 }
 
 fn push_side(p: &mut Plan, owner: &str, f: String) {
@@ -138,6 +140,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         prop_names: vec![],
         prop_values: vec![],
         literals: Default::default(),
+        alias_imports: vec![],
     };
     let paths = super::ts_paths::read_paths_in(root).unwrap_or_default();
     let stubs = stub_dir();
@@ -210,6 +213,31 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         for spec in specs {
             let written = spec.split('?').next().unwrap_or("").to_string();
             let aliased = super::ts_paths::resolve_path(&paths, &written);
+            // `?raw` gives the file's text and `?inline` a stylesheet's text
+            // (not added to the page), as Vite does by itself; any other
+            // query loads the file as it loads without one.
+            if let Some(f) = &aliased {
+                if !written.starts_with('.') && !p.alias_imports.iter().any(|(s, t)| *s == written && t == f) {
+                    p.alias_imports.push((written.clone(), f.clone()));
+                }
+            }
+            let query = spec.find('?').map(|i| &spec[i + 1..]).unwrap_or("");
+            let target = aliased.clone().unwrap_or_else(|| written.clone());
+            if !query.is_empty() && (target.starts_with('.') || np::is_absolute(&target)) && (query == "raw" || (query == "inline" && target.to_lowercase().ends_with(".css"))) {
+                let f = np::resolve(&[&dir, &target]);
+                if !np::exists(&f) {
+                    return Err(rerr("ERR_FILE_NOT_FOUND", format!("{} imports {spec}, which does not exist.", np::basename(&file))));
+                }
+                if !p.local_files.contains(&f) {
+                    push_side(&mut p, &file, f.clone());
+                }
+                let mut lit = String::new();
+                crate::json::quote(&mut lit, &std::fs::read_to_string(&f).unwrap_or_default());
+                let stub = stubs.join(format!("text-{}.mjs", p.aliases.len()));
+                let _ = std::fs::write(&stub, format!("export default {lit};\n"));
+                add_alias(&mut p, &spec, stub);
+                continue;
+            }
             let lower_w = written.to_lowercase();
             let content_import = [".css", ".scss", ".sass", ".less", ".json"].iter().any(|e| lower_w.ends_with(e)) || is_asset_path(&written);
             let raw = match &aliased {
@@ -586,6 +614,7 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
         prop_names: plan.prop_names,
         prop_values: plan.prop_values,
         literals: plan.literals,
+        alias_imports: plan.alias_imports,
         texts: plan.texts,
         fn_texts: plan.fn_texts,
         logs,
