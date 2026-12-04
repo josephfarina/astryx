@@ -1,11 +1,11 @@
-//! The CSS data css-tree's lexer reads (css-tree's lib/data.js: mdn-data's
-//! syntaxes and properties with css-tree's own patch), read from the CLI's
-//! installed css-tree at run time, and the two answers theme build asks of
-//! it (foundation/runtime/css-tree.mjs): whether a name is a CSS property's,
-//! and whether a value with no function in it is no color.
+//! The two answers theme build asks of css-tree (foundation/runtime/
+//! css-tree.mjs): whether a name is a CSS property's, and whether a value
+//! with no function in it is no color. The data is css-tree's lexer data
+//! (lib/data.js: mdn-data's syntaxes and properties with css-tree's patch)
+//! for the versions the CLI pins, compiled into css_data.json by
+//! scripts/gen-css-data.mjs; a test fails when it is stale.
 
 use crate::json::{Map, Value};
-use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 struct Data {
@@ -13,64 +13,13 @@ struct Data {
     types: Map<String, Value>,
 }
 
-fn read_json(p: &Path) -> Option<Value> {
-    serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok()
-}
-
-fn resolve_from(spec: &str, from: &Path) -> Option<PathBuf> {
-    match crate::js::resolve::resolve(spec, from, crate::js::resolve::Mode::Cjs).ok()? {
-        crate::js::resolve::Resolved::File(p) => Some(p),
-        _ => None,
-    }
-}
-
-/// `patchDictionary(dict, patchDict)`.
-fn patch_dictionary(dict: &Map<String, Value>, patch: Option<&Map<String, Value>>) -> Map<String, Value> {
-    let mut result = Map::new();
-    for (k, v) in dict {
-        let truthy = !matches!(v, Value::Null | Value::Bool(false)) && v.as_str() != Some("");
-        if truthy {
-            result.insert(k.clone(), v.get("syntax").cloned().unwrap_or_else(|| v.clone()));
-        }
-    }
-    let extends = |s: &str| s.trim_start().strip_prefix('|').map(|r| r.trim_start().to_string());
-    for (k, p) in patch.into_iter().flatten() {
-        let syntax = p.get("syntax").and_then(|s| s.as_str());
-        if dict.contains_key(k) {
-            match syntax {
-                Some(s) => {
-                    let v = if extends(s).is_some() {
-                        format!("{} {}", crate::discovery::paths::js_string(result.get(k)), s.trim())
-                    } else {
-                        s.to_string()
-                    };
-                    result.insert(k.clone(), Value::String(v));
-                }
-                None => {
-                    result.shift_remove(k);
-                }
-            }
-        } else if let Some(s) = syntax {
-            result.insert(k.clone(), Value::String(extends(s).unwrap_or_else(|| s.to_string())));
-        }
-    }
-    result
-}
-
 fn data() -> Option<&'static Data> {
     static D: OnceLock<Option<Data>> = OnceLock::new();
     D.get_or_init(|| {
-        let cli = crate::cli::env::cli_root();
-        let pkg = resolve_from("css-tree/package.json", &cli.join("package.json"))?;
-        let dir = pkg.parent()?.to_path_buf();
-        let patch = read_json(&dir.join("data").join("patch.json"))?;
-        let mdn = |name: &str| resolve_from(&format!("mdn-data/css/{name}.json"), &pkg).and_then(|p| read_json(&p));
-        let properties = mdn("properties")?;
-        let syntaxes = mdn("syntaxes")?;
-        Some(Data {
-            properties: patch_dictionary(properties.as_object()?, patch.get("properties").and_then(|p| p.as_object())),
-            types: patch_dictionary(syntaxes.as_object()?, patch.get("types").and_then(|p| p.as_object())),
-        })
+        let v: Value = serde_json::from_str(include_str!("css_data.json")).ok()?;
+        let properties = v.get("properties")?.as_array()?.iter().filter_map(|p| Some((p.as_str()?.to_string(), Value::Bool(true)))).collect();
+        let types = v.get("types")?.as_object()?.clone();
+        Some(Data { properties, types })
     })
     .as_ref()
 }
@@ -134,6 +83,75 @@ pub fn is_other_than_color(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::{Path, PathBuf};
+
+    fn read_json(p: &Path) -> Option<Value> {
+        serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok()
+    }
+
+    fn resolve_from(spec: &str, from: &Path) -> Option<PathBuf> {
+        match crate::js::resolve::resolve(spec, from, crate::js::resolve::Mode::Cjs).ok()? {
+            crate::js::resolve::Resolved::File(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// `patchDictionary(dict, patchDict)`.
+    fn patch_dictionary(dict: &Map<String, Value>, patch: Option<&Map<String, Value>>) -> Map<String, Value> {
+        let mut result = Map::new();
+        for (k, v) in dict {
+            let truthy = !matches!(v, Value::Null | Value::Bool(false)) && v.as_str() != Some("");
+            if truthy {
+                result.insert(k.clone(), v.get("syntax").cloned().unwrap_or_else(|| v.clone()));
+            }
+        }
+        let extends = |s: &str| s.trim_start().strip_prefix('|').map(|r| r.trim_start().to_string());
+        for (k, p) in patch.into_iter().flatten() {
+            let syntax = p.get("syntax").and_then(|s| s.as_str());
+            if dict.contains_key(k) {
+                match syntax {
+                    Some(s) => {
+                        let v = if extends(s).is_some() {
+                            format!("{} {}", crate::discovery::paths::js_string(result.get(k)), s.trim())
+                        } else {
+                            s.to_string()
+                        };
+                        result.insert(k.clone(), Value::String(v));
+                    }
+                    None => {
+                        result.shift_remove(k);
+                    }
+                }
+            } else if let Some(s) = syntax {
+                result.insert(k.clone(), Value::String(extends(s).unwrap_or_else(|| s.to_string())));
+            }
+        }
+        result
+    }
+
+
+    /// css_data.json is what css-tree's lib/data.js makes of the pinned
+    /// css-tree and mdn-data, when they are installed beside the CLI.
+    #[test]
+    fn css_data_is_current() {
+        let cli = crate::cli::env::cli_root();
+        let Some(pkg) = resolve_from("css-tree/package.json", &cli.join("package.json")) else { return };
+        let dir = pkg.parent().unwrap().to_path_buf();
+        let patch = read_json(&dir.join("data").join("patch.json")).unwrap();
+        let mdn = |name: &str| resolve_from(&format!("mdn-data/css/{name}.json"), &pkg).and_then(|p| read_json(&p)).unwrap();
+        let properties = patch_dictionary(mdn("properties").as_object().unwrap(), patch.get("properties").and_then(|p| p.as_object()));
+        let types = patch_dictionary(mdn("syntaxes").as_object().unwrap(), patch.get("types").and_then(|p| p.as_object()));
+        let embedded: Value = serde_json::from_str(include_str!("css_data.json")).unwrap();
+        let stale = "css_data.json is stale: run node scripts/gen-css-data.mjs";
+        let names: Vec<String> = properties.keys().cloned().collect();
+        let embedded_names: Vec<String> = embedded["properties"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+        assert_eq!(names, embedded_names, "{stale}");
+        for (name, syntax) in embedded["types"].as_object().unwrap() {
+            assert_eq!(types.get(name), Some(syntax), "{stale}");
+        }
+        let version = read_json(&pkg).unwrap()["version"].clone();
+        assert_eq!(embedded["cssTree"], version, "{stale}");
+    }
 
     /// css-tree's `lexer.matchType('color', …)` answers, recorded from Node.
     #[test]
