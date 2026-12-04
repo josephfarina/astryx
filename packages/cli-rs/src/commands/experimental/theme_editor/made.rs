@@ -97,9 +97,6 @@ pub fn made_theme(ctx: &Ctx, name: &str, data: &mut ThemeData, given: &super::ne
     if data.settings.iter().any(|s| s.str("thing") == Some("font")) {
         return not_cloned("experimental theme editor: the notes of the font dial");
     }
-    if data.settings.iter().any(|s| super::tables::palette_dials().iter().any(|d| Some(d.as_str()) == s.str("thing"))) {
-        return not_cloned("experimental theme editor: the palette checks of the color dials");
-    }
     if !data.settings.is_empty() {
         return not_cloned("experimental theme editor: what the settings did not reach (missedSummary)");
     }
@@ -120,7 +117,32 @@ pub fn made_theme(ctx: &Ctx, name: &str, data: &mut ThemeData, given: &super::ne
     settings.extend(data.settings.iter().map(|x| s(&describe(x))));
     out.insert("settings".into(), Value::Array(settings));
     out.insert("notes".into(), Value::Array(vec![]));
-    out.insert("problems".into(), Value::Array(r.problems.iter().map(|x| s(x)).collect()));
+    // Text it made unreadable, then the contrast checks its color dials
+    // fail, as a change of that dial says them.
+    let mut problems: Vec<Value> = r.problems.iter().map(|x| s(x)).collect();
+    let mut dials: Vec<String> = vec![];
+    for x in &data.settings {
+        if let Some(t) = x.str("thing") {
+            if super::tables::palette_dials().iter().any(|d| d == t) && !dials.iter().any(|d| d == t) {
+                dials.push(t.to_string());
+            }
+        }
+    }
+    if !dials.is_empty() {
+        let base = super::base::base_resolved(&ctx.project, data.like.as_deref())?;
+        let pal = super::palette::palette_mapping(&cwd, name, data, &base, &super::parts::token_defaults(&ctx.project))?;
+        let mut seen: Vec<String> = vec![];
+        for d in &dials {
+            for x in super::palette::palette_failures(&pal, d, &data.modes()) {
+                let key = super::jsv::string(x.get("key"));
+                if !seen.contains(&key) {
+                    seen.push(key);
+                    problems.push(x.get("text").cloned().unwrap_or(Value::Null));
+                }
+            }
+        }
+    }
+    out.insert("problems".into(), Value::Array(problems));
     for (k, v) in p {
         out.insert(k, v);
     }
