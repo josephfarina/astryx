@@ -729,13 +729,21 @@ fn resolve_registry(spec: &str, parent: &str, common_js: bool) -> Result<Option<
     if BUILTINS.contains(&spec) || spec.starts_with("node:") {
         return Ok(None);
     }
-    use crate::js::resolve::{resolve, Mode, Resolved};
+    use crate::js::resolve::{resolve_with, Mode, Profile, Resolved};
+    // `createJiti(parent, {extensions: THEME_MODULE_EXTENSIONS})`.
+    const EXTENSIONS: [&str; 11] = [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx", ".mjs", ".cjs", ".js", ".jsx", ".json"];
+    let profile = Profile { extensions: Some(EXTENSIONS.iter().map(|e| e.to_string()).collect()), ..Default::default() };
+    let resolve = |mode: Mode| -> Result<Option<String>, ApiError> {
+        match resolve_with(spec, Path::new(parent), mode, &profile) {
+            Ok(Resolved::File(p)) => Ok(Some(p.to_string_lossy().into_owned())),
+            Ok(Resolved::Builtin(_)) => Ok(None),
+            Err(e) => Err(graph_err(format!("Cannot resolve registry import \"{spec}\" from {parent}: {}", e.message))),
+        }
+    };
     let resolved: String = if common_js || (!spec.starts_with('.') && !spec.starts_with('/')) {
-        let mode = if common_js { Mode::Jiti } else { Mode::Esm };
-        match resolve(spec, Path::new(parent), mode) {
-            Ok(Resolved::File(p)) => p.to_string_lossy().into_owned(),
-            Ok(Resolved::Builtin(_)) => return Ok(None),
-            Err(e) => return Err(graph_err(format!("Cannot resolve registry import \"{spec}\" from {parent}: {}", e.message))),
+        match resolve(if common_js { Mode::Jiti } else { Mode::Esm })? {
+            Some(p) => p,
+            None => return Ok(None),
         }
     } else if spec.starts_with('.') {
         let no_query = spec.split(['?', '#']).next().unwrap_or(spec);
@@ -745,13 +753,10 @@ fn resolve_registry(spec: &str, parent: &str, common_js: bool) -> Result<Option<
         if Path::new(&written).is_file() {
             written
         } else {
-            const EXTENSIONS: [&str; 13] = [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx", ".mjs", ".cjs", ".js", ".jsx", ".json", ".mts", ".cts"];
-            EXTENSIONS
-                .iter()
-                .map(|e| format!("{written}{e}"))
-                .chain(EXTENSIONS.iter().map(|e| nodepath::join(&[&written, &format!("index{e}")])))
-                .find(|c| Path::new(c).is_file())
-                .unwrap_or(written)
+            match resolve(Mode::Jiti)? {
+                Some(p) => p,
+                None => return Ok(None),
+            }
         }
     } else {
         spec.to_string()
