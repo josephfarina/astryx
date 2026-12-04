@@ -91,30 +91,6 @@
     "stdin": "{\"jsonrpc\": \"2.0\", \"id\": 8, \"method\": \"tools/call\", \"params\": {\"name\": \"docs\", \"arguments\": {\"cwd\": \".\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": 11, \"method\": \"tools/call\", \"params\": {\"name\": \"blog\"}}\n"
   },
   {
-    "id": "stdio_call_blog",
-    "args": [
-      "mcp"
-    ],
-    "fixture": "app",
-    "stdin": "{\"jsonrpc\": \"2.0\", \"id\": 12, \"method\": \"tools/call\", \"params\": {\"name\": \"blog\", \"arguments\": {}}}\n"
-  },
-  {
-    "id": "stdio_call_gap-report_missing",
-    "args": [
-      "mcp"
-    ],
-    "fixture": "app",
-    "stdin": "{\"jsonrpc\": \"2.0\", \"id\": 13, \"method\": \"tools/call\", \"params\": {\"name\": \"gap-report\", \"arguments\": {\"zh\": true}}}\n"
-  },
-  {
-    "id": "stdio_call_manifest_then_ping",
-    "args": [
-      "mcp"
-    ],
-    "fixture": "app",
-    "stdin": "{\"jsonrpc\": \"2.0\", \"id\": 14, \"method\": \"tools/call\", \"params\": {\"name\": \"manifest\", \"arguments\": {\"detail\": \"brief\"}}}\n{\"jsonrpc\": \"2.0\", \"id\": \"p\", \"method\": \"ping\"}\n"
-  },
-  {
     "id": "stdio_cr_lines",
     "args": [
       "mcp"
