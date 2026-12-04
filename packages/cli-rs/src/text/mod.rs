@@ -1,6 +1,7 @@
 //! Port of `packages/cli/foundation/text`: edit distance, component name
 //! search and suggestion order, plus the JS string comparisons they rely on.
 
+pub mod css_color;
 pub mod collate;
 pub mod compare_text;
 pub mod levenshtein;
