@@ -389,8 +389,25 @@ fn prop_name_warnings(names: &[(crate::commands::doctor::core_props::PropUse, (u
             }
         }
         let named: Vec<String> = props.iter().map(|(p, s)| match s { Some(s) => format!("{p} (did you mean {s}?)"), None => p.clone() }).collect();
-        let message = format!("{}:{}: {} has no {}", first.file, first.line, first.component, named.join(", "));
-        // TEMP: the list of props the component takes is not added yet.
+        let mut message = format!("{}:{}: {} has no {}", first.file, first.line, first.component, named.join(", "));
+        if props.iter().any(|(_, s)| s.is_none()) {
+            // How many of a component's props a warning names before it
+            // counts the rest.
+            const PROPS_LISTED: usize = 12;
+            let takes: Vec<String> = crate::commands::doctor::core_props::read_core_docs(&[first.component.clone()], &dir)
+                .and_then(|d| d.get(&first.component).cloned())
+                .unwrap_or_default();
+            let shown: Vec<&str> = takes.iter().take(PROPS_LISTED).map(|s| s.as_str()).collect();
+            let rest = takes.len() as i64 - PROPS_LISTED as i64;
+            message.push_str(&format!("; it takes {}", shown.join(", ")));
+            if rest > 0 {
+                message.push_str(&format!(
+                    ", and {rest} more (`{} component {} --package @astryxdesign/core` lists them)",
+                    crate::cli::env::cli_invocation(std::path::Path::new(&dir)),
+                    first.component
+                ));
+            }
+        }
         warnings.push(page::Warning { code: "unknown-prop", message: format!("{message}.") });
     }
     let why = if in_project { judged.skipped.clone() } else { judged.reason.clone().or(judged.skipped.clone()) };
