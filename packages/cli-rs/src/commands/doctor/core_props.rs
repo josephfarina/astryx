@@ -404,7 +404,7 @@ fn jsx_runtime_check(pages: &[String], project_dir: &str) -> Result<Configs, Str
 /// `readCoreDocs(component, names, cwd, COMPONENT_BATCH_SELECTOR_LIMIT)`: each
 /// component's documented prop names (`propNamesOf`), read in batches from
 /// the Core of `cwd`. None when a read fails.
-fn read_core_docs(names: &[String], cwd: &str) -> Option<HashMap<String, Vec<String>>> {
+pub fn read_core_docs(names: &[String], cwd: &str) -> Option<HashMap<String, Vec<String>>> {
     use crate::commands::component::api;
     let mut documented = HashMap::new();
     for batch in names.chunks(api::COMPONENT_BATCH_SELECTOR_LIMIT) {
