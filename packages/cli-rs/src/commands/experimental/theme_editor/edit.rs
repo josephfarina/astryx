@@ -686,19 +686,7 @@ fn undo_theme(cwd: &Path, theme: &str, o: &UndoOptions) -> R<Value> {
     if scoped.is_some() || sc.only {
         return not_cloned("experimental theme editor: an undo scope with no setting");
     }
-    if slug_ok(theme) {
-        let f = theme_files(cwd, theme);
-        let src = cwd.join("src").join("themes").join(theme);
-        let root_link = std::fs::symlink_metadata(&f.root).map(|m| m.file_type().is_symlink()).unwrap_or(false);
-        if root_link || std::fs::symlink_metadata(&f.dir).is_ok() || std::fs::symlink_metadata(&src).is_ok() {
-            return not_cloned("experimental theme editor: checks of a theme's files before an undo");
-        }
-    }
-    match load_theme(cwd, theme) {
-        Ok(_) => not_cloned("experimental theme editor: an undo of a theme that loads"),
-        Err(Fail::A(a)) if a.code == "ERR_THEME_INVALID" => not_cloned("experimental theme editor: an undo of a damaged theme"),
-        Err(e) => Err(e),
-    }
+    super::undo::step_back(cwd, theme, o.change.png)
 }
 
 /// `themeEditNew(name, options)` at the project root.

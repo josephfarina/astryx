@@ -860,6 +860,11 @@ pub fn refuse_unreadable_pub(cwd: &Path, files: &[std::path::PathBuf]) -> R<()> 
     refuse_unreadable(cwd, files)
 }
 
+/// `refuseUnreadableFiles(cwd, slug)`, for undo.
+pub fn refuse_unreadable_files_pub(cwd: &Path, slug: &str) -> R<()> {
+    refuse_unreadable_files(cwd, slug)
+}
+
 /// `refuseUnreadableFiles(cwd, slug)`.
 fn refuse_unreadable_files(cwd: &Path, slug: &str) -> R<()> {
     let f = theme_files(cwd, slug);

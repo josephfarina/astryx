@@ -319,3 +319,47 @@ pub fn part_value_blocks(v: &Value) -> super::err::R<Vec<Piece>> {
     }
     Ok(out)
 }
+
+/// `problemList(problems)`: what is wrong, then the command that fixes it.
+fn problem_list(problems: &[Value]) -> Vec<Piece> {
+    let items: Vec<Value> = problems
+        .iter()
+        .map(|p| {
+            let problem = super::jsv::string(p.get("problem"));
+            match p.get("fix").filter(|f| super::jsv::truthy(Some(f))) {
+                Some(f) => Value::String(format!("{problem}\nfix: {}", super::jsv::string(Some(f)))),
+                None => Value::String(problem),
+            }
+        })
+        .collect();
+    const SHOWN: usize = 8;
+    let texts: Vec<String> = items.iter().take(SHOWN).map(|x| super::jsv::string(Some(x))).collect();
+    let mut out = vec![Piece::Block(list(&texts))];
+    if items.len() > SHOWN {
+        out.push(Piece::Text(format!("and {} more (--json lists every one, each with its fix)", items.len() - SHOWN)));
+    }
+    out
+}
+
+/// The text of an undo's step back.
+pub fn undo_step_text(v: &Value) -> super::err::R<Vec<Piece>> {
+    let empty = Map::new();
+    let d = v.get("data").and_then(|d| d.as_object()).unwrap_or(&empty);
+    if d.get("action").and_then(|a| a.as_str()) != Some("step") {
+        return super::err::not_cloned("experimental theme editor: the receipt of a change");
+    }
+    let new: Vec<Value> = d.get("newProblems").and_then(|p| p.as_array()).cloned().unwrap_or_default();
+    let rest: Map<String, Value> = d.iter().filter(|(k, _)| *k != "newProblems").map(|(k, v)| (k.clone(), v.clone())).collect();
+    let mut out = vec![Piece::Text(format!(
+        "[ok] {}: undid {}{}{}",
+        super::jsv::string(d.get("theme")),
+        d.get("undid").filter(|u| !u.is_null()).map(|u| super::jsv::string(Some(u))).unwrap_or_else(|| "the last change".into()),
+        d.get("refusedBefore").filter(|r| super::jsv::truthy(Some(r))).map(|r| format!(" ({})", super::jsv::string(Some(r)))).unwrap_or_default(),
+        if new.is_empty() { String::new() } else { format!(", but it made {} new problem{}:", new.len(), if new.len() > 1 { "s" } else { "" }) }
+    ))];
+    if !new.is_empty() {
+        out.extend(problem_list(&new));
+    }
+    out.extend(change_fields(&rest));
+    Ok(out)
+}

@@ -17,6 +17,7 @@ pub mod partvalues;
 pub mod load;
 pub mod damaged;
 pub mod kept;
+pub mod undo;
 pub mod stale;
 pub mod colors_page;
 pub mod wear;
@@ -757,7 +758,7 @@ pub fn undo(inv: &Invocation, out: &mut Out) -> CmdResult {
     };
     let again = own_words(&line, o.change.png);
     let result = adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, Some(&again), |root, _ro| edit::theme_edit_undo(root, &name, &o));
-    run(inv, out, result)
+    run_with(inv, out, result, render::undo_step_text)
 }
 
 /// The dial flags `new` takes, as (flag, Commander key), in its doc's order.

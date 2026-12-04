@@ -36,6 +36,11 @@ pub fn describe(s: &Setting) -> String {
     format!("{} = {value}{where_}{tail}", super::jsv::string(s.fields.get("thing")))
 }
 
+/// `previewAndRoute(ctx, slug, data, png, focus)`, for a change.
+pub fn preview_and_route_pub(ctx: &Ctx, slug: &str, data: &ThemeData, png: bool, focus: &str) -> R<Map<String, Value>> {
+    preview_and_route(ctx, slug, data, png, focus)
+}
+
 /// `previewAndRoute(ctx, slug, data, png, focus, kind)` without its
 /// `cutShort`: the preview made after the change, and how to see it.
 fn preview_and_route(ctx: &Ctx, slug: &str, data: &ThemeData, png: bool, focus: &str) -> R<Map<String, Value>> {

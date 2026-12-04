@@ -70,18 +70,27 @@ pub fn refuse_links(cwd: &Path, slug: &str) -> R<()> {
 /// `refuseThemeSource(cwd, slug)`: the theme's own source, refused when it
 /// does not parse or does not define the theme.
 fn refuse_theme_source(cwd: &Path, slug: &str) -> R<()> {
-    if !theme_files(cwd, slug).ts.exists() {
-        // No source of its own yet: nothing to read.
+    if !theme_files(cwd, slug).ts.exists() || own_source_as_written(cwd, slug) {
+        // No source of its own yet, or the module the editor writes: it
+        // parses, imports and extends the settings, names the theme and
+        // replaces none of their fields.
         return Ok(());
     }
     not_cloned("experimental theme editor: the checks of a theme's own source")
 }
 
+/// Whether the theme's own source is the module the editor writes for it,
+/// with nothing of the user's in it.
+fn own_source_as_written(cwd: &Path, slug: &str) -> bool {
+    std::fs::read_to_string(theme_files(cwd, slug).ts).map(|t| t == super::writer::theme_module_source(slug)).unwrap_or(false)
+}
+
 /// `ownTokenCheck(ctx, slug, data)` (`refuseOwnTokenValues`): the theme's
 /// own token values, judged before anything is written.
 fn own_token_check(ctx: &Ctx, slug: &str) -> R<()> {
-    if !theme_files(&ctx.project.cwd, slug).ts.exists() {
-        // A theme with no source of its own sets no token of its own.
+    if !theme_files(&ctx.project.cwd, slug).ts.exists() || own_source_as_written(&ctx.project.cwd, slug) {
+        // A theme with no source of its own, or the editor's module, sets
+        // no token of its own.
         return Ok(());
     }
     not_cloned("experimental theme editor: the checks of the token values a theme's own source gives")
