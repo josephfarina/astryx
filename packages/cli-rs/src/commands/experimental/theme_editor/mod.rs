@@ -6,6 +6,7 @@ pub mod adapter;
 pub mod base;
 pub mod cache;
 pub mod catalog;
+pub mod check;
 pub mod compiler;
 pub mod parts;
 pub mod context;
@@ -368,7 +369,7 @@ fn checked_option_lines(cwd: &Path, group: &str, sub: &str, line: &str) -> R<Vec
         let rest = words.get(1..).unwrap_or(&[]);
         let mut like: Option<String> = None;
         let mut png = false;
-        let mut settings = false;
+        let mut settings: new::Settings = vec![];
         let mut i = 0;
         while i < rest.len() {
             if let Some(m) = jsr::group("^--([a-z-]+)$", "", &rest[i], 1) {
@@ -379,18 +380,18 @@ fn checked_option_lines(cwd: &Path, group: &str, sub: &str, line: &str) -> R<Vec
                     if m == "like" {
                         like = Some(rest[i].clone());
                     } else {
-                        settings = true;
+                        match settings.iter_mut().find(|(x, _)| *x == m) {
+                            Some(e) => e.1.push(rest[i].clone()),
+                            None => settings.push((m, vec![rest[i].clone()])),
+                        }
                     }
                 }
             }
             i += 1;
         }
-        if settings {
-            return err::not_cloned("experimental theme editor: the new line an option reading offers, checked");
-        }
-        let lines = match new::new_theme(cwd, &name, like.as_deref(), png, true) {
+        let lines = match new::new_theme(cwd, &name, like.as_deref(), &settings, png, true, false) {
             Ok(()) => vec![sugg(line.to_string(), "do this instead")],
-            Err(e) => match new::vet_new_lines(e, cwd, like.as_deref()) {
+            Err(e) => match new::vet_new_lines(e, cwd, &settings, like.as_deref())? {
                 Fail::A(a) => a.suggestions,
                 other => return Err(other),
             },

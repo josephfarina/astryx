@@ -1689,6 +1689,14 @@
    "dark": "dark-only"
   }
  },
+ "paletteDials": [
+  "accent",
+  "neutral",
+  "success",
+  "warning",
+  "danger",
+  "info"
+ ],
  "showcaseGroups": [
   "actions",
   "inputs",

@@ -703,10 +703,28 @@ fn undo_theme(cwd: &Path, theme: &str, o: &UndoOptions) -> R<Value> {
 
 /// `themeEditNew(name, options)` at the project root.
 pub fn theme_edit_new(cwd: &Path, name: &str, like: Option<&str>, settings: &[(String, Vec<String>)], png: bool) -> R<Value> {
-    if require_project(cwd).is_ok() && settings.is_empty() {
-        return match super::new::new_theme(cwd, name, like, png, false) {
+    if require_project(cwd).is_ok() {
+        let settings: super::new::Settings = settings.to_vec();
+        return match super::new::new_theme(cwd, name, like, &settings, png, false, false) {
             Ok(()) => not_cloned("experimental theme editor: the answer of a new theme"),
-            Err(e) => Err(super::new::vet_new_lines(e, cwd, like)),
+            Err(e) => {
+                // Settings typed where the name goes are typed settings too.
+                let mut typed: super::new::Settings = vec![];
+                if !super::names::slug_ok(name) {
+                    if let Some(found) = super::new::dial_settings_in_text(name) {
+                        for (k, v) in found {
+                            typed.push((k, vec![v]));
+                        }
+                    }
+                }
+                for (k, v) in &settings {
+                    match typed.iter_mut().find(|(x, _)| x == k) {
+                        Some(e) => e.1 = v.clone(),
+                        None => typed.push((k.clone(), v.clone())),
+                    }
+                }
+                Err(super::new::vet_new_lines(e, cwd, &typed, like)?)
+            }
         };
     }
     match require_project(cwd) {

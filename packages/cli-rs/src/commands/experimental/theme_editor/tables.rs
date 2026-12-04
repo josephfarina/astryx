@@ -92,6 +92,11 @@ pub fn families() -> IndexMap<String, Vec<String>> {
         .collect()
 }
 
+/// `PALETTE_DIALS`: the color dials.
+pub fn palette_dials() -> Vec<String> {
+    data()["paletteDials"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect()
+}
+
 /// `GROUPS`: the properties of each aspect, in order.
 pub fn groups() -> IndexMap<String, Vec<String>> {
     data()["groups"]

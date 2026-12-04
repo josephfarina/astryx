@@ -54,6 +54,7 @@ const layers = await imp('foundation/render/layers.mjs');
 // command's own module graph is loaded first.
 await imp('clients/cli/commands/experimental/theme.mjs');
 const normal = await imp('api/theme-edit/_normal.mjs');
+const mapping = await imp('api/theme/palette/generate/mapping.mjs');
 const check = await imp('api/theme-edit/_check.mjs');
 
 const docNames = {
@@ -120,6 +121,8 @@ const data = {
     wholeNumberProperties: [...css.cssProperties()].filter(p => css.takesWholeNumbersOnly(p)),
   },
   dialWords: check.DIAL_WORDS,
+  // The color dials, each the seed of a palette.
+  paletteDials: [...mapping.PALETTE_DIALS],
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   cssProperties: [...css.cssProperties()],
   docs,
