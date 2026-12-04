@@ -399,6 +399,23 @@ export function caseFixtureHash(c, hashes = fixtureHashes()) {
 }
 
 /** Mark the current fixtures folder as in use (old unused folders get removed). */
+/**
+ * Give every file and folder of a fresh fixtures build one fixed time, as a
+ * reproducible build does. Some CLI output hashes file times (the theme
+ * editor's preview key hashes Core's dist listing with sizes and times), so a
+ * rebuild with new times would change what the JS itself prints.
+ */
+const PINNED_TIME = new Date('2026-01-01T00:00:00Z');
+function pinTimes(dir) {
+  for (const e of fs.readdirSync(dir, {withFileTypes: true})) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) pinTimes(p);
+    if (e.isSymbolicLink()) fs.lutimesSync(p, PINNED_TIME, PINNED_TIME);
+    else fs.utimesSync(p, PINNED_TIME, PINNED_TIME);
+  }
+  fs.utimesSync(dir, PINNED_TIME, PINNED_TIME);
+}
+
 export function touchFixtures() {
   try {
     fs.writeFileSync(path.join(FIXTURES, '.last-used'), '');
@@ -495,6 +512,7 @@ export async function setup({force = false} = {}) {
   writeJson(path.join(inputs, 'palette.config.json'), JSON.parse(fs.readFileSync(path.join(PKG('themes/neutral'), 'palette.config.json'), 'utf8')));
   writeFile(path.join(inputs, 'not-json.json'), 'nope{');
   writeFile(path.join(inputs, 'page.tsx'), "import {Button} from '@astryxdesign/core';\n\nexport default function Page() {\n  return <Button label=\"Go\" />;\n}\n");
+  pinTimes(tmp);
   writeJson(path.join(tmp, '.hashes.json'), fixtureContentHashes(tmp));
   writeJson(path.join(tmp, '.stats.json'), fixtureStatHashes(tmp));
   writeFile(path.join(tmp, '.complete'), '');
