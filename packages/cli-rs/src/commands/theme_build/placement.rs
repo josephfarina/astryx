@@ -7,6 +7,9 @@ use super::nodepath;
 pub struct BaseSource {
     pub file: String,
     pub source: String,
+    /// The export of that module the theme is built from (the name it is
+    /// imported by).
+    pub export_name: String,
 }
 
 /// `extendedThemeSources(filePath, source)`: the files of the themes this
@@ -53,31 +56,32 @@ pub fn extended_theme_sources(file_path: &str, source: &str) -> Vec<BaseSource> 
         let mut f = Find(None);
         f.visit_program(&ret.program);
         let Some(base) = f.0 else { return chain };
-        let mut found: Option<String> = None;
+        let mut found: Option<(String, String)> = None;
         for stmt in &ret.program.body {
             let Statement::ImportDeclaration(d) = stmt else { continue };
             let spec = d.source.value.display().to_string();
             if !spec.starts_with('.') {
                 continue;
             }
-            let names_base = d.specifiers.as_ref().map_or(false, |ss| {
-                ss.iter().any(|s| match s {
-                    ImportDeclarationSpecifier::ImportSpecifier(x) => x.local.name == base.as_str(),
-                    ImportDeclarationSpecifier::ImportDefaultSpecifier(x) => x.local.name == base.as_str(),
-                    ImportDeclarationSpecifier::ImportNamespaceSpecifier(x) => x.local.name == base.as_str(),
+            let named = d.specifiers.as_ref().and_then(|ss| {
+                ss.iter().find_map(|s| match s {
+                    ImportDeclarationSpecifier::ImportSpecifier(x) if x.local.name == base.as_str() => Some(x.imported.name().to_string()),
+                    ImportDeclarationSpecifier::ImportDefaultSpecifier(x) if x.local.name == base.as_str() => Some("default".to_string()),
+                    ImportDeclarationSpecifier::ImportNamespaceSpecifier(x) if x.local.name == base.as_str() => Some("default".to_string()),
+                    _ => None,
                 })
             });
-            if names_base {
-                found = Some(spec);
+            if let Some(export_name) = named {
+                found = Some((spec, export_name));
                 break;
             }
         }
-        let Some(spec) = found else { return chain };
+        let Some((spec, export_name)) = found else { return chain };
         let Some(next) = super::icon_imports::resolve_module(&spec, &file) else { return chain };
         let Ok(next_text) = std::fs::read_to_string(&next) else { return chain };
         file = next;
         text = next_text;
-        chain.push(BaseSource { file: file.clone(), source: text.clone() });
+        chain.push(BaseSource { file: file.clone(), source: text.clone(), export_name });
     }
     chain
 }

@@ -15,15 +15,31 @@ use std::collections::{HashMap, HashSet};
 struct Entry {
     stack: Vec<String>,
     line: usize,
+    root: usize,
 }
 
 /// The key paths a source writes, by their last key.
 #[derive(Default)]
 pub struct KeyIndex {
     by_key: HashMap<String, Vec<Entry>>,
+    /// The roots of the themes the built export extends in its own file.
+    bases: HashSet<usize>,
 }
 
 impl KeyIndex {
+    /// The index's answer with `{fromRoot: true, bases}`: the key path
+    /// matched from the outermost object, in the built theme's own objects
+    /// (or, with `bases`, only in the base objects the same file defines).
+    pub fn line_from_root(&self, key_path: &[String], bases: bool) -> Option<usize> {
+        let last = key_path.last()?;
+        for e in self.by_key.get(last)? {
+            if self.bases.contains(&e.root) == bases && e.stack.len() == key_path.len() && e.stack == key_path {
+                return Some(e.line);
+            }
+        }
+        None
+    }
+
     /// The line of the first property whose keys end in `key_path`.
     pub fn line(&self, key_path: &[String]) -> Option<usize> {
         let last = key_path.last()?;
@@ -52,6 +68,12 @@ fn source_type(file: &str) -> SourceType {
 /// once. A value given through a call's argument, a const of the module or
 /// a spread keeps the key it sits under.
 pub fn key_path_index(source: &str, file: &str) -> KeyIndex {
+    key_path_index_for(source, file, None)
+}
+
+/// `keyPathIndex(source, file, {exportName})`: with the export built
+/// (`default` when None), whose same-file bases `line_from_root` tells apart.
+pub fn key_path_index_for(source: &str, file: &str, export_name: Option<&str>) -> KeyIndex {
     let allocator = Allocator::default();
     let ret = Parser::new(&allocator, source, source_type(file)).parse();
     if !ret.diagnostics.is_empty() {
@@ -82,9 +104,117 @@ pub fn key_path_index(source: &str, file: &str) -> KeyIndex {
             lines.push(i + 1);
         }
     }
-    let mut w = Walker { source, line_starts: lines, consts, following: HashSet::new(), roots: 0, index: KeyIndex::default() };
+    let mut w = Walker { source, line_starts: lines, consts, following: HashSet::new(), roots: 0, node_roots: HashMap::new(), index: KeyIndex::default() };
     w.visit_program(&program);
-    w.index
+    let mut index = w.index;
+    for start in same_file_bases(&program, export_name) {
+        if let Some(root) = w.node_roots.get(&start) {
+            index.bases.insert(*root);
+        }
+    }
+    index
+}
+
+fn unwrap_expression<'r, 'a>(mut e: &'r Expression<'a>) -> &'r Expression<'a> {
+    while let Some(inner) = is_wrapper(e) {
+        e = inner;
+    }
+    e
+}
+
+/// `themeObjectOf(node, consts)`: the object literal an expression stands
+/// for, through consts and a call's first argument; by its start offset.
+fn theme_object_of<'r, 'a>(e: &'r Expression<'a>, consts: &HashMap<String, &'r Expression<'a>>, depth: usize) -> Option<&'r ObjectExpression<'a>> {
+    if depth > 8 {
+        return None;
+    }
+    match unwrap_expression(e) {
+        Expression::Identifier(id) => consts.get(id.name.as_str()).and_then(|init| theme_object_of(init, consts, depth + 1)),
+        Expression::CallExpression(c) => c.arguments.first().and_then(|a| a.as_expression()).and_then(|a| theme_object_of(a, consts, depth + 1)),
+        Expression::ObjectExpression(o) => Some(o),
+        _ => None,
+    }
+}
+
+/// `extendsOf(object)`: the `extends` value an object literal writes.
+fn extends_of<'r, 'a>(o: &'r ObjectExpression<'a>) -> Option<&'r Expression<'a>> {
+    o.properties.iter().find_map(|p| match p {
+        ObjectPropertyKind::ObjectProperty(p) if !p.computed && p.kind == PropertyKind::Init && !p.method => {
+            let key = match &p.key {
+                PropertyKey::StaticIdentifier(id) => Some(id.name.as_str()),
+                PropertyKey::StringLiteral(s) => s.value.as_str(),
+                _ => None,
+            };
+            (key == Some("extends")).then(|| unwrap_expression(&p.value))
+        }
+        _ => None,
+    })
+}
+
+/// `sameFileBases(ast, exportName)` (theme-object.mjs): the theme objects
+/// the built export extends inside its own file, nearest first, by start.
+fn same_file_bases(program: &Program, export_name: Option<&str>) -> Vec<u32> {
+    /// What an export gives: a binding of the module, or the default's value.
+    enum Given<'r, 'a> {
+        Local(String),
+        Value(Option<&'r Expression<'a>>),
+    }
+    let mut consts: HashMap<String, &Expression> = HashMap::new();
+    let mut exported: HashMap<String, Given> = HashMap::new();
+    for stmt in &program.body {
+        match stmt {
+            Statement::VariableDeclaration(d) => {
+                for v in &d.declarations {
+                    if let (BindingPattern::BindingIdentifier(id), Some(init)) = (&v.id, &v.init) {
+                        consts.insert(id.name.to_string(), init);
+                    }
+                }
+            }
+            Statement::ExportDeclaration(e) => {
+                if let Declaration::VariableDeclaration(d) = &e.declaration {
+                    for v in &d.declarations {
+                        if let BindingPattern::BindingIdentifier(id) = &v.id {
+                            if let Some(init) = &v.init {
+                                consts.insert(id.name.to_string(), init);
+                            }
+                            exported.insert(id.name.to_string(), Given::Local(id.name.to_string()));
+                        }
+                    }
+                }
+            }
+            Statement::ExportNamedDeclaration(e) => {
+                for spec in &e.specifiers {
+                    exported.insert(spec.exported.name().to_string(), Given::Local(spec.local.name().to_string()));
+                }
+            }
+            Statement::ExportDefaultDeclaration(e) => {
+                exported.insert("default".into(), Given::Value(e.declaration.as_expression()));
+            }
+            _ => {}
+        }
+    }
+    let of_local = |name: &str| consts.get(name).and_then(|init| theme_object_of(init, &consts, 1));
+    let built = match exported.get(export_name.unwrap_or("default")) {
+        Some(Given::Local(name)) => of_local(name),
+        Some(Given::Value(Some(e))) => theme_object_of(e, &consts, 0),
+        _ => None,
+    };
+    let mut bases: Vec<&ObjectExpression> = Vec::new();
+    let Some(built) = built else { return Vec::new() };
+    let mut object = built;
+    for _ in 0..8 {
+        let next = match extends_of(object) {
+            Some(Expression::Identifier(id)) if consts.contains_key(id.name.as_str()) => of_local(id.name.as_str()),
+            _ => None,
+        };
+        let Some(next) = next else { break };
+        if std::ptr::eq(next, built) || bases.iter().any(|b| std::ptr::eq(*b, next)) {
+            break;
+        }
+        bases.push(next);
+        object = next;
+    }
+    bases.iter().map(|b| b.span.start).collect()
 }
 
 struct Walker<'s, 'r, 'a> {
@@ -93,6 +223,8 @@ struct Walker<'s, 'r, 'a> {
     consts: HashMap<String, &'r Expression<'a>>,
     following: HashSet<String>,
     roots: usize,
+    /// Each root object, by its start offset.
+    node_roots: HashMap<u32, usize>,
     index: KeyIndex,
 }
 
@@ -169,6 +301,9 @@ impl<'s, 'r, 'a> Walker<'s, 'r, 'a> {
                 } else {
                     root
                 };
+                if own != root {
+                    self.node_roots.insert(o.span.start, own);
+                }
                 for p in &o.properties {
                     match p {
                         ObjectPropertyKind::SpreadProperty(s) => self.value(&s.argument, stack, own),
@@ -182,7 +317,7 @@ impl<'s, 'r, 'a> Walker<'s, 'r, 'a> {
                             let mut next = stack.to_vec();
                             next.push(k.clone());
                             let line = self.line_of(p.span.start);
-                            self.index.by_key.entry(k).or_default().push(Entry { stack: next.clone(), line });
+                            self.index.by_key.entry(k).or_default().push(Entry { stack: next.clone(), line, root: own });
                             self.value(&p.value, &next, own);
                         }
                     }

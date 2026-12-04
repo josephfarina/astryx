@@ -78,6 +78,12 @@ fn similar(component: &str, known: &[String]) -> Vec<String> {
 
 /// `validateComponentOverrides(themeDef)`.
 pub fn component_override_warnings(theme: &Value, cli_root: &str) -> Vec<String> {
+    component_override_warnings_with(theme, cli_root, &mut std::collections::HashSet::new())
+}
+
+/// `validateComponentOverrides(themeDef, deadKeys)`: the warnings, and each
+/// `<part>\u0000<style key>` they say builds a selector nothing matches.
+pub fn component_override_warnings_with(theme: &Value, cli_root: &str, dead_keys: &mut std::collections::HashSet<String>) -> Vec<String> {
     let Some(known) = coredocs::known_components(cli_root) else { return vec![] };
     let mut layers: Vec<Map<String, Value>> = component_layers(theme).into_iter().map(|l| l.1).collect();
     for v in adaptation_rule_values(theme) {
@@ -115,6 +121,7 @@ pub fn component_override_warnings(theme: &Value, cli_root: &str) -> Vec<String>
                 for pair in key.split('+') {
                     let prop = pair.split(':').next().unwrap_or("");
                     if !prop.is_empty() && !props.iter().any(|p| p == prop) {
+                        dead_keys.insert(format!("{component}\u{0}{key}"));
                         let hint = if props.is_empty() {
                             " This component has no variant props or states.".to_string()
                         } else {
@@ -150,6 +157,7 @@ pub fn component_override_warnings(theme: &Value, cli_root: &str) -> Vec<String>
                     let Some(colon) = pair.find(':') else { continue };
                     let (prop, value) = (&pair[..colon], &pair[colon + 1..]);
                     if prop.is_empty() {
+                        dead_keys.insert(format!("{component}\u{0}{key}"));
                         push(format!("Style key \"{key}\" on component \"{component}\" is no prop or state: a pseudo-class or pseudo-element goes inside a style key, such as base: {{'{key}': {{…}}}}. As written it builds a selector nothing matches."));
                         continue;
                     }
@@ -158,6 +166,7 @@ pub fn component_override_warnings(theme: &Value, cli_root: &str) -> Vec<String>
                     }
                     let values = values_index.get(&component).and_then(|k| k.get(prop)).cloned().unwrap_or_default();
                     if !values.is_empty() && matches!(coredocs::classify(cli_root, &component, prop, value), coredocs::ValueClass::Unresolved) {
+                        dead_keys.insert(format!("{component}\u{0}{key}"));
                         push(format!("Style key \"{key}\" on component \"{component}\": {prop} takes {}, and a theme cannot add a value to it, so \"{value}\" builds a selector nothing matches.", values.join(", ")));
                     }
                 }
