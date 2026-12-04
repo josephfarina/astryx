@@ -38,6 +38,8 @@ fn holds_own_name(tree: &DocsTree, catalog: &DocsCatalog, e: &TopicEntry) -> boo
 struct Linked {
     doc: Value,
     providers: Map<String, Value>,
+    /// Section id -> the title its file gave it.
+    source_titles: Map<String, Value>,
 }
 
 fn load_doc(path: &str) -> Option<Value> {
@@ -87,7 +89,7 @@ fn lower_and_link(
         doc.insert(k, v);
     }
     doc.insert("sections".into(), Value::Array(sections));
-    Some(Linked { doc: Value::Object(doc), providers: lowered.section_providers })
+    Some(Linked { doc: Value::Object(doc), providers: lowered.section_providers, source_titles: lowered.source_titles })
 }
 
 /// `topicCandidates(name, doc, title, summary, path, parent, pkg, sectionPackage)`.
@@ -200,14 +202,50 @@ fn is_experimental(doc: &Value) -> bool {
     doc.get("stability").and_then(|s| s.as_str()) == Some("experimental")
 }
 
-fn without_hidden(mut doc: Value, hidden: &HashSet<String>) -> Value {
-    if hidden.is_empty() {
+/// The topic's doc without the sections search leaves out: the CLI's own
+/// experimental docs (`hidden`, by section id) and every section an
+/// experimental extension adds (`experimental`, see
+/// [`experimental_sections`]), matched by its provider and its id or title.
+fn without_hidden(linked: &Linked, hidden: &HashSet<String>, experimental: &HashSet<String>) -> Value {
+    let mut doc = linked.doc.clone();
+    if hidden.is_empty() && experimental.is_empty() {
         return doc;
     }
+    let is_hidden = |section: &Value| {
+        let id = section.get("id").map(js).unwrap_or_else(|| "undefined".into());
+        if hidden.contains(&id) {
+            return true;
+        }
+        let provider = linked.providers.get(&id).map(js).unwrap_or_else(|| "undefined".into());
+        let title_key = crate::discovery::docs_section_key::section_title_key(linked.source_titles.get(&id).and_then(|t| t.as_str()));
+        [id, title_key].iter().any(|key| experimental.contains(&section_of(&provider, key)))
+    };
     if let Some(Value::Array(sections)) = doc.get_mut("sections") {
-        sections.retain(|s| !s.get("id").and_then(|i| i.as_str()).is_some_and(|i| hidden.contains(i)));
+        sections.retain(|s| !is_hidden(s));
     }
     doc
+}
+
+/// `sectionOf(provider, key)`.
+fn section_of(provider: &str, key: &str) -> String {
+    format!("{provider}\u{0}{key}")
+}
+
+/// `experimentalSections(extensions)`: each section an extension whose doc
+/// is experimental adds, by its provider and section key.
+fn experimental_sections(extensions: &[(String, String)]) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for (provider, path) in extensions {
+        let Some(doc) = load_doc(path) else { continue };
+        if !is_experimental(&doc) {
+            continue;
+        }
+        let Some(sections) = doc.get("sections").and_then(|s| s.as_array()) else { continue };
+        for section in sections {
+            out.insert(section_of(provider, &crate::discovery::docs_section_key::section_key(section)));
+        }
+    }
+    out
 }
 
 fn package_of(map: &[(String, String)], providers: &Map<String, Value>, key: &str) -> Option<String> {
@@ -273,7 +311,8 @@ pub fn project_docs(cwd: &str, pm: &str, force: bool) -> Option<Vec<Value>> {
         if linked.as_ref().is_some_and(|l| is_experimental(&l.doc)) {
             continue;
         }
-        let doc = linked.as_ref().map(|l| without_hidden(l.doc.clone(), &hidden));
+        let experimental = experimental_sections(&exts);
+        let doc = linked.as_ref().map(|l| without_hidden(l, &hidden, &experimental));
         let home = tree.get(&e.name).filter(|n| n.flat_topic.as_deref() == Some(e.name.as_str()));
         let entry_title = e.title.as_ref().filter(|t| super::cand::truthy(t)).map(js);
         let path = home.map(|n| {
