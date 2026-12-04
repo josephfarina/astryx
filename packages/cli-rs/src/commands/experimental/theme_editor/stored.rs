@@ -96,7 +96,7 @@ pub fn stored_ok(ctx: &Ctx, slug: &str, data: &ThemeData, skip: Skip) -> R<()> {
         let readers = super::check_token::props_reading(ctx, thing);
         let multiplied = super::check_token::multiplied_tokens(ctx).iter().any(|t| t == thing);
         let typed = tv::Typed { tokens: &tokens, type_of: &types_of, slug, readers: &readers, multiplied };
-        match tv::check_typed_value(&typed, ctx.c.type_of(thing), &value, thing, true).and_then(|_| super::check_token::check_cycle(ctx, thing, &value, &tokens, data)) {
+        match tv::check_typed_value(&typed, ctx.c.type_of(thing), &value, thing, true).and_then(|_| super::check_token::check_cycle(ctx, thing, &value, &tokens, data, None)) {
             Ok(()) => {}
             Err(Fail::NotCloned(w)) => return Err(Fail::NotCloned(w)),
             Err(Fail::A(_)) => return found(),

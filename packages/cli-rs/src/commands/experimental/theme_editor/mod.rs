@@ -14,6 +14,8 @@ pub mod check_token_on;
 pub mod check_words;
 #[cfg(test)]
 mod check_part_tests;
+#[cfg(test)]
+mod own_source_tests;
 pub mod part_refusals;
 pub mod part_scope;
 pub mod part_value;
@@ -34,7 +36,11 @@ pub mod damaged;
 pub mod kept;
 pub mod undo;
 pub mod set;
+pub mod own_block;
 pub mod own_check;
+pub mod own_judge;
+pub mod own_typography;
+pub mod own_tokens;
 pub mod own_values;
 pub mod style_keys;
 pub mod set_height;

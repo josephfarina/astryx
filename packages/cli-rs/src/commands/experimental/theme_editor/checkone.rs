@@ -346,7 +346,7 @@ fn check_one(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option
     let v = normal_value(thing, value.unwrap_or(""));
     let v = if tables::dial(thing).is_some() { super::dials::dial_number(thing, &v) } else { v };
     if !unset {
-        if let Some(bad) = tv::unknown_var_ref(&v, &tokens, thing, None) {
+        if let Some(bad) = tv::unknown_var_ref(&v, &tokens, thing, flags.reads.as_deref()) {
             let mut run: Vec<String> = vec![];
             if let Some(fixed) = &bad.fixed {
                 let mut line = format!("{P} set {slug} {} {}", q(thing), q(fixed));
@@ -563,7 +563,7 @@ fn check_one(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option
     }
     let step = v == "more" || v == "less";
     if thing.starts_with("--") {
-        return super::check_token::token_branch(ctx, slug, data, thing, &v, s, step, unset);
+        return super::check_token::token_branch(ctx, slug, data, thing, &v, s, step, unset, flags.element.as_ref());
     }
     check_part::check_property(ctx, slug, data, thing, &v, s, flags, unset)
 }

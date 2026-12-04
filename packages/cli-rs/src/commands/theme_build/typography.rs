@@ -438,3 +438,8 @@ pub fn typography_input_problems(typography: Option<&Input>, levels: &[String]) 
     }
     out
 }
+
+/// `describe(value)`, for the editor's judge of a theme's own source.
+pub fn describe_input(v: &Input) -> String {
+    describe(v)
+}

@@ -2763,7 +2763,7 @@ fn write_failed_fallback(inv: &Invocation, files: &[String]) -> Vec<super::Offer
 /// as the engine's marked JSON. When Core refuses the input, the input the
 /// module gave for the named theme (else its last) and Core's error. None
 /// when the module does not load at all.
-pub fn load_theme_input_full(s: &mut LiveSession, cwd: &str, cli_root: &str, file: &str, name: Option<&str>) -> Option<(Value, Option<Value>, Option<String>, Vec<Value>)> {
+pub fn load_theme_input_full(s: &mut LiveSession, cwd: &str, cli_root: &str, file: &str, name: Option<&str>) -> Option<(JsValue, Option<JsObject>, Option<String>, Vec<JsValue>)> {
     let core = select_core(s, cwd, cli_root).ok()?;
     let log = s.new_array().as_object().map(|o| o.clone())?;
     let inputs = s.new_array().as_object().map(|o| o.clone())?;
@@ -2773,8 +2773,8 @@ pub fn load_theme_input_full(s: &mut LiveSession, cwd: &str, cli_root: &str, fil
     let id = s.register_virtual(wrapper).ok()?;
     let rec = FamilyLoad { virtual_id: id, log, prepared: None };
     let file = nodepath::resolve(cwd, &[file]);
-    let chain_of = |s: &mut LiveSession, input: &JsValue| -> Vec<Value> {
-        let mut out: Vec<Value> = vec![];
+    let chain_of = |s: &mut LiveSession, input: &JsValue| -> Vec<JsValue> {
+        let mut out: Vec<JsValue> = vec![];
         let Some(input) = input.as_object().map(|o| o.clone()) else { return out };
         let mut seen = vec![input.clone()];
         let ext = s.get(&input, "extends");
@@ -2784,7 +2784,7 @@ pub fn load_theme_input_full(s: &mut LiveSession, cwd: &str, cli_root: &str, fil
                 break;
             }
             seen.push(p.clone());
-            out.push(s.to_value(&p.clone().into()).unwrap_or(Value::Null));
+            out.push(p.clone().into());
             let ext = s.get(&p, "extends");
             parent = ext.as_object().and_then(|e| super::interception::input_of_theme(s, &rec, &e.clone()));
         }
@@ -2794,8 +2794,7 @@ pub fn load_theme_input_full(s: &mut LiveSession, cwd: &str, cli_root: &str, fil
         Ok(loaded) => {
             let input: JsValue = super::interception::input_of_theme(s, &rec, &loaded.theme).map(JsValue::from).unwrap_or(JsValue::null());
             let chain = chain_of(s, &input);
-            let theme = s.to_value(&loaded.theme.clone().into()).ok();
-            Some((s.to_value(&input).unwrap_or(Value::Null), theme, None, chain))
+            Some((input, Some(loaded.theme), None, chain))
         }
         Err(f) => {
             let given: Vec<JsValue> = (0..s.get(&inputs, "length").as_number().unwrap_or(0.0) as usize).map(|i| s.get(&inputs, &i.to_string())).collect();
@@ -2803,9 +2802,15 @@ pub fn load_theme_input_full(s: &mut LiveSession, cwd: &str, cli_root: &str, fil
             let input = named.or_else(|| given.last().cloned())?;
             let message = format!("Failed to load theme from {file}: {}", theme_load_reason(&f));
             let chain = chain_of(s, &input);
-            Some((s.to_value(&input).unwrap_or(Value::Null), None, Some(message), chain))
+            Some((input, None, Some(message), chain))
         }
     }
+}
+
+/// The selected Core's own `defineTheme`, as a standalone build selects it.
+pub fn core_define_theme(s: &mut LiveSession, cwd: &str, cli_root: &str) -> Option<JsObject> {
+    let core = select_core(s, cwd, cli_root).ok()?;
+    s.get(&core.ns, "defineTheme").as_object().map(|o| o.clone())
 }
 
 /// The settings module `loadThemeExport`'s `base` names: its file, its

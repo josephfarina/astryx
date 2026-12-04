@@ -76,8 +76,18 @@ pub fn props_reading(ctx: &Ctx, tok: &str) -> Vec<String> {
 
 /// `checkCycle(thing, value, TOKENS, data, cwd)` for a whole-theme token:
 /// a value that reads, through the theme's tokens, the token it is set on.
-pub fn check_cycle(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, Value>, data: &ThemeData) -> R<()> {
-    check_cycle_in(ctx, thing, value, tokens, data, &Scope::default())
+pub fn check_cycle(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, Value>, data: &ThemeData, element: Option<&Map<String, Value>>) -> R<()> {
+    check_cycle_in(ctx, thing, value, tokens, data, &Scope::default(), element)
+}
+
+/// `globalValue(t)` on an element that sets custom properties of its own:
+/// only what it sets can loop back there.
+fn element_value(element: &Map<String, Value>, t: &str) -> String {
+    match element.get(t) {
+        None | Some(Value::Null) => String::new(),
+        Some(v) if v.get("__js").is_some() => String::new(),
+        v => super::jsv::string(v),
+    }
 }
 
 /// `partRuleTokens(cwd, slug, like, part)`: the tokens a part's plain rule
@@ -96,9 +106,9 @@ fn part_rule_tokens(ctx: &Ctx, data: &ThemeData, part: &str) -> indexmap::IndexM
 
 /// `checkCycle(thing, value, TOKENS, data, cwd, scope)`: a value that reads,
 /// in its own scope, the token it is set on.
-pub fn check_cycle_in(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, Value>, data: &ThemeData, scope: &Scope) -> R<()> {
+pub fn check_cycle_in(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, Value>, data: &ThemeData, scope: &Scope, element: Option<&Map<String, Value>>) -> R<()> {
     if scope.on.is_none() {
-        return check_cycle_whole(ctx, thing, value, tokens, data);
+        return check_cycle_whole(ctx, thing, value, tokens, data, element);
     }
     let on = scope.on.clone().unwrap();
     let cwd = &ctx.project.cwd;
@@ -118,6 +128,9 @@ pub fn check_cycle_in(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, 
         rule.get(t).and_then(|v| v.clone())
     };
     let global_value = |t: &str| -> String {
+        if let Some(e) = element {
+            return element_value(e, t);
+        }
         if let Some(v) = own.get(t).filter(|v| !v.is_null()) {
             return super::jsv::string(Some(v));
         }
@@ -163,11 +176,14 @@ pub fn check_cycle_in(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, 
 }
 
 /// `checkCycle` for a token with no part scope.
-fn check_cycle_whole(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, Value>, data: &ThemeData) -> R<()> {
+fn check_cycle_whole(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, Value>, data: &ThemeData, element: Option<&Map<String, Value>>) -> R<()> {
     let cwd = &ctx.project.cwd;
     let own = super::compile::own_source::own_source_token_values(cwd, &data.name);
     let base_tokens = data.like.as_deref().and_then(|l| super::project::base_module(cwd, l)).map(|f| super::built::top_tokens_of(&f)).unwrap_or_default();
     let global_value = |t: &str| -> String {
+        if let Some(e) = element {
+            return element_value(e, t);
+        }
         if let Some(v) = own.get(t) {
             if !v.is_null() {
                 return super::jsv::string(Some(v));
@@ -217,7 +233,7 @@ fn base_reads(ctx: &Ctx, like: &str, token: &str) -> bool {
 
 /// The token branch of `checkOne` (`thing.startsWith('--')`).
 #[allow(clippy::too_many_arguments)]
-pub fn token_branch(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, v: &str, mut s: Map<String, Value>, step: bool, unset: bool) -> R<Map<String, Value>> {
+pub fn token_branch(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, v: &str, mut s: Map<String, Value>, step: bool, unset: bool, element: Option<&Map<String, Value>>) -> R<Map<String, Value>> {
     let tokens = super::parts::token_defaults(&ctx.project);
     let how = format!("{P} how");
     let sc = Scope::of_setting(&s);
@@ -309,7 +325,7 @@ pub fn token_branch(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, v: &st
             Extra::run([format!("{how} {thing}")]),
         ));
     }
-    check_cycle_in(ctx, thing, v, &tokens, data, &sc)?;
+    check_cycle_in(ctx, thing, v, &tokens, data, &sc, element)?;
     if ctx.unchecked_now().is_some() {
         return Ok(s);
     }

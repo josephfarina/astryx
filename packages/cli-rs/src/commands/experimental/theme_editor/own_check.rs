@@ -231,9 +231,9 @@ pub fn theme_source_problem(cwd: &Path, slug: &str) -> Option<(String, String)> 
     }
     fn leaves(v: &Value, at: Vec<String>, out: &mut Vec<Vec<String>>) {
         match v {
-            Value::Object(m) => {
+            Value::Object(m) if !m.contains_key("__js") => {
                 for (k, x) in m {
-                    if x.is_null() {
+                    if x.is_null() || super::style_keys::is_undefined(Some(x)) {
                         continue;
                     }
                     let mut p = at.clone();
@@ -248,14 +248,14 @@ pub fn theme_source_problem(cwd: &Path, slug: &str) -> Option<(String, String)> 
         let mut at = root;
         for k in p {
             match at {
-                Some(Value::Object(m)) if m.contains_key(k) => at = m.get(k),
+                Some(Value::Object(m)) if !m.contains_key("__js") && m.contains_key(k) => at = m.get(k),
                 _ => return false,
             }
         }
         true
     };
     for fld in ["tokens", "components"] {
-        let Some(value @ Value::Object(_)) = settings_theme.get(fld) else { continue };
+        let Some(value) = settings_theme.get(fld).filter(|v| super::style_keys::is_block(v)) else { continue };
         let mut all: Vec<Vec<String>> = vec![];
         leaves(value, vec![], &mut all);
         let mut theirs: Vec<String> = vec![];

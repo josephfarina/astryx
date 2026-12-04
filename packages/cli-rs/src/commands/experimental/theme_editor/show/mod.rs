@@ -122,7 +122,7 @@ pub fn theme_edit_show(cwd: &Path, theme: &str, png: bool, section: Option<&str>
     }
     // A saved value or scope set refuses gets set's lines.
     super::undo::stored_problems_check(&data)?;
-    super::commit::own_token_check(&ctx, theme)?;
+    super::commit::own_token_check(&ctx, theme, &data)?;
     // Without React, show still lists the settings and builds the theme;
     // only the pages, pictures and the checks that render are skipped.
     let no_react = !read_only && (!react_missing(cwd).is_empty() || ctx.unchecked_code.as_deref() == Some("ERR_RENDER_MISSING_DEPENDENCY"));

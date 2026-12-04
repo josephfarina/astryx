@@ -87,13 +87,13 @@ fn own_source_as_written(cwd: &Path, slug: &str) -> bool {
 
 /// `ownTokenCheck(ctx, slug, data)` (`refuseOwnTokenValues`): the theme's
 /// own token values, judged before anything is written.
-pub(crate) fn own_token_check(ctx: &Ctx, slug: &str) -> R<()> {
+pub(crate) fn own_token_check(ctx: &Ctx, slug: &str, data: &ThemeData) -> R<()> {
     if !theme_files(&ctx.project.cwd, slug).ts.exists() || own_source_as_written(&ctx.project.cwd, slug) {
         // A theme with no source of its own, or the editor's module, sets
         // no token of its own.
         return Ok(());
     }
-    not_cloned("experimental theme editor: the checks of the token values a theme's own source gives")
+    super::own_tokens::refuse_own_token_values(ctx, slug, data)
 }
 
 /// `assertNoPlaceholder(file, text)`.
@@ -122,7 +122,7 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
     let cwd = ctx.project.cwd.clone();
     let f = theme_files(&cwd, slug);
     refuse_theme_source(&cwd, slug)?;
-    own_token_check(ctx, slug)?;
+    own_token_check(ctx, slug, data)?;
     if let Some(l) = data.like.as_deref() {
         super::base::base_theme_file(&ctx.project, l)?;
     }
