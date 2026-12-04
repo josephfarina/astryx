@@ -183,9 +183,9 @@ pub struct Committed {
     pub changed_parts: Vec<String>,
     pub res: Resolved,
     pub problems: Vec<String>,
-    pub problem_list: Vec<Value>,
-    pub new_problems: Vec<Value>,
-    pub left_problems: Vec<Value>,
+    pub problem_list: Vec<super::contrast::ThemeProblem>,
+    pub new_problems: Vec<super::contrast::ThemeProblem>,
+    pub left_problems: Vec<super::contrast::ThemeProblem>,
     pub warnings: Vec<String>,
     pub lifted: Vec<String>,
     pub notes: Vec<String>,
@@ -274,15 +274,16 @@ pub fn commit_new_theme(ctx: &Ctx, slug: &str, data: &mut ThemeData) -> R<Commit
     notes.extend(built.notes.iter().cloned());
     let mut res = Resolved::default();
     let mut problems: Vec<String> = vec![];
-    let mut problem_list: Vec<Value> = vec![];
-    let mut new_problems: Vec<Value> = vec![];
+    let mut problem_list: Vec<super::contrast::ThemeProblem> = vec![];
+    let mut new_problems: Vec<super::contrast::ThemeProblem> = vec![];
     match (|| -> R<()> {
         res = super::resolved::resolved_tokens(ctx, slug)?;
-        let found = contrast_problems(ctx, data, &res)?;
-        problem_list = found.iter().filter(|x| !is_check_note(x)).cloned().collect();
-        problems = problem_list.iter().map(|x| super::jsv::string(x.get("text"))).collect();
+        let found = super::contrast::contrast_problems(ctx, data, &res)?;
+        problem_list = found.iter().filter(|x| !super::contrast::is_check_note(x)).cloned().collect();
+        problems = problem_list.iter().map(|x| x.text.clone()).collect();
+        // (No settings before a new theme: every problem is the change's.)
         new_problems = problem_list.clone();
-        notes.extend(found.iter().filter(|x| is_check_note(x)).map(|x| super::jsv::string(x.get("text"))));
+        notes.extend(found.iter().filter(|x| super::contrast::is_check_note(x)).map(|x| x.text.clone()));
         Ok(())
     })() {
         Ok(()) => {}
@@ -295,17 +296,6 @@ pub fn commit_new_theme(ctx: &Ctx, slug: &str, data: &mut ThemeData) -> R<Commit
         }
     }
     Ok(Committed { changed: vec![], changed_parts: vec![], res, problems, problem_list, new_problems, left_problems: vec![], warnings: built.warnings, lifted: built.lifted, notes })
-}
-
-/// `contrastProblems(ctx, data, res)` (lane rust.31), as JSON problems.
-fn contrast_problems(_ctx: &Ctx, _data: &ThemeData, _res: &Resolved) -> R<Vec<Value>> {
-    not_cloned("experimental theme editor: contrastProblems")
-}
-
-/// `isCheckNote(x)`.
-fn is_check_note(x: &Value) -> bool {
-    let text = super::jsv::string(x.get("text"));
-    super::jsv::truthy(x.get("note")) || text.starts_with("not checked") || text.starts_with("the base theme's ")
 }
 
 /// `removeEmptyFolder(dir)`.
