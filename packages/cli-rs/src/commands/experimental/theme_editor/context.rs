@@ -17,6 +17,25 @@ pub struct Ctx {
     pub unchecked_code: Option<String>,
     /// `C`: the compiler over the part data.
     pub c: super::compiler::Compiler,
+    /// The fields a build sets on the JS `ctx` as it runs.
+    pub run: std::cell::RefCell<CtxRun>,
+}
+
+/// The JS `ctx` fields a command sets while it runs (`Ctx` typedef):
+/// `wrote`, `base`, `keepStops`, `keepRadii`, `themeSettings`,
+/// `sizeNotes`, `compileNotes`, `derived`, `takesPictures`.
+#[derive(Debug, Default)]
+pub struct CtxRun {
+    pub wrote: Option<super::types::Wrote>,
+    pub base: Option<super::types::Base>,
+    pub keep_stops: Option<crate::json::Value>,
+    pub keep_radii: Option<crate::json::Value>,
+    pub theme_settings: Option<Vec<super::types::Setting>>,
+    pub size_notes: Vec<String>,
+    pub compile_notes: Vec<String>,
+    pub derived: Option<crate::json::Value>,
+    /// `{sheet}` when a --png takes the pictures again after the build.
+    pub takes_pictures: Option<Option<String>>,
 }
 
 /// `isRenderFailure(e)`.
@@ -66,5 +85,5 @@ pub fn context(cwd: &Path) -> R<Ctx> {
         Err(e) => return Err(e),
     };
     let c = super::compiler::Compiler::new(&project, &parts);
-    Ok(Ctx { project, parts, unchecked, unchecked_code, c })
+    Ok(Ctx { project, parts, unchecked, unchecked_code, c, run: Default::default() })
 }
