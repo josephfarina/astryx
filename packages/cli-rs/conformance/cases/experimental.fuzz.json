@@ -228,5 +228,29 @@
     ],
     "fixture": "sweep-int",
     "cwd": "sweep-int/manifests"
+  },
+  {
+    "id": "fuzz_experimental_theme_remove_butter_--json@doctor-author_f735ac",
+    "args": [
+      "experimental",
+      "theme",
+      "remove",
+      "butter",
+      "--json"
+    ],
+    "fixture": "doctor-author",
+    "cwd": "doctor-author/badjson"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-App.tsx_--json@integration_7a4a75",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/App.tsx",
+      "--json"
+    ],
+    "fixture": "integration",
+    "cwd": "integration/node_modules/@acme/kit"
   }
 ]
