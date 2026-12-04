@@ -1,8 +1,6 @@
 //! The closed, append-only list of platform steps a base can serve
 //! (foundation/bases/steps.mjs).
 
-use crate::json::Value;
-
 /// Every step, as `<capability>.<step>` (`BASE_STEPS`).
 pub const BASE_STEPS: [&str; 12] = [
     "themes.targets",
@@ -39,13 +37,4 @@ pub fn base_capabilities() -> Vec<&'static str> {
 /// `exportOf(step)`: the function name an adapter module exports for a step.
 pub fn export_of(step: &str) -> &str {
     step.find('.').map_or(step, |i| &step[i + 1..])
-}
-
-/// `unknownCapabilityKeys(manifest)`: the keys of a raw manifest's
-/// `base.adapters` that name no capability this CLI knows, as
-/// `base.adapters.<capability>`.
-pub fn unknown_capability_keys(manifest: &Value) -> Vec<String> {
-    let Some(Value::Object(adapters)) = manifest.get("base").and_then(|b| b.get("adapters")) else { return Vec::new() };
-    let known = base_capabilities();
-    adapters.keys().filter(|k| !known.contains(&k.as_str())).map(|k| format!("base.adapters.{k}")).collect()
 }
