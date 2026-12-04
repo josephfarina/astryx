@@ -163,6 +163,7 @@ const data = {
     colorDialWords: [...check.COLOR_DIAL_WORDS],
     dialValueWords: check.DIAL_VALUE_WORDS.map(x => ({...x, words: x.words.source})),
     density: tables.DENSITY,
+    direct: tables.DIRECT,
   },
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   // The font dial's presets and the families the font readers know.

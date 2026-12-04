@@ -2493,6 +2493,16 @@
     "crowded",
     "packed"
    ]
+  },
+  "direct": {
+   "text": "color",
+   "background": "background",
+   "border": "border",
+   "corners": "border-radius",
+   "shadow": "box-shadow",
+   "spacing": "padding",
+   "font": "font-weight",
+   "size": "min-height"
   }
  },
  "showcaseGroups": [
