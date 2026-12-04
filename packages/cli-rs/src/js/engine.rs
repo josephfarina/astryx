@@ -1091,6 +1091,7 @@ for (const n of ['TextEncoder', 'TextDecoder']) lazy(n, group('text'));
 for (const n of ['MessagePort', 'MessageChannel']) lazy(n, group('message'));
 for (const n of ['structuredClone', '__astryx_revive']) lazy(n, group('clone'));
 lazy('performance', group('performance'));
+__astryx_host.loadGlobals('relative');
 lazy('navigator', group('performance'));
 })();
 "#;
@@ -1258,6 +1259,34 @@ globalThis.MessagePort = MessagePort;
 globalThis.MessageChannel = MessageChannel;
 })();
 "#;
+/// A pattern of `Intl.RelativeTimeFormat` for a language, style, unit and
+/// kind (`past:<category>`, `future:<category>`, `auto:<value>`), from
+/// relative_time.tsv (recorded from V8's data by
+/// scripts/gen-intl-relative-patterns.mjs); a `*` category serves them all.
+fn relative_time_pattern(lang: &str, style: &str, unit: &str, kind: &str) -> Option<&'static str> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    static INDEX: OnceLock<HashMap<(&'static str, &'static str, &'static str), Vec<(&'static str, &'static str)>>> = OnceLock::new();
+    let index = INDEX.get_or_init(|| {
+        let mut m: HashMap<(&'static str, &'static str, &'static str), Vec<(&'static str, &'static str)>> = HashMap::new();
+        for line in include_str!("relative_time.tsv").lines() {
+            let mut f = line.splitn(5, '\t');
+            let (Some(l), Some(s), Some(u), Some(k), Some(p)) = (f.next(), f.next(), f.next(), f.next(), f.next()) else { continue };
+            m.entry((l, s, u)).or_default().push((k, p));
+        }
+        m
+    });
+    let list = index.get(&(lang, style, unit)).or_else(|| index.get(&("en", style, unit)))?;
+    if let Some((_, p)) = list.iter().find(|(k, _)| *k == kind) {
+        return Some(p);
+    }
+    let side = kind.split(':').next().unwrap_or("");
+    if side == "auto" {
+        return None;
+    }
+    list.iter().find(|(k, _)| *k == format!("{side}:*") || *k == format!("{side}:other")).map(|(_, p)| *p)
+}
+
 /// Node's `performance` (a monotonic clock from the engine's start, and the
 /// user-timing calls, which record nothing) and `navigator`.
 const GLOBALS_PERFORMANCE: &str = r#"(() => {
@@ -1283,6 +1312,66 @@ globalThis.navigator = {
   languages: [language],
   platform: process.platform,
 };
+})();
+"#;
+/// `Intl.RelativeTimeFormat` over the recorded patterns (relative_time.tsv):
+/// the number written by `Intl.NumberFormat`, its plural category read by
+/// `Intl.PluralRules`.
+const GLOBALS_RELATIVE_TIME: &str = r#"(() => {
+const UNITS = ['second', 'minute', 'hour', 'day', 'week', 'month', 'quarter', 'year'];
+const STYLES = ['long', 'short', 'narrow'];
+const NUMERIC = ['always', 'auto'];
+const option = (options, name, values, fallback) => {
+  const v = options[name];
+  if (v === undefined) return fallback;
+  const s = String(v);
+  if (!values.includes(s)) throw new RangeError(`Value ${s} out of range for Intl.RelativeTimeFormat options property ${name}`);
+  return s;
+};
+class RelativeTimeFormat {
+  #nf; #pr; #locale; #style; #numeric; #numberingSystem;
+  constructor(locales, options) {
+    if (new.target === undefined) throw new TypeError("Constructor Intl.RelativeTimeFormat requires 'new'");
+    const o = options === undefined ? {} : Object(options);
+    option(o, 'localeMatcher', ['lookup', 'best fit'], 'best fit');
+    const numberingSystem = o.numberingSystem === undefined ? undefined : String(o.numberingSystem);
+    this.#style = option(o, 'style', STYLES, 'long');
+    this.#numeric = option(o, 'numeric', NUMERIC, 'always');
+    this.#nf = new Intl.NumberFormat(locales, numberingSystem === undefined ? undefined : {numberingSystem});
+    const resolved = this.#nf.resolvedOptions();
+    this.#locale = resolved.locale;
+    this.#numberingSystem = resolved.numberingSystem;
+    this.#pr = new Intl.PluralRules(this.#locale);
+  }
+  #unit(unit) {
+    const u = String(unit);
+    const singular = u.endsWith('s') ? u.slice(0, -1) : u;
+    if (!UNITS.includes(singular)) throw new RangeError(`Invalid unit argument for format() '${u}'`);
+    return singular;
+  }
+  format(value, unit) {
+    const v = Number(value);
+    const u = this.#unit(unit);
+    if (!Number.isFinite(v)) throw new RangeError('Invalid number value');
+    const lang = new Intl.Locale(this.#locale).language;
+    if (this.#numeric === 'auto') {
+      const phrase = __astryx_host.relativeTime(lang, this.#style, u, `auto:${Object.is(v, -0) ? '-0' : v}`);
+      if (phrase !== undefined) return phrase;
+    }
+    const past = v < 0 || Object.is(v, -0);
+    const abs = Math.abs(v);
+    const pattern = __astryx_host.relativeTime(lang, this.#style, u, `${past ? 'past' : 'future'}:${this.#pr.select(abs)}`);
+    return pattern.replace('{0}', this.#nf.format(abs));
+  }
+  resolvedOptions() {
+    return {locale: this.#locale, style: this.#style, numeric: this.#numeric, numberingSystem: this.#numberingSystem};
+  }
+  static supportedLocalesOf(locales, options) {
+    return Intl.NumberFormat.supportedLocalesOf(locales, options);
+  }
+}
+Object.defineProperty(RelativeTimeFormat.prototype, Symbol.toStringTag, {value: 'Intl.RelativeTimeFormat', configurable: true});
+Object.defineProperty(Intl, 'RelativeTimeFormat', {value: RelativeTimeFormat, writable: true, configurable: true, enumerable: false});
 })();
 "#;
 const GLOBALS_CLONE: &str = r#"(() => {
@@ -2023,6 +2112,7 @@ fn install_host(ctx: &mut Context) {
                     "text" => GLOBALS_TEXT,
                     "message" => GLOBALS_MESSAGE,
                     "performance" => GLOBALS_PERFORMANCE,
+                    "relative" => GLOBALS_RELATIVE_TIME,
                     _ => GLOBALS_CLONE,
                 };
                 ctx.eval(Source::from_bytes(src))?;
@@ -2030,6 +2120,17 @@ fn install_host(ctx: &mut Context) {
             }),
             js_string!("loadGlobals"),
             1,
+        )
+        .function(
+            NativeFunction::from_fn_ptr(|_, args, ctx| {
+                let lang = arg_string(args, 0, ctx)?;
+                let style = arg_string(args, 1, ctx)?;
+                let unit = arg_string(args, 2, ctx)?;
+                let kind = arg_string(args, 3, ctx)?;
+                Ok(relative_time_pattern(&lang, &style, &unit, &kind).map(|p| JsValue::from(JsString::from(p))).unwrap_or(JsValue::undefined()))
+            }),
+            js_string!("relativeTime"),
+            4,
         )
         .function(
             NativeFunction::from_fn_ptr(|_, _, _| {
