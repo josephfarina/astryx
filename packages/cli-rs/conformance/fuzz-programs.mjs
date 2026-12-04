@@ -21,7 +21,7 @@ export function makePrograms({chance, pick, int}) {
     const b = s.slice(half);
     switch (int(0, 21)) {
       case 0:
-        return `${strExpr(a, decls, depth + 1)} + ${strExpr(b, decls, depth + 1)}`;
+        return `(${strExpr(a, decls, depth + 1)} + ${strExpr(b, decls, depth + 1)})`;
       case 1:
         return `\`${a.replace(/[`\\$]/g, c => `\\${c}`)}\${${strExpr(b, decls, depth + 1)}}\``;
       case 2: {
@@ -41,7 +41,7 @@ export function makePrograms({chance, pick, int}) {
         return chance(0.5) ? `${k}.v` : `new ${k}().w`;
       }
       case 7:
-        return `({ a: { b: undefined } })?.a?.b?.c ?? ${strExpr(s, decls, depth + 1)}`;
+        return `(({ a: { b: undefined } })?.a?.b?.c ?? ${strExpr(s, decls, depth + 1)})`;
       case 8:
         return `(1n + ${int(1, 9)}n > 1n ? ${strExpr(s, decls, depth + 1)} : 'x')`;
       case 9: {
@@ -66,7 +66,7 @@ export function makePrograms({chance, pick, int}) {
         return v;
       }
       case 16:
-        return `${q(s.toUpperCase())}.toLowerCase() === ${q(s.toLowerCase())} && ${q(s.toUpperCase())} === ${q(s.toUpperCase())} ? ${q(s)} : ''`;
+        return `(${q(s.toUpperCase())}.toLowerCase() === ${q(s.toLowerCase())} && ${q(s.toUpperCase())} === ${q(s.toUpperCase())} ? ${q(s)} : '')`;
       case 17:
         return `Object.freeze({ v: ${q(s)} }).v`;
       case 18:
