@@ -344,7 +344,10 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
     }
     // Bare specifiers: React, React DOM and StyleX from the set when there is
     // one; a served package the page's folder lacks, from the set.
-    let mut extra = vec!["react-dom/server.browser".to_string()];
+    // The render's own modules import React DOM's server and client (the
+    // client draws the layers), so they resolve as the page's imports do:
+    // from the set outside a project, else from the page's folder.
+    let mut extra = vec!["react-dom/server.browser".to_string(), "react-dom/client".to_string(), "react-dom".to_string()];
     extra.extend(runtime_specs.iter().cloned());
     for spec in extra {
         let pkg = package_of(&spec);
@@ -779,3 +782,4 @@ pub fn site_file(named: &str, root: &str) -> String {
         from_root
     }
 }
+
