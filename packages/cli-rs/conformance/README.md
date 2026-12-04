@@ -51,7 +51,7 @@ across its files.
 | `cwd`      | no       | folder to run in, relative to the work root (default: the fixture's folder)   |
 | `stdin`    | no       | text written to stdin (default: empty, closed; stdin is never a TTY)           |
 | `tty`      | no       | `true`: run under a pseudo-terminal (`script`); stdout and stderr arrive merged in `stdout`, with CRLF |
-| `pre`      | no       | list of argv arrays run first with the same binary in the same work tree (output and exit ignored), e.g. `[["theme","add","neutral"]]` before `theme remove neutral` |
+| `pre`      | no       | list of argv arrays run first with the same binary in the same work tree (output and exit ignored), e.g. `[["theme","add","neutral"]]` before `theme remove neutral`; a `{"write": <path>, "text": <text>}` step writes that file, relative to the case's folder |
 | `env`      | no       | extra environment variables, added to the pinned set; `null` unsets one       |
 | `timeoutMs`| no       | default 20000 in run.mjs (`--timeout`), 120000 in record.mjs; record.mjs retries a timeout and never keeps one as a golden |
 | `gen`      | no       | `true` on generated cases                                                      |

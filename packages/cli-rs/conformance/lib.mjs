@@ -270,8 +270,15 @@ export async function runCase(c, bin) {
   const argv = [...bin.cmd, ...c.args];
   const cmdline = argv.map(shQuote).join(' ');
   // Steps run first with the same binary, in the same work tree; their output
-  // and exit codes are discarded.
-  const pre = (c.pre ?? []).map(args => `${[...bin.cmd, ...args].map(shQuote).join(' ')} >/dev/null 2>&1 </dev/null; `).join('');
+  // and exit codes are discarded. A `{write, text}` step writes a file there
+  // (a hand edit, such as a damaged settings file).
+  const pre = (c.pre ?? [])
+    .map(step =>
+      Array.isArray(step)
+        ? `${[...bin.cmd, ...step].map(shQuote).join(' ')} >/dev/null 2>&1 </dev/null; `
+        : `mkdir -p ${shQuote(path.posix.dirname(step.write))} && printf %s ${shQuote(step.text)} > ${shQuote(step.write)}; `,
+    )
+    .join('');
   let inner;
   if (c.tty) {
     // A pseudo-terminal: stdout and stderr arrive merged, as a terminal shows them.
