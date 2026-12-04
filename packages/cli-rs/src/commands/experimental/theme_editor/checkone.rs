@@ -369,7 +369,34 @@ fn check_one(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option
         let m = jsr::replace(":+$", "", &jsr::replace(r#"^(["'])(.*)\1$"#, "", jsr::trim(&super::normal::without_debris(&super::normal::normal_value_text(mode))), "$2"), "");
         let m = jsr::trim(&m).to_lowercase();
         if m != "light" && m != "dark" {
-            return not_cloned("experimental theme editor: a --mode word other than light or dark");
+            let meant = super::labels::mode_near(&m);
+            let near: Vec<String> = match meant {
+                Some(x) => vec![x.to_string()],
+                None => nearest(&m, &["light".to_string(), "dark".to_string()], 3),
+            };
+            let s_now = Scope { mode: None, ..Scope::of_setting(&s) };
+            let mode_line = |md: &str| -> R<String> {
+                if tables::dial(thing).is_some() && !unset {
+                    match super::check::check_setting(ctx, slug, data, thing, Some(&v), &Flags { mode: Some(md.to_string()), ..flags.clone() }, false) {
+                        Err(Fail::A(e)) => {
+                            if let Some(first) = e.suggestions.iter().find(|x| jsr::test(r" --mode (light|dark)\b", "", &x.name)) {
+                                return Ok(first.name.clone());
+                            }
+                        }
+                        Err(Fail::NotCloned(w)) => return Err(Fail::NotCloned(w)),
+                        Ok(_) => {}
+                    }
+                }
+                Ok(set_line(slug, thing, &v, &Scope { mode: Some(md.to_string()), ..s_now.clone() }, unset))
+            };
+            let mut run: Vec<String> = vec![];
+            if near.len() == 1 {
+                run.push(mode_line(&near[0])?);
+            }
+            if meant.is_none() {
+                run.push(set_line(slug, thing, &v, &s_now, unset));
+            }
+            return Err(refuse("ERR_THEME_BAD_VALUE", &format!("--mode takes light or dark, not \"{mode}\"."), Extra { did_you_mean: near, ..Extra::run(run) }));
         }
         s.insert("mode".into(), Value::String(m));
     }
@@ -423,8 +450,23 @@ fn check_one(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option
     if (s.contains_key("when") || s.contains_key("state")) && !s.contains_key("on") {
         return Err(refuse("ERR_MISSING_ARGUMENT", "--when and --state need --on <part>.", Extra::run([format!("{} --list parts", how())])));
     }
+    // --only keeps a change to one member of a group: on a group itself,
+    // or with no part, it is refused; on a part styled on its own already,
+    // the change is made without it, and said.
     if s.contains_key("only") {
-        return not_cloned("experimental theme editor: the checks of --only (onlyMeans, onlyFits)");
+        let on = sv(&s, "on");
+        let groups = super::compile::parts::groups_of(ctx);
+        if on.as_deref().map(|o| ctx.project.target(o).is_some() || groups.contains_key(o)).unwrap_or(true) {
+            if super::compile::js::only_means(on.as_deref()) == "group" {
+                return Err(refuse("ERR_INVALID_ARGUMENT", "--only is for one member of a group, such as text-input (how --list groups).", Extra::run([format!("{} --list groups", how())])));
+            }
+            if !super::compile::saved::only_fits(&s, Some(ctx)) {
+                s.shift_remove("only");
+                if !unset {
+                    s.insert("note".into(), Value::String(format!("{} is styled on its own already (only the {} groups spread), so --only changes nothing: it is saved without it", on.unwrap_or_default(), super::compile::js::auto_spread().join(" and "))));
+                }
+            }
+        }
     }
     // A control that grows with its content takes its top and bottom
     // padding from its size's height: those sides alone change nothing.
