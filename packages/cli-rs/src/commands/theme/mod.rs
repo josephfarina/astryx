@@ -24,9 +24,31 @@ pub(crate) fn fail(inv: &Invocation, out: &mut Out, e: ApiError) -> CmdResult {
     words::theme_error(inv, out, e, Vec::new())
 }
 
-/// `warnOnThemeIntegrationIssues(json)`.
+/// `warnOnThemeIntegrationIssues(json)`: the integration issues of the
+/// project, after its themes are discovered (`project.themes()`), which adds
+/// each integration whose themes fail to load.
 pub(crate) fn warn_theme_integration_issues(inv: &Invocation, out: &mut Out) {
-    crate::commands::template::integration::warn_on_integration_issues(inv, out);
+    if inv.json() {
+        return;
+    }
+    crate::commands::template::integration::register();
+    let cwd = crate::commands::template::fsutil::path_str(&inv.cwd);
+    let Ok(project) = crate::discovery::project::Project::load(&cwd) else { return };
+    // A local theme folder that does not read stops the nudge, as its throw does.
+    let project_dir = crate::discovery::paths::find_package_root(&cwd).unwrap_or_else(|| cwd.clone());
+    if discovery::local(&project_dir).is_err() {
+        return;
+    }
+    for r in &project.loaded_integrations {
+        project.collect_issues(r);
+        if crate::discovery::integrations::s(r, "themes").is_none() {
+            continue;
+        }
+        if let Err(e) = discovery::discover_integration_themes(r) {
+            project.push_issue(&crate::discovery::project::Project::package_label(r), "invalid_theme", "error", &e);
+        }
+    }
+    crate::discovery::integration_warnings::warn_on_integration_issues(&project, false, out);
 }
 
 pub fn template_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
