@@ -526,3 +526,33 @@ pub fn theme_refusal(e: &ApiError, inv: &Invocation) -> Result<Option<ApiError>,
     // with no app copy yet is refused with the steps that wire it in.
     Ok(None)
 }
+
+/// `outSkipsCopy(root, slug, cwd, {check, out})`: why an editor theme's app
+/// copy was not written, or checked, by a build with --out elsewhere.
+fn out_skips_copy(root: &str, slug: &str, cwd: &str, check: bool, out: &Option<String>) -> Option<String> {
+    if out_is_default(root, slug, cwd, out) {
+        return None;
+    }
+    Some(if check {
+        format!("--check with --out checks only the files --out names: themes/{slug}/ and {slug}'s app copy in src/themes/{slug}/ are not checked. Check without --out to check them.")
+    } else {
+        format!("--out builds only the files it names: themes/{slug}/ and {slug}'s app copy in src/themes/{slug}/ were not written. Compile without --out to write them.")
+    })
+}
+
+/// `editorBuildExtra(file, cwd, opts)`: for `compile` of an editor theme,
+/// what its result adds about the app copy; none for any other file.
+pub fn build_extra(file: &str, cwd: &str, extra: &crate::commands::theme::words::ExtraOptions) -> Result<Option<crate::json::Map<String, crate::json::Value>>, ApiError> {
+    let root = project_root(cwd)?;
+    let abs = np::resolve(&[cwd, file]);
+    let slug = app_copy_theme(&root, &abs).or_else(|| editor_theme_at(&root, &abs).map(|(_, slug)| slug).filter(|slug| editor_own_file(slug, file)));
+    let Some(slug) = slug else { return Ok(None) };
+    if let Some(skipped) = out_skips_copy(&root, &slug, cwd, extra.check, &extra.out) {
+        let mut m = crate::json::Map::new();
+        m.insert("appCopySkipped".into(), crate::json::Value::String(skipped));
+        return Ok(Some(m));
+    }
+    // TEMP: replace with the editor's app copy reports: the --icons-specifier
+    // warning, its phone and font notes, and a check of the app copy.
+    Ok(None)
+}

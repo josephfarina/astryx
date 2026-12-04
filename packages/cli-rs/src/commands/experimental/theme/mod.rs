@@ -30,7 +30,7 @@ pub static WORDS: crate::commands::theme::words::ThemeWords = crate::commands::t
     preflight: Some(compile::compile_problem),
     follow: Some(compile::follow_compile),
     hold: Some(compile::hold),
-    extra_data: None,
+    extra_data: Some(compile::build_extra),
 };
 
 /// The group's command line start (`PREFIX`).
