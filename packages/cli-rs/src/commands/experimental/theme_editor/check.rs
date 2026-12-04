@@ -135,16 +135,20 @@ fn check_one(slug: &str, thing: &str, value: Option<&str>) -> R<Map<String, Valu
                 closest_of(&lower, &ok)
             };
             let text_size_word = ["small", "medium", "large", "larger"].contains(&lower.as_str());
-            if thing == "type" && (text_size_word || jsr::test("[a-z%]$", "", &lower)) {
-                return not_cloned("experimental theme editor: type given a text size");
-            }
-            let run: Vec<String> = if let Some(first) = near.first() {
-                let _ = first;
+            let as_text_size = if thing == "type" && !text_size_word && jsr::test("[a-z%]$", "", &lower) { text_size_px(&lower) } else { None };
+            let run: Vec<String> = if thing == "type" && (text_size_word || as_text_size.is_some()) {
+                vec![format!("{P} set {slug} text-size {}", if text_size_word { lower.clone() } else { crate::json::js_number_to_string(as_text_size.unwrap()) })]
+            } else if !near.is_empty() {
                 near.iter().map(|x| format!("{P} set {slug} {thing} {x}")).collect()
             } else if thing == "type" && ratio_preset(&lower).is_some() {
                 vec![format!("{P} set {slug} type {}", ratio_preset(&lower).unwrap())]
-            } else if super::tables::data()["corners"].as_array().unwrap().iter().any(|c| c[0].as_str() == Some(jsr::replace("s$", "", &lower, "").as_str())) || (jsr::test("[a-z%]$", "", &lower) && length_px(&lower).is_some()) {
-                return not_cloned("experimental theme editor: a corner size given to a look dial");
+            } else if let Some(rung) = corner_rungs().into_iter().find(|n| *n == jsr::replace("s$", "", &lower, "")).or_else(|| (jsr::test("[a-z%]$", "", &lower) && length_px(&lower).is_some()).then(|| lower.clone())) {
+                let on = match thing {
+                    "buttons" => " --on button",
+                    "badges" => " --on badge",
+                    _ => "",
+                };
+                vec![format!("{P} set {slug} corners {}{on}", quote_command_argument(&rung))]
             } else {
                 let mut r: Vec<String> = if jsr::test(r"^[+-]?\d*\.?\d+$", "", &lower) {
                     ok.iter().filter(|w| jsr::test("^[a-z-]+$", "", w)).take(4).map(|w| format!("{P} set {slug} {thing} {w}")).collect()
@@ -171,6 +175,170 @@ fn check_one(slug: &str, thing: &str, value: Option<&str>) -> R<Map<String, Valu
                 None => modes.iter().map(|m| format!("{P} set {slug} mode {m}")).collect(),
             };
             return Err(refuse("ERR_THEME_BAD_VALUE", &format!("mode takes both, light-only, or dark-only, not \"{v}\"."), Extra { run: crate::commands::experimental::theme::context::lines(run), did_you_mean: near, ..Default::default() }));
+        }
+        return Ok(s);
+    }
+    if (thing == "corners" || thing == "spacing" || thing == "text-size") && (v == "more" || v == "less") {
+        return not_cloned(&format!("experimental theme editor: a step of {thing}, from the base theme's value"));
+    }
+    if thing == "corners" {
+        let lower = v.to_lowercase();
+        let debris = super::gate::without_copy_debris(&v);
+        if debris != v && !debris.is_empty() {
+            return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{v}\" holds copy debris (a ;, a comment or !important); corners takes the value alone."), Extra::run([set_line(slug, "corners", &debris)])));
+        }
+        if let Some(plain) = corners_plain(&v) {
+            s.insert("value".into(), Value::String(plain));
+            if lower.ends_with("rem") {
+                s.insert("note".into(), Value::String(format!("corners {} is saved as {}", jsr::trim(&v), s["value"].as_str().unwrap())));
+            }
+            return Ok(s);
+        }
+        if word_list("noRounding").contains(&lower) {
+            s.insert("value".into(), Value::String("square".into()));
+            return Ok(s);
+        }
+        let calc_px = jsr::exec(r"^calc\(\s*(\d*\.?\d+)px\s*([*/+-])\s*(\d*\.?\d+)(px)?\s*\)$", "", &lower).map(|c| {
+            let a = super::catalog::js_number(c[1].as_deref().unwrap());
+            let b = super::catalog::js_number(c[3].as_deref().unwrap());
+            match c[2].as_deref().unwrap() {
+                "*" => a * b,
+                "/" => a / b,
+                "+" => a + b,
+                _ => a - b,
+            }
+        });
+        let bare_number = jsr::test(r"^[+-]?\d*\.?\d+$", "", &lower);
+        let len = match calc_px {
+            Some(c) if c.is_finite() => Some(c),
+            _ if bare_number => None,
+            _ => length_px(&super::gate::comma_numbers(&lower, false)),
+        };
+        let pct = jsr::group(r"^(\d+(?:\.\d+)?)%$", "", &lower, 1);
+        let tw = jsr::group(r"^rounded-\[(.+)\]$", "", &lower, 1);
+        let rungs = corner_rungs();
+        let rung = rungs.iter().find(|n| lower == format!("{n}ed") || lower == format!("{n}d")).cloned();
+        let tailwind = |w: &str| tables::data()["tailwindRadius"].get(w).and_then(|x| x.as_str()).map(String::from);
+        let tailwind_too = rung.as_ref().and_then(|r| tailwind(&lower).filter(|t| t != r));
+        let opposite = rung.clone().or_else(|| tailwind(&lower)).or_else(|| {
+            if let Some(px) = tw.as_deref().and_then(length_px) {
+                Some(format!("{}px", crate::json::js_number_to_string((px * 100.0).round() / 100.0)))
+            } else if super::names::negates(&lower) && lower.contains("round") {
+                Some("square".into())
+            } else {
+                None
+            }
+        });
+        let meant = opposite.or_else(|| match len {
+            Some(l) => Some(if l <= 0.0 { "square".into() } else { format!("{}px", crate::json::js_number_to_string((l * 100.0).round() / 100.0)) }),
+            None => match &pct {
+                Some(p) => (super::catalog::js_number(p) >= 50.0).then(|| "pill".to_string()),
+                None if bare_number => None,
+                None => nearest(&lower, &rungs, 3).into_iter().next(),
+            },
+        });
+        let d = tables::dial("corners").unwrap();
+        let message = format!(
+            "corners takes {}, not \"{v}\"{}{}.",
+            d.values,
+            if bare_number { " (a number needs its unit: px or rem)" } else { "" },
+            match (&tailwind_too, &rung) {
+                (Some(t), Some(r)) => format!(" (\"{v}\" reads as {r}; Tailwind's {lower} class is {t})"),
+                _ => String::new(),
+            }
+        );
+        let run: Vec<String> = if bare_number && super::catalog::js_number(&lower) >= 1.0 {
+            vec![set_line(slug, "corners", &format!("{}px", crate::json::js_number_to_string(super::catalog::js_number(&lower)))), how("corners")]
+        } else {
+            let mut r = vec![match &meant {
+                Some(m) => set_line(slug, "corners", m),
+                None => how("corners"),
+            }];
+            if let Some(t) = &tailwind_too {
+                r.push(set_line(slug, "corners", t));
+            }
+            r
+        };
+        return Err(refuse("ERR_THEME_BAD_VALUE", &message, Extra { run: crate::commands::experimental::theme::context::lines(run), did_you_mean: meant.into_iter().collect(), ..Default::default() }));
+    }
+    if thing == "spacing" {
+        let rungs = scale("spacing");
+        let names: Vec<String> = rungs.iter().map(|(n, _)| n.clone()).collect();
+        let factor = jsr::exec(r"^x?(\d*\.?\d+)(%)?$", "i", &super::gate::comma_numbers(&v, false));
+        let near_factor = factor.map(|f| {
+            let want = super::catalog::js_number(f[1].as_deref().unwrap()) / if f[2].is_some() { 100.0 } else { 1.0 };
+            let mut best = &rungs[0];
+            for b in &rungs[1..] {
+                if (b.1 - want).abs() < (best.1 - want).abs() {
+                    best = b;
+                }
+            }
+            best.clone()
+        });
+        let d = tables::dial("spacing").unwrap();
+        if names.contains(&v) {
+            return Ok(s);
+        }
+        if let Some((n, k)) = near_factor {
+            return Err(refuse(
+                "ERR_THEME_BAD_VALUE",
+                &format!("spacing takes {}, not \"{v}\"; the rung nearest that scale is {n} (x{}).", d.values, crate::json::js_number_to_string(k)),
+                Extra { run: crate::commands::experimental::theme::context::lines(vec![set_line(slug, "spacing", &n)]), did_you_mean: vec![n], ..Default::default() },
+            ));
+        }
+        if word_list("noSpace").contains(&v.to_lowercase()) {
+            let first = names[0].clone();
+            return Err(refuse(
+                "ERR_THEME_BAD_VALUE",
+                &format!("spacing scales the theme's space and never removes it; the tightest it goes is {first}. For no space on one part, set padding or gap 0 on it."),
+                Extra { run: crate::commands::experimental::theme::context::lines(vec![set_line(slug, "spacing", &first)]), did_you_mean: vec![first], ..Default::default() },
+            ));
+        }
+        let near = nearest(&v, &names, 3);
+        let run = match near.first() {
+            Some(n) => set_line(slug, "spacing", n),
+            None => how("spacing"),
+        };
+        return Err(refuse("ERR_THEME_BAD_VALUE", &format!("spacing takes {}, not \"{v}\".", d.values), Extra { run: crate::commands::experimental::theme::context::lines(vec![run]), did_you_mean: near, ..Default::default() }));
+    }
+    if thing == "text-size" {
+        let rungs = scale("textSize");
+        let names: Vec<String> = rungs.iter().map(|(n, _)| n.clone()).collect();
+        let t = jsr::trim(&v).to_string();
+        let in_range = |x: &str| jsr::test(r"^\d+(\.\d+)?$", "", x) && (10.0..=32.0).contains(&super::catalog::js_number(x));
+        if jsr::test(r"^\d+\.\d+$", "", &t) && in_range(&t) && super::catalog::js_number(&v).round() != super::catalog::js_number(&v) {
+            let whole = crate::json::js_number_to_string(super::catalog::js_number(&v).round());
+            s.insert("note".into(), Value::String(format!("text-size {t} is saved as {whole}: the type scale is built in whole pixels")));
+            s.insert("value".into(), Value::String(whole));
+            return Ok(s);
+        }
+        if !names.contains(&v) && !in_range(&t) {
+            let d = tables::dial("text-size").unwrap();
+            let message = format!("text-size takes {} (a number is the body size in pixels, 10 to 32), not \"{}\".", d.values, jsr::trim(value));
+            let lower = t.to_lowercase();
+            let keyword = tables::data()["cssSizeKeywords"].get(&lower).and_then(|k| k.as_f64());
+            let extra = if let Some(k) = keyword.filter(|k| (10.0..=32.0).contains(k)) {
+                Extra::run([format!("{P} set {slug} text-size {}", crate::json::js_number_to_string(k))])
+            } else {
+                let near: Vec<String> = match names.iter().find(|n| **n == lower) {
+                    Some(e) => vec![e.clone()],
+                    None => closest_of(&lower, &names),
+                };
+                if !near.is_empty() {
+                    Extra { run: crate::commands::experimental::theme::context::lines(near.iter().map(|x| format!("{P} set {slug} text-size {x}")).collect()), did_you_mean: near, ..Default::default() }
+                } else {
+                    let plain = jsr::replace(r"\.$", "", &typed_plain(&v), "");
+                    let size = if in_range(&plain) { Some(crate::json::js_number_to_string(super::catalog::js_number(&plain))) } else { text_size_px(value).map(crate::json::js_number_to_string) };
+                    Extra::run([match size {
+                        Some(x) => format!("{P} set {slug} text-size {x}"),
+                        None => how("text-size"),
+                    }])
+                }
+            };
+            return Err(refuse("ERR_THEME_BAD_VALUE", &message, extra));
+        }
+        if !names.contains(&v) {
+            s.insert("value".into(), Value::String(crate::json::js_number_to_string(super::catalog::js_number(&t))));
         }
         return Ok(s);
     }
@@ -251,6 +419,73 @@ fn check_one(slug: &str, thing: &str, value: Option<&str>) -> R<Map<String, Valu
     not_cloned(&format!("experimental theme editor: the checks of the {thing} dial"))
 }
 
+/// `setLine(slug, thing, value, {})`.
+fn set_line(slug: &str, thing: &str, value: &str) -> String {
+    super::edit::set_line(slug, thing, value, &Default::default(), false)
+}
+
+/// The rungs of corners (`CORNERS`), by name.
+fn corner_rungs() -> Vec<String> {
+    tables::data()["corners"].as_array().unwrap().iter().map(|c| c[0].as_str().unwrap().to_string()).collect()
+}
+
+/// A word list of the tables.
+fn word_list(key: &str) -> Vec<String> {
+    tables::data()[key].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
+}
+
+/// A scale of the tables (`SPACING`, `TEXT_SIZE`): each rung and its number.
+fn scale(key: &str) -> Vec<(String, f64)> {
+    tables::data()[key].as_array().unwrap().iter().map(|r| (r[0].as_str().unwrap().to_string(), r[1].as_f64().unwrap())).collect()
+}
+
+/// `cornersPlain(v)`: a rung, or a size in px.
+fn corners_plain(v: &str) -> Option<String> {
+    let lower = jsr::trim(v).to_lowercase();
+    if corner_rungs().contains(&lower) {
+        return Some(lower);
+    }
+    let px = if jsr::test(r"\d(px|rem)$", "", &lower) { length_px(&lower) } else { None }?;
+    if px < 0.0 {
+        return None;
+    }
+    Some(if px >= 1000.0 { "pill".into() } else { format!("{}px", crate::json::js_number_to_string((px * 10000.0).round() / 10000.0)) })
+}
+
+/// `textSizePx(v)`: the body size in px a size means, or None.
+fn text_size_px(v: &str) -> Option<f64> {
+    let bare = jsr::replace(r#"^\s*(["'])(.*)\1\s*$"#, "", v, "$2");
+    let bare = jsr::replace(r"\s*!\s*important\s*", "i", &bare, "");
+    let bare = super::normal::without_debris(&jsr::replace(r"[;,]+\s*$", "", &bare, ""));
+    let plain = typed_plain(&bare);
+    let plain = jsr::replace(r"(\d)\.(?=[a-z%]*$)", "i", &plain, "$1");
+    let plain = jsr::replace(r"(\d)\s+(?=[a-z%])", "gi", &plain, "$1");
+    let plain = jsr::replace(r"\s*([*/+()-])\s*", "g", &plain, "$1");
+    let plain = jsr::replace(r"^(\d+),(\d+)", "", &plain, "$1.$2");
+    if let Some(c) = jsr::exec(r"^calc\((\d*\.?\d+)(px|rem|em)?([*/+-])(\d*\.?\d+)(px|rem|em)?\)$", "i", &plain) {
+        let px = |n: &str, u: Option<&str>| super::catalog::js_number(n) * if u.map(|u| jsr::test("r?em", "i", u)).unwrap_or(false) { 16.0 } else { 1.0 };
+        let (a, b) = (px(c[1].as_deref().unwrap(), c[2].as_deref()), px(c[4].as_deref().unwrap(), c[5].as_deref()));
+        let r = match c[3].as_deref().unwrap() {
+            "+" | "-" if c[2].is_some() && c[5].is_some() => Some(if c[3].as_deref() == Some("+") { a + b } else { a - b }),
+            "+" | "-" => None,
+            "*" if c[2].is_some() && c[5].is_some() => None,
+            "*" => Some(a * b),
+            _ if c[5].is_some() => None,
+            _ => Some(a / b),
+        };
+        return r.filter(|r| r.is_finite() && *r >= 10.0 && *r <= 32.0).map(|r| (r * 100.0).round() / 100.0);
+    }
+    let m = jsr::exec(r"^\+?(\d*\.?\d+(?:e[+-]?\d+)?)(px|rem|em|pt|%)?$", "i", &plain)?;
+    let n0 = super::catalog::js_number(m[1].as_deref().unwrap());
+    if m[2].is_none() && n0 < 4.0 {
+        return None;
+    }
+    let unit = m[2].clone().unwrap_or_default().to_lowercase();
+    let n = n0 * if jsr::test("r?em", "", &unit) { 16.0 } else if unit == "%" { 16.0 / 100.0 } else if unit == "pt" { 4.0 / 3.0 } else { 1.0 };
+    let px = (n * 100.0).round() / 100.0;
+    Some(px.clamp(10.0, 32.0))
+}
+
 /// `typedPlain(v)`: full-width forms and comments taken off.
 fn typed_plain(v: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
@@ -299,7 +534,15 @@ fn value_problem(s: &Map<String, Value>) -> Option<String> {
         }
     }
     let words: Vec<&str> = d.values.split('|').filter(|w| !w.starts_with('<')).collect();
-    let ok = if palette { super::css_color::is_color_value(value) } else { words.contains(&value) };
+    let ok = if thing == "corners" {
+        words.contains(&value) || jsr::test(r"^\d+(\.\d+)?px$", "", value)
+    } else if thing == "text-size" {
+        words.contains(&value) || (jsr::test(r"^\d+(\.\d+)?$", "", value) && (10.0..=32.0).contains(&super::catalog::js_number(value)))
+    } else if palette {
+        super::css_color::is_color_value(value)
+    } else {
+        words.contains(&value)
+    };
     if !ok || value == "more" || value == "less" {
         return Some(format!("{thing} \"{value}\" is not a value {thing} takes ({})", d.values.replace("|more|less", "")));
     }

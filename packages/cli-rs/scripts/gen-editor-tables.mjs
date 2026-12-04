@@ -21,7 +21,7 @@ import {fileURLToPath} from 'node:url';
 // the modules that hold them, so they are read as the CLI fills them.
 const PRIVATE = {
   'api/theme-edit/_normal.mjs': ['READINGS', 'NUMERIC_TABLES', 'RANGES', 'TYPO_WORDS', 'DECLARED_VALUES'],
-  'api/theme-edit/_check.mjs': ['DIAL_WORDS'],
+  'api/theme-edit/_check.mjs': ['DIAL_WORDS', 'NO_ROUNDING', 'NO_SPACE', 'CSS_SIZE_KEYWORDS'],
   'api/theme-edit/_css.mjs': ['UNIT_TYPES'],
 };
 register(
@@ -121,6 +121,13 @@ const data = {
     wholeNumberProperties: [...css.cssProperties()].filter(p => css.takesWholeNumbersOnly(p)),
   },
   dialWords: check.DIAL_WORDS,
+  // The words of the scaled dials' checks.
+  spacing: tables.SPACING,
+  textSize: tables.TEXT_SIZE,
+  tailwindRadius: normal.TAILWIND_RADIUS,
+  noRounding: check.NO_ROUNDING,
+  noSpace: check.NO_SPACE,
+  cssSizeKeywords: check.CSS_SIZE_KEYWORDS,
   // The color dials, each the seed of a palette.
   paletteDials: [...mapping.PALETTE_DIALS],
   showcaseGroups: [...tables.SHOWCASE_GROUPS],

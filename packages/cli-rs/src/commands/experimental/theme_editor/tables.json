@@ -1689,6 +1689,80 @@
    "dark": "dark-only"
   }
  },
+ "spacing": [
+  [
+   "tight",
+   0.75
+  ],
+  [
+   "compact",
+   0.875
+  ],
+  [
+   "medium",
+   1
+  ],
+  [
+   "roomy",
+   1.125
+  ],
+  [
+   "spacious",
+   1.25
+  ]
+ ],
+ "textSize": [
+  [
+   "small",
+   13
+  ],
+  [
+   "medium",
+   14
+  ],
+  [
+   "large",
+   15
+  ],
+  [
+   "larger",
+   16
+  ]
+ ],
+ "tailwindRadius": {
+  "rounded-none": "square",
+  "rounded-sm": "2px",
+  "rounded": "4px",
+  "rounded-md": "6px",
+  "rounded-lg": "8px",
+  "rounded-xl": "12px",
+  "rounded-2xl": "16px",
+  "rounded-3xl": "24px",
+  "rounded-full": "pill"
+ },
+ "noRounding": [
+  "0",
+  "0%",
+  "none",
+  "sharp",
+  "zero",
+  "no",
+  "flat"
+ ],
+ "noSpace": [
+  "0",
+  "none",
+  "zero",
+  "no",
+  "off"
+ ],
+ "cssSizeKeywords": {
+  "xx-small": 9,
+  "x-small": 10,
+  "x-large": 24,
+  "xx-large": 32,
+  "xxx-large": 48
+ },
  "paletteDials": [
   "accent",
   "neutral",
