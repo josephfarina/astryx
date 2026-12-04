@@ -123,6 +123,7 @@ impl IntrinsicObject for DateTimeFormat {
                 Attribute::CONFIGURABLE,
             )
             .method(Self::resolved_options, js_string!("resolvedOptions"), 0)
+            .method(Self::format_to_parts, js_string!("formatToParts"), 1)
             .property(
                 JsSymbol::to_string_tag(),
                 js_string!("Intl.DateTimeFormat"),
@@ -294,6 +295,33 @@ impl DateTimeFormat {
             dtf.data_mut().bound_format = Some(bound_format.clone());
             Ok(bound_format.into())
         }
+    }
+
+    /// [`Intl.DateTimeFormat.prototype.formatToParts ( date )`][spec]
+    ///
+    /// [spec]: https://tc39.es/ecma402/#sec-Intl.DateTimeFormat.prototype.formatToParts
+    fn format_to_parts(this: &JsValue, args: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+        // 1. Let dtf be the this value.
+        // 2. Perform ? RequireInternalSlot(dtf, [[InitializedDateTimeFormat]]).
+        let dtf_object = this
+            .as_object()
+            .and_then(|o| o.clone().downcast::<Self>().ok())
+            .ok_or_else(|| JsNativeError::typ().with_message("`formatToParts` can only be called on a `DateTimeFormat` object"))?;
+        let date = args.get_or_undefined(0);
+        // 3. If date is undefined, let x be ! Call(%Date.now%, undefined).
+        // 4. Else, let x be ? ToNumber(date).
+        let x = if date.is_undefined() { context.clock().system_time_millis() as f64 } else { date.to_number(context)? };
+        // 5. Return ? FormatDateTimeToParts(dtf, x).
+        let parts = format_timestamp_parts_with_dtf(dtf_object.borrow().data(), x, context)?;
+        let array = crate::builtins::Array::array_create(0, None, context)?;
+        for (i, (kind, value)) in parts.into_iter().enumerate() {
+            let part = ObjectInitializer::new(context)
+                .property(js_string!("type"), JsString::from(kind), Attribute::all())
+                .property(js_string!("value"), JsString::from(value), Attribute::all())
+                .build();
+            array.create_data_property_or_throw(i, part, context)?;
+        }
+        Ok(array.into())
     }
 
     /// [`Intl.DateTimeFormat.supportedLocalesOf ( locales [ , options ] )`][spec]
@@ -614,6 +642,13 @@ pub(crate) fn create_date_time_format(
             .map_err(|_icu4x_error| js_error!(RangeError: "unknown hour cycle"))?
             .flatten();
 
+    // The hour cycle asked for (hourCycle, or hour12 as the locale's 12- or
+    // 24-hour cycle), which the formatter draws with.
+    let asked_hour_cycle = match hour_12 {
+        Some(true) => Some(IcuHourCycle::H12),
+        Some(false) => Some(IcuHourCycle::H23),
+        None => preferences.hour_cycle,
+    };
     let mut intl_options = IntlOptions {
         matcher,
         preferences,
@@ -816,9 +851,13 @@ pub(crate) fn create_date_time_format(
     // 33. If bestFormat has a field [[hour]], then
     // a. Set dateTimeFormat.[[HourCycle]] to hc.
     // 34. Return dateTimeFormat.
+    let mut formatter_preferences: DateTimeFormatterPreferences = resolved_locale.clone().into();
+    if asked_hour_cycle.is_some() {
+        formatter_preferences.hour_cycle = asked_hour_cycle;
+    }
     let formatter = DateTimeFormatter::try_new_with_buffer_provider(
         context.intl_provider().erased_provider(),
-        resolved_locale.clone().into(),
+        formatter_preferences,
         fieldset,
     )
     .map_err(|e| JsNativeError::range().with_message(format!("failed to load formatter: {e}")))?;
@@ -858,11 +897,11 @@ pub(crate) fn create_date_time_format(
 ///
 /// Then calls `ToLocalTime::from_local_epoch_milliseconds` to obtain calendar fields,
 /// and formats the resulting `ZonedDateTime` with ICU4X.
-pub(crate) fn format_timestamp_with_dtf(
+fn zoned_date_time_for(
     dtf: &DateTimeFormat,
     timestamp: f64,
     context: &mut Context,
-) -> JsResult<JsValue> {
+) -> JsResult<ZonedDateTime<Iso, TimeZoneInfo<icu_time::zone::models::AtTime>>> {
     // PartitionDateTimePattern ( dtf, x ) step 1:
     // 1. Let x be TimeClip(x).
     let x = time_clip(timestamp);
@@ -910,8 +949,82 @@ pub(crate) fn format_timestamp_with_dtf(
         time: dt.time,
         zone: tz_info_at_time,
     };
-    let result = dtf.formatter.format(&zdt).to_string();
+    Ok(zdt)
+}
+
+/// The narrow no-break space ICU writes before a day period ("2:00\u{202f}PM")
+/// as a plain space, as V8's `format` writes it for web compatibility (its
+/// `formatToParts` keeps it).
+fn web_spaces(s: &str) -> String {
+    s.replace('\u{202f}', " ")
+}
+
+/// `FormatDateTime ( dtf, x )`.
+pub(crate) fn format_timestamp_with_dtf(
+    dtf: &DateTimeFormat,
+    timestamp: f64,
+    context: &mut Context,
+) -> JsResult<JsValue> {
+    let zdt = zoned_date_time_for(dtf, timestamp, context)?;
+    let result = web_spaces(&dtf.formatter.format(&zdt).to_string());
     Ok(JsString::from(result).into())
+}
+
+/// Collects a formatted date's text with its outermost date-time parts.
+struct PartsCollector {
+    text: String,
+    parts: Vec<(usize, usize, &'static str)>,
+}
+
+impl std::fmt::Write for PartsCollector {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        self.text.push_str(s);
+        Ok(())
+    }
+}
+
+impl writeable::PartsWrite for PartsCollector {
+    type SubPartsWrite = Self;
+    fn with_part(&mut self, part: writeable::Part, mut f: impl FnMut(&mut Self) -> std::fmt::Result) -> std::fmt::Result {
+        let start = self.text.len();
+        let before = self.parts.len();
+        f(self)?;
+        if part.category == "datetime" {
+            // A part inside another (the digits of an hour) is the outer one's.
+            self.parts.truncate(before);
+            self.parts.push((start, self.text.len(), part.value));
+        }
+        Ok(())
+    }
+}
+
+/// `FormatDateTimeToParts ( dtf, x )`: each part's type and text, the text
+/// between them as literals.
+pub(crate) fn format_timestamp_parts_with_dtf(
+    dtf: &DateTimeFormat,
+    timestamp: f64,
+    context: &mut Context,
+) -> JsResult<Vec<(String, String)>> {
+    use writeable::Writeable;
+    let zdt = zoned_date_time_for(dtf, timestamp, context)?;
+    let mut sink = PartsCollector { text: String::new(), parts: Vec::new() };
+    dtf.formatter
+        .format(&zdt)
+        .write_to_parts(&mut sink)
+        .map_err(|_| JsNativeError::range().with_message("the date could not be formatted"))?;
+    let mut out = Vec::new();
+    let mut at = 0;
+    for (start, end, kind) in &sink.parts {
+        if *start > at {
+            out.push(("literal".to_string(), sink.text[at..*start].to_string()));
+        }
+        out.push((kind.to_string(), sink.text[*start..*end].to_string()));
+        at = *end;
+    }
+    if at < sink.text.len() {
+        out.push(("literal".to_string(), sink.text[at..].to_string()));
+    }
+    Ok(out)
 }
 
 fn date_time_style_format(
