@@ -206,8 +206,13 @@ pub struct ApiResponse {
     pub data: Value,
 }
 
+/// `collectAllCodemods()`: Core's codemods, none when the run's base is
+/// not Core.
 fn list_data() -> Vec<(String, String, String, Option<String>, bool)> {
     let mut out = Vec::new();
+    if !run::upgrade_reads_core(&crate::bases::run_base(None)) {
+        return out;
+    }
     for m in &registry::registry().versions {
         for t in &m.transforms {
             out.push((t.name.clone(), t.title.clone(), m.version.clone(), t.pr.clone(), t.optional));
