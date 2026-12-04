@@ -2,6 +2,8 @@
 //! the build (`runBuild`) and the app copy (`writeAppCopy`), in
 //! `_settings.mjs` and `_preview.mjs`. Lane rust.30.
 
+pub mod app_copy;
+pub mod build;
 pub mod source;
 
 use super::context::Ctx;
@@ -10,17 +12,19 @@ use super::types::ThemeData;
 use crate::json::Value;
 use std::path::Path;
 
+pub use build::{outputs_drift, run_build};
 pub use source::{settings_source, theme_module_source};
 
-/// `runBuild(ctx, slug, data)`: the build of the theme's stylesheet and
-/// module; its receipt.
-pub fn run_build(_ctx: &Ctx, _slug: &str, _data: &ThemeData) -> R<Value> {
-    not_cloned("experimental theme editor: runBuild")
-}
 
 /// `afterBuild(ctx, slug, data)`: the app copy under src/themes.
 pub fn after_build(_ctx: &Ctx, _slug: &str, _data: &ThemeData) -> R<()> {
     not_cloned("experimental theme editor: the app copy")
+}
+
+/// `copyFontsCss(ctx, slug, data)`: the font stylesheets the app copy
+/// imports, from the fonts the theme loads now.
+pub fn copy_fonts_css(_ctx: &Ctx, _slug: &str, _data: &ThemeData) -> R<Vec<String>> {
+    not_cloned("experimental theme editor: copyFontsCss")
 }
 
 /// `themeImports(ctx, slug, data, fromDir)`: the theme's module and

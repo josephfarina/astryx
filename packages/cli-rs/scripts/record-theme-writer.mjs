@@ -19,7 +19,7 @@
  * (JSON) inputs and must give the same output, so the recording holds all
  * a writer reads.
  *
- * Usage: node scripts/record-theme-writer.mjs [--cli <packages/cli with node_modules>] [--themes N] [--steps N] [--seed N]
+ * Usage: node scripts/record-theme-writer.mjs [--cli <packages/cli with node_modules>] [--themes N] [--steps N] [--seed N] [--raw <file>]
  * Writes src/commands/experimental/theme_editor/writer/testdata/writer.json.gz.
  */
 
@@ -154,7 +154,9 @@ globalThis.__writerRecorder = (name, fn, a) => {
       slug,
       data: json(data),
       theme: json(theme),
-      pal: json(pal),
+      // (The mapping's own fields settingsSource reads; not the palette it
+      // was generated from.)
+      pal: pal ? json({tokens: pal.tokens, stored: pal.stored, lift: pal.lift}) : null,
       cwd: Boolean(at),
       themeTs: at && fs.existsSync(themeTs) ? fs.readFileSync(themeTs, 'utf8') : null,
       baseVersion: data.like ? baseVersionAt(data.like) : null,
@@ -162,35 +164,34 @@ globalThis.__writerRecorder = (name, fn, a) => {
       out,
     };
     // The recorded inputs alone give the same module.
+    if (pal && 'tokens' in pal === false) throw new Error('a palette mapping without tokens');
     const again = fn(slug, entry.data, entry.theme, entry.pal, at, entry.baseParts);
     if (again !== out) throw new Error(`settingsSource of ${slug}: the recorded inputs give another module`);
     once('settingsSource', entry);
     return out;
   }
   if (name === 'runBuild') {
-    const [ctx, slug, data] = a;
+    const [, slug, data] = a;
     const dir = path.join(cwd, 'themes', slug);
-    const before = filesUnder(dir);
-    const inputs = Object.fromEntries(
-      Object.entries(before).filter(([p]) => /\.(theme|settings)\.ts$|\/tokens\//.test(p)),
-    );
-    const finish = (receipt, error) => {
-      const after = filesUnder(dir);
-      const outputs = Object.fromEntries(
-        Object.entries(after).filter(([p, t]) => before[p] !== t && !(p in inputs)),
+    // The theme folder as the build sees it and leaves it: not the
+    // settings, history, pictures or pages, which it never reads.
+    const folder = () =>
+      Object.fromEntries(
+        Object.entries(filesUnder(dir)).filter(
+          ([p]) => !/\.(png|html)$|\.(settings|history|pictures)\.json$|palette\.config\.json$/.test(p),
+        ),
       );
-      const removed = Object.keys(before).filter(p => !(p in after));
+    const before = folder();
+    const finish = (receipt, error) =>
       once('runBuild', {
         slug,
         mode: data?.mode ?? null,
-        inputs,
-        outputs,
-        removed,
+        before,
+        after: folder(),
         warnings: (receipt?.data?.warnings ?? []).map(String),
         notices: (receipt?.data?.notices ?? []).map(String),
         error,
       });
-    };
     return fn(...a).then(
       r => {
         finish(r, null);
@@ -265,7 +266,12 @@ const quiet = async fn => {
     Object.assign(console, {log, error, warn});
   }
 };
-for (let t = 0; t < THEMES; t++) {
+// --raw <file>: the calls recorded before, read back (the replay takes
+// minutes); written there after a replay.
+const rawAt = process.argv.indexOf('--raw') > 0 ? process.argv[process.argv.indexOf('--raw') + 1] : null;
+const reuse = rawAt && fs.existsSync(rawAt);
+if (reuse) Object.assign(rec, JSON.parse(fs.readFileSync(rawAt, 'utf8')));
+for (let t = 0; t < (reuse ? 0 : THEMES); t++) {
   const slug = `w${t}`;
   current = slug;
   const n = pick(news);
@@ -284,10 +290,14 @@ for (let t = 0; t < THEMES; t++) {
   );
 }
 
+// The base theme packages beside the project, which the settings modules
+// built on them import.
+rec.bases = filesUnder(path.join(scratchRoot, 'node_modules'));
+if (rawAt && !reuse) fs.writeFileSync(rawAt, JSON.stringify(rec));
+
 // Each long text, and each JSON input, is kept once (`@blob:<n>` names
-// text n, `@json:<n>` the value text n holds), as the lines it changes
-// from the text before it: sorted, most texts are a few lines away from
-// the one before (one setting more, one shade moved).
+// text n, `@json:<n>` the value text n holds), most as the lines they
+// change from an earlier text (one setting more, one shade moved).
 const texts = new Map();
 const stored = (v, asJson = false) => {
   if (asJson && v !== null && typeof v === 'object') {
@@ -313,8 +323,10 @@ const shaped = {
   })),
   runBuild: rec.runBuild.map(e => stored(e)),
   appCopy: rec.appCopy.map(e => stored(e)),
+  bases: rec.bases,
 };
-const order = [...texts.keys()].sort();
+// In the order first seen: a theme's next module or build follows its last.
+const order = [...texts.keys()];
 order.forEach((t, i) => texts.set(t, i));
 const named = v => {
   if (v && typeof v === 'object' && 'ref' in v && Object.keys(v).length === 2)
@@ -362,22 +374,34 @@ const delta = (a, b) => {
   }
   return out;
 };
+// Each text as an edit of the nearest earlier text of its kind (the same
+// first words), when that is shorter: `{b: <earlier text>, d: <edit>}`.
+const kind = t => t.slice(0, 20);
+const lineCache = order.map(t => t.split('\n'));
 const blobs = order.map((t, i) => {
-  if (i === 0) return t;
-  const d = delta(order[i - 1].split('\n'), t.split('\n'));
-  return JSON.stringify(d).length < t.length * 0.7 ? d : t;
+  let best = t;
+  let size = t.length * 0.7;
+  let tried = 0;
+  for (let j = i - 1; j >= 0 && tried < 6; j--) {
+    if (kind(order[j]) !== kind(t)) continue;
+    tried++;
+    const d = delta(lineCache[j], lineCache[i]);
+    const n = JSON.stringify(d).length;
+    if (n < size) (best = {b: j, d}), (size = n);
+  }
+  return best;
 });
-// The texts as the test reads them back: each edit from the text before.
+// The texts as the test reads them back.
 const read = [];
 for (const b of blobs) {
   if (typeof b === 'string') {
     read.push(b);
     continue;
   }
-  const base = read[read.length - 1].split('\n');
+  const base = read[b.b].split('\n');
   const lines = [];
   let at = 0;
-  for (const op of b)
+  for (const op of b.d)
     if (typeof op === 'string') lines.push(op);
     else if (op > 0) lines.push(...base.slice(at, (at += op)));
     else at -= op;

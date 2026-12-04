@@ -7,7 +7,9 @@ use crate::json::Value;
 use std::path::{Path, PathBuf};
 
 /// The recording, with each `@blob:<n>` read back as its text and each
-/// `@json:<n>` as its value.
+/// `@json:<n>` as its value. A text is kept whole, or as `{b, d}`: the
+/// edit `d` of text `b` (a number n > 0 keeps the next n lines, -n drops
+/// them, a string is a new line).
 pub struct Recording {
     pub v: Value,
 }
@@ -23,8 +25,9 @@ fn texts(blobs: &[Value]) -> Vec<String> {
     for b in blobs {
         match b {
             Value::String(s) => out.push(s.clone()),
-            Value::Array(ops) => {
-                let prev = out.last().expect("an edit with no text before it").clone();
+            Value::Object(e) => {
+                let prev = out[e["b"].as_u64().unwrap() as usize].clone();
+                let ops = e["d"].as_array().unwrap();
                 let base: Vec<&str> = prev.split('\n').collect();
                 let mut lines: Vec<String> = vec![];
                 let mut at = 0usize;
@@ -155,4 +158,111 @@ fn settings_source_matches_the_editor() {
     }
     let _ = std::fs::remove_dir_all(&root);
     assert!(failures.is_empty(), "{} of {} modules differ:\n{}", failures.len(), cases.len(), failures.iter().take(10).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+/// A copy of the conformance app fixture, as the recorder makes it: its
+/// packages linked, the base theme packages the recording holds beside it.
+/// None when the fixtures are not built.
+pub fn app_project(root: &Path, bases: &Value) -> Option<PathBuf> {
+    let app = crate::recorded::current_fixtures()?.join("app");
+    let cwd = root.join("project");
+    std::fs::create_dir_all(cwd.join("node_modules")).unwrap();
+    std::fs::copy(app.join("package.json"), cwd.join("package.json")).unwrap();
+    for e in std::fs::read_dir(app.join("node_modules")).unwrap().flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n.starts_with('.') {
+            continue;
+        }
+        if n.starts_with('@') {
+            std::fs::create_dir_all(cwd.join("node_modules").join(&n)).unwrap();
+            for m in std::fs::read_dir(e.path()).unwrap().flatten() {
+                std::os::unix::fs::symlink(m.path(), cwd.join("node_modules").join(&n).join(m.file_name())).unwrap();
+            }
+        } else {
+            std::os::unix::fs::symlink(e.path(), cwd.join("node_modules").join(&n)).unwrap();
+        }
+    }
+    write_files(&cwd, bases);
+    Some(cwd)
+}
+
+/// Every file under `dir`, by its path from `cwd`, less what `skip` names.
+pub fn files_under(cwd: &Path, dir: &Path, skip: &dyn Fn(&str) -> bool) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    fn walk(cwd: &Path, d: &Path, skip: &dyn Fn(&str) -> bool, out: &mut std::collections::BTreeMap<String, String>) {
+        let Ok(rd) = std::fs::read_dir(d) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(cwd, &p, skip, out);
+            } else {
+                let rel = p.strip_prefix(cwd).unwrap().to_string_lossy().to_string();
+                if !skip(&rel) {
+                    out.insert(rel, std::fs::read_to_string(&p).unwrap_or_default());
+                }
+            }
+        }
+    }
+    walk(cwd, dir, skip, &mut out);
+    out
+}
+
+fn as_map(v: &Value) -> std::collections::BTreeMap<String, String> {
+    v.as_object().into_iter().flatten().map(|(k, x)| (k.clone(), x.as_str().unwrap_or_default().to_string())).collect()
+}
+
+/// What two folders' files differ in, for a failure's message.
+pub fn folder_difference(want: &std::collections::BTreeMap<String, String>, got: &std::collections::BTreeMap<String, String>) -> Option<String> {
+    for (p, w) in want {
+        match got.get(p) {
+            None => return Some(format!("{p} is missing")),
+            Some(g) if g != w => return Some(format!("{p}: {}", first_difference(w, g))),
+            _ => {}
+        }
+    }
+    got.keys().find(|p| !want.contains_key(*p)).map(|p| format!("{p} was written, and the JS writes none"))
+}
+
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array().into_iter().flatten().map(|x| x.as_str().unwrap_or_default().to_string()).collect()
+}
+
+#[test]
+fn run_build_matches_the_editor() {
+    let rec = recording();
+    let cases = rec.v["runBuild"].as_array().unwrap();
+    assert!(cases.len() >= 10, "the recording holds {} builds", cases.len());
+    let root = scratch("run-build");
+    let Some(cwd) = app_project(&root, &rec.v["bases"]) else {
+        eprintln!("skipped: the conformance fixtures are not built (conformance/setup.mjs)");
+        return;
+    };
+    let skip = |p: &str| super::super::jsr::test(r"\.(png|html)$|\.(settings|history|pictures)\.json$|palette\.config\.json$", "", p);
+    let mut failures = vec![];
+    for (i, c) in cases.iter().enumerate() {
+        let slug = c["slug"].as_str().unwrap();
+        let _ = std::fs::remove_dir_all(cwd.join("themes"));
+        write_files(&cwd, &c["before"]);
+        let mode = c["mode"].as_str().unwrap_or_default();
+        let result = super::build::build_theme_source(&cwd, slug, super::build::one_color_mode(mode));
+        let got = files_under(&cwd, &cwd.join("themes").join(slug), &skip);
+        let want = as_map(&c["after"]);
+        let why = match (&result, c["error"].as_str()) {
+            (Ok(r), None) => folder_difference(&want, &got).or_else(|| {
+                let (w, n) = (strings(&r["data"]["warnings"]), strings(&r["data"]["notices"]));
+                (w != strings(&c["warnings"]) || n != strings(&c["notices"])).then(|| format!("warnings {w:?} notices {n:?}, want {:?} {:?}", c["warnings"], c["notices"]))
+            }),
+            (Err(e), Some(m)) => {
+                let got_m = e.astryx().map(|a| a.message.clone()).unwrap_or_else(|| format!("{e:?}"));
+                (got_m != m).then(|| format!("refused with {got_m:?}, want {m:?}")).or_else(|| folder_difference(&want, &got))
+            }
+            (Ok(_), Some(m)) => Some(format!("built, and the JS refused: {m}")),
+            (Err(e), None) => Some(format!("refused: {e:?}")),
+        };
+        if let Some(w) = why {
+            failures.push(format!("case {i} ({slug}): {w}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(failures.is_empty(), "{} of {} builds differ:\n{}", failures.len(), cases.len(), failures.iter().take(10).cloned().collect::<Vec<_>>().join("\n"));
 }
