@@ -23,5 +23,12 @@
     ],
     "fixture": "sweep-int",
     "cwd": "sweep-int/manifests"
+  },
+  {
+    "id": "fuzz_AppShellContentOnly@badconfig_ddface",
+    "args": [
+      "AppShellContentOnly"
+    ],
+    "fixture": "badconfig"
   }
 ]

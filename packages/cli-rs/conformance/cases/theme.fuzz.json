@@ -308,5 +308,20 @@
         "text": "type Tokens = Record<string, string | readonly [string, string]>;\nimport values from './lib/values';\nconst helperValue = values.border;\nfunction make(): any { return { ...{ tokens: { '--color-border': helperValue } }, \"name\": 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', \"tokens\": { ...{ \"--radius-md\": `${1.75 * 4}px` }, get \"--font-family-body\"() { return JSON.parse(\"\\\"'Fira Sans', sans-serif\\\"\"); }, \"--font-family-body\": `Lobster`, \"--spacing-4\": (0.1 + 0.2) * 43 + 'px', \"--shadow-md\": `0 1px 2px rgba(0,0,0,.2)` } }; }\nexport default make();\n"
       }
     ]
+  },
+  {
+    "id": "fuzz_theme_build_gen-t1814.mjs_pre_cee179",
+    "args": [
+      "theme",
+      "build",
+      "gen/t1814.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "gen/t1814.mjs",
+        "text": "import {defineTheme} from '@astryxdesign/core/theme';\nconst v1816 = new Map([['k', (() => { let s1815 = ''; outer: for"
+      }
+    ]
   }
 ]

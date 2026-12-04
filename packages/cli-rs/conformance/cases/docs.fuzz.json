@@ -43,5 +43,18 @@
       "--list"
     ],
     "fixture": "app"
+  },
+  {
+    "id": "fuzz_docs@integration_pre_df42fe",
+    "args": [
+      "docs"
+    ],
+    "fixture": "integration",
+    "pre": [
+      {
+        "write": "node_modules/@acme/kit/docs/topic1617.doc.mjs",
+        "text": "const doc = { ...{ \"type\": 'generic' }, get \"name\"() { return (() => { let s1618 = ''; outer: for (const ch o"
+      }
+    ]
   }
 ]

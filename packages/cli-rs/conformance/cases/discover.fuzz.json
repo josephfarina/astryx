@@ -45,5 +45,19 @@
         "text": "type Cfg = {integrations?: string[]};\nconst v463 = true;\nexport default { ...{ \"integrations\": [42] }, hooks: { postCodemod: [{ name: 'fmt', buildCommand: ({files}) => null }] }, d"
       }
     ]
+  },
+  {
+    "id": "fuzz_discover_--json_pre_0f4311",
+    "args": [
+      "discover",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "const {d862 = `https://github.com/acme/kit/issues/new`} = {};\nexport default { \"integrations\": [String.raw`@acme/kit`, "
+      }
+    ]
   }
 ]

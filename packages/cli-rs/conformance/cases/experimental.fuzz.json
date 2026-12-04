@@ -353,5 +353,21 @@
         "text": "namespace Util { export const id = <T,>(x: T): T => x; }\nimport values from './lib/valu"
       }
     ]
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-themes-t4182.mjs_pre_e9d6ff",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/themes/t4182.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "src/themes/t4182.mjs",
+        "text": "/* block */\nimport {defineTheme} from '@astryxdesign/core/theme';\nconst C4183 = String.raw`Lobster`;\nconst wr = new WeakRef({});\nexport const answer = 42;\nexport const otherTheme = defineTheme({ name: ('night' + ['-', `v`, `2`, `.`, '1'].join('')), tokens: { get \"--radius-md\"() { return `${Ma"
+      }
+    ]
   }
 ]
