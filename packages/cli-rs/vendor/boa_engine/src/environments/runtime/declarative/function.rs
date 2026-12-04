@@ -11,7 +11,7 @@ pub(crate) struct FunctionEnvironment {
     deletable_bindings: RefCell<Vec<bool>>,
     #[unsafe_ignore_trace]
     deleted_bindings: RefCell<Vec<bool>>,
-    slots: Box<FunctionSlots>,
+    slots: FunctionSlots,
 
     // Safety: Nothing in `Scope` needs tracing.
     #[unsafe_ignore_trace]
@@ -23,9 +23,13 @@ impl FunctionEnvironment {
     pub(crate) fn new(bindings_count: u32, slots: FunctionSlots, scope: Scope) -> Self {
         Self {
             bindings: GcRefCell::new(vec![None; bindings_count as usize]),
-            deletable_bindings: RefCell::new(vec![false; bindings_count as usize]),
-            deleted_bindings: RefCell::new(vec![false; bindings_count as usize]),
-            slots: Box::new(slots),
+            // An index past the end of either list reads `false`: the
+            // compiled bindings are neither deletable nor deleted, so the
+            // lists stay empty (no allocation per call) until a sloppy
+            // direct `eval` adds deletable bindings (`extend_from_compile`).
+            deletable_bindings: RefCell::new(Vec::new()),
+            deleted_bindings: RefCell::new(Vec::new()),
+            slots,
             scope,
         }
     }

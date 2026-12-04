@@ -66,6 +66,14 @@ fn set_by_name(
 
     let name: PropertyKey = ic.name.clone().into();
 
+    // A site that caches nothing more writes the plain way when it can.
+    if ic.megamorphic.get()
+        && receiver.as_object().is_some_and(|r| crate::JsObject::equals(&r, &object))
+        && plain_set(&object, &name, &value)
+    {
+        return Ok(());
+    }
+
     let context = &mut InternalMethodPropertyContext::new(context);
     let succeeded = object.__set__(name.clone(), value.clone(), receiver.clone(), context)?;
     if !succeeded && context.vm.frame().code_block.strict() {
@@ -84,6 +92,34 @@ fn set_by_name(
     }
 
     Ok(())
+}
+
+/// `[[Set]]` with the object itself as the receiver, for a string or symbol
+/// key the ordinary object has as a writable own data property: what
+/// `OrdinarySet` does then (its `[[DefineOwnProperty]]` of `{[[Value]]: V}`
+/// only replaces the value). Returns `false`, changing nothing, in every
+/// other case, which the general path handles.
+fn plain_set(object: &crate::JsObject, key: &PropertyKey, value: &JsValue) -> bool {
+    use crate::object::internal_methods::ORDINARY_INTERNAL_METHODS;
+    if matches!(key, PropertyKey::Index(_)) {
+        return false;
+    }
+    let vtable = object.vtable();
+    if vtable.__set__ as usize != ORDINARY_INTERNAL_METHODS.__set__ as usize
+        || vtable.__get_own_property__ as usize != ORDINARY_INTERNAL_METHODS.__get_own_property__ as usize
+        || vtable.__define_own_property__ as usize != ORDINARY_INTERNAL_METHODS.__define_own_property__ as usize
+    {
+        return false;
+    }
+    let mut borrowed = object.borrow_mut();
+    let Some(slot) = borrowed.properties().shape.lookup(key) else {
+        return false;
+    };
+    if slot.attributes.is_accessor_descriptor() || !slot.attributes.contains(SlotAttributes::WRITABLE) {
+        return false;
+    }
+    borrowed.properties_mut().storage[slot.index as usize] = value.clone();
+    true
 }
 
 /// `SetPropertyByName` implements the Opcode Operation for `Opcode::SetPropertyByName`
@@ -189,6 +225,12 @@ impl SetPropertyByValue {
                     return Ok(());
                 }
             }
+        }
+
+        if receiver.as_object().is_some_and(|r| crate::JsObject::equals(&r, &object))
+            && plain_set(&object, &key, &value)
+        {
+            return Ok(());
         }
 
         // Slow path:

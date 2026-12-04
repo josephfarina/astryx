@@ -113,6 +113,15 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   symbol keys, and named reads at megamorphic sites, read data properties
   off the shapes down an all-ordinary chain. Each falls back to the general
   path for accessors and exotic objects.
+- `environments/runtime/declarative/function.rs`: a function environment's
+  deletable/deleted binding lists start empty (an index past their end
+  reads `false`, which every compiled binding is) and its slots are stored
+  inline: two to three fewer allocations per call of a function with
+  captured bindings.
+- `vm/opcode/set/property.rs`: a computed write (`o[k] = v`) of a string
+  or symbol key, or a named write at a megamorphic site, to a writable own
+  data property of an ordinary object (itself the receiver) replaces the
+  value directly; anything else takes the general path.
 - `value/operations.rs`: string `+` concatenates through
   `JsString::concat_strings` (a rope for long results, see boa_string);
   `context/intrinsics.rs`, `builtins/object/for_in_iterator.rs`: every
