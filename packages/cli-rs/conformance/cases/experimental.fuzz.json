@@ -31,6 +31,112 @@
       "search"
     ],
     "fixture": "fuzzodd",
-    "cwd": "fuzzodd/spaced \u00fc"
+    "cwd": "fuzzodd/spaced ü"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-App.tsx_1a7437",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/App.tsx"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_--json_--family-key_ocean_--out__themes-variants.mjs@themes_a16182",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "--json",
+      "--family-key",
+      "ocean",
+      "--out",
+      "",
+      "themes/variants.mjs"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_--json_experimental_theme_compile_fam-themes-.@doctor-author_65dbdd",
+    "args": [
+      "--json",
+      "experimental",
+      "theme",
+      "compile",
+      "fam/themes/."
+    ],
+    "fixture": "doctor-author",
+    "cwd": "doctor-author/badjson"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_stale-alpha.mjs@themes_fba2c0",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "stale/alpha.mjs"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_themes-icons-basic.ts_-o__--family_--json@themes_231c86",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "themes/icons/basic.ts",
+      "-o",
+      "",
+      "--family",
+      "--json"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_themes-beta.mjs_-c@themes_fb87c3",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "themes/beta.mjs",
+      "-c"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_theme_preview_constructor_1b5773",
+    "args": [
+      "experimental",
+      "theme",
+      "preview",
+      "constructor"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_experimental_theme_eject_astryx_--json@integration_187407",
+    "args": [
+      "experimental",
+      "theme",
+      "eject",
+      "astryx",
+      "--json"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_reg-star.mjs_-o_._--json@themes_87b32c",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "reg/star.mjs",
+      "-o",
+      ".",
+      "--json"
+    ],
+    "fixture": "themes"
   }
 ]
