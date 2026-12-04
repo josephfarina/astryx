@@ -723,7 +723,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     let draws_charts = markup.contains("class=\"recharts-responsive-container\"");
     if script.is_some() && !o.keep_class_names {
         let token_set: HashSet<String> = tokens.iter().cloned().collect();
-        let (m, c) = alias_classes_gate(&markup, &css_out, &package_classes, &token_set);
+        let (m, c) = super::class_alias::alias_classes(&markup, &css_out, &package_classes, &token_set);
         markup = m;
         css_out = c;
     }
@@ -986,31 +986,3 @@ fn with_uncarried_images(script: &str, carried: &HashSet<String>, uri_of: impl F
     out
 }
 
-/// The part of `aliasClasses` (class-alias.mjs) that decides whether a page
-/// repeats enough class lists to read its stylesheet for aliases.
-/// TEMP: a page past that gate keeps its classes; the alias rewrite itself
-/// (postcss-selector-parser) is not ported yet.
-fn alias_classes_gate(markup: &str, css: &str, package_classes: &HashSet<String>, _script_names: &HashSet<String>) -> (String, String) {
-    let stylex = regress::Regex::new(r"^x[0-9a-z]{5,}$").unwrap();
-    let attr = regress::Regex::new(r#"\sclass="([^"]*)""#).unwrap();
-    let mut counts: IndexMap<String, usize> = IndexMap::new();
-    for m in attr.find_iter(markup) {
-        let list = &markup[m.group(1).unwrap()];
-        let key = list
-            .split(super::html_reader::js_space)
-            .filter(|c| stylex.find(c).is_some() && package_classes.contains(*c))
-            .collect::<Vec<_>>()
-            .join(" ");
-        if !key.is_empty() {
-            *counts.entry(key).or_insert(0) += 1;
-        }
-    }
-    let mut most = 0usize;
-    for (key, count) in &counts {
-        if *count >= 3 {
-            most += (count - 1) * crate::text::js_len(key);
-        }
-    }
-    let _ = most;
-    (markup.to_string(), css.to_string())
-}

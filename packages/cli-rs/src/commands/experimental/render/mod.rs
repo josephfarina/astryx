@@ -5,6 +5,7 @@
 
 pub mod browser;
 pub mod charts;
+pub mod class_alias;
 pub mod css;
 pub mod dom;
 pub mod esbuild;
