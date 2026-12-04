@@ -76,7 +76,7 @@ fn refuse_theme_source(cwd: &Path, slug: &str) -> R<()> {
         // replaces none of their fields.
         return Ok(());
     }
-    not_cloned("experimental theme editor: the checks of a theme's own source")
+    super::own_check::refuse_theme_source(cwd, slug)
 }
 
 /// Whether the theme's own source is the module the editor writes for it,
