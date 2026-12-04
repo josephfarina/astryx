@@ -30,8 +30,21 @@ const IGNORED = new Set(['tmp', 'home/.npm', 'home/.cache/astryx/transpiled']);
 // through jiti: an artifact of the JS implementation, at any depth.
 const IGNORED_SUFFIX = 'node_modules/.cache/jiti';
 
+/**
+ * The JS CLI's `transpiled` folder for a case, relative to the work root: it follows an absolute
+ * XDG_CACHE_HOME the case sets (user-dirs.mjs); null when it is outside the work root.
+ */
+function transpiledDir(c) {
+  const xdg = c?.env?.XDG_CACHE_HOME;
+  if (typeof xdg !== 'string' || !path.isAbsolute(xdg)) return null;
+  const rel = path.relative(WORK, path.join(xdg, 'astryx', 'transpiled'));
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : null;
+}
+
 /** Whether a path (relative to the work root) is outside what a case compares. */
-export function isIgnored(rel) {
+export function isIgnored(rel, c) {
+  const moved = transpiledDir(c);
+  if (moved && (rel === moved || rel.startsWith(`${moved}/`))) return true;
   for (const dir of IGNORED) if (rel === dir || rel.startsWith(`${dir}/`)) return true;
   return rel === IGNORED_SUFFIX || rel.endsWith(`/${IGNORED_SUFFIX}`) || rel.includes(`/${IGNORED_SUFFIX}/`) || rel.startsWith(`${IGNORED_SUFFIX}/`);
 }
@@ -180,7 +193,7 @@ function listFiles(root, rel, out) {
  * it holds exactly what the run wrote. A whiteout (a 0:0 character device)
  * marks a deleted path.
  */
-function diffUpper(upper, replace, rel = '', files = []) {
+function diffUpper(upper, replace, c, rel = '', files = []) {
   let entries;
   try {
     entries = fs.readdirSync(path.join(upper, rel), {withFileTypes: true});
@@ -189,7 +202,7 @@ function diffUpper(upper, replace, rel = '', files = []) {
   }
   for (const e of entries) {
     const r = rel ? `${rel}/${e.name}` : e.name;
-    if (isIgnored(r)) continue;
+    if (isIgnored(r, c)) continue;
     const abs = path.join(upper, r);
     const lower = path.join(FIXTURES, r);
     if (e.isCharacterDevice()) {
@@ -200,7 +213,7 @@ function diffUpper(upper, replace, rel = '', files = []) {
       if (st?.isDirectory()) for (const f of listFiles(FIXTURES, r, [])) files.push({path: f, status: 'deleted'});
       else if (st) files.push({path: r, status: 'deleted'});
     } else if (e.isDirectory()) {
-      diffUpper(upper, replace, r, files);
+      diffUpper(upper, replace, c, r, files);
     } else if (e.isSymbolicLink()) {
       const link = fs.readlinkSync(abs);
       let old = null;
@@ -312,7 +325,7 @@ export async function runCase(c, bin) {
     stdout: replace(res.stdout),
     stderr: replace(res.stderr),
     exit: res.timedOut ? 'timeout' : res.code ?? `signal:${res.signal}`,
-    files: diffUpper(upper, replace),
+    files: diffUpper(upper, replace, c),
     ms: Date.now() - started,
   };
   if (res.stacks) result.stacks = res.stacks;

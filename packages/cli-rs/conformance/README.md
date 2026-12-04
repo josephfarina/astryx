@@ -68,7 +68,7 @@ A golden, `golden/<command>/<id>.json`, holds `stdout`, `stderr`, `exit` and
 sorted by path. Paths are relative to the work root (`home/...` is `$HOME`).
 Files under `tmp/` (`$TMPDIR`) and `home/.npm/` (npm's own cache and logs, from
 commands that run `npm pack`) are not compared, nor is `node_modules/.cache/jiti`
-at any depth, nor `home/.cache/astryx/transpiled` (the JS CLI's copies of what jiti
+at any depth, nor `home/.cache/astryx/transpiled` (or `astryx/transpiled` under the `XDG_CACHE_HOME` a case sets: the JS CLI's copies of what jiti
 transpiles for it): the clone loads modules without jiti.
 
 ## Environment (identical for both binaries)

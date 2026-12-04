@@ -64,7 +64,7 @@ for (const [command, cases] of Object.entries(all)) {
     }
     const golden = JSON.parse(fs.readFileSync(g, 'utf8'));
     // A golden recorded before a path joined the ignored set still lists it.
-    golden.files = golden.files.filter(f => !isIgnored(f.path));
+    golden.files = golden.files.filter(f => !isIgnored(f.path, c));
     if (golden.fixtureHash !== caseFixtureHash(c, hashes)) stale[c.fixture ?? 'app'] = (stale[c.fixture ?? 'app'] ?? 0) + 1;
     items.push({command, c, golden});
   }
