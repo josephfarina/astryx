@@ -1,7 +1,7 @@
 use crate::bytecompiler::{Access, ByteCompiler, FunctionSpec, MethodKind, Register};
 use boa_ast::{
     Expression,
-    expression::literal::{ObjectLiteral, PropertyDefinition},
+    expression::literal::{ObjectLiteral, ObjectMethodDefinition, PropertyDefinition},
     property::{MethodDefinitionKind, PropertyName},
 };
 use boa_interner::Sym;
@@ -11,7 +11,43 @@ impl ByteCompiler<'_> {
     pub(crate) fn compile_object_literal(&mut self, literal: &ObjectLiteral, dst: &Register) {
         self.bytecode.emit_store_empty_object(dst.variable());
 
-        for property in literal.properties() {
+        // V8 (spec deviation the clone copies): in a literal that starts with
+        // a spread, the getters and setters with literal names that follow,
+        // up to the first computed name or spread, are defined after that
+        // run's other properties, one key at a time in first-seen order.
+        let leading_spread = matches!(literal.properties().first(), Some(PropertyDefinition::SpreadObject(_)));
+        let mut static_run = leading_spread;
+        let mut deferred: Vec<(Sym, Option<&ObjectMethodDefinition>, Option<&ObjectMethodDefinition>)> = Vec::new();
+        for (i, property) in literal.properties().iter().enumerate() {
+            if static_run && i > 0 {
+                let computed = match property {
+                    PropertyDefinition::SpreadObject(_) => true,
+                    PropertyDefinition::Property(PropertyName::Computed(_), _) => true,
+                    PropertyDefinition::MethodDefinition(m) => matches!(m.name(), PropertyName::Computed(_)),
+                    _ => false,
+                };
+                if computed {
+                    static_run = false;
+                    self.define_deferred_accessors(std::mem::take(&mut deferred), dst);
+                } else if let PropertyDefinition::MethodDefinition(m) = property {
+                    if let (PropertyName::Literal(name), MethodDefinitionKind::Get | MethodDefinitionKind::Set) = (m.name(), m.kind()) {
+                        let key = name.sym();
+                        let at = match deferred.iter().position(|(n, _, _)| *n == key) {
+                            Some(at) => at,
+                            None => {
+                                deferred.push((key, None, None));
+                                deferred.len() - 1
+                            }
+                        };
+                        if matches!(m.kind(), MethodDefinitionKind::Get) {
+                            deferred[at].1 = Some(m);
+                        } else {
+                            deferred[at].2 = Some(m);
+                        }
+                        continue;
+                    }
+                }
+            }
             match property {
                 PropertyDefinition::IdentifierReference(ident) => {
                     let value = self.register_allocator.alloc();
@@ -120,6 +156,30 @@ impl ByteCompiler<'_> {
                 PropertyDefinition::CoverInitializedName(_, _) => {
                     unreachable!("invalid assignment pattern in object literal")
                 }
+            }
+        }
+        self.define_deferred_accessors(deferred, dst);
+    }
+
+    /// Defines the accessors an object literal deferred (see
+    /// `compile_object_literal`): each key's getter, then its setter.
+    fn define_deferred_accessors(
+        &mut self,
+        deferred: Vec<(Sym, Option<&ObjectMethodDefinition>, Option<&ObjectMethodDefinition>)>,
+        dst: &Register,
+    ) {
+        for (name, getter, setter) in deferred {
+            let index = self.get_or_insert_name(name);
+            for (m, kind) in [(getter, MethodKind::Get), (setter, MethodKind::Set)] {
+                let Some(m) = m else { continue };
+                let method = self.object_method(m.into(), kind);
+                self.bytecode.emit_set_home_object(method.variable(), dst.variable());
+                if matches!(kind, MethodKind::Get) {
+                    self.bytecode.emit_set_property_getter_by_name(dst.variable(), method.variable(), index.into());
+                } else {
+                    self.bytecode.emit_set_property_setter_by_name(dst.variable(), method.variable(), index.into());
+                }
+                self.register_allocator.dealloc(method);
             }
         }
     }
