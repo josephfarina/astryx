@@ -49,7 +49,7 @@ fn collect_codemod_files(version_dir: &Path) -> Vec<(String, PathBuf)> {
         }
     }
     walk(version_dir, version_dir, &mut out);
-    out.sort_by(|a, b| crate::discovery::jsort::locale_compare(&a.0, &b.0));
+    out.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
     out
 }
 
@@ -169,7 +169,7 @@ pub fn codemod_identities(r: &Record) -> (Vec<Value>, Vec<String>) {
                     rows.push((format!("{}/{}", v, c.id), Value::Object(m)));
                 }
             }
-            rows.sort_by(|a, b| crate::discovery::jsort::locale_compare(&a.0, &b.0));
+            rows.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
             (rows.into_iter().map(|x| x.1).collect(), vec![])
         }
     }

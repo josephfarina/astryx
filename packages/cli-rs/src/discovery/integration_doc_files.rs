@@ -150,7 +150,7 @@ pub fn integration_doc_files(integration: &Record) -> DocFiles {
         }
     }
     let mut files: Vec<DocFile> = owners.into_iter().map(|(f, (root, _))| DocFile { path: f, root }).collect();
-    files.sort_by(|a, b| super::jsort::locale_compare(&a.path, &b.path));
+    files.sort_by(|a, b| crate::text::compare_text::compare_text(&a.path, &b.path));
     DocFiles { files, unread, fixtures }
 }
 

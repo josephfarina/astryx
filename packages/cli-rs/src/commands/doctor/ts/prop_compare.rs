@@ -116,7 +116,7 @@ fn finding(base: &[(&str, Value)], extra: Vec<(&str, Value)>) -> (String, String
 
 fn compare_with(t: &mut Ts, version: &str, tables: &[Table], package_dir: &str) -> Value {
     let root = std::fs::canonicalize(np::resolve1(package_dir)).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| np::resolve1(package_dir));
-    let lc = crate::discovery::jsort::locale_compare;
+    let lc = crate::text::compare_text::compare_text;
     let mut unchecked: Vec<(String, String, String)> = Vec::new();
     let unchecked_json = |u: &mut Vec<(String, String, String)>| -> Value {
         u.sort_by(|a, b| lc(&a.0, &b.0));
@@ -720,7 +720,7 @@ pub fn compare_prop_docs(components: &[Component], package_dir: &str, resolve_fr
             })
             .collect();
         all.extend(m.get("unchecked").and_then(|v| v.as_array()).cloned().unwrap_or_default());
-        all.sort_by(|a, b| crate::discovery::jsort::locale_compare(a.get("component").and_then(|v| v.as_str()).unwrap_or(""), b.get("component").and_then(|v| v.as_str()).unwrap_or("")));
+        all.sort_by(|a, b| crate::text::compare_text::compare_text(a.get("component").and_then(|v| v.as_str()).unwrap_or(""), b.get("component").and_then(|v| v.as_str()).unwrap_or("")));
         m.insert("unchecked".into(), Value::Array(all));
     }
     report

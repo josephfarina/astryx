@@ -45,7 +45,7 @@ pub const ASTRYX_DEFINITIONS_PACKAGE: &str = "@astryxdesign/cli";
 pub fn read_definitions_dir(dir: &str, owner: &str) -> DefinitionsRead {
     let mut out = DefinitionsRead::default();
     let Some(mut entries) = np::list_dir_entries(dir) else { return out };
-    entries.sort_by(|a, b| super::jsort::locale_compare(&a.name, &b.name));
+    entries.sort_by(|a, b| crate::text::compare_text::compare_text(&a.name, &b.name));
     for e in entries {
         if !e.name.ends_with(".doc.mjs") {
             continue;

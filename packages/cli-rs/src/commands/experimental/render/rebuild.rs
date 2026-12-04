@@ -560,7 +560,7 @@ pub fn rebuild_page(html: &str, from_dir: &str) -> Rebuilt {
     let mut ctx = Ctx { maps, imports: vec![], unknown: BTreeSet::new(), omitted: BTreeSet::new(), elements: 0 };
     let lines: Vec<String> = body.children.iter().flat_map(|c| emit(c, "    ", &mut ctx)).collect();
     let mut imports = ctx.imports.clone();
-    imports.sort_by(|a, b| crate::cli::collate::locale_compare(&a.0, &b.0));
+    imports.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
     let import_lines: Vec<String> = imports
         .iter()
         .map(|(m, names)| {

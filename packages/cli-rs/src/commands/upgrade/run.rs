@@ -581,7 +581,7 @@ fn sorted(set: BTreeSet<String>) -> Vec<String> {
 }
 
 fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    crate::discovery::jsort::locale_compare(a, b)
+    crate::text::compare_text::compare_text(a, b)
 }
 
 pub fn summarize_protected(rows: &[ProtectedRow]) -> Vec<ProtectedSummary> {

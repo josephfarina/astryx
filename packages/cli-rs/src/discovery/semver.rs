@@ -66,7 +66,7 @@ pub fn semver_compare(a: &str, b: &str) -> f64 {
             // localeCompare; ASCII version strings order as code units do
             // except for case and punctuation weights, which ICU orders
             // differently. Approximated by a case-insensitive compare first.
-            return match crate::discovery::jsort::locale_compare(a, b) {
+            return match crate::text::compare_text::compare_text(a, b) {
                 Ordering::Less => -1.0,
                 Ordering::Equal => 0.0,
                 Ordering::Greater => 1.0,

@@ -1087,7 +1087,7 @@ pub fn check_doc_types(files: &[(String, String)], package_dir: &str, resolve_fr
             pending = again;
             pass += 1;
         }
-        let lc = crate::discovery::jsort::locale_compare;
+        let lc = crate::text::compare_text::compare_text;
         findings.sort_by(|a, b| lc(&a.doc, &b.doc).then(a.line.cmp(&b.line)).then(lc(&a.field, &b.field)));
         unchecked.sort_by(|a, b| lc(&a.0, &b.0));
         let mut m = Map::new();

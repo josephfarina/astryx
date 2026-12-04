@@ -144,7 +144,7 @@ fn in_declared_order(t: &mut Ts, checker: &JsValue, ty: &JsValue, symbol: &JsVal
             (p, t.s(&s), x)
         })
         .collect();
-    keyed.sort_by(|a, b| a.0.cmp(&b.0).then(crate::discovery::jsort::locale_compare(&a.1, &b.1)));
+    keyed.sort_by(|a, b| a.0.cmp(&b.0).then(crate::text::compare_text::compare_text(&a.1, &b.1)));
     keyed.into_iter().map(|(_, _, x)| x).collect()
 }
 

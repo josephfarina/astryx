@@ -917,7 +917,7 @@ fn augmentation_reason(ctx: &mut Ctx) -> Option<String> {
     let mut reason = None;
     'walk: while let Some(current) = queue.pop_front() {
         let Some(mut entries) = np::read_dir(&current) else { continue };
-        entries.sort_by(|a, b| crate::discovery::jsort::locale_compare(&a.name, &b.name));
+        entries.sort_by(|a, b| crate::text::compare_text::compare_text(&a.name, &b.name));
         for e in entries {
             seen += 1;
             if seen > 5000 {

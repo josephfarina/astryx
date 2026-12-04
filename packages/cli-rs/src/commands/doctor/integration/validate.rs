@@ -465,7 +465,7 @@ fn unreachable_issues(package_dir: &str, loaded: &Map<String, Value>, reported: 
             }
         };
         let mut entries = entries;
-        entries.sort_by(|a, b| crate::discovery::jsort::locale_compare(&a.name, &b.name));
+        entries.sort_by(|a, b| crate::text::compare_text::compare_text(&a.name, &b.name));
         for e in entries {
             if *truncated {
                 return;
@@ -593,7 +593,7 @@ fn doc_types_report(cwd: &str, integration: &Value) -> Value {
                     x.insert("reason".into(), Value::String(reason.clone()));
                     un.push(Value::Object(x));
                 }
-                un.sort_by(|a, b| crate::discovery::jsort::locale_compare(a.get("doc").and_then(|v| v.as_str()).unwrap_or(""), b.get("doc").and_then(|v| v.as_str()).unwrap_or("")));
+                un.sort_by(|a, b| crate::text::compare_text::compare_text(a.get("doc").and_then(|v| v.as_str()).unwrap_or(""), b.get("doc").and_then(|v| v.as_str()).unwrap_or("")));
                 m.insert("unchecked".into(), Value::Array(un));
             }
         }
@@ -938,7 +938,7 @@ pub fn template_conflicts(pkg: Option<&str>, cwd: &str) -> Value {
         }
     }
     for (_, m) in core_by_id.iter_mut() {
-        m.sort_by(|a, b| crate::discovery::jsort::locale_compare(&format!("{}:{}", a.0, a.1), &format!("{}:{}", b.0, b.1)));
+        m.sort_by(|a, b| crate::text::compare_text::compare_text(&format!("{}:{}", a.0, a.1), &format!("{}:{}", b.0, b.1)));
     }
     let run = crate::discovery::package_manager::get_cli_invocation(Some(cwd));
     let mut conflicts: Vec<(String, Value)> = Vec::new();
@@ -975,7 +975,7 @@ pub fn template_conflicts(pkg: Option<&str>, cwd: &str) -> Value {
         m.insert("command".into(), Value::String(format!("{run} template {} --package {}", shell_arg(&t.dir_name), shell_arg(&name))));
         conflicts.push((format!("{}:", t.dir_name), Value::Object(m)));
     }
-    conflicts.sort_by(|a, b| crate::discovery::jsort::locale_compare(&a.0, &b.0));
+    conflicts.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
     d.insert("conflicts".into(), Value::Array(conflicts.into_iter().map(|(_, v)| v).collect()));
     d.insert("issues".into(), Value::Array(issues));
     envelope("integration.template-conflicts", d)
@@ -1033,7 +1033,7 @@ pub fn component_conflicts(pkg: Option<&str>, cwd: &str) -> Value {
             (c.name, Value::Object(m))
         })
         .collect();
-    conflicts.sort_by(|a, b| crate::discovery::jsort::locale_compare(&a.0, &b.0));
+    conflicts.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
     d.insert("conflicts".into(), Value::Array(conflicts.into_iter().map(|(_, v)| v).collect()));
     d.insert("issues".into(), Value::Array(issues));
     d.insert("propDrift".into(), prop_drift);
@@ -1148,7 +1148,7 @@ pub fn doc_conflicts(pkg: Option<&str>, cwd: &str) -> Value {
                 findings.push(finding(&t.topic, "info", t.relationship, &route, format!("Intentional {what}: \"{}\" {} the CLI guide \"{route}\".", t.topic, t.relationship)));
             }
         }
-        findings.sort_by(|a, b| crate::discovery::jsort::locale_compare(&a.0, &b.0));
+        findings.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
         if discovered.errors.is_empty() {
             for (severity, message) in crate::commands::docs::runtime::package_docs_problems(&docs_integ, &discovered) {
                 issues.push(super::issue("invalid_doc_graph", severity, unnamed_shown(&message)));

@@ -2,7 +2,8 @@
 //! the `--built` readers of `api/doctor/_adapter.mjs`). Source files are read
 //! with oxc where the JS reads them with `@babel/parser`.
 
-use super::util::{line_at, locale_compare, plural, JsRe};
+use super::util::{line_at, plural, JsRe};
+use crate::text::compare_text::compare_text;
 use super::{Check, Status};
 use crate::doctor_re;
 use std::collections::{BTreeSet, HashSet};
@@ -207,7 +208,7 @@ pub fn read_built_path(target: &Path, file_limit: usize) -> (Vec<BuiltFile>, boo
             .filter_map(|e| e.ok())
             .filter_map(|e| e.file_type().ok().map(|t| (e.file_name().to_string_lossy().into_owned(), t)))
             .collect();
-        entries.sort_by(|a, b| locale_compare(&a.0, &b.0));
+        entries.sort_by(|a, b| compare_text(&a.0, &b.0));
         for (name, ft) in entries {
             let full = dir.join(&name);
             if ft.is_dir() {
@@ -689,7 +690,7 @@ pub fn scan_built(target: &Path, packages: &[String], file_limit: usize) -> Scan
     // Set iteration order is insertion order in JS; `[...imported].sort()`
     // sorts by UTF-16 code units, which matches byte order for these names.
     scan.packages = imported.into_iter().collect();
-    scan.findings.sort_by(|a, b| locale_compare(&a.file, &b.file).then(a.line.cmp(&b.line)));
+    scan.findings.sort_by(|a, b| compare_text(&a.file, &b.file).then(a.line.cmp(&b.line)));
     scan
 }
 

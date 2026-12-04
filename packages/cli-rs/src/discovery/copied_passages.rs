@@ -563,7 +563,7 @@ pub fn find_copied_passages(discovered: &IntegrationDocs) -> Vec<CopiedPassage> 
             let first_fit = fit(&first.name, &first.title, &words, &first.words[runs[0].0].section);
             let second_fit = if other_runs.is_empty() { 0 } else { fit(&o_name, &o_title, &words, &mine[j].words[other_runs[0].0].section) };
             let first_keeps = first_fit > second_fit
-                || (first_fit == second_fit && super::jsort::locale_compare(&first.name, &o_name) == std::cmp::Ordering::Less);
+                || (first_fit == second_fit && crate::text::compare_text::compare_text(&first.name, &o_name) == std::cmp::Ordering::Less);
             if first_keeps && !other_runs.is_empty() {
                 topic_is_first = false;
                 owner_name = first.name.clone();

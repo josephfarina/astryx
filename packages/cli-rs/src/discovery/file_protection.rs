@@ -631,7 +631,7 @@ fn node_fs_message(e: &std::io::Error, syscall: &str, path: &str) -> String {
 }
 
 fn cmp_sources(a_dir: &str, a_file: &str, b_dir: &str, b_file: &str) -> std::cmp::Ordering {
-    a_dir.encode_utf16().count().cmp(&b_dir.encode_utf16().count()).then_with(|| super::jsort::locale_compare(a_file, b_file))
+    a_dir.encode_utf16().count().cmp(&b_dir.encode_utf16().count()).then_with(|| crate::text::compare_text::compare_text(a_file, b_file))
 }
 
 impl FileProtectionResolver {

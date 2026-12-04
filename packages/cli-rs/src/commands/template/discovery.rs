@@ -291,12 +291,8 @@ fn all_sources(cli_root: &Path, cwd: &str) -> (Vec<Template>, Vec<TemplateError>
     (v, e)
 }
 
-pub fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
-    crate::text::locale_compare(a, b)
-}
-
 fn sort_by_name(v: &mut [Template]) {
-    v.sort_by(|a, b| locale_compare(&a.name, &b.name));
+    v.sort_by(|a, b| crate::text::compare_text::compare_text(&a.name, &b.name));
 }
 
 pub fn discover_all_unresolved(cli_root: &Path, cwd: &str) -> Vec<Template> {

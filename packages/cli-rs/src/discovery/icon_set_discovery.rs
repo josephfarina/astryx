@@ -518,7 +518,7 @@ pub fn discover_icon_set_directory(root: &str, owner: &str) -> (Vec<DiscoveredIc
     let mut sets = Vec::new();
     let mut errors = Vec::new();
     let Some(mut entries) = np::read_dir(root) else { return (sets, errors) };
-    entries.sort_by(|a, b| super::jsort::locale_compare(&a.name, &b.name));
+    entries.sort_by(|a, b| crate::text::compare_text::compare_text(&a.name, &b.name));
     for e in entries {
         if is_ignored_entry(&e.name) || !e.is_dir || !is_kebab(&e.name) {
             continue;

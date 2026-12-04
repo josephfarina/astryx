@@ -84,7 +84,7 @@ pub fn collect_identities(loaded: &Record) -> (Identities, Vec<IdentityError>) {
         match crate::commands::theme::discovery::discover_integration_themes(loaded) {
             Ok(themes) => {
                 let mut t: Vec<(String, String)> = themes.into_iter().map(|t| (t.slug, t.export_name)).collect();
-                t.sort_by(|a, b| super::jsort::locale_compare(&a.0, &b.0));
+                t.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
                 ids.themes = t.into_iter().map(|(slug, e)| serde_json::json!({"slug": slug, "exportName": e})).collect();
             }
             Err(e) => errors.push(IdentityError { kind: "themes", message: e }),
@@ -143,7 +143,7 @@ pub fn collect_identities(loaded: &Record) -> (Identities, Vec<IdentityError>) {
                 (t.dir_name, Value::Object(m))
             })
             .collect();
-        t.sort_by(|a, b| super::jsort::locale_compare(&a.0, &b.0));
+        t.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
         ids.templates = t.into_iter().map(|x| x.1).collect();
     }
     if root(loaded, "codemods").map(|r| is_folder(&r)).unwrap_or(false) {

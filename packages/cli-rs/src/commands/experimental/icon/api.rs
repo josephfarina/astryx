@@ -184,7 +184,7 @@ pub fn closest(wanted: &str, candidates: &[String], reason: &str, max: usize) ->
         }
     }
     let mut scored: Vec<(usize, String)> = seen.into_iter().map(|n| (levenshtein(wanted, &n), n)).collect();
-    scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| crate::cli::collate::locale_compare(&a.1, &b.1)));
+    scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| crate::text::compare_text::compare_text(&a.1, &b.1)));
     scored.into_iter().take(max).map(|(_, n)| Suggestion::new(n, reason)).collect()
 }
 

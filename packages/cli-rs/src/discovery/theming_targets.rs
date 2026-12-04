@@ -1,7 +1,6 @@
 //! `foundation/discovery/theming-targets.mjs`: the theming targets every Core
 //! component doc declares (`collectThemingTargets`, `targetsByKey`).
 
-use crate::cli::collate::locale_compare;
 use crate::json::Value;
 use std::path::Path;
 
@@ -120,7 +119,7 @@ pub fn collect_from_docs(docs: &[(std::path::PathBuf, Option<Value>)]) -> Vec<Th
     }
     let mut kept: Vec<ThemingTarget> =
         targets.into_iter().zip(drop).filter(|(_, d)| !d).map(|(t, _)| t).collect();
-    kept.sort_by(|a, b| locale_compare(&a.key, &b.key).then_with(|| locale_compare(&a.component, &b.component)));
+    kept.sort_by(|a, b| crate::text::compare_text::compare_text(&a.key, &b.key).then_with(|| crate::text::compare_text::compare_text(&a.component, &b.component)));
     kept
 }
 
