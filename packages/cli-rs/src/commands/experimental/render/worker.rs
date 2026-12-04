@@ -635,7 +635,7 @@ fn build_script(
     };
     bundle_for_browser(opts).map_err(|e| match e {
         BundleError::Compile(err) => err,
-        BundleError::MissingExport { source, line, names, module } => missing_export_error(entry, &source, line, &names, module.as_deref()),
+        BundleError::MissingExport { source, line, names, module } => missing_export_error(root, &source, line, &names, module.as_deref()),
         BundleError::Message { message, module } => {
             let _ = module;
             rerr("ERR_RENDER_SCRIPT", message)
@@ -643,11 +643,26 @@ fn build_script(
     })
 }
 
-/// `failMissingExport(absent)`. TEMP: the message of the server's own check.
-fn missing_export_error(entry: &str, source: &str, line: i32, names: &[String], module: Option<&str>) -> RenderError {
-    let file = np::relative(&np::dirname(entry), source);
-    let what = module.map(|m| format!(" from {m}")).unwrap_or_default();
-    rerr("ERR_RENDER_COMPILE", format!("{file}:{line} imports {}{what}, which is not exported", names.join(", ")))
+/// `failMissingExport(absent)`: refuse a page that imports a name its
+/// module does not export, as a build refuses it.
+fn missing_export_error(root: &str, source: &str, line: i32, names: &[String], module: Option<&str>) -> RenderError {
+    let file = site_file(source, root);
+    let module = module.map(String::from).or_else(|| imported_from(source, line)).unwrap_or_else(|| "its module".into());
+    rerr("ERR_RENDER_COMPILE", format!("The page does not compile ({file}, line {line}): {module} has no export {}", names.join(", ")))
+}
+
+/// `importedFrom(file, line)`: the module an import declaration names, read
+/// from the line of one of its names onward.
+fn imported_from(file: &str, line: i32) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let from = regress::Regex::new(r#"\bfrom\s*(['"])([^'"]+)\1"#).unwrap();
+    let start = (line - 1).max(0) as usize;
+    for l in text.split('\n').skip(start).take(41) {
+        if let Some(m) = from.find(l) {
+            return Some(l[m.group(2).unwrap()].to_string());
+        }
+    }
+    None
 }
 
 /// `siteFile(named)`: a file as a compile error names it: a path from the
