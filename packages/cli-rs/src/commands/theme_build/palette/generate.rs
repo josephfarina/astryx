@@ -99,7 +99,7 @@ impl Candidate {
 
 fn snapshot(result: &GenerationResult) -> Candidate {
     Candidate {
-        recipe: PALETTE_RECIPE.into(),
+        recipe: result.request.recipe.clone(),
         black: PALETTE_BLACK.into(),
         white: PALETTE_WHITE.into(),
         stops: result.request.stops.clone(),
@@ -188,7 +188,7 @@ fn sha256_hex(s: &str) -> String {
 fn receipt_for(result: &GenerationResult, format: &str, text: &str, preview: Option<&str>) -> Value {
     let mut m = Map::new();
     m.insert("schemaVersion".into(), Value::from(1));
-    m.insert("recipe".into(), Value::String(PALETTE_RECIPE.into()));
+    m.insert("recipe".into(), Value::String(result.request.recipe.clone()));
     m.insert("generatorVersion".into(), Value::String(PALETTE_GENERATOR_VERSION.into()));
     m.insert("candidateFormatVersion".into(), Value::String(format.into()));
     m.insert("candidateSha256".into(), Value::String(sha256_hex(text)));
@@ -441,7 +441,7 @@ pub fn theme_palette_generate(config: &str, opts: &GenerateOptions, cwd: &str) -
     };
     let opt_str = |o: &Option<String>| o.clone().map(Value::String).unwrap_or(Value::Null);
     let mut data = Map::new();
-    data.insert("recipe".into(), Value::String(PALETTE_RECIPE.into()));
+    data.insert("recipe".into(), Value::String(result.request.recipe.clone()));
     data.insert("status".into(), Value::String("candidate".into()));
     data.insert("familyCount".into(), Value::from(result.families.len()));
     data.insert("stopCount".into(), Value::from(result.request.stops.len()));

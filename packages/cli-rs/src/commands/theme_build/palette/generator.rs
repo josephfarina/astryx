@@ -9,13 +9,22 @@ use crate::json::{self, Map, Value};
 use indexmap::IndexMap;
 
 pub const PALETTE_RECIPE: &str = "astryx-oklch-v1";
+/// The recipe whose pale stops follow the vibrancy and the seed's own chroma.
+pub const PALETTE_RECIPE_V2: &str = "astryx-oklch-v2";
+/// Every recipe the generator runs.
+pub const PALETTE_RECIPES: [&str; 2] = [PALETTE_RECIPE, PALETTE_RECIPE_V2];
 pub const PALETTE_GENERATOR_VERSION: &str = "palette-generator-v1";
 pub const PALETTE_BLACK: &str = "#000000";
 pub const PALETTE_WHITE: &str = "#ffffff";
-const DEFAULT_21_STOPS: [f64; 21] =
+pub const DEFAULT_21_STOPS: [f64; 21] =
     [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 100.0];
 const DARK_CHROMA_FACTOR: f64 = 0.85;
 const NEUTRAL_PROFILES: [&str; 4] = ["neutral-v1", "warm-v1", "cool-v1", "custom"];
+/// The fields the generator reads from a request, a family and an anchor.
+pub const GENERATION_INPUT_KEYS: [&str; 7] = ["recipe", "vibrancy", "neutralProfile", "modeStrategy", "darkChromaTaper", "stops", "families"];
+const DARK_CHROMA_TAPER_KEYS: [&str; 4] = ["edgeMultiplier", "throughStop", "recoverAtStop", "familyMultipliers"];
+pub const FAMILY_INPUT_KEYS: [&str; 5] = ["id", "name", "seed", "kind", "anchors"];
+pub const ANCHOR_INPUT_KEYS: [&str; 5] = ["mode", "stop", "color", "policy", "maxDeltaE"];
 
 /// JS `String(v)`, with `None` as `undefined`.
 pub fn js_str(v: Option<&Value>) -> String {
@@ -89,20 +98,46 @@ pub struct Family {
 
 #[derive(Clone, Debug)]
 pub struct Request {
+    pub recipe: String,
     pub vibrancy: f64,
     pub neutral_profile: String,
     pub mode_strategy: String,
+    pub dark_chroma_taper: Option<Taper>,
     pub stops: Vec<f64>,
     pub families: Vec<Family>,
+}
+
+/// A request's `darkChromaTaper`, checked.
+#[derive(Clone, Debug)]
+pub struct Taper {
+    pub edge_multiplier: f64,
+    pub through_stop: f64,
+    pub recover_at_stop: f64,
+    pub family_multipliers: Vec<(String, f64)>,
+}
+
+impl Taper {
+    fn to_json(&self) -> Value {
+        let mut m = Map::new();
+        m.insert("edgeMultiplier".into(), json::num(self.edge_multiplier));
+        m.insert("throughStop".into(), json::num(self.through_stop));
+        m.insert("recoverAtStop".into(), json::num(self.recover_at_stop));
+        let fm: Map<String, Value> = self.family_multipliers.iter().map(|(k, v)| (k.clone(), json::num(*v))).collect();
+        m.insert("familyMultipliers".into(), Value::Object(json::js_key_order(fm)));
+        Value::Object(m)
+    }
 }
 
 impl Request {
     pub fn to_json(&self) -> Value {
         let mut m = Map::new();
-        m.insert("recipe".into(), Value::String(PALETTE_RECIPE.into()));
+        m.insert("recipe".into(), Value::String(self.recipe.clone()));
         m.insert("vibrancy".into(), json::num(self.vibrancy));
         m.insert("neutralProfile".into(), Value::String(self.neutral_profile.clone()));
         m.insert("modeStrategy".into(), Value::String(self.mode_strategy.clone()));
+        if let Some(t) = &self.dark_chroma_taper {
+            m.insert("darkChromaTaper".into(), t.to_json());
+        }
         m.insert("stops".into(), Value::Array(self.stops.iter().map(|s| json::num(*s)).collect()));
         let fams = self
             .families
@@ -350,8 +385,31 @@ fn vibrancy_multiplier(v: f64) -> Result<f64, String> {
     })
 }
 
-fn coordinated_chroma(c: f64) -> f64 {
-    c * 0.35 + 0.18 * 0.65
+fn coordinated_chroma(c: f64, recipe: &str) -> f64 {
+    let drawn = c * 0.35 + 0.18 * 0.65;
+    if recipe == PALETTE_RECIPE_V2 {
+        js_min(c, drawn)
+    } else {
+        drawn
+    }
+}
+
+const V2_SHARED_FROM: f64 = 1.3;
+const V2_SHARED_ABOVE: f64 = 50.0;
+const V2_SHARED_FULL: f64 = 2.0;
+const GRAY_FADE_FROM: f64 = 0.7;
+const GRAY_FADE_TO: f64 = 0.97;
+const GRAY_FADE_LEAST: f64 = 0.28;
+
+/// The share of its chroma a v2 gray family keeps at a lightness.
+fn gray_fade(lightness: f64) -> f64 {
+    let t = clamp((lightness - GRAY_FADE_FROM) / (GRAY_FADE_TO - GRAY_FADE_FROM), 0.0, 1.0);
+    1.0 - (1.0 - GRAY_FADE_LEAST) * t
+}
+
+/// The chroma of the most vivid seed sRGB holds, as v2 coordinates it.
+fn most_vivid_chroma() -> f64 {
+    coordinated_chroma(0.32, PALETTE_RECIPE_V2)
 }
 
 #[derive(Clone, Copy)]
@@ -425,17 +483,60 @@ fn anchor_polar_at_stop(seed: Polar, anchors: &[Anchor], stop: f64) -> Polar {
     }
 }
 
-fn generate_candidate(source: Polar, tone: f64, mode: &str, vibrancy: f64, coordinate: bool) -> Result<(String, bool), String> {
+#[allow(clippy::too_many_arguments)]
+fn generate_candidate(
+    source: Polar,
+    tone: f64,
+    mode: &str,
+    vibrancy: f64,
+    coordinate: bool,
+    chroma_multiplier: f64,
+    recipe: &str,
+) -> Result<(String, bool), String> {
     let adjusted_hue = tone_adjusted_hue(source.hue, tone);
-    let base = if coordinate { coordinated_chroma(source.chroma) } else { source.chroma };
-    let chroma = base
+    let base = if coordinate { coordinated_chroma(source.chroma, PALETTE_RECIPE) } else { source.chroma };
+    let dark = if mode == "dark" { DARK_CHROMA_FACTOR } else { 1.0 };
+    let mut chroma = base
         * vibrancy_multiplier(vibrancy)?
         * hue_balance_factor(adjusted_hue)
         * high_tone_chroma_factor(adjusted_hue, tone)
         * tone_chroma_envelope(tone)
-        * (if mode == "dark" { DARK_CHROMA_FACTOR } else { 1.0 });
+        * dark;
     let lightness = tone_to_oklab_lightness(tone);
-    Ok((oklch_clamped_hex(lightness, chroma, adjusted_hue), chroma > max_oklch_chroma(adjusted_hue, lightness) + 0.000001))
+    let max_chroma = max_oklch_chroma(adjusted_hue, lightness);
+    if recipe == PALETTE_RECIPE_V2 && !coordinate {
+        chroma *= gray_fade(lightness);
+    }
+    if recipe == PALETTE_RECIPE_V2 && coordinate && tone > V2_SHARED_ABOVE {
+        let shape = hue_balance_factor(adjusted_hue) * high_tone_chroma_factor(adjusted_hue, tone) * tone_chroma_envelope(tone) * dark;
+        let narrow = (most_vivid_chroma() * vibrancy_multiplier(50.0)? * shape) / js_max(max_chroma, 1e-6);
+        let share = smoothstep((narrow - V2_SHARED_FROM) / (V2_SHARED_FULL - V2_SHARED_FROM));
+        if share > 0.0 {
+            let most = most_vivid_chroma() * vibrancy_multiplier(100.0)? * shape;
+            let own = coordinated_chroma(source.chroma, recipe) * vibrancy_multiplier(vibrancy)? * shape;
+            let shared = (own / most) * max_chroma;
+            chroma = (1.0 - share) * js_min(chroma, max_chroma) + share * shared;
+        }
+    }
+    let shown = if chroma_multiplier == 1.0 { chroma } else { js_min(chroma, max_chroma) * chroma_multiplier };
+    Ok((oklch_clamped_hex(lightness, shown, adjusted_hue), chroma > max_chroma + 0.000001))
+}
+
+/// `darkChromaMultiplier(taper, family, mode, stop)`.
+fn dark_chroma_multiplier(taper: Option<&Taper>, family: &Family, mode: &str, stop: f64) -> f64 {
+    let Some(taper) = taper else { return 1.0 };
+    if mode != "dark" || family.kind == "neutral" {
+        return 1.0;
+    }
+    if stop <= 0.0 || stop >= 100.0 || stop >= taper.recover_at_stop {
+        return 1.0;
+    }
+    let edge = taper.family_multipliers.iter().find(|(id, _)| *id == family.id).map(|(_, v)| *v).unwrap_or(taper.edge_multiplier);
+    if stop <= taper.through_stop {
+        return edge;
+    }
+    let recovery = smoothstep((stop - taper.through_stop) / (taper.recover_at_stop - taper.through_stop));
+    edge + (1.0 - edge) * recovery
 }
 
 pub fn perceptual_delta(a: &str, b: &str) -> f64 {
@@ -644,10 +745,20 @@ fn generate_ramp(request: &Request, family: &Family, mode: &str) -> Result<Ramp,
     let seed = if neutral { neutral_polar(&request.neutral_profile, &seed_hex)? } else { color_to_polar(&seed_hex) };
     let mut colors = IndexMap::new();
     let mut gamut = Vec::new();
-    let reference = generate_candidate(seed, 50.0, mode, request.vibrancy, !neutral)?.0;
+    let taper = request.dark_chroma_taper.as_ref();
+    let reference =
+        generate_candidate(seed, 50.0, mode, request.vibrancy, !neutral, dark_chroma_multiplier(taper, family, mode, 50.0), &request.recipe)?.0;
     for &stop in &request.stops {
         let source = anchor_polar_at_stop(seed, &anchors, stop);
-        let (hex, mapped) = generate_candidate(source, stop, mode, request.vibrancy, !neutral)?;
+        let (hex, mapped) = generate_candidate(
+            source,
+            stop,
+            mode,
+            request.vibrancy,
+            !neutral,
+            dark_chroma_multiplier(taper, family, mode, stop),
+            &request.recipe,
+        )?;
         colors.insert(key(stop), hex);
         if mapped {
             gamut.push(stop);
@@ -726,6 +837,54 @@ fn is_truthy_object(v: Option<&Value>) -> bool {
     is_plain_object(v)
 }
 
+fn assert_multiplier(value: Option<&Value>, label: &str) -> Result<f64, String> {
+    match num_of(value) {
+        Some(v) if v.is_finite() && (0.0..=1.0).contains(&v) => Ok(v),
+        _ => Err(format!("{label} must be a number from 0 to 1.")),
+    }
+}
+
+/// `normalizeDarkChromaTaper(taper, stops, families)`.
+fn normalize_dark_chroma_taper(taper: Option<&Value>, stops: &[f64], families: &[Family]) -> Result<Option<Taper>, String> {
+    if nullish(taper) {
+        return Ok(None);
+    }
+    let fields = match taper {
+        Some(Value::Object(m)) => m,
+        _ => return Err("darkChromaTaper must be an object.".into()),
+    };
+    let unread: Vec<&str> = fields.keys().map(|k| k.as_str()).filter(|k| !DARK_CHROMA_TAPER_KEYS.contains(k)).collect();
+    if !unread.is_empty() {
+        return Err(format!("darkChromaTaper does not read {}; it reads {}.", unread.join(", "), DARK_CHROMA_TAPER_KEYS.join(", ")));
+    }
+    let edge = assert_multiplier(fields.get("edgeMultiplier"), "darkChromaTaper.edgeMultiplier")?;
+    let through = match num_of(fields.get("throughStop")) {
+        Some(t) if stops.contains(&t) => t,
+        _ => return Err("darkChromaTaper.throughStop must be a stop in the requested stop layout.".into()),
+    };
+    let recover = match num_of(fields.get("recoverAtStop")) {
+        Some(r) if stops.contains(&r) && r > through => r,
+        _ => return Err("darkChromaTaper.recoverAtStop must be a stop in the requested stop layout after throughStop.".into()),
+    };
+    let fm = fields.get("familyMultipliers");
+    if !nullish(fm) && !matches!(fm, Some(Value::Object(_))) {
+        return Err("darkChromaTaper.familyMultipliers must be an object.".into());
+    }
+    let mut multipliers = Vec::new();
+    if let Some(Value::Object(m)) = fm {
+        for (id, value) in m {
+            let Some(family) = families.iter().find(|f| f.id == *id) else {
+                return Err(format!("darkChromaTaper.familyMultipliers names unknown family {id}."));
+            };
+            if family.kind == "neutral" {
+                return Err(format!("darkChromaTaper.familyMultipliers names neutral family {id}; the taper changes only chromatic families."));
+            }
+            multipliers.push((id.clone(), assert_multiplier(Some(value), &format!("darkChromaTaper.familyMultipliers.{id}"))?));
+        }
+    }
+    Ok(Some(Taper { edge_multiplier: edge, through_stop: through, recover_at_stop: recover, family_multipliers: multipliers }))
+}
+
 pub fn normalize_request(input: &Value) -> Result<Request, String> {
     let obj = match input {
         Value::Object(o) => o,
@@ -734,6 +893,11 @@ pub fn normalize_request(input: &Value) -> Result<Request, String> {
     let families = match obj.get("families") {
         Some(Value::Array(a)) if !a.is_empty() => a,
         _ => return Err("Palette generation requires at least one family.".into()),
+    };
+    let recipe = match obj.get("recipe") {
+        v if nullish(v) => PALETTE_RECIPE.to_string(),
+        Some(Value::String(r)) if PALETTE_RECIPES.contains(&r.as_str()) => r.clone(),
+        v => return Err(format!("Unknown palette recipe: {} (known: {}).", js_str(v), PALETTE_RECIPES.join(", "))),
     };
     let mode_value = if nullish(obj.get("modeStrategy")) { Value::String("light-and-dark".into()) } else { obj["modeStrategy"].clone() };
     let modes = modes_for_strategy(Some(&mode_value))?;
@@ -825,6 +989,7 @@ pub fn normalize_request(input: &Value) -> Result<Request, String> {
         Some(p) if NEUTRAL_PROFILES.contains(&p) => p.to_string(),
         _ => return Err(format!("Unknown neutral profile: {}", js_str(Some(&profile_value)))),
     };
+    let dark_chroma_taper = normalize_dark_chroma_taper(obj.get("darkChromaTaper"), &stops, &out_families)?;
     let vibrancy_value = if nullish(obj.get("vibrancy")) { Value::from(50) } else { obj["vibrancy"].clone() };
     let vibrancy = match num_of(Some(&vibrancy_value)) {
         Some(v) => {
@@ -833,7 +998,7 @@ pub fn normalize_request(input: &Value) -> Result<Request, String> {
         }
         None => return Err("Vibrancy must be a number from 0 to 100.".into()),
     };
-    Ok(Request { vibrancy, neutral_profile, mode_strategy, stops, families: out_families })
+    Ok(Request { recipe, vibrancy, neutral_profile, mode_strategy, dark_chroma_taper, stops, families: out_families })
 }
 
 pub fn generate_palette_set(input: &Value) -> Result<GenerationResult, String> {
@@ -865,6 +1030,41 @@ pub fn generate_palette_set(input: &Value) -> Result<GenerationResult, String> {
     }
     let coordination = build_coordination(&request, &families);
     Ok(GenerationResult { request, families, coordination, errors })
+}
+
+/// `generateTonalPalette(input)`: the candidate as the JS object, or the
+/// joined family errors.
+pub fn generate_tonal_palette(input: &Value) -> Result<Value, String> {
+    let result = generate_palette_set(input)?;
+    if !result.errors.is_empty() {
+        return Err(result.errors.iter().map(|(id, m)| format!("{id}: {m}")).collect::<Vec<_>>().join("\n"));
+    }
+    let mut m = Map::new();
+    m.insert("schemaVersion".into(), Value::from(1));
+    m.insert("status".into(), Value::String("candidate".into()));
+    m.insert("recipe".into(), Value::String(result.request.recipe.clone()));
+    m.insert("black".into(), Value::String(PALETTE_BLACK.into()));
+    m.insert("white".into(), Value::String(PALETTE_WHITE.into()));
+    m.insert("stops".into(), Value::Array(result.request.stops.iter().map(|s| json::num(*s)).collect()));
+    let mut p = Map::new();
+    for f in &result.families {
+        let mut fm = Map::new();
+        fm.insert("name".into(), Value::String(f.name.clone()));
+        if let Some(l) = &f.light {
+            fm.insert("light".into(), colors_json(&l.colors));
+        }
+        if let Some(d) = &f.dark {
+            fm.insert("dark".into(), colors_json(&d.colors));
+        }
+        p.insert(f.id.clone(), Value::Object(fm));
+    }
+    m.insert("palette".into(), Value::Object(json::js_key_order(p)));
+    Ok(Value::Object(m))
+}
+
+/// `modesForStrategy(strategy)` for a known strategy.
+pub fn modes_for(strategy: &str) -> Vec<&'static str> {
+    modes_of(strategy)
 }
 
 pub fn serialize_generation_result(v: &Value) -> String {

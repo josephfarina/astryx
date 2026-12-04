@@ -73,7 +73,10 @@ fn hex_to_rgb(hex: &str) -> Triple {
     } else {
         chars.iter().take(6).collect()
     };
-    let numeric = i64::from_str_radix(&full, 16).unwrap_or(0) as i32;
+    // `Number.parseInt(full, 16)`: the leading hex digits; NaN (no digit)
+    // reads as 0 under `>>` and `&`.
+    let digits: String = full.chars().take_while(|c| c.is_ascii_hexdigit()).collect();
+    let numeric = if digits.is_empty() { 0 } else { i64::from_str_radix(&digits, 16).unwrap_or(0) as i32 };
     [((numeric >> 16) & 0xff) as f64, ((numeric >> 8) & 0xff) as f64, (numeric & 0xff) as f64]
 }
 
@@ -86,7 +89,7 @@ fn rgb_to_hex(r: f64, g: f64, b: f64) -> String {
     s
 }
 
-fn linear_rgb_to_oklab(red: f64, green: f64, blue: f64) -> Triple {
+pub fn linear_rgb_to_oklab(red: f64, green: f64, blue: f64) -> Triple {
     let l_root = jsmath::cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
     let m_root = jsmath::cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
     let s_root = jsmath::cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
@@ -139,7 +142,16 @@ pub struct Oklch {
 }
 
 pub fn hex_to_oklch(hex: &str) -> Oklch {
-    let [r, g, b] = hex_to_rgb(&normalize_color_str(hex).unwrap_or_else(|_| hex.to_string()));
+    try_hex_to_oklch(hex).unwrap_or_else(|_| oklch_of_rgb(hex_to_rgb(hex)))
+}
+
+/// `hexToOklch(hex)`, with its `Invalid color` error.
+pub fn try_hex_to_oklch(hex: &str) -> Result<Oklch, String> {
+    Ok(oklch_of_rgb(hex_to_rgb(&normalize_color_str(hex)?)))
+}
+
+fn oklch_of_rgb(rgb: Triple) -> Oklch {
+    let [r, g, b] = rgb;
     let [l, a, bb] = linear_rgb_to_oklab(srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b));
     let mut hue = (jsmath::atan2(bb, a) * 180.0) / std::f64::consts::PI;
     if hue < 0.0 {
@@ -219,4 +231,37 @@ pub fn oklab_coordinates_to_hex(c: Triple) -> String {
     let chroma = (a * a + b * b).sqrt();
     let hue = js_rem((jsmath::atan2(b, a) * 180.0) / std::f64::consts::PI + 360.0, 360.0);
     oklch_clamped_hex(js_min(1.0, js_max(0.0, l)), chroma, hue)
+}
+
+/// `hexToLinearRgb(hex)`.
+pub fn hex_to_linear_rgb(hex: &str) -> Triple {
+    let [r, g, b] = hex_to_rgb(hex);
+    [srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b)]
+}
+
+/// `hexToRgbTriple(hex)`.
+pub fn hex_to_rgb_triple(hex: &str) -> Triple {
+    hex_to_rgb(hex)
+}
+
+/// `rgbTripleToHex(rgb)`.
+pub fn rgb_triple_to_hex(rgb: Triple) -> String {
+    rgb_to_hex(js_round(rgb[0]), js_round(rgb[1]), js_round(rgb[2]))
+}
+
+/// `compositeOver(over, alpha, under)`.
+pub fn composite_over(over: Triple, alpha: f64, under: Triple) -> Triple {
+    [over[0] * alpha + under[0] * (1.0 - alpha), over[1] * alpha + under[1] * (1.0 - alpha), over[2] * alpha + under[2] * (1.0 - alpha)]
+}
+
+/// `contrastRatio(a, b)`.
+pub fn contrast_ratio(a: &str, b: &str) -> f64 {
+    let x = luminance(a);
+    let y = luminance(b);
+    (js_max(x, y) + 0.05) / (js_min(x, y) + 0.05)
+}
+
+/// `ratioDown(ratio)`: two decimals, cut down.
+pub fn ratio_down(ratio: f64) -> f64 {
+    (ratio * 100.0 + 1e-9).floor() / 100.0
 }
