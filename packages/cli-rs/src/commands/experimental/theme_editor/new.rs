@@ -382,10 +382,20 @@ pub fn vet_new_lines(e: Fail, cwd: &Path, typed: &Settings, like: Option<&str>) 
                 vec![v]
             };
             for v in parts {
-                if super::tables::palette_dials().iter().any(|d| d == k) {
-                    return not_cloned("experimental theme editor: a color typed for new, read as a light and a dark pair");
+                if !tables::palette_dials().iter().any(|d| d == k) {
+                    out.push(v);
+                    continue;
                 }
-                out.push(v);
+                // A light and a dark color typed as one value is read as
+                // that pair, when both halves are colors.
+                let pair = super::gate::color_pair(&v).or_else(|| match mode_colors_of(&v) {
+                    (Some(l), Some(d)) => Some((l, d)),
+                    _ => None,
+                });
+                match pair {
+                    Some((l, d)) if super::css_color::color_problem(&l).is_none() && super::css_color::color_problem(&d).is_none() => out.push(format!("light-dark({l}, {d})")),
+                    _ => out.push(v),
+                }
             }
         }
         Ok(out)

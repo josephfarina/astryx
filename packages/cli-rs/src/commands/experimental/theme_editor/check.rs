@@ -8,7 +8,9 @@
 use super::dials::dial_number;
 use super::err::{not_cloned, refuse, Extra, R};
 use super::jsr;
+use super::css_color::color_problem;
 use super::names::{closest_of, nearest};
+use crate::discovery::package_manager::quote_command_argument;
 use super::tables::{self, P};
 use crate::json::{Map, Value};
 
@@ -70,7 +72,7 @@ pub fn check_setting(slug: &str, thing: &str, value: Option<&str>, flags: &Flags
     if let Some(v) = &value {
         // A value with a label, a pair, a function, quotes or several words
         // takes the readers this port does not have yet.
-        if jsr::test(r#"[:=/,;(){}<>\[\]"'`\\#]|\S\s+\S"#, "", v) {
+        if jsr::test(r#"[:=/,;(){}<>\[\]"'`\\]|\S\s+\S|(^|\s)#(\s|$)"#, "", v) {
             return not_cloned("experimental theme editor: the checks of a value with marks or several words");
         }
         if jsr::test(r"\b(?:NaN|undefined)\b", "", v) {
@@ -172,7 +174,89 @@ fn check_one(slug: &str, thing: &str, value: Option<&str>) -> R<Map<String, Valu
         }
         return Ok(s);
     }
+    if tables::palette_dials().iter().any(|d| d == thing) {
+        if v == "more" || v == "less" {
+            return Err(refuse("ERR_THEME_BAD_VALUE", &format!("{thing} takes a color, not a step."), Extra::run([format!("{P} set {slug} {thing} {}", quote_command_argument("#7c3aed"))])));
+        }
+        if let Some(problem) = color_problem(&v) {
+            let cleaned = typed_plain(&v);
+            let cleaned = jsr::replace(r"^var\(\s*--[a-z0-9-]+\s*,\s*(.+)\)$", "i", &cleaned, "$1");
+            let cleaned = jsr::replace(r#"^(["'])(.*)\1$"#, "", &cleaned, "$2");
+            let cleaned = jsr::replace(r"\s*!important\s*$", "i", &cleaned, "");
+            let cleaned = jsr::replace(r";+\s*$", "", &cleaned, "");
+            let cleaned = jsr::trim(&cleaned).to_string();
+            let cleaned = jsr::replace(r"^0x([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$", "i", &cleaned, "#$1");
+            let cleaned = jsr::replace(r"^([0-9a-f]{3}|[0-9a-f]{6})$", "i", &cleaned, "#$1");
+            let names: Vec<String> = super::css_color::NAMED.iter().map(|(n, _)| n.to_string()).collect();
+            let is_name = |w: &str| names.iter().any(|n| n == w);
+            let words: Vec<String> = jsr::split(r"[\s,-]+", "", &v.to_lowercase()).into_iter().filter(|w| !w.is_empty()).collect();
+            let joined = words.concat();
+            let scaled = words.iter().any(|w| w.chars().any(|c| c.is_ascii_digit())) || jsr::trim(&v).starts_with('{');
+            let named: Vec<String> = if super::names::negates(&v) || scaled {
+                vec![]
+            } else if words.len() > 1 && is_name(&joined) {
+                vec![joined]
+            } else {
+                jsr::split(r"[\s,-]+", "", &v.to_lowercase())
+                    .into_iter()
+                    .flat_map(|w| {
+                        if is_name(&w) {
+                            vec![w]
+                        } else {
+                            names.iter().filter(|n| n.len() >= 3 && w.starts_with(n.as_str()) && is_name(&w[n.len()..])).take(1).cloned().collect()
+                        }
+                    })
+                    .collect()
+            };
+            let near: Vec<String> = if problem.kind == "unknown" {
+                if jsr::test("^#?[0-9a-f]{4,8}$", "i", jsr::trim(&v)) {
+                    vec![]
+                } else if !named.is_empty() {
+                    named[..1].to_vec()
+                } else if scaled {
+                    vec![]
+                } else {
+                    nearest(&v.to_lowercase(), &names, 3)
+                }
+            } else {
+                vec![]
+            };
+            let light_half = jsr::group(r"^light-dark\(\s*([^,]+?)\s*,", "i", &cleaned, 1);
+            let better: Option<String> = problem.opaque.clone().or_else(|| {
+                if cleaned != v && color_problem(&cleaned).is_none() {
+                    Some(cleaned.clone())
+                } else if light_half.as_ref().map(|h| color_problem(h).is_none()).unwrap_or(false) {
+                    light_half.clone()
+                } else {
+                    near.first().cloned()
+                }
+            });
+            let tail = if problem.kind == "unknown" || problem.kind == "malformed" { " Give a hex, a color name, or an rgb(), hsl(), hwb(), lab(), lch(), oklab(), oklch() or color() color." } else { "" };
+            let half = match (&better, &light_half) {
+                (Some(b), Some(h)) if b == h => format!(" {thing} takes one color and makes both modes from it; the light one ({b}) is offered. For a dark value of your own, set --color-accent --mode dark after."),
+                _ => String::new(),
+            };
+            return Err(refuse(
+                "ERR_THEME_BAD_VALUE",
+                &format!("\"{v}\" {}.{tail}{half}", problem.message),
+                Extra {
+                    run: crate::commands::experimental::theme::context::lines(vec![format!("{P} set {slug} {thing} {}", quote_command_argument(better.as_deref().unwrap_or("#7c3aed")))]),
+                    did_you_mean: match &better { Some(b) => vec![b.clone()], None => near },
+                    ..Default::default()
+                },
+            ));
+        }
+        return Ok(s);
+    }
     not_cloned(&format!("experimental theme editor: the checks of the {thing} dial"))
+}
+
+/// `typedPlain(v)`: full-width forms and comments taken off.
+fn typed_plain(v: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    let t: String = v.nfkc().collect();
+    let t = jsr::replace(r"\/\*[\s\S]*?\*\/", "g", &t, " ");
+    jsr::trim(&jsr::replace(r"\s+", "g", &t, " ")).to_string()
 }
 
 /// `ratioPreset(v)`: the type preset nearest a scale ratio.
@@ -208,8 +292,15 @@ fn value_problem(s: &Map<String, Value>) -> Option<String> {
     let thing = s["thing"].as_str().unwrap_or("");
     let value = s["value"].as_str().unwrap_or("");
     let d = tables::dial(thing)?;
+    let palette = tables::palette_dials().iter().any(|p| p == thing);
+    if palette && super::css_color::is_color_value(value) {
+        if let Some(seed) = color_problem(value) {
+            return Some(format!("{thing} \"{value}\" {}", seed.message));
+        }
+    }
     let words: Vec<&str> = d.values.split('|').filter(|w| !w.starts_with('<')).collect();
-    if !words.contains(&value) || value == "more" || value == "less" {
+    let ok = if palette { super::css_color::is_color_value(value) } else { words.contains(&value) };
+    if !ok || value == "more" || value == "less" {
         return Some(format!("{thing} \"{value}\" is not a value {thing} takes ({})", d.values.replace("|more|less", "")));
     }
     None
