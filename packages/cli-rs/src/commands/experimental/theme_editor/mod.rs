@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod check;
 pub mod check_part;
 pub mod check_token;
+pub mod typed_value;
 pub mod commit;
 pub mod compile;
 pub mod compiler;
