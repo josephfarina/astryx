@@ -45,16 +45,16 @@ const CORE_FIX: &str = "Install `@astryxdesign/core` in the project that holds t
 
 /// One prop a page gives a Core component (`CorePropUse`, with the page).
 #[derive(Debug, Clone)]
-struct PropUse {
-    component: String,
-    source: String,
-    prop: String,
-    line: usize,
-    column: usize,
+pub struct PropUse {
+    pub component: String,
+    pub source: String,
+    pub prop: String,
+    pub line: usize,
+    pub column: usize,
     /// The page as doctor shows it.
-    file: String,
+    pub file: String,
     /// The page's absolute path.
-    path: String,
+    pub path: String,
 }
 
 /// Props every component takes or that only styling and React read.
@@ -74,6 +74,12 @@ fn other_jsx_runtime_pragma(text: &str) -> bool {
 /// each prop a module's elements give a Core component by name; None when
 /// the module does not parse.
 fn scan_core_props(source: &str) -> Option<Vec<(String, String, String, usize, usize)>> {
+    scan_core_prop_uses(source).map(|uses| uses.into_iter().map(|(component, from, prop, line, column, _)| (component, from, prop, line, column)).collect())
+}
+
+/// `corePropUsesOf` for every opening element of a module, with where each
+/// element opens: `(component, source, prop, line, column, (line, column))`.
+pub fn scan_core_prop_uses(source: &str) -> Option<Vec<(String, String, String, usize, usize, (usize, usize))>> {
     use oxc::ast::ast::*;
     use oxc::ast::AstKind;
     let alloc = oxc::allocator::Allocator::default();
@@ -133,6 +139,7 @@ fn scan_core_props(source: &str) -> Option<Vec<(String, String, String, usize, u
         if !component.starts_with(|c: char| c.is_ascii_uppercase()) {
             continue;
         }
+        let (element_line, element_column) = super::button_scan::line_column(source, element.span.start as usize);
         for attribute in &element.attributes {
             let JSXAttributeItem::Attribute(attribute) = attribute else { continue };
             let JSXAttributeName::Identifier(name) = &attribute.name else { continue };
@@ -142,7 +149,7 @@ fn scan_core_props(source: &str) -> Option<Vec<(String, String, String, usize, u
                 continue;
             }
             let (line, column) = super::button_scan::line_column(source, attribute.span.start as usize);
-            uses.push((component.clone(), from.clone(), prop, line, column + 1));
+            uses.push((component.clone(), from.clone(), prop, line, column + 1, (element_line, element_column)));
         }
     }
     Some(uses)
@@ -208,21 +215,30 @@ pub fn find_unknown_core_props(project_dir: &str) -> Option<CorePropsScan> {
             uses.push(PropUse { component, source, prop, line, column, file: shown.clone(), path: file.clone() });
         }
     }
-    let judged = judge_core_props(project_dir, &uses, &core_pages, &jsx_declarations)?;
+    let judged = judge_core_props(project_dir, &uses, &core_pages, Some(&jsx_declarations), true)?;
     let count = if judged.skipped.is_some() { 0 } else { uses.len() };
     Some(CorePropsScan { found: judged.found, uses: count, skipped: judged.skipped })
 }
 
 // ── The judge (unknown-core-props.mjs) ────────────────────────────────────
 
-struct Judged {
-    found: Vec<UnknownCoreProp>,
-    skipped: Option<String>,
+/// `judgeCoreProps` as a render calls it (`runtimeFirst` false): only props
+/// Core's docs leave out are judged, so a page whose props are all
+/// documented needs no TypeScript.
+pub fn judge_core_props_for_render(project_dir: &str, uses: &[PropUse], pages: &[String]) -> Option<Judged> {
+    judge_core_props(project_dir, uses, pages, None, false)
+}
+
+pub struct Judged {
+    pub found: Vec<UnknownCoreProp>,
+    pub skipped: Option<String>,
+    /// The reason without the fix, for a caller outside a project.
+    pub reason: Option<String>,
 }
 
 fn judged_not_checked(reason: &str, fix: &str) -> Judged {
     let fix = if fix.is_empty() { String::new() } else { format!(" {fix}") };
-    Judged { found: vec![], skipped: Some(format!("{reason}, so the props were not checked.{fix}")) }
+    Judged { found: vec![], skipped: Some(format!("{reason}, so the props were not checked.{fix}")), reason: Some(format!("{reason}, so the props were not checked.")) }
 }
 
 /// `otherJsxRuntime(options)`: the JSX runtime other than React's that
@@ -416,7 +432,7 @@ fn read_core_docs(names: &[String], cwd: &str) -> Option<HashMap<String, Vec<Str
 
 /// `judgeCoreProps({..., runtimeFirst: true})`, as doctor calls it. None when
 /// the read fails.
-fn judge_core_props(project_dir: &str, uses: &[PropUse], pages: &[String], jsx_declarations: &[String]) -> Option<Judged> {
+fn judge_core_props(project_dir: &str, uses: &[PropUse], pages: &[String], jsx_declarations: Option<&[String]>, runtime_first: bool) -> Option<Judged> {
     // Each page is read as TypeScript reads it, with Core found from the
     // page's own folder.
     let core_from: RefCell<HashMap<String, Option<String>>> = RefCell::new(HashMap::new());
@@ -432,18 +448,28 @@ fn judge_core_props(project_dir: &str, uses: &[PropUse], pages: &[String], jsx_d
     let no_core = || judged_not_checked("Core is not installed where the pages that import it can find it", CORE_FIX);
     // Doctor says pages that find no installed Core, and a project on another
     // JSX runtime, are not checked whatever the pages hold.
-    if !pages.is_empty() && pages.iter().all(|page| core_dir_from(&np::dirname(page)).is_none()) {
+    if runtime_first && !pages.is_empty() && pages.iter().all(|page| core_dir_from(&np::dirname(page)).is_none()) {
         return Some(no_core());
     }
-    let config = match jsx_runtime_check(pages, project_dir) {
-        Ok(config) => config,
-        Err(reason) => return Some(judged_not_checked(&reason, "")),
+    let early = if runtime_first {
+        match jsx_runtime_check(pages, project_dir) {
+            Ok(config) => Some(config),
+            Err(reason) => return Some(judged_not_checked(&reason, "")),
+        }
+    } else {
+        None
     };
     // A component Core's docs do not describe is not judged.
     let mut by_core: IndexMap<String, (String, Vec<&PropUse>)> = IndexMap::new();
     for prop_use in uses {
         let from = np::dirname(&prop_use.path);
-        let Some(core_dir) = core_dir_from(&from) else { continue };
+        // A page without installed Core reads the docs of the Core it
+        // renders with, found from its folder.
+        let core_dir = match core_dir_from(&from) {
+            Some(d) => d,
+            None if runtime_first => continue,
+            None => String::new(),
+        };
         by_core.entry(core_dir).or_insert_with(|| (from, vec![])).1.push(prop_use);
     }
     let mut documented_by: HashMap<String, HashMap<String, Vec<String>>> = HashMap::new();
@@ -466,12 +492,47 @@ fn judge_core_props(project_dir: &str, uses: &[PropUse], pages: &[String], jsx_d
     // module, so it is not judged.
     let judged: Vec<&PropUse> = candidates.into_iter().filter(|u| !super::ts_paths::project_maps_import(&u.source, &u.path)).collect();
     if judged.is_empty() {
-        return Some(Judged { found: vec![], skipped: None });
+        return Some(Judged { found: vec![], skipped: None, reason: None });
     }
     let judged: Vec<&PropUse> = judged.into_iter().filter(|u| core_dir_from(&np::dirname(&u.path)).is_some()).collect();
     if judged.is_empty() {
-        return Some(if pages.iter().any(|page| core_dir_from(&np::dirname(page)).is_some()) { Judged { found: vec![], skipped: None } } else { no_core() });
+        return Some(if pages.iter().any(|page| core_dir_from(&np::dirname(page)).is_some()) { Judged { found: vec![], skipped: None, reason: None } } else { no_core() });
     }
+    let config = match early {
+        Some(config) => config,
+        None => match jsx_runtime_check(pages, project_dir) {
+            Ok(config) => config,
+            Err(reason) => return Some(judged_not_checked(&reason, "")),
+        },
+    };
+    if !runtime_first {
+        match super::ts::find_typescript(&[project_dir]) {
+            None => {
+                return Some(Judged {
+                    found: vec![],
+                    skipped: Some(format!("TypeScript is not installed in this project, so the props were not checked. {}", super::ts::TYPESCRIPT_FIX)),
+                    reason: Some("TypeScript is not installed here, so the props were not checked.".into()),
+                })
+            }
+            Some(super::ts::Found::Unusable(version)) => {
+                return Some(Judged { found: vec![], skipped: Some(super::ts::unusable_reason(&version, "the props were not checked")), reason: None })
+            }
+            Some(super::ts::Found::Module { .. }) => {}
+        }
+    }
+    // Without the project's declarations, they are read here.
+    let listed;
+    let jsx_declarations: &[String] = match jsx_declarations {
+        Some(d) => d,
+        None => {
+            let files = list_project_source_files(project_dir, "", ListOptions::default());
+            if files.len() >= SOURCE_FILE_LIMIT {
+                return Some(judged_not_checked("the project has more source files than are read", ""));
+            }
+            listed = files.into_iter().filter(|f| std::fs::read_to_string(f).map_or(false, |t| widens_jsx(f, &t))).collect::<Vec<_>>();
+            &listed
+        }
+    };
     struct Group<'u> {
         config_file: String,
         core_dir: String,
@@ -546,11 +607,16 @@ fn judge_core_props(project_dir: &str, uses: &[PropUse], pages: &[String], jsx_d
             }
         }
         found.sort_by(|a, b| compare_text(&a.file, &b.file).then(a.line.cmp(&b.line)).then(a.column.cmp(&b.column)));
-        Judged { found, skipped: None }
+        Judged { found, skipped: None, reason: None }
     });
     match read {
         Ok(judged) => Some(judged),
-        Err(Some(version)) => Some(Judged { found: vec![], skipped: Some(super::ts::unusable_reason(&version, "the props were not checked")) }),
+        Err(Some(version)) => Some(Judged { found: vec![], skipped: Some(super::ts::unusable_reason(&version, "the props were not checked")), reason: None }),
+        Err(None) if !runtime_first => Some(Judged {
+            found: vec![],
+            skipped: Some(format!("TypeScript is not installed in this project, so the props were not checked. {}", super::ts::TYPESCRIPT_FIX)),
+            reason: Some("TypeScript is not installed here, so the props were not checked.".into()),
+        }),
         Err(None) => None,
     }
 }
