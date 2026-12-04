@@ -165,60 +165,10 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
 
     // Resolve the name.
     let n = name.clone().unwrap_or_default();
-    let mut pool: Vec<&Template> = templates.iter().collect();
-    if let Some(t) = type_.as_deref().filter(|x| !x.is_empty()) {
-        pool.retain(|x| x.kind == t);
-    }
-    if let Some(p) = package.as_deref().filter(|x| !x.is_empty()) {
-        pool.retain(|x| x.pkg() == p);
-    }
-    let replacements: Vec<&Template> =
-        if pkg_given || name.is_none() { vec![] } else { pool.iter().copied().filter(|t| t.replaces.as_deref() == Some(n.as_str())).collect() };
-    let mut candidates: Vec<&Template> = if pkg_given {
-        pool.iter().copied().filter(|t| t.dir_name == n).collect()
-    } else if !replacements.is_empty() {
-        replacements
-    } else {
-        pool.iter().copied().filter(|t| t.lookup_ids().contains(&n.as_str())).collect()
+    let matched = match resolve_name(&templates, &n, name_given, type_.as_deref(), package.as_deref(), &inv.cwd) {
+        Ok(m) => m,
+        Err(e) => return fail(out, e),
     };
-    if !pkg_given && !type_given && candidates.len() > 1 {
-        let core: Vec<&Template> = candidates.iter().copied().filter(|t| t.pkg() == discovery::CORE_PACKAGE).collect();
-        let rejected: Vec<&Template> = candidates.iter().copied().filter(|t| t.pkg() != discovery::CORE_PACKAGE).collect();
-        if core.len() == 1
-            && rejected.len() == candidates.len() - 1
-            && rejected.iter().all(|t| t.replacement_rejected && t.replacement_target.as_deref() == Some(n.as_str()))
-        {
-            candidates = core;
-        }
-    }
-    if name_given && candidates.is_empty() {
-        let ordered = crate::text::suggest_order::order_by_affinity(
-            &n,
-            &templates,
-            &|t: &Template| vec![t.dir_name.clone(), t.name.clone()],
-            true,
-            true,
-        );
-        let sugg: Vec<Suggestion> = ordered.iter().map(|t| Suggestion::new(t.dir_name.clone(), format!("{} template", t.kind))).collect();
-        let names_of = |s: &Suggestion| match ordered.iter().find(|t| t.dir_name == s.name) {
-            Some(t) => vec![t.dir_name.clone(), t.name.clone()],
-            None => vec![s.name.clone()],
-        };
-        let sugg = with_other_command_hint(&n, sugg, &inv.cwd, &names_of);
-        return fail(out, ApiError::with(&format!("Unknown template \"{n}\""), sugg, "ERR_UNKNOWN_TEMPLATE"));
-    }
-    if name_given && candidates.len() > 1 {
-        let sugg = candidates
-            .iter()
-            .map(|t| Suggestion::new(t.dir_name.clone(), format!("{} template in {}", t.kind, t.pkg())))
-            .collect();
-        return fail(out, ApiError::with(
-            &format!("Template \"{n}\" is ambiguous — narrow it with --type and/or --package."),
-            sugg,
-            "ERR_AMBIGUOUS_TEMPLATE",
-        ));
-    }
-    let matched = candidates.first().copied();
 
     if skeleton {
         let Some(m) = matched else {
@@ -271,6 +221,85 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let replaced = templates.iter().any(|t| t.replaces.as_deref() == Some(m.dir_name.as_str()) && !t.replacement_rejected);
     let ask = super::destination::Ask { command: &command, overwrite, replaced };
     copy(inv, out, json, m, target.as_deref().unwrap_or(""), &ask)
+}
+
+/// The template a name selects (`template(name, {type, package})`'s
+/// lookup): an integration replacement first, Core's own over a rejected
+/// replacement; refused when unknown or ambiguous. None for no name.
+fn resolve_name<'a>(templates: &'a [Template], n: &str, name_given: bool, type_: Option<&str>, package: Option<&str>, cwd: &std::path::Path) -> Result<Option<&'a Template>, ApiError> {
+    let pkg_given = package.map_or(false, |p| !p.is_empty());
+    let type_given = type_.map_or(false, |t| !t.is_empty());
+    let mut pool: Vec<&Template> = templates.iter().collect();
+    if let Some(t) = type_.filter(|x| !x.is_empty()) {
+        pool.retain(|x| x.kind == t);
+    }
+    if let Some(p) = package.filter(|x| !x.is_empty()) {
+        pool.retain(|x| x.pkg() == p);
+    }
+    let replacements: Vec<&Template> =
+        if pkg_given || !name_given { vec![] } else { pool.iter().copied().filter(|t| t.replaces.as_deref() == Some(n)).collect() };
+    let mut candidates: Vec<&Template> = if pkg_given {
+        pool.iter().copied().filter(|t| t.dir_name == n).collect()
+    } else if !replacements.is_empty() {
+        replacements
+    } else {
+        pool.iter().copied().filter(|t| t.lookup_ids().contains(&n)).collect()
+    };
+    if !pkg_given && !type_given && candidates.len() > 1 {
+        let core: Vec<&Template> = candidates.iter().copied().filter(|t| t.pkg() == discovery::CORE_PACKAGE).collect();
+        let rejected: Vec<&Template> = candidates.iter().copied().filter(|t| t.pkg() != discovery::CORE_PACKAGE).collect();
+        if core.len() == 1
+            && rejected.len() == candidates.len() - 1
+            && rejected.iter().all(|t| t.replacement_rejected && t.replacement_target.as_deref() == Some(n))
+        {
+            candidates = core;
+        }
+    }
+    if name_given && candidates.is_empty() {
+        let ordered = crate::text::suggest_order::order_by_affinity(
+            n,
+            templates,
+            &|t: &Template| vec![t.dir_name.clone(), t.name.clone()],
+            true,
+            true,
+        );
+        let sugg: Vec<Suggestion> = ordered.iter().map(|t| Suggestion::new(t.dir_name.clone(), format!("{} template", t.kind))).collect();
+        let names_of = |s: &Suggestion| match ordered.iter().find(|t| t.dir_name == s.name) {
+            Some(t) => vec![t.dir_name.clone(), t.name.clone()],
+            None => vec![s.name.clone()],
+        };
+        let sugg = with_other_command_hint(n, sugg, cwd, &names_of);
+        return Err(ApiError::with(&format!("Unknown template \"{n}\""), sugg, "ERR_UNKNOWN_TEMPLATE"));
+    }
+    if name_given && candidates.len() > 1 {
+        let sugg = candidates
+            .iter()
+            .map(|t| Suggestion::new(t.dir_name.clone(), format!("{} template in {}", t.kind, t.pkg())))
+            .collect();
+        return Err(ApiError::with(
+            &format!("Template \"{n}\" is ambiguous — narrow it with --type and/or --package."),
+            sugg,
+            "ERR_AMBIGUOUS_TEMPLATE",
+        ));
+    }
+    Ok(candidates.first().copied())
+}
+
+/// `template(undefined, {list: true, type, cwd}).data`: the list entries.
+pub fn api_list(cli_root: &std::path::Path, cwd: &str, type_: Option<&str>) -> Result<Vec<Value>, ApiError> {
+    let templates = discovery::discover_all(cli_root, cwd);
+    Ok(list_templates(&templates, type_, None)?.into_iter().map(list_entry).collect())
+}
+
+/// `template(name, {type, cwd}).data.source`: the source `template <name>`
+/// prints, demo media and content replaced and icons mapped.
+pub fn api_source(cli_root: &std::path::Path, cwd: &str, name: &str, type_: Option<&str>) -> Result<String, ApiError> {
+    let templates = discovery::discover_all(cli_root, cwd);
+    let m = resolve_name(&templates, name, true, type_, None, std::path::Path::new(cwd))?.expect("a resolved template");
+    let src = read_source(m)?;
+    let (with_media, _, _) = source::replace_template_demos(&src)?;
+    let sets = super::icons::load(cwd);
+    Ok(super::icons::map_template_icons(&with_media, &sets, m.icons.as_ref()).0)
 }
 
 /// `withOtherCommandHint(name, suggestions, cwd, namesOf)`: the
@@ -684,4 +713,10 @@ fn print_list(inv: &Invocation, out: &mut Out, listed: &[&Template], full: bool)
         .join("\n"),
     ));
     out.emit(&b);
+}
+
+/// `template(name, {type, cwd}).data.template`: the id of the template a
+/// name selects, or the lookup's refusal.
+pub fn api_resolve(templates: &[Template], name: &str, type_: Option<&str>, cwd: &str) -> Result<String, ApiError> {
+    Ok(resolve_name(templates, name, true, type_, None, std::path::Path::new(cwd))?.expect("a resolved template").dir_name.clone())
 }
