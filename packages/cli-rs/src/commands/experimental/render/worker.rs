@@ -75,6 +75,8 @@ pub struct Plan {
     /// Whether a module of the page imports a recharts chart.
     pub has_charts: bool,
     pub stylex_rules: Vec<super::stylex::Rule>,
+    /// Each StyleX constant the page's modules declare.
+    pub stylex_consts: Vec<(String, String)>,
     /// Each media query the page's own code asks in JavaScript.
     pub screen_queries: Vec<String>,
     /// Each prop the page's own files give a Core component by name, with
@@ -138,6 +140,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         overrides: vec![],
         has_charts: false,
         stylex_rules: vec![],
+        stylex_consts: vec![],
         screen_queries: vec![],
         prop_names: vec![],
         prop_values: vec![],
@@ -200,6 +203,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
             Ok(Some(c)) => {
                 p.overrides.push((PathBuf::from(&file), c.source));
                 p.stylex_rules.extend(c.rules);
+                p.stylex_consts.extend(c.consts);
             }
             Ok(None) => {
                 if let Some(text) = charted {
@@ -641,7 +645,7 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
         script_is_module: script.as_ref().map_or(false, |s| s.module),
         script: script.map(|s| s.code),
         markup: v.get("markup").and_then(|m| m.as_str()).unwrap_or("").to_string(),
-        css: super::stylex::process_rules(&plan.stylex_rules),
+        css: super::stylex::process_rules(&plan.stylex_rules, &plan.stylex_consts),
         imported_css: plan.imported_css,
         packages: plan.packages,
         package_css: plan.package_css,

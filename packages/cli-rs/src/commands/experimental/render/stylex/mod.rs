@@ -996,10 +996,50 @@ pub fn create_set_with_paths(namespaces: &Map<String, Value>) -> Result<(Namespa
 }
 
 /// `processStylexRules(rules, {useLayers: false})`.
-pub fn process_rules(rules: &[Rule]) -> String {
+pub fn process_rules(rules: &[Rule], consts: &[(String, String)]) -> String {
     if rules.is_empty() {
         return String::new();
     }
+    // Each constant, its references to other constants resolved.
+    let consts_map: Vec<(String, String)> = consts.iter().map(|(k, v)| (format!("var(--{k})"), v.clone())).collect();
+    let var_re = regress::Regex::new(r"var\((--[A-Za-z0-9_-]+)\)").unwrap();
+    fn resolve(value: &str, map: &[(String, String)], re: &regress::Regex, visited: &mut Vec<String>) -> String {
+        let mut result = value.to_string();
+        let mut from = 0;
+        while let Some(m) = re.find_from(&result, from).next() {
+            let r = result[m.group(1).unwrap()].to_string();
+            let key = format!("var({r})");
+            let Some((_, v)) = map.iter().find(|(k, _)| *k == key) else {
+                from = m.end();
+                continue;
+            };
+            if visited.contains(&r) {
+                break;
+            }
+            visited.push(r.clone());
+            let replacement = resolve(v, map, re, visited);
+            visited.retain(|x| *x != r);
+            result = result.replacen(&result[m.range()].to_string(), &replacement, 1);
+            from = 0;
+        }
+        result
+    }
+    let resolved: Vec<(String, String)> = consts_map.iter().map(|(k, v)| (k.clone(), resolve(v, &consts_map, &var_re, &mut vec![]))).collect();
+    let substitute = |text: &str| -> String {
+        let mut out = text.to_string();
+        for (var_ref, value) in &resolved {
+            out = out.replace(var_ref.as_str(), value);
+            if value.starts_with("var(") && value.ends_with(')') {
+                let inside = value[4..value.len() - 1].trim();
+                let target = inside.split(',').next().unwrap_or("").trim();
+                let const_name = &var_ref[4..var_ref.len() - 1];
+                out = out.replace(&format!("{const_name}:"), &format!("{target}:"));
+            }
+        }
+        out
+    };
+    let substituted: Vec<Rule> = rules.iter().map(|r| Rule { ltr: substitute(&r.ltr), rtl: r.rtl.as_deref().map(substitute), ..r.clone() }).collect();
+    let rules = &substituted[..];
     let mut sorted: Vec<&Rule> = rules.iter().collect();
     sorted.sort_by(|a, b| {
         a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then_with(|| {

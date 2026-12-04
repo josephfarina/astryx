@@ -108,3 +108,53 @@ pub fn define_vars(variables: &Map<String, Value>, file_name: &str, export_name:
     parts.push(format!("__varGroupHash__: {}", q(&group)));
     Ok((format!("{{{}}}", parts.join(", ")), rules))
 }
+
+/// `styleXCreateTheme(themeVars, variables)`: the object the call becomes
+/// (as JS text), its theme class map, and the rules.
+pub fn create_theme(variables: &Map<String, Value>, file_name: &str, export_name: &str) -> Result<(String, (String, String), Vec<Rule>), StylexError> {
+    let group = var_group_hash(file_name, export_name);
+    let mut keys: Vec<&String> = variables.keys().collect();
+    keys.sort_by(|a, b| crate::discovery::jsort::cmp_utf16(a, b));
+    let mut by_at: Vec<(String, Vec<String>)> = vec![];
+    for key in keys {
+        let r = var_ref(file_name, export_name, key);
+        let name_hash = &r[6..r.len() - 1];
+        collect(name_hash, &variables[key], &[], &mut by_at)?;
+    }
+    let mut ats: Vec<String> = by_at.iter().map(|(a, _)| a.clone()).collect();
+    ats.sort_by(|a, b| {
+        if a == "default" {
+            std::cmp::Ordering::Less
+        } else if b == "default" {
+            std::cmp::Ordering::Greater
+        } else {
+            crate::text::collate::locale_compare(a, b)
+        }
+    });
+    let wrap = |rule: &str, at: &str| -> String {
+        let mut out = rule.to_string();
+        for a in at.split("__$$__") {
+            out = format!("{a}{{{out}}}");
+        }
+        out
+    };
+    let decls_of = |at: &str| by_at.iter().find(|(a, _)| a == at).map(|(_, d)| d.concat()).unwrap_or_default();
+    let for_hash: String = ats.iter().map(|at| wrap(&decls_of(at), at)).collect();
+    let override_class = format!("{}{}", super::CLASS_NAME_PREFIX, hash(&for_hash));
+    let mut rules = vec![];
+    for at in &ats {
+        let rule = format!(".{override_class}, .{override_class}:root{{{}}}", decls_of(at));
+        let at_priority = if at == "default" { 1.0 } else { 1.0 + at.split("__$$__").count() as f64 };
+        let priority = 0.4 + at_priority / 10.0;
+        let suffix = if at == "default" { String::new() } else { format!("-{}", hash(at)) };
+        let ltr = if at == "default" { rule } else { wrap(&rule, at) };
+        rules.push(Rule { class: format!("{override_class}{suffix}"), ltr, rtl: None, priority });
+    }
+    let theme_class = format!("{override_class} {group}");
+    let q = |s: &str| {
+        let mut o = String::new();
+        crate::json::quote(&mut o, s);
+        o
+    };
+    Ok((format!("{{{}: {}, $$css: true}}", q(&group), q(&theme_class)), (group, theme_class), rules))
+}

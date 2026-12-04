@@ -46,6 +46,9 @@ enum Arg {
 
 struct Pass<'s> {
     skip: &'s [(u32, u32)],
+    /// Constant style objects by name (a `createTheme` result).
+    objects: &'s HashMap<String, Namespace>,
+    marker_names: &'s [String],
     source: &'s str,
     ns: &'s [String],
     props_names: &'s [String],
@@ -137,12 +140,30 @@ impl<'s> Pass<'s> {
         self.vars.get(var)?.namespaces.iter().find(|(n, _)| n == name).map(|(_, v)| v)
     }
 
+    fn is_marker_call(&self, c: &oxc::ast::ast::CallExpression) -> bool {
+        c.arguments.is_empty()
+            && match &c.callee {
+                Expression::Identifier(id) => self.marker_names.iter().any(|n| n == id.name.as_str()),
+                Expression::StaticMemberExpression(m) => m.property.name == "defaultMarker" && matches!(&m.object, Expression::Identifier(o) if self.ns.iter().any(|n| n == o.name.as_str())),
+                _ => false,
+            }
+    }
+
     /// `parseNullableStyle`.
     fn parse_nullable(&self, e: &Expression) -> Option<Resolved> {
         match e {
             Expression::NullLiteral(_) => return Some(Resolved::Null),
             Expression::Identifier(id) if id.name == "undefined" => return Some(Resolved::Null),
+            // `defaultMarker()` compiles to its marker object before props.
+            Expression::CallExpression(c) if self.is_marker_call(c) => {
+                let marker = format!("{}-default-marker", super::CLASS_NAME_PREFIX);
+                return Some(Resolved::Style(vec![(marker.clone(), Some(marker))]));
+            }
             Expression::CallExpression(_) => return None,
+            Expression::Identifier(id) => {
+                return self.objects.get(id.name.as_str()).map(|ns| Resolved::Style(ns.clone()));
+            }
+            Expression::ObjectExpression(o) => return static_style_object(o).map(Resolved::Style),
             _ => {}
         }
         if let Some((var, Some(name))) = self.style_member(e) {
@@ -331,6 +352,33 @@ impl<'s> Pass<'s> {
     }
 }
 
+/// A style object written as a literal of static values, as `evaluate`
+/// reads it: string or null values, and `$$css`.
+fn static_style_object(o: &oxc::ast::ast::ObjectExpression) -> Option<Namespace> {
+    use oxc::ast::ast::{ObjectPropertyKind, PropertyKey};
+    let mut out: Namespace = vec![];
+    for p in &o.properties {
+        let ObjectPropertyKind::ObjectProperty(p) = p else { return None };
+        if p.computed {
+            return None;
+        }
+        let key = match &p.key {
+            PropertyKey::StaticIdentifier(i) => i.name.to_string(),
+            PropertyKey::StringLiteral(s) => s.value.as_str()?.to_string(),
+            _ => return None,
+        };
+        if key == "$$css" {
+            continue;
+        }
+        match &p.value {
+            Expression::StringLiteral(s) => out.push((key, Some(s.value.as_str()?.to_string()))),
+            Expression::NullLiteral(_) => out.push((key, None)),
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
 fn strip_parens<'a, 'b>(e: &'b Expression<'a>) -> &'b Expression<'a> {
     let mut e = e;
     while let Expression::ParenthesizedExpression(p) = e {
@@ -404,8 +452,9 @@ impl<'a, 's> Visit<'a> for Pass<'s> {
 
 /// Run the pass over a module whose `create` calls `skip` names (their
 /// spans: what they hold is compiled, so nothing in them is read).
-pub fn run(program: &Program, source: &str, ns: &[String], props_names: &[String], vars: &HashMap<String, StyleVar>, skip: &[(u32, u32)]) -> PropsResult {
-    let mut pass = Pass { skip, source, ns, props_names, vars, edits: vec![], keep: vec![] };
+#[allow(clippy::too_many_arguments)]
+pub fn run(program: &Program, source: &str, ns: &[String], props_names: &[String], vars: &HashMap<String, StyleVar>, skip: &[(u32, u32)], objects: &HashMap<String, Namespace>, marker_names: &[String]) -> PropsResult {
+    let mut pass = Pass { skip, objects, marker_names, source, ns, props_names, vars, edits: vec![], keep: vec![] };
     pass.visit_program(program);
     let _ = Argument::NullLiteral;
     PropsResult { edits: pass.edits, keep: pass.keep }

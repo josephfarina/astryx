@@ -159,6 +159,8 @@ fn eval_create_arg<'a>(o: &'a ObjectExpression<'a>, ev: &Evaluator<'a, '_>, src:
 pub struct Compiled {
     pub source: String,
     pub rules: Vec<Rule>,
+    /// Each constant `defineConsts` declares: its key and value.
+    pub consts: Vec<(String, String)>,
 }
 
 fn q(s: &str) -> String {
@@ -219,6 +221,7 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
         return Ok(None);
     }
     let rules_cell: RefCell<Vec<Rule>> = RefCell::new(vec![]);
+    let consts_cell: RefCell<Vec<(String, String)>> = RefCell::new(vec![]);
     let ev = Evaluator { bindings: &bindings, stylex_ns: &ns, stylex_named: &named, themes: &themes, rules: &rules_cell, env: RefCell::new(vec![]), resolving: RefCell::new(vec![]), used_themes: RefCell::new(vec![]) };
     let callee_is = |c: &Expression, name: &str| -> bool {
         match c {
@@ -228,7 +231,9 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
         }
     };
     let compile_err = |r: String| StylexError(format!("compile:{}", first_line(&r)));
-    // Top-level `keyframes` and `defineVars` declarations.
+    // The theme objects `createTheme` declarations make, by name.
+    let mut themes_made: Vec<(String, (String, String))> = vec![];
+    // Top-level `keyframes`, `defineVars` and `createTheme` declarations.
     for s in &program.body {
         let v = match s {
             Statement::VariableDeclaration(v) => &**v,
@@ -250,6 +255,36 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
                 let (text, rules) = super::vars::define_vars(&vars, &canonical, id.name.as_str()).map_err(|e| compile_err(e.0))?;
                 rules_cell.borrow_mut().extend(rules);
                 replacements.push((c.span.start, c.span.end, text));
+            } else if callee_is(&c.callee, "defineConsts") {
+                let arg = c.arguments.first().and_then(|a| a.as_expression()).ok_or_else(|| compile_err("defineConsts() should have 1 argument.".into()))?;
+                let Value::Object(values) = ev.eval(arg).map_err(compile_err)?.to_value() else { return Err(compile_err("defineConsts() can only accept an object.".into())) };
+                let export_id = format!("{canonical}//{}", id.name);
+                let mut parts: Vec<String> = vec![];
+                for (key, value) in &values {
+                    let const_key = match key.strip_prefix("--") {
+                        Some(k) => k.to_string(),
+                        None => format!("{}{}", super::CLASS_NAME_PREFIX, super::hash(&format!("{export_id}.{key}"))),
+                    };
+                    let text = match value {
+                        Value::String(v) => v.clone(),
+                        Value::Number(n) => crate::json::js_number_to_string(n.as_f64().unwrap_or(0.0)),
+                        other => crate::json::stringify(other, 0),
+                    };
+                    consts_cell.borrow_mut().push((const_key, text));
+                    parts.push(format!("{}: {}", q(key), crate::json::stringify(value, 0)));
+                }
+                replacements.push((c.span.start, c.span.end, format!("{{{}}}", parts.join(", "))));
+            } else if callee_is(&c.callee, "createTheme") {
+                let vars_arg = c.arguments.first().and_then(|a| a.as_expression()).ok_or_else(|| compile_err("createTheme() should have 2 arguments.".into()))?;
+                let over_arg = c.arguments.get(1).and_then(|a| a.as_expression()).ok_or_else(|| compile_err("createTheme() should have 2 arguments.".into()))?;
+                let JV::Theme(theme_file, export) = ev.eval(vars_arg).map_err(compile_err)? else {
+                    return Err(compile_err("Can only override variables theme created with defineVars().".into()));
+                };
+                let Value::Object(over) = ev.eval(over_arg).map_err(compile_err)?.to_value() else { return Err(compile_err("createTheme() can only accept an object.".into())) };
+                let (text, class_map, rules) = super::vars::create_theme(&over, &theme_file, &export).map_err(|e| compile_err(e.0))?;
+                rules_cell.borrow_mut().extend(rules);
+                replacements.push((c.span.start, c.span.end, text));
+                themes_made.push((id.name.to_string(), class_map));
             } else if callee_is(&c.callee, "keyframes") {
                 let init = d.init.as_ref().unwrap();
                 match ev.eval(init).map_err(compile_err)? {
@@ -352,8 +387,34 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
     }
     let props_names: Vec<String> = named.iter().filter(|(_, i)| i == "props").map(|(l, _)| l.clone()).collect();
     let skip: Vec<(u32, u32)> = creates.iter().map(|c| (c.start, c.end)).collect();
-    let pass = super::props::run(program, source, &ns, &props_names, &style_vars, &skip);
+    let objects: std::collections::HashMap<String, super::props::Namespace> = themes_made.iter().map(|(n, (g, c))| (n.clone(), vec![(g.clone(), Some(c.clone()))])).collect();
+    let marker_names: Vec<String> = named.iter().filter(|(_, i)| i == "defaultMarker").map(|(l, _)| l.clone()).collect();
+    let pass = super::props::run(program, source, &ns, &props_names, &style_vars, &skip, &objects, &marker_names);
     replacements.extend(pass.edits.iter().cloned());
+    // Each `defaultMarker()` becomes its marker object, where no props call
+    // that holds it compiled whole.
+    struct Markers<'n> {
+        is_marker: &'n dyn Fn(&oxc::ast::ast::CallExpression) -> bool,
+        found: Vec<(u32, u32)>,
+    }
+    impl<'a, 'n> Visit<'a> for Markers<'n> {
+        fn visit_call_expression(&mut self, c: &oxc::ast::ast::CallExpression<'a>) {
+            if (self.is_marker)(c) {
+                self.found.push((c.span.start, c.span.end));
+            }
+            walk::walk_call_expression(self, c);
+        }
+    }
+    let is_marker = |c: &oxc::ast::ast::CallExpression| c.arguments.is_empty() && callee_is(&c.callee, "defaultMarker");
+    let mut markers = Markers { is_marker: &is_marker, found: vec![] };
+    markers.visit_program(program);
+    let marker = format!("{}-default-marker", super::CLASS_NAME_PREFIX);
+    for (start, end) in markers.found {
+        if replacements.iter().any(|(a, b, _)| *a <= start && end <= *b && a != b) || skip.iter().any(|(a, b)| *a <= start && end <= *b) {
+            continue;
+        }
+        replacements.push((start, end, format!("{{{}: {}, $$css: true}}", q(&marker), q(&marker))));
+    }
     for c in creates {
         let mut namespaces = c.namespaces.clone();
         let mut paths = c.paths.clone();
@@ -420,7 +481,7 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
     for (start, end, text) in replacements {
         out.replace_range(start as usize..end as usize, &text);
     }
-    Ok(Some(Compiled { source: out, rules: all_rules }))
+    Ok(Some(Compiled { source: out, rules: all_rules, consts: consts_cell.into_inner() }))
 }
 
 /// The compiled namespaces, with each dynamic one as a function that
