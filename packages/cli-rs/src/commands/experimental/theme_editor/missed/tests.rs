@@ -21,7 +21,7 @@ fn tokens(v: &Value) -> IndexMap<String, String> {
 }
 
 /// A corpus theme's tokens: its base's, with what differs written over them.
-fn over_base(base: &Value, diff: &Value) -> Resolved {
+pub(crate) fn over_base(base: &Value, diff: &Value) -> Resolved {
     let mode = |m: &str| {
         let mut t = tokens(&base[m]);
         for (k, v) in tokens(&diff[m]) {
@@ -34,7 +34,7 @@ fn over_base(base: &Value, diff: &Value) -> Resolved {
 
 /// The icon package the bases import, from this checkout's themes, or from
 /// the main checkout's when this is a worktree with no install of its own.
-fn icon_package() -> Option<std::path::PathBuf> {
+pub(crate) fn icon_package() -> Option<std::path::PathBuf> {
     let rel = "packages/themes/neutral/node_modules/lucide-react";
     let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     if let Ok(p) = here.join(rel).canonicalize() {

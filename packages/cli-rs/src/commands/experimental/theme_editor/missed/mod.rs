@@ -7,7 +7,7 @@ pub mod census;
 pub mod heights;
 pub mod lines;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::commands::experimental::theme_editor::compile::colors::hex_to_oklch;
 use crate::commands::experimental::theme_editor::compile::js::*;

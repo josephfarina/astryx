@@ -564,3 +564,10 @@ fn set_damaged(entry: Option<Obj>, about_saved: bool) {
 pub fn last_damaged() -> Option<(Obj, bool)> {
     DAMAGED.with(|d| d.borrow().clone())
 }
+
+/// The entry the last refusal of a damaged file named (as
+/// [`last_damaged`]), forgotten once read, so a later refusal of another
+/// kind never carries it.
+pub fn take_damaged() -> Option<(Obj, bool)> {
+    DAMAGED.with(|d| d.borrow_mut().take())
+}

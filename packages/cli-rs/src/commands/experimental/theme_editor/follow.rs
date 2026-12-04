@@ -88,7 +88,7 @@ pub fn change_line_refusal(sub: &str, slug: &str, now: &str, ctx: &Ctx, data: &T
 
 /// `checkSetting(ctx, slug, structuredClone(data), thing, value, flags,
 /// unset)`, with a `set` line's typed box shorthand read as its sides.
-fn check_line(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: &str, flags: &Scope, _sides: bool, unset: bool) -> R<crate::json::Map<String, crate::json::Value>> {
+pub(crate) fn check_line(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: &str, flags: &Scope, _sides: bool, unset: bool) -> R<crate::json::Map<String, crate::json::Value>> {
     let check_data = super::check::Data {
         mode: data.mode.clone(),
         dials: data.settings.iter().map(|x| (x.str("thing").unwrap_or("").to_string(), super::jsv::string(x.fields.get("value")))).collect(),
