@@ -27,8 +27,48 @@ pub struct Installed {
     pub package_name: String,
 }
 
-pub fn detect_installed_target_version(cwd: &Path) -> Option<Installed> {
-    let (name, dir) = crate::discovery::paths::find_project_package_of(&s(cwd), &["@astryxdesign/core", "@xds/core"])?;
+/// `upgradeBase(cwd)`: the base an upgrade in `cwd` reads, from the project
+/// there; a config that does not load yet leaves the base resolved without it.
+pub fn upgrade_base(cwd: &Path) -> crate::bases::BaseResolution {
+    match crate::discovery::project::Project::load_with(&s(cwd), true) {
+        Ok(p) => p.base,
+        Err(_) => crate::bases::run_base(Some(&s(cwd))),
+    }
+}
+
+/// `targetPackages(base)`: the base's package, then the earlier names it was
+/// published under.
+fn target_packages(base: &crate::bases::BaseResolution) -> Vec<String> {
+    let name = base.base().map_or(crate::bases::CORE_BASE_NAME, |b| b.name.as_str()).to_string();
+    let mut out = vec![name.clone()];
+    if name == crate::bases::CORE_BASE_NAME {
+        out.push("@xds/core".into());
+    }
+    out
+}
+
+/// `upgradeTargetLabel(base)`: `@astryxdesign/core (or legacy @xds/core)`.
+pub fn upgrade_target_label(base: &crate::bases::BaseResolution) -> String {
+    let names = target_packages(base);
+    if names.len() > 1 {
+        format!("{} (or legacy {})", names[0], names[1..].join(", "))
+    } else {
+        names[0].clone()
+    }
+}
+
+/// `upgradeReadsCore(base)`: Core's codemods, its copied compositions and the
+/// Core version the agent-docs block names belong to a run on Core.
+pub fn upgrade_reads_core(base: &crate::bases::BaseResolution) -> bool {
+    base.base().is_none_or(|b| b.core)
+}
+
+/// `detectInstalledTargetVersion(cwd, base)`: the installed package of the
+/// run's base (Core, or the base a project or `--base` names).
+pub fn detect_installed_target_version(cwd: &Path, base: &crate::bases::BaseResolution) -> Option<Installed> {
+    let packages = target_packages(base);
+    let names: Vec<&str> = packages.iter().map(String::as_str).collect();
+    let (name, dir) = crate::discovery::paths::find_project_package_of(&s(cwd), &names)?;
     let text = std::fs::read_to_string(Path::new(&dir).join("package.json")).ok()?;
     let pkg: serde_json::Value = serde_json::from_str(&text).ok()?;
     let v = pkg.get("version")?.as_str()?.to_string();
@@ -737,13 +777,15 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
         let r = relative(o, &path_);
         ui.log(&format!("Source folder: {}", if r.is_empty() { "." } else { &r }));
     }
-    let installed = match detect_installed_target_version(cwd) {
+    let base = upgrade_base(cwd);
+    let reads_core = upgrade_reads_core(&base);
+    let installed = match detect_installed_target_version(cwd, &base) {
         Some(i) => i,
         None => {
             let msg = if crate::discovery::release::is_outside_project(&s(cwd)) {
                 "Could not find installed @astryxdesign/core (or legacy @xds/core). This folder is outside a project; upgrade migrates the code of an app project that installs @astryxdesign/core.".to_string()
             } else {
-                format!("Could not find installed @astryxdesign/core (or legacy @xds/core). Install the target version first, then rerun `{} upgrade --from <old-version>`.", crate::discovery::package_manager::get_cli_invocation(None))
+                format!("Could not find installed {}. Install the target version first, then rerun `{} upgrade --from <old-version>`.", upgrade_target_label(&base), crate::discovery::package_manager::get_cli_invocation(None))
             };
             ui.error(&msg);
             ui.log("Aborted\n");
@@ -751,6 +793,17 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
         }
     };
     let target = installed.version.clone();
+    // The version the agent-docs block names: the target Core's in a run on
+    // Core, else the version `init` writes.
+    let agent_docs_version = if reads_core {
+        target.clone()
+    } else {
+        let core = crate::discovery::paths::find_core_dir(&s(cwd));
+        match crate::commands::init::agent_docs::get_xds_version(core.as_deref(), &s(cli_root)) {
+            Ok(v) => v,
+            Err(e) => return Err(ApiError::new(e, "CRASH")),
+        }
+    };
     ui.log(&format!("From version: {}", current));
     ui.log(&format!("Installed target: {} ({})", target, installed.package_name));
     // reconcileCompositions: registry receipts under the source path.
@@ -758,19 +811,20 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
         if opts.codemod.is_some() {
             return Ok(None);
         }
-        super::registry_compositions::reconcile_for_run_with_writes(ui, apply, &path_, cwd, origin, if installed.package_name == "@astryxdesign/core" { Some(target.as_str()) } else { None })
+        super::registry_compositions::reconcile_for_run_with_writes(ui, apply, &path_, cwd, origin, if installed.package_name == "@astryxdesign/core" { Some(target.as_str()) } else { None }, reads_core)
     };
     let reconcile = |ui: &mut Ui| -> Result<Option<Value>, ApiError> { Ok(reconcile_w(ui)?.map(|x| x.0)) };
     if !opts.force && semver_gte(&current, &target) {
         let reg = reconcile(ui)?;
-        let ad = agent_docs_for(ui, cwd, origin, &target, apply, cli_root);
+        let ad = agent_docs_for(ui, cwd, origin, &agent_docs_version, apply, cli_root);
         let unresolved = registry_unresolved(&reg);
         let mut r = status_up_to_date(ui, &current, &target, ad, unresolved);
         attach_registry(&mut r.data, reg);
         return Ok(r);
     }
     let cbc = detect_cli_behind_core(&current, &target, &installed.package_name, opts, cwd, &path_, cli_root);
-    let manifests: Vec<VersionManifest> = transforms_between(&current, &target);
+    // Core's codemods ship in the CLI for Core: none in a run on another base.
+    let manifests: Vec<VersionManifest> = if reads_core { transforms_between(&current, &target) } else { Vec::new() };
     let mut config_names: Vec<String> = Vec::new();
     for m in &manifests {
         for t in &m.transforms {
@@ -853,7 +907,7 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
                 to: target.clone(),
                 codemods: total,
                 integrations: vec![],
-                agent_docs: AgentDocsSummary::current(&target),
+                agent_docs: AgentDocsSummary::current(&agent_docs_version),
                 source_path_found: source_found,
                 files_changed: core.as_ref().map(|c| c.total_files_changed).unwrap_or(0),
                 transforms_applied: core.as_ref().map(|c| c.total_transforms_applied).unwrap_or(0),
@@ -870,7 +924,7 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
         }
         let would_fix = !config_names.is_empty() && core.as_ref().map(|c| c.total_files_changed).unwrap_or(0) > 0;
         if !apply && would_fix {
-            let insp = crate::commands::init::agent_docs::inspect_agent_docs(&s(cwd), &target, None);
+            let insp = crate::commands::init::agent_docs::inspect_agent_docs(&s(cwd), &agent_docs_version, None);
             let ad = AgentDocsSummary {
                 status: insp.status.to_string(),
                 installed_version: target.clone(),
@@ -931,7 +985,7 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
     }
     if manifests.is_empty() && !has_integration {
         let reg = reconcile(ui)?;
-        let ad = agent_docs_for(ui, cwd, origin, &target, apply, cli_root);
+        let ad = agent_docs_for(ui, cwd, origin, &agent_docs_version, apply, cli_root);
         let unresolved = registry_unresolved(&reg);
         let mut r = status_no_codemods(ui, &current, &target, ad, cbc, unresolved);
         attach_registry(&mut r.data, reg);
@@ -1124,7 +1178,7 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
         to: target.clone(),
         codemods: total,
         integrations,
-        agent_docs: AgentDocsSummary::current(&target),
+        agent_docs: AgentDocsSummary::current(&agent_docs_version),
         source_path_found: source_found,
         files_changed: merged_files_changed,
         transforms_applied: merged_applied,
@@ -1146,7 +1200,7 @@ pub fn run(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Path>, cli_root
         return Err(fail_with_receipt(msg, "ERR_CODEMOD_FAILED", j));
     }
     if receipt.complete {
-        let plan = prepare_agent_docs_refresh(ui, cwd, origin, &target, apply, cli_root);
+        let plan = prepare_agent_docs_refresh(ui, cwd, origin, &agent_docs_version, apply, cli_root);
         let ad = if apply { apply_agent_docs_refresh(ui, plan) } else { plan.summary };
         receipt.agent_docs = ad;
     }
@@ -1287,6 +1341,21 @@ fn load_project_context(cwd: &Path, extra_specs: &[String]) -> Result<ProjectCon
                 names.push(n);
             }
         }
+    }
+    // Only integrations that are the run's base or build on it run codemods,
+    // the --integration packages included. Every base the project load found
+    // counts, whether or not the config lists it.
+    if let Some(base) = project.base.base() {
+        let bases: Vec<integ::Record> = project
+            .loaded_integrations
+            .iter()
+            .chain(project.left_out.iter().map(|l| &l.integration))
+            .filter(|r| crate::bases::resolve::is_base_integration(r))
+            .cloned()
+            .collect();
+        let (kept, _) = crate::bases::resolve::split_for_base(&records, base, Some(&bases));
+        names.retain(|n| kept.iter().any(|r| name_of(r) == *n));
+        records = kept;
     }
     let icon_sets = project.config.get("experimental").and_then(|e| e.get("iconSet")).map(|v| !(v.is_null() || *v == Value::Bool(false) || v.get("__js").is_some() && v.get("__js").and_then(|x| x.as_str()) == Some("undefined"))).unwrap_or(false);
     Ok(ProjectContext { integrations: names, records, icon_sets, hooks, config_path: project.config_path.clone() })

@@ -157,7 +157,7 @@ impl Fetcher for Remote {
 }
 
 fn reconcile(p: &Project, apply: bool, f: &dyn Fetcher, expected: Option<&str>, origin: Option<&Path>) -> Reconciled {
-    let ctx = Ctx { cwd: &p.dir, origin, fetcher: f, registry_origin: "https://registry.example.test", expected_version: expected, require_expected_version: false };
+    let ctx = Ctx { cwd: &p.dir, origin, fetcher: f, registry_origin: "https://registry.example.test", expected_version: expected, require_expected_version: false, reads_core: true };
     reconcile_registry_compositions(apply, Some("src"), &ctx).map_err(|e| e.message).unwrap()
 }
 

@@ -744,6 +744,8 @@ pub struct Ctx<'a> {
     pub registry_origin: &'a str,
     pub expected_version: Option<&'a str>,
     pub require_expected_version: bool,
+    /// The receipts come from Core, so a run on another base checks none.
+    pub reads_core: bool,
 }
 
 pub struct Reconciled {
@@ -759,6 +761,9 @@ fn source_root(opts_path: Option<&str>, cwd: &Path) -> Result<PathBuf, ApiError>
 pub fn reconcile_registry_compositions(apply: bool, path: Option<&str>, ctx: &Ctx) -> Result<Reconciled, ApiError> {
     let root = source_root(path, ctx.cwd)?;
     let display: PathBuf = ctx.origin.map(|o| o.to_path_buf()).unwrap_or_else(|| root.clone());
+    if !ctx.reads_core {
+        return Ok(Reconciled { summary: empty_summary(apply), written_files: Vec::new() });
+    }
     if root.exists() && !root.is_dir() {
         // readdirSync on a file: an uncaught error in the JS CLI.
         return Err(ApiError::new(format!("ENOTDIR: not a directory, scandir '{}'", root.display()), "CRASH"));
@@ -889,8 +894,8 @@ pub fn log_summary(ui: &mut Ui, summary: &Map<String, Value>) {
     }
 }
 
-fn live_ctx<'a>(cwd: &'a Path, origin: Option<&'a Path>, expected: Option<&'a str>) -> Ctx<'a> {
-    Ctx { cwd, origin, fetcher: &HttpFetcher, registry_origin: PUBLIC_SHADCN_REGISTRY_ORIGIN, expected_version: expected, require_expected_version: true }
+fn live_ctx<'a>(cwd: &'a Path, origin: Option<&'a Path>, expected: Option<&'a str>, reads_core: bool) -> Ctx<'a> {
+    Ctx { cwd, origin, fetcher: &HttpFetcher, registry_origin: PUBLIC_SHADCN_REGISTRY_ORIGIN, expected_version: expected, require_expected_version: true, reads_core }
 }
 
 /// `registryUpgrade(options, ctx)`: the standalone `upgrade --registry` leaf.
@@ -899,11 +904,15 @@ pub fn registry_upgrade(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Pa
         let r = relative(o, cwd);
         ui.log(&format!("Project root: {}", if r.is_empty() { "." } else { &r }));
     }
-    let installed = super::run::detect_installed_target_version(cwd);
+    let base = super::run::upgrade_base(cwd);
+    let reads_core = super::run::upgrade_reads_core(&base);
+    let installed = super::run::detect_installed_target_version(cwd, &base);
     let expected = installed.as_ref().filter(|i| i.package_name == "@astryxdesign/core").map(|i| i.version.clone());
-    let res = reconcile_registry_compositions(opts.apply, opts.path.as_deref(), &live_ctx(cwd, origin, expected.as_deref()))?;
+    let res = reconcile_registry_compositions(opts.apply, opts.path.as_deref(), &live_ctx(cwd, origin, expected.as_deref(), reads_core))?;
     let summary = res.summary;
-    if count(&summary, "found") == 0 {
+    if !reads_core {
+        ui.log("No ShadCN composition receipts checked: they come from Core, and the active base is not Core.");
+    } else if count(&summary, "found") == 0 {
         ui.log("No ShadCN composition receipts found.");
     } else {
         log_summary(ui, &summary);
@@ -923,8 +932,8 @@ pub fn registry_upgrade(ui: &mut Ui, opts: &Opts, cwd: &Path, origin: Option<&Pa
 }
 
 /// `reconcileCompositions()` inside `run`, with the files it wrote.
-pub fn reconcile_for_run_with_writes(ui: &mut Ui, apply: bool, path: &Path, cwd: &Path, origin: Option<&Path>, expected: Option<&str>) -> Result<Option<(Value, Vec<PathBuf>)>, ApiError> {
-    let res = reconcile_registry_compositions(apply, Some(&s(path)), &live_ctx(cwd, origin, expected))?;
+pub fn reconcile_for_run_with_writes(ui: &mut Ui, apply: bool, path: &Path, cwd: &Path, origin: Option<&Path>, expected: Option<&str>, reads_core: bool) -> Result<Option<(Value, Vec<PathBuf>)>, ApiError> {
+    let res = reconcile_registry_compositions(apply, Some(&s(path)), &live_ctx(cwd, origin, expected, reads_core))?;
     if count(&res.summary, "found") > 0 {
         log_summary(ui, &res.summary);
         return Ok(Some((Value::Object(res.summary), res.written_files)));
@@ -933,6 +942,6 @@ pub fn reconcile_for_run_with_writes(ui: &mut Ui, apply: bool, path: &Path, cwd:
 }
 
 /// `reconcileCompositions()` inside `run`: the summary when receipts exist.
-pub fn reconcile_for_run(ui: &mut Ui, apply: bool, path: &Path, cwd: &Path, origin: Option<&Path>, expected: Option<&str>) -> Result<Option<Value>, ApiError> {
-    Ok(reconcile_for_run_with_writes(ui, apply, path, cwd, origin, expected)?.map(|(v, _)| v))
+pub fn reconcile_for_run(ui: &mut Ui, apply: bool, path: &Path, cwd: &Path, origin: Option<&Path>, expected: Option<&str>, reads_core: bool) -> Result<Option<Value>, ApiError> {
+    Ok(reconcile_for_run_with_writes(ui, apply, path, cwd, origin, expected, reads_core)?.map(|(v, _)| v))
 }
