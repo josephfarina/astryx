@@ -18,5 +18,16 @@
       "src/App.tsx"
     ],
     "fixture": "app"
+  },
+  {
+    "id": "fuzz_upgrade_--base_-acme-base_--list@bases_dbc057",
+    "args": [
+      "upgrade",
+      "--base",
+      "@acme/base",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
   }
 ]

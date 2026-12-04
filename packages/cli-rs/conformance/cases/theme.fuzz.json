@@ -117,5 +117,143 @@
         "text": "\"use strict\";\nimport parent from './parent';\nimport * as T from '@astryxdesign/core/theme';\nconst {defineTheme} = T;\nfunction f62(x = `light-dark(#fff, #111)`) { switch (typeof x) { case 'string': return x; default: return String(x); } }\nconst v63 = '#0064e0';\nconst v65 = { widthBreakpoints: { md: 844, lg: 1046 }, rules: [{ when: { pointer: 'coarse', width: { below: 'lg' } }, value: { tokens: { \"--radius-md\": String(42n) + 'px' } } }] };\nexport default defineTheme({ extends: parent, ...{ \"name\": (() => { let s61 = ''; outer: for (const ch of `../up`) { for (;;) { s61 += ch; continue outer; } } return s61; })() }, \"tokens\": { \"--color-accent\": `#ggg`, \"--color-accent\": \"var(--color-accent)\", \"--_private\": new Map([[`k`, `#0064e0`]]).get('k'), \"--spacing-4\": 8 + 'px' }, get \"components\"() { return { [({ get v() { return 'link'; } }).v]: { [JSON.parse(\"\\\"type:hero\\\"\")]: { \"backgroundColor\": v63, ['BACKGROUNDCOLOR'.toLowerCase() === 'backgroundcolor' && `BACKGROUNDCOLOR` === 'BACKGROUNDCOLOR' ? `backgroundColor` : '']: \"red\", get \"paddingBlock\"() { return 1.33333 + 'px'; }, \":hover\": { borderRadius: f62() } } }, \"heading\": { base: { \"paddingBlock\": 5 + 'px', \"paddingInline\": (4 / 16).toFixed(1) + 'rem' }, \"variant:primary+size:large\": { ...{ \"notACssProp\": (1n + 9n > 1n ? \"color-mix(in srgb, red 30%, blue)\" : 'x') }, ...{ \"notACssProp\": `transparent` }, paddingBlock: '35px' } }, \"button\": { \"size:large\": { get \"backgroundColor\"() { return [\"r\", \"g\", \"b\", \"(\", \"1\", '2'].join('') + \" 34 56)\"; }, borderColor: new Map([[`k`, ['h', `s`, \"l\", \"(\", `2`, \"1\", '0', ` `, \"5\", '0', '%', ` `, `4`, \"0\", '%', `)`].join('')]]).get('k'), ...{ \"color\": `#000`.padStart(6, ' ').trim() } }, \"variant:secondary\": { notACssProp: 'color-mix(in srgb, red 30%, blue)'.padStart(35, ' ').trim(), [({ a: { b: undefined } })?.a?.b?.c ?? (() => { let s64 = ''; outer: for (const ch of \"borderRadius\") { for (;;) { s64 += ch; continue outer; } } return s64; })()]: (0.1 + 0.2) * 54 + 'px', notACssProp: \"#000\" } } }; }, typography: { heading: { family: (() => `Playfair Display`)(), fallbacks: 'Georgia, serif' } }, adaptations: v65 });\n"
       }
     ]
+  },
+  {
+    "id": "fuzz_theme_build_a-b-t566.mjs_pre_fd9c2b",
+    "args": [
+      "theme",
+      "build",
+      "a b/t566.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "a b/t566.mjs",
+        "text": "throw new TypeError('boom');\nimport * as P from './parent.mjs';\nconst v572 = `Georgia, serif`;\nconst v573 = P.default;\nexport const brandTheme = { \"extends\": v573, \"name\": `BRAND`.toLowerCase() === \"brand\" && \"BRAND\" === 'BRAND' ? `brand` : '', get \"tokens\"() { return { \"--spacing-4\": Object.freeze({ v: '42px' }).v, \"--color-accent\": ['#12345678'.toLowerCase() === `#12345678` && `#12345678` === '#12345678' ? `#12345678` : '', (() => { let s570 = ''; outer: for (const ch"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_theme_build_themes-gen-t1258.mjs_pre_2e035e",
+    "args": [
+      "theme",
+      "build",
+      "themes/gen/t1258.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "themes/gen/lib/values.ts",
+        "text": "export type V = string;\nconst C1259 = ({ a: { b: undefined } })?.a?.b?.c ?? \"#12345678\".toLowerCase() === `#12345678` && \"#12345678\" === `#12345678` ? '#12345678' : '';\nexport const border: string = C1259;\nexport default { border };\n"
+      },
+      {
+        "write": "themes/gen/t1258.mjs",
+        "text": "import values from './lib/values';\nimport * as T from '@astryxdesign/core/theme';\nconst {defineTheme} = T;\nconst helperValue = values.border;\nexport default defineTheme({ ...{ tokens: { '--color-border': helperValue } }, ...{ \"name\": [`n`, 'i', `g`, \"h\", 't', '-', 'v', `2`, `.`, `1`].join('') }, get \"tokens\"() { return { \"--radius-md\": `${7.5 * 4}px`, \"--not-a-token\": Object.freeze({ v: \"rgb(12 34 56)\" }).v }; } });\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_theme_build_gen-t1516.mjs_pre_49b60d",
+    "args": [
+      "theme",
+      "build",
+      "gen/t1516.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "gen/parent.mjs",
+        "text": "import {defineTheme} from '@astryxdesign/core/theme';\nconst C1518 = '--radius-md';\nconst C1517 = C1518;\nexport const answer = 42;\nexport const otherTheme = defineTheme({ \"name\": \"a/b\", tokens: { get \"--color-bg\"() { return [((t, ...xs) => t.raw.join('') + xs.join(''))`var(--col${''}or-accent)`, 'var(--color-accent)']; }, \"--color-text-primary\": \"@@hsl(210 50% 40%)\".replace(/@{2}/gs, ''), [C1517]: JSON.parse(\"\\\"23px\\\"\"), ...{ \"--shadow-md\": ({ get v() { return `0 1px 2px rgba(0,0,0,.2)`; } }).v }, \"--radius-md\": (0.1 + 0.2) * 33 + 'px' }, get \"radius\"() { return { base: 7 }; }, color: { accent: `@@#1c2b33`.replace(/@{2}/gm, '') } });\n"
+      },
+      {
+        "write": "gen/t1516.mjs",
+        "text": "import parent from './parent.mjs';\nimport values from './lib/values.mjs';\nconst helperValue = values.border;\nconst v1519 = \"@@#ffffff\".replace(/@{2}/iu, '');\nconst v1520 = \"transparent\";\nexport const answer = 42;\nexport const otherTheme = { ...{ tokens: { '--color-border': helperValue } }, get \"extends\"() { return parent; }, get \"name\"() { return 'NIGHT-V2.1'.toLowerCase() === `night-v2.1` && 'NIGHT-V2.1' === 'NIGHT-V2.1' ? 'night-v2.1' : ''; }, \"tokens\": { \"--color-border\": `#000` }, \"components\": { avatar: { \"size:jumbo\": { borderColor: v1519, ...{ \"paddingInline\": '30px' } }, [\"base\"]: { paddingBlock: ({ a: { b: undefined } })?.a?.b?.c ?? String.raw`34px`, get \"paddingInline\"() { return 1.667 + 'px'; } } }, [\"input\"]: { \"size:jumbo\": { \"borderColor\": ({ a: { b: undefined } })?.a?.b?.c ?? 'RGB(12 34 56)'.toLowerCase() === `rgb(12 34 56)` && 'RGB(12 34 56)' === `RGB(12 34 56)` ? 'rgb(12 34 56)' : '' } }, button: { \"variant:secondary\": { borderColor: v1520 }, get \":hover\"() { return { ...{ \"borderColor\": `light-dark(${new Map([[`k`, `@@#fff, #111)`.replace(/@{2}/u, '')]]).get('k')}` }, \":hover\": { \"gap\": String.raw`hsl(210 50% 40%)` } }; } } } };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_theme_build_a-b-t1594.ts_--json_pre_c696c0",
+    "args": [
+      "theme",
+      "build",
+      "a b/t1594.ts",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "a b/parent.mjs",
+        "text": "export const answer = 42;\nexport co"
+      },
+      {
+        "write": "a b/t1594.ts",
+        "text": "namespace Util { export const id = <T,>(x: T): T => x; }\nimport parent from './parent.mjs';\nimport {defineTheme} from '@astryxdesign/core/theme';\nconst t = defineTheme({ extends: parent, \"name\": new Map([[`k`, ((t, ...xs) => t.raw.join('') + xs.join(''))`br${''}and`]]).get('k'), tokens: { \"--color-text-primary\": `#1c${[`2`, `b`, `3`, \"3\"].join('')}`, \"--color-background-body\": '#ffffff', \"--font-family-heading\": '\"Inter\", system-ui, sans-serif', \"--color-text-primary\": [...(function* () { yield '#00'; yield `64e0`; })()].join(''), \"--_private\": [(() => [...(function* () { yield \"hsl(210 \"; yield `50% 40%)`; })()].join(''))(), `color-mix(in srgb, red 30%, blue)`] }, typography: { heading: { family: ({ get v() { return \"@@Lobster\".replace(/@{2}/gi, ''); } }).v, fallbacks: 'Georgia, serif' } }, onDark: { tokens: { ...{ \"--not-a-token\": '@@#ffffff'.replace(/@{2}/u, '') } } } });\nexport {t as default};\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_theme_build_a-b-t2443.mjs_pre_0d6f77",
+    "args": [
+      "theme",
+      "build",
+      "a b/t2443.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "a b/t2443.mjs",
+        "text": "// leading comment\nimport * as P from './parent.ts';\nimport {defineTheme} from '@astryxdesign/core/theme';\nconst {d2446 = 'oklch(0.7 0.1 250)'} = {};\nconst v2447 = `#12345678`;\nexport const answer = 42;\nexport const otherTheme = defineTheme({ \"extends\": P.default, \"name\": ((t, ...xs) => t.raw.join('') + xs.join(''))`Sun${''}set`, ...{ \"tokens\": { [JSON.parse(\"\\\"--shadow-md\\\"\")]: [...(function* () { yield \"0 1px 2px rg\"; yield 'ba(0,0,0,.2)'; })()].join(''), \"--color-border\": d2446, \"--font-family-code\": Array.from('Lobster', (c, i) => c).filter(Boolean).reduce((p, c) => p + c, ''), \"--spacing-4\": `${Math.max(60, 17)}px` } }, components: { badge: { \"size:large\": { \"backgroundColor\": `#1c2b33` }, \"base\": { \"--_local\": [...(function* () { yield '#'; yield `ff`; })()].join('') + Array.f"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_theme_build_gen-t2895.mts_pre_406782",
+    "args": [
+      "theme",
+      "build",
+      "gen/t2895.mts"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "gen/t2895.mts",
+        "text": "abstract class Base<T> { abstract get(): T; }\nconst {d2896 = 'rgb(12 34 56)'} = {};\nfunction f2898(x = \"notacolor\") { switch (typeof x) { case 'string': return x; default: return String(x); } }\nconst t = { name: \"night-v2.1\".padStart(13, ' ').trim(), get \"tokens\"() { return { ...{ \"--color-background-body\": d2896 }, get \"--font-family-body\"() { return (() => { let s2897 = ''; outer: for (const ch of \"Georgia, serif\") { for (;;) { s2897 += ch; continue outer; } } return s2897; })(); }, \"--color-bg\": f2898(), \"--color-text-primary\": 'hsl(210 50% 40%)' }; } };\nexport {t as default};\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_theme_build_gen-t3037.mts_pre_2a4f7d",
+    "args": [
+      "theme",
+      "build",
+      "gen/t3037.mts"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "gen/t3037.mts",
+        "text": "enum Mode { Light = \"light\", Dark = \"dark\" }\nconst modeName: string = Mode.Light;\nimport parent from './parent.mjs';\nconst C3043 = 'color-mix(in srgb, red 30%, blue)';\nconst v3045 = { \"--shadow-md\": \"0 1px 2px rgba(0,0,0,.2)\", [\"--not-a-token\"]: JSON.parse('\"#0\"') + \"@@00\".replace(/@{2}/g, ''), ...{ \"--color-border\": 'light-dark(#fff, #111)' }, \"--color-accent-hover\": C3043, \"--color-accent-hover\": ['#000', `light-dark(${({ a: { b: undefined } })?.a?.b?.c ?? (() ="
+      }
+    ]
+  },
+  {
+    "id": "fuzz_theme_build_src-themes-t3610.mjs_--json_pre_a1f2d6",
+    "args": [
+      "theme",
+      "build",
+      "src/themes/t3610.mjs",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "src/themes/parent.mjs",
+        "text": "class K3611 { static v = 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'; #p = \"xxxxxxxxxxxxxxxxxxxx\"; get w() { return \"xxxxxxxxxxxxxxxxxxxx\" + this.#p; } }\nconst {d3612 = 'hsl(210 50% 40%)'} = {};\nexport default { name: K3611.v, \"tokens\": { \"--color-background-body\": '#ffffff', \"--color-border\": `var(--color-accent)` }, [[...(function* () { yield \"compo\"; yield \"nents\"; })()].join('')]: { \"card\": { [\"tone:fancy\"]: { paddingInline: JSON.parse(`\"16px\"`), \"paddingInline\": \"41px\", paddingBlock: '@@21px'.replace(/@{2}/y, ''), \":hover\": { fo"
+      },
+      {
+        "write": "src/themes/t3610.mjs",
+        "text": "/* block */\nimport parent from './parent.mjs';\nimport {border} from './lib/values.mjs';\nimport {defineTheme} from '@astryxdesign/core/theme';\nconst helperValue = border;\nconst {d3613 = \"#ffffff\"} = {};\nconst v3615 = new Map([['k', `my-theme`]]).get('k');\nfunction make() { return defineTheme({ ...{ tokens: { '--color-border': helperValue } }, \"extends\": parent, \"name\": v3615, tokens: { get \"--_private\"() { return d3613; }, \"--color-accent-hover\": ((t, ...xs) => t.raw.join('') + xs.join(''))`nota${''}color`, \"--color-accent-hover\": `color-mix(in srgb, red 30%, blue)` }, motion: { speed: `normal` }, get \"onDark\"() { return { tokens: { \"--color-border\": (() => { let s3614 = ''; outer: for (const ch of \"var(--color-accent)\") { for (;;) { s3614 += ch; continue outer; } } return s3614; })() } }; } }); }\nexport default make();\n"
+      }
+    ]
   }
 ]

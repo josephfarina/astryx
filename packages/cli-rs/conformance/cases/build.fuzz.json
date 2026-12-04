@@ -25,5 +25,15 @@
     ],
     "fixture": "doctor-env",
     "cwd": "doctor-env/evidence"
+  },
+  {
+    "id": "fuzz_build_theme-grid-product-gallery-icon_--json@doctor-icons_e079f5",
+    "args": [
+      "build",
+      "theme grid product-gallery icon",
+      "--json"
+    ],
+    "fixture": "doctor-icons",
+    "cwd": "doctor-icons/unlisted"
   }
 ]
