@@ -200,6 +200,9 @@ pub fn load(cwd: &str) -> ProjectState {
             )
         })
         .collect();
+    // The docs catalog is read first, as doctor reads it: it checks each
+    // integration, so their own issues come before the catalog passes'.
+    let _ = p.docs();
     let issues: Vec<Value> = p.issues().iter().map(|i| i.to_json()).collect();
     let docs_catalog_issues = issues.iter().filter(|i| i.get("code").and_then(|c| c.as_str()) == Some("invalid_doc")).cloned().collect();
     ProjectState {

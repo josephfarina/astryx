@@ -1,0 +1,20 @@
+[
+  {
+    "id": "reps_search_nav_@inproj",
+    "args": [
+      "search",
+      "nav"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/inproj"
+  },
+  {
+    "id": "reps_search_nav_@outside",
+    "args": [
+      "search",
+      "nav"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/outside"
+  }
+]

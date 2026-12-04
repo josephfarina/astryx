@@ -1,0 +1,38 @@
+[
+  {
+    "id": "reps_component_--list_@inproj",
+    "args": [
+      "component",
+      "--list"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/inproj"
+  },
+  {
+    "id": "reps_component_SideNav_@inproj",
+    "args": [
+      "component",
+      "SideNav"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/inproj"
+  },
+  {
+    "id": "reps_component_--list_@outside",
+    "args": [
+      "component",
+      "--list"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/outside"
+  },
+  {
+    "id": "reps_component_SideNav_@outside",
+    "args": [
+      "component",
+      "SideNav"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/outside"
+  }
+]
