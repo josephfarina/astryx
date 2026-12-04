@@ -346,7 +346,7 @@ pub fn undo_step_text(v: &Value) -> super::err::R<Vec<Piece>> {
     let empty = Map::new();
     let d = v.get("data").and_then(|d| d.as_object()).unwrap_or(&empty);
     if d.get("action").and_then(|a| a.as_str()) != Some("step") {
-        return super::err::not_cloned("experimental theme editor: the receipt of a change");
+        return change_text(v);
     }
     let new: Vec<Value> = d.get("newProblems").and_then(|p| p.as_array()).cloned().unwrap_or_default();
     let rest: Map<String, Value> = d.iter().filter(|(k, _)| *k != "newProblems").map(|(k, v)| (k.clone(), v.clone())).collect();
@@ -369,7 +369,8 @@ pub fn undo_step_text(v: &Value) -> super::err::R<Vec<Piece>> {
 pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
     let empty = Map::new();
     let d = v.get("data").and_then(|d| d.as_object()).unwrap_or(&empty);
-    if d.get("action").and_then(|a| a.as_str()) != Some("set") || d.contains_key("asSides") {
+    let undo = d.get("action").and_then(|a| a.as_str()) == Some("undo");
+    if !(undo || d.get("action").and_then(|a| a.as_str()) == Some("set")) || d.contains_key("asSides") {
         return super::err::not_cloned("experimental theme editor: the receipt of a change");
     }
     let notes: Vec<String> = d.get("notes").and_then(|n| n.as_array()).map(|a| a.iter().map(|x| super::jsv::string(Some(x))).collect()).unwrap_or_default();
@@ -389,7 +390,23 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
         setting.insert("value".into(), Value::String(escaped));
     }
     let theme = super::jsv::string(d.get("theme"));
-    let done = if unchanged {
+    let done = if undo {
+        let also: Vec<Value> = d.get("alsoRemoved").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+        let also_text = if also.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " and {} (it was listed {})",
+                also.iter().map(|x| crate::json::stringify(x.get("value").unwrap_or(&Value::Null), 0)).collect::<Vec<_>>().join(", "),
+                if also.len() == 1 { "twice".to_string() } else { format!("{} times", also.len() + 1) }
+            )
+        };
+        format!(
+            "[ok] {theme}: removed {}{also_text}; now {} applies",
+            super::compile::saved::describe(&setting),
+            d.get("now").filter(|n| !n.is_null()).map(|n| super::jsv::string(Some(n))).unwrap_or_else(|| "the base theme's value".into())
+        )
+    } else if unchanged && !undo {
         format!("[ok] {theme}: {} was already set; nothing changed", super::compile::saved::describe(&setting))
     } else {
         match d.get("was").filter(|w| !w.is_null()) {

@@ -374,7 +374,10 @@ fn change(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &ChangeOpt
         return not_cloned("experimental theme editor: the scope of a pasted printed line");
     }
     match change_once(sub, slug, &thing, value.as_deref(), o, cwd, &typed_thing) {
-        Ok(v) => Ok(v),
+        Ok(v) => {
+            super::set::take_seen();
+            Ok(v)
+        }
         Err(Fail::A(e)) => {
             let seen = super::set::take_seen();
             note_refused(cwd, slug, sub, &typed_thing, typed_value.as_deref(), &o.scope);
@@ -529,8 +532,8 @@ fn change_once(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &Chan
     require_project(cwd)?;
     let sc = &o.scope;
     let scoped = sc.on.is_some() || sc.when.is_some() || sc.state.is_some() || sc.mode.is_some() || sc.only;
-    if sub == "set" && super::set::takes(thing, scoped, cwd, slug) {
-        return super::set::set_dial(cwd, slug, thing, value, o.png);
+    if super::set::takes(thing, scoped, cwd, slug) {
+        return super::set::change_dial(sub, cwd, slug, thing, value, o.png);
     }
     load_theme(cwd, slug)?;
     not_cloned("experimental theme editor: a change to a theme that loads")
