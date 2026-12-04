@@ -323,5 +323,20 @@
         "text": "import {defineTheme} from '@astryxdesign/core/theme';\nconst v1816 = new Map([['k', (() => { let s1815 = ''; outer: for"
       }
     ]
+  },
+  {
+    "id": "fuzz_theme_build_src-themes-t3326.mjs_pre_ea5088",
+    "args": [
+      "theme",
+      "build",
+      "src/themes/t3326.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "src/themes/t3326.mjs",
+        "text": "\"use strict\";\nimport parent from './parent.ts';\nimport {border} from './lib/values';\nimport {defineTheme} from '@astryxdesign/core/theme';\nconst helperValue = border;\nclass K3328 { static v = '\"Inter\", system-ui, sans-serif'; #p = \"-ui, sans-serif\"; get w() { return '\"Inter\", system' + this.#"
+      }
+    ]
   }
 ]
