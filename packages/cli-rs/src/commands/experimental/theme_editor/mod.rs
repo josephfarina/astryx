@@ -3,6 +3,8 @@
 //! readers and receipts) over the theme-edit API in `api/theme-edit/`.
 
 pub mod adapter;
+pub mod cache;
+pub mod context;
 pub mod css_color;
 pub mod dials;
 pub mod edit;

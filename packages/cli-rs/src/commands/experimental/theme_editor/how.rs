@@ -200,6 +200,10 @@ fn answer(subject: &str, options: &HowOptions, cwd: &Path) -> R<Value> {
         return not_cloned("experimental theme editor: how --list of names");
     }
     if is_picture(&t, cwd) {
+        let abs = cwd.join(&t);
+        if !std::fs::metadata(&abs).map(|m| m.is_file()).unwrap_or(false) {
+            return Err(aerr(format!("{t} does not exist."), vec![sugg(format!("{HOW} --list parts"), "or ask in plain words")], "ERR_FILE_NOT_FOUND"));
+        }
         return not_cloned("experimental theme editor: how of a picture");
     }
     let without = if t.is_empty() { format!("{HOW} --help") } else { format!("{HOW} {}", quote_command_argument(&t)) };
@@ -216,6 +220,17 @@ fn answer(subject: &str, options: &HowOptions, cwd: &Path) -> R<Value> {
             Extra::run([format!("{HOW} card"), format!("{HOW} \"white text in the banner\""), format!("{HOW} --list dials")]),
         ));
     }
+    if options.theme.is_none() {
+        if let Some(argv) = &options.words {
+            if argv.len() >= 2 && super::settings::edited_themes(cwd)?.contains(&argv[0]) {
+                let mut o = options.clone();
+                o.words = None;
+                o.theme = Some(argv[0].clone());
+                return answer(&argv[1..].join(" "), &o, cwd);
+            }
+        }
+    }
+    let _ctx = super::context::context(cwd)?;
     let _: Option<PathBuf> = None;
     not_cloned("experimental theme editor: how of a part, setting or question")
 }
