@@ -326,7 +326,7 @@ pub fn find_local_icon_set(cwd: &str, selector: Option<&str>) -> Result<LocalSet
     let package_dir = super::api::package_dir_of(cwd)?;
     let text = std::fs::read_to_string(np::join2(&package_dir, "package.json"))
         .map_err(|e| ierr(format!("Cannot read package.json: {e}"), vec![], "ERR_INVALID_ARGUMENT"))?;
-    let pkg = np::parse_json(&text).ok_or_else(|| ierr("Cannot read package.json: invalid JSON", vec![], "ERR_INVALID_ARGUMENT"))?;
+    let pkg = crate::commands::integration::jsjson::parse(&text).map_err(|why| ierr(format!("Cannot read package.json: {why}"), vec![], "ERR_INVALID_ARGUMENT"))?;
     let declared = match super::api::find_local_manifest(&package_dir)? {
         None => None,
         Some(file) => {
