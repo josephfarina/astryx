@@ -303,9 +303,8 @@ fn full_check(dir: &Path, pkg: &Value, name: String, mut issues: Vec<Value>, loa
                 let _ = &message;
                 issues.push(issue(&code, &sev, message));
             }
-            let pm = Value::Object(packed_loaded.clone());
             issues.extend(packed_theme_exports(loaded, packed_loaded, &scratch));
-            issues.extend(packed_component_exports(&extract, &pm, &name, &scratch));
+            issues.extend(packed_component_exports(&extract, packed_loaded, &name, &scratch));
             issues.extend(packed_template_exports(packed_loaded, &name, &scratch));
             packed_ids = Some(packed.to_json());
         }
@@ -591,25 +590,46 @@ fn packed_theme_exports(local_int: &crate::discovery::integrations::Record, pack
 }
 
 /// `validatePackedComponentExports`: each packed component's advertised
-/// import must resolve for a consumer and export the component.
-fn packed_component_exports(pkg_dir: &Path, manifest: &Value, name: &str, scratch: &Path) -> Vec<Value> {
+/// import must resolve for a consumer and export the component. A doc that
+/// does not load is said once, even when it backs several records.
+fn packed_component_exports(pkg_dir: &Path, packed: &crate::discovery::integrations::Record, name: &str, scratch: &Path) -> Vec<Value> {
     let mut issues = Vec::new();
-    let Some(r) = manifest.get("components").and_then(|v| v.as_str()) else { return issues };
-    let root = super::add_helpers::resolve(pkg_dir, r);
-    let mut docs = Vec::new();
-    walk(&root, &|n| doc_ext(n).is_some(), &mut docs);
+    let integration = crate::discovery::component_discovery::LoadedIntegration::from_record(packed);
+    let records = crate::discovery::component_discovery::discover_integration_components(&integration, true);
     let mut components: Vec<(String, String)> = Vec::new();
-    for d in docs {
-        let Some(v) = super::manifest_load::load_default(&d) else { continue };
-        let Some(cname) = v.get("name").and_then(|t| t.as_str()) else { continue };
+    let mut loads: std::collections::HashMap<std::path::PathBuf, Result<Option<Value>, String>> = std::collections::HashMap::new();
+    for record in records {
+        let first = !loads.contains_key(&record.doc_path);
+        let doc_path = record.doc_path.to_string_lossy().into_owned();
+        let docs = loads
+            .entry(record.doc_path.clone())
+            .or_insert_with(|| crate::discovery::doc_read::load_component_doc(&doc_path, None, None))
+            .clone();
+        let docs = match docs {
+            Ok(d) => d,
+            Err(e) => {
+                if first {
+                    issues.push(issue(
+                        "component_doc_unloadable",
+                        "error",
+                        format!(
+                            "Component \"{}\" doc at \"{doc_path}\" could not be loaded: {e}",
+                            crate::discovery::component_discovery::doc_stem(&record.doc_path)
+                        ),
+                    ));
+                }
+                continue;
+            }
+        };
         let owner = crate::discovery::component_discovery::ImportOwner {
             exports_map: None,
             package_dir: Some(pkg_dir.to_path_buf()),
-            doc_path: Some(d.clone()),
+            doc_path: Some(record.doc_path.clone()),
             package_name: name.to_string(),
         };
-        let spec = crate::discovery::component_discovery::resolve_integration_import_path(&owner, cname, v.get("import").and_then(|i| i.as_str()));
-        components.push((cname.to_string(), spec));
+        let advertised = docs.as_ref().and_then(|d| d.get("import")).and_then(|i| i.as_str());
+        let spec = crate::discovery::component_discovery::resolve_integration_import_path(&owner, &record.name, advertised);
+        components.push((record.name.clone(), spec));
     }
     issues.extend(ts_extension_issues(&components.iter().map(|(n, s)| (format!("Component \"{n}\""), s.clone())).collect::<Vec<_>>()));
     for (cname, spec) in &components {
@@ -733,25 +753,3 @@ fn build_receipt(
 
 
 
-fn walk(dir: &Path, filter: &dyn Fn(&str) -> bool, out: &mut Vec<std::path::PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
-    let mut v: Vec<std::path::PathBuf> = Vec::new();
-    for e in rd.flatten() {
-        let n = e.file_name().to_string_lossy().to_string();
-        if ["node_modules", ".git", "__tests__", "__fixtures__"].contains(&n.as_str()) {
-            continue;
-        }
-        let p = e.path();
-        if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-            walk(&p, filter, &mut v);
-        } else if filter(&n) {
-            v.push(p);
-        }
-    }
-    v.sort();
-    out.extend(v);
-}
-
-fn doc_ext(n: &str) -> Option<usize> {
-    [".doc.ts", ".doc.mjs", ".doc.js"].iter().find(|x| n.ends_with(*x)).map(|x| x.len())
-}
