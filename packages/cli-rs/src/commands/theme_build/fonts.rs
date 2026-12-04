@@ -7,14 +7,18 @@ const GENERIC: [&str; 18] = [
     "ui-sans-serif", "ui-monospace", "ui-rounded", "inherit", "initial", "unset", "revert", "revert-layer",
 ];
 
-const SYSTEM: &[&str] = &[
-    "-apple-system", "blinkmacsystemfont", "segoe ui", "segoe ui emoji", "segoe ui symbol", "roboto", "helvetica",
-    "helvetica neue", "arial", "arial black", "sf mono", "sf pro", "sf pro text", "sf pro display", "monaco",
-    "consolas", "menlo", "courier", "courier new", "georgia", "times", "times new roman", "verdana", "tahoma",
-    "trebuchet ms", "impact", "palatino", "cambria", "calibri", "lucida grande", "lucida console", "gill sans",
-    "brush script mt", "snell roundhand", "old english text mt", "liberation mono", "liberation sans",
-    "liberation serif", "dejavu sans", "dejavu sans mono",
-];
+/// `SYSTEM_FAMILIES`: every family a system ships (`SYSTEM_FONTS_BY_PLATFORM`)
+/// and Apple's interface faces by each of their names, lower case, from the
+/// editor tables `scripts/gen-editor-tables.mjs` generates from this module.
+fn system_families() -> &'static [String] {
+    static LIST: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    LIST.get_or_init(|| {
+        crate::commands::experimental::theme_editor::tables::data()["systemFamilies"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+            .unwrap_or_default()
+    })
+}
 
 fn regex(p: &str) -> regress::Regex {
     regress::Regex::new(p).expect("regex")
@@ -71,6 +75,47 @@ fn split_ws(text: &str) -> Vec<&str> {
     }
     out.push(&text[last..]);
     out
+}
+
+/// `APPLE_FACE_GENERICS`: Apple's interface faces, by lowercase name, with
+/// the generic family that reaches each.
+const APPLE_FACE_GENERICS: [(&str, &str); 10] = [
+    ("sf pro", "system-ui"),
+    ("sf pro text", "system-ui"),
+    ("sf pro display", "system-ui"),
+    ("sf pro rounded", "ui-rounded"),
+    ("sf compact", "system-ui"),
+    ("sf compact text", "system-ui"),
+    ("sf compact display", "system-ui"),
+    ("sf compact rounded", "ui-rounded"),
+    ("sf mono", "ui-monospace"),
+    ("new york", "ui-serif"),
+];
+
+/// `APPLE_FACE_ALIASES`: other names of those faces.
+const APPLE_FACE_ALIASES: [(&str, &str); 1] = [("sfmono-regular", "sf mono")];
+
+/// `appleFaceGeneric(family)`: the generic family that reaches one of
+/// Apple's interface faces, by any of its names.
+pub fn apple_face_generic(family: &str) -> Option<&'static str> {
+    let trimmed = family.trim_matches(crate::cli::format::js_ws);
+    let mut name = String::new();
+    let mut last = 0;
+    for m in regex(r"\s+").find_iter(trimmed) {
+        name.push_str(&trimmed[last..m.start()]);
+        name.push(' ');
+        last = m.end();
+    }
+    name.push_str(&trimmed[last..]);
+    let name = name.to_lowercase();
+    let key = APPLE_FACE_ALIASES.iter().find(|(a, _)| *a == name).map(|(_, k)| k.to_string()).unwrap_or(name);
+    APPLE_FACE_GENERICS.iter().find(|(f, _)| *f == key).map(|(_, g)| *g)
+}
+
+/// `hasGenericFamily(value)`: whether a font-family value names a generic
+/// family (or a CSS-wide keyword).
+pub fn has_generic_family(value: &str) -> bool {
+    split_families(value).iter().any(|f| GENERIC.contains(&f.to_lowercase().as_str()))
 }
 
 /// `namedFontFamilies(value)`: the families a CSS font-family value names,
@@ -182,7 +227,7 @@ pub fn collect_unloaded_fonts(theme: &Value) -> Vec<String> {
         let Some(Value::String(s)) = v else { return };
         for f in split_families(s) {
             let key = f.to_lowercase();
-            if GENERIC.contains(&key.as_str()) || SYSTEM.contains(&key.as_str()) {
+            if GENERIC.contains(&key.as_str()) || system_families().iter().any(|f| *f == key) {
                 continue;
             }
             if seen.contains(&key) {
