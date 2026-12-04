@@ -13,7 +13,7 @@ pub mod sizes;
 mod theme;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use finish::{background_color_layer, bar_reach, later_longhands_as_sides, role_reach, text_color_reaches_inside};
 pub use fonts::{css_family, family_kind, family_spaces, font_of, fontsource_package_of};

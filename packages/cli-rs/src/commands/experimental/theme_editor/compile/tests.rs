@@ -14,12 +14,12 @@ use crate::json::Value;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-fn gunzip(b: &[u8]) -> Vec<u8> {
+pub(crate) fn gunzip(b: &[u8]) -> Vec<u8> {
     assert!(b.len() > 18 && b[0] == 0x1f && b[1] == 0x8b && b[3] == 0, "a gzip file with no header fields");
     crate::zlib::inflate_raw(&b[10..b.len() - 8], b.len() * 12).unwrap()
 }
 
-fn fixtures() -> Option<PathBuf> {
+pub(crate) fn fixtures() -> Option<PathBuf> {
     let data = match std::env::var_os("ASTRYX_CONFORMANCE_DATA") {
         Some(d) => PathBuf::from(d),
         None => Path::new(&std::env::var("HOME").ok()?).join(".cache/astryx-conformance"),
@@ -29,6 +29,11 @@ fn fixtures() -> Option<PathBuf> {
     dir.exists().then_some(dir)
 }
 
+/// Held by each recording test while it runs: a context reads the parts
+/// through scratch files of the process, so two contexts in one test
+/// process at once would read each other's.
+pub(crate) static FIXTURE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn copy_dir(from: &Path, to: &Path) {
     let st = std::process::Command::new("cp").arg("-a").arg(from).arg(to).status().unwrap();
     assert!(st.success());
@@ -36,6 +41,7 @@ fn copy_dir(from: &Path, to: &Path) {
 
 #[test]
 fn compile_theme_matches_the_recording() {
+    let _one = FIXTURE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/commands/experimental/theme_editor/compile/testdata/recording.json.gz");
     let doc: Value = serde_json::from_slice(&gunzip(&std::fs::read(&file).unwrap())).unwrap();
     let Some(fx) = fixtures() else {
@@ -97,7 +103,7 @@ fn compile_theme_matches_the_recording() {
 }
 
 /// The theme data as the JS object holds it.
-fn theme_data(v: &Value) -> super::super::types::ThemeData {
+pub(crate) fn theme_data(v: &Value) -> super::super::types::ThemeData {
     use super::super::types::{Setting, ThemeData};
     ThemeData {
         name: v["name"].as_str().unwrap_or("").to_string(),
