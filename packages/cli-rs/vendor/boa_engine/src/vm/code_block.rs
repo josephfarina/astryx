@@ -173,6 +173,16 @@ pub struct CodeBlock {
     // Used for identifying anonymous functions in compiled output and call frames.
     pub(crate) debug_id: u64,
 
+    /// For a function compiled on its first call: how to compile it. Such a
+    /// code block (a stub) carries only what a function object reads before
+    /// a call (name, length, flags, source text); the code that runs is
+    /// `compiled`.
+    #[unsafe_ignore_trace]
+    pub(crate) lazy: Option<Box<crate::bytecompiler::LazyFunction>>,
+
+    /// The stub's compiled code block, once made.
+    pub(crate) compiled: boa_gc::GcRefCell<Option<Gc<CodeBlock>>>,
+
     #[cfg(feature = "trace")]
     #[unsafe_ignore_trace]
     pub(crate) traced: Cell<bool>,
@@ -225,9 +235,45 @@ impl CodeBlock {
             global_fns: Box::default(),
             global_vars: Box::default(),
             debug_id: CodeBlock::get_next_codeblock_id(),
+            lazy: None,
+            compiled: boa_gc::GcRefCell::new(None),
             #[cfg(feature = "trace")]
             traced: Cell::new(false),
         }
+    }
+
+    /// The code block to run for a call: the code block itself, or for a
+    /// stub (see `lazy`) its compiled code block, compiled now if needed.
+    /// Compiling has no effect a script can observe, so when it happens is
+    /// not visible.
+    pub(crate) fn for_call(this: &Gc<Self>, context: &mut Context) -> Gc<Self> {
+        let Some(lazy) = &this.lazy else {
+            return this.clone();
+        };
+        if let Some(code) = &*this.compiled.borrow() {
+            return code.clone();
+        }
+        let code = lazy.compile(context.interner_mut());
+        let visible = CodeBlockFlags::STRICT
+            | CodeBlockFlags::IS_ASYNC
+            | CodeBlockFlags::IS_GENERATOR
+            | CodeBlockFlags::HAS_PROTOTYPE_PROPERTY
+            | CodeBlockFlags::IS_CLASS_CONSTRUCTOR
+            | CodeBlockFlags::IS_DERIVED_CONSTRUCTOR
+            | CodeBlockFlags::IN_CLASS_FIELD_INITIALIZER;
+        assert!(
+            (code.flags.get() & visible).bits() == (this.flags.get() & visible).bits()
+                && code.length == this.length
+                && code.name() == this.name(),
+            "a lazily compiled function must match its stub"
+        );
+        *this.compiled.borrow_mut() = Some(code.clone());
+        code
+    }
+
+    /// Whether this is a stub compiled on its first call.
+    pub(crate) fn is_lazy(&self) -> bool {
+        self.lazy.is_some()
     }
 
     /// Retrieves the name associated with this code block.

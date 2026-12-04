@@ -58,12 +58,12 @@ use super::{
 enum ModuleStatus {
     Unlinked {
         #[unsafe_ignore_trace]
-        source: boa_ast::Module,
+        source: Rc<boa_ast::Module>,
         source_text: SourceText,
     },
     Linking {
         #[unsafe_ignore_trace]
-        source: boa_ast::Module,
+        source: Rc<boa_ast::Module>,
         source_text: SourceText,
         ancestor_index: usize,
     },
@@ -111,7 +111,7 @@ impl ModuleStatus {
         *self = f(std::mem::replace(
             self,
             ModuleStatus::Unlinked {
-                source: boa_ast::Module::default(),
+                source: Rc::default(),
                 source_text: SourceText::default(),
             },
         ));
@@ -208,7 +208,7 @@ impl ModuleStatus {
     }
 
     /// If this module is in the unlinked or linking states, gets its source.
-    fn source(&self) -> Option<(&boa_ast::Module, &SourceText)> {
+    fn source(&self) -> Option<(&Rc<boa_ast::Module>, &SourceText)> {
         match self {
             ModuleStatus::Unlinked {
                 source,
@@ -476,7 +476,7 @@ impl SourceTextModule {
         // Most of this can be ignored, since `Status` takes care of the remaining state.
         Self {
             status: GcRefCell::new(ModuleStatus::Unlinked {
-                source,
+                source: Rc::new(source),
                 source_text,
             }),
             loaded_modules: GcRefCell::default(),
@@ -1667,6 +1667,8 @@ impl SourceTextModule {
         );
 
         compiler.async_handler = self.code.has_tla.then(|| compiler.push_handler());
+        // The module's functions compile on their first call.
+        compiler.ast_owner = Some(crate::bytecompiler::AstOwner(source.clone()));
 
         let mut imports = Vec::new();
 
@@ -1741,7 +1743,7 @@ impl SourceTextModule {
 
             // 18. Let code be module.[[ECMAScriptCode]].
             // 19. Let varDeclarations be the VarScopedDeclarations of code.
-            let var_declarations = var_scoped_declarations(source);
+            let var_declarations = var_scoped_declarations(&**source);
             // 20. Let declaredVarNames be a new empty List.
             let mut declared_var_names = Vec::new();
             // 21. For each element d of varDeclarations, do
@@ -1772,7 +1774,7 @@ impl SourceTextModule {
 
             // 22. Let lexDeclarations be the LexicallyScopedDeclarations of code.
             // 23. Let privateEnv be null.
-            let lex_declarations = lexically_scoped_declarations(source);
+            let lex_declarations = lexically_scoped_declarations(&**source);
             let mut functions = Vec::new();
             // 24. For each element d of lexDeclarations, do
             for declaration in lex_declarations {

@@ -69,6 +69,18 @@ pub(super) struct Parsed {
 // only that thread touches it afterwards.
 unsafe impl Send for Parsed {}
 
+/// A CommonJS module's wrapped source (see [`cjs_wrapped`]) parsed as a
+/// script without scope analysis, with the interner its names are in.
+pub(super) struct ParsedScript {
+    pub wrapped: String,
+    pub script: boa_engine::ast::Script,
+    pub source: boa_engine::ast::SourceText,
+    pub interner: Interner,
+}
+
+// SAFETY: as for `Parsed`.
+unsafe impl Send for ParsedScript {}
+
 /// What a worker made of one file.
 pub(super) struct Outcome {
     pub esm: bool,
@@ -76,6 +88,17 @@ pub(super) struct Outcome {
     pub text: String,
     /// The parse, for an ES module that parsed.
     pub parsed: Option<Parsed>,
+    /// The parse of the wrapped source, for a CommonJS module that parsed.
+    pub script: Option<ParsedScript>,
+}
+
+/// The source `require` runs for a CommonJS module's text: the exponent
+/// operator rewritten, a hashbang line dropped, and Node's module wrapper
+/// around it.
+pub(super) fn cjs_wrapped(text: String) -> String {
+    let text = transform::rewrite_pow(&text, false).unwrap_or(text);
+    let text = text.strip_prefix("#!").map(|t| t.split_once('\n').map(|x| x.1).unwrap_or("")).unwrap_or(&text);
+    format!("(function (exports, require, module, __filename, __dirname) {{{text}\n}})")
 }
 
 /// One file's work, with the text it was done for.
@@ -199,6 +222,7 @@ pub(super) fn queue_imports<'s>(specifiers: impl Iterator<Item = &'s str>, from:
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         if !matches!(ext, "mjs" | "js" | "cjs" | "ts" | "mts" | "cts" | "tsx" | "jsx")
             || (graph.mode == Mode::Esm && matches!(ext, "tsx" | "jsx"))
+            || (graph.mode == Mode::Cjs && !matches!(ext, "js" | "cjs" | "ts" | "cts"))
         {
             continue;
         }
@@ -276,22 +300,68 @@ fn next_identifier() -> u32 {
 
 fn work(job: Job) -> Done {
     let outcome = prepare(&job);
-    if let Some(Outcome { parsed: Some(p), .. }) = &outcome {
-        let specs: Vec<String> = p
-            .module
-            .items()
-            .requests()
-            .iter()
-            .map(|s| p.interner.resolve_expect(*s).to_string())
-            .collect();
-        queue_imports(specs.iter().map(String::as_str), &job.path, &job.graph);
+    match &outcome {
+        Some(Outcome { parsed: Some(p), .. }) => {
+            let specs: Vec<String> = p
+                .module
+                .items()
+                .requests()
+                .iter()
+                .map(|s| p.interner.resolve_expect(*s).to_string())
+                .collect();
+            queue_imports(specs.iter().map(String::as_str), &job.path, &job.graph);
+        }
+        Some(Outcome { esm: false, text, .. }) => {
+            // `require` calls with a literal specifier, as `require` resolves
+            // them (a guess: any the module never makes are never used).
+            let graph = Graph {
+                mode: Mode::Cjs,
+                jsx: false,
+                jsx_auto: false,
+                profile: Arc::new(Profile::default()),
+                queued: Arc::clone(&job.graph.queued),
+            };
+            queue_imports(literal_requires(text).into_iter(), &job.path, &graph);
+        }
+        _ => {}
     }
     Done { original: job.original, outcome }
+}
+
+/// The specifiers of `require("…")` calls with a plain string literal.
+fn literal_requires(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("require(") {
+        let before = rest[..i].chars().next_back();
+        rest = &rest[i + "require(".len()..];
+        if before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '$' || c == '.') {
+            continue;
+        }
+        let r = rest.trim_start();
+        let Some(q) = r.chars().next().filter(|c| *c == '"' || *c == '\'') else { continue };
+        let body = &r[1..];
+        let Some(end) = body.find(|c| c == q || c == '\n' || c == '\\') else { continue };
+        if body[end..].starts_with(q) && body[end + 1..].trim_start().starts_with(')') {
+            out.push(&body[..end]);
+        }
+    }
+    out
 }
 
 /// The steps of `Loader::prepare`, then the parse.
 fn prepare(job: &Job) -> Option<Outcome> {
     let g = &job.graph;
+    if g.mode == Mode::Cjs {
+        // `require`'s own reading of a file: TypeScript stripped, nothing else.
+        let text = if transform::is_typescript(&job.path) {
+            transform::strip(&job.original, &job.path, false, false).ok()?
+        } else {
+            job.original.clone()
+        };
+        let script = parse_script(&job.path, &text);
+        return Some(Outcome { esm: false, text, parsed: None, script });
+    }
     let text = if strips(&job.path, g.jsx) {
         transform::strip(&job.original, &job.path, g.jsx, g.jsx_auto).ok()?
     } else {
@@ -299,7 +369,8 @@ fn prepare(job: &Job) -> Option<Outcome> {
     };
     let esm = esm_without_parse(&job.path, &text)?;
     if !esm {
-        return Some(Outcome { esm, text, parsed: None });
+        let script = parse_script(&job.path, &text);
+        return Some(Outcome { esm, text, parsed: None, script });
     }
     let text = transform::rewrite_pow(&text, true).unwrap_or(text);
     let text = if g.mode == Mode::Jiti { transform::jiti_import_reads(&text).unwrap_or(text) } else { text };
@@ -310,5 +381,15 @@ fn prepare(job: &Job) -> Option<Outcome> {
         .parse_module_unanalyzed(&mut interner)
         .ok()
         .map(|(module, source)| Parsed { module, source, interner });
-    Some(Outcome { esm, text, parsed })
+    Some(Outcome { esm, text, parsed, script: None })
+}
+
+/// Parses a CommonJS module's wrapped source as a sloppy-mode script.
+fn parse_script(path: &Path, text: &str) -> Option<ParsedScript> {
+    let wrapped = cjs_wrapped(text.to_string());
+    let mut interner = Interner::default();
+    let mut parser = boa_engine::parser::Parser::new(Source::from_bytes(wrapped.as_bytes()).with_path(path));
+    parser.set_identifier(next_identifier());
+    let (script, source) = parser.parse_script_unanalyzed(&mut interner).ok()?;
+    Some(ParsedScript { wrapped, script, source, interner })
 }

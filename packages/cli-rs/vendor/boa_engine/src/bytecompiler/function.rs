@@ -3,8 +3,12 @@ use crate::{
     builtins::function::ThisMode,
     bytecompiler::ByteCompiler,
     js_string,
-    vm::{CodeBlock, CodeBlockFlags, source_info::SourcePath},
+    vm::{
+        CodeBlock, CodeBlockFlags,
+        source_info::{SourceInfo, SourceMap, SourcePath},
+    },
 };
+use std::rc::Rc;
 use boa_ast::{
     function::{FormalParameterList, FunctionBody},
     scope::{FunctionScopes, Scope},
@@ -27,6 +31,61 @@ pub(crate) struct FunctionCompiler {
     name_scope: Option<Scope>,
     spanned_source_text: SpannedSourceText,
     source_path: SourcePath,
+    ast_owner: Option<AstOwner>,
+}
+
+/// Keeps a parsed script or module alive while functions of it wait to be
+/// compiled (see [`LazyFunction`]).
+#[derive(Clone)]
+pub(crate) struct AstOwner(pub(crate) Rc<dyn std::any::Any>);
+
+impl std::fmt::Debug for AstOwner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AstOwner")
+    }
+}
+
+/// A function to compile on its first call: what [`FunctionCompiler::compile`]
+/// takes, saved when the enclosing code compiled. Compiling depends on
+/// nothing else (the scope analysis ran before any compile, and a compile
+/// only reads the scopes), so the result is the code block an eager compile
+/// would have made.
+#[derive(Clone)]
+pub(crate) struct LazyFunction {
+    compiler: FunctionCompiler,
+    // Both point into the AST `ast_owner` keeps alive, which nothing
+    // changes or moves once it is parsed.
+    parameters: *const FormalParameterList,
+    body: *const FunctionBody,
+    variable_environment: Scope,
+    lexical_environment: Scope,
+    scopes: FunctionScopes,
+    contains_direct_eval: bool,
+}
+
+impl std::fmt::Debug for LazyFunction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("LazyFunction")
+    }
+}
+
+impl LazyFunction {
+    /// Compiles the function (its own functions are compiled lazily too).
+    pub(crate) fn compile(&self, interner: &mut Interner) -> Gc<CodeBlock> {
+        debug_assert!(self.compiler.ast_owner.is_some());
+        // SAFETY: the AST behind both pointers is owned by
+        // `self.compiler.ast_owner`, which lives as long as `self`.
+        let (parameters, body) = unsafe { (&*self.parameters, &*self.body) };
+        self.compiler.clone().compile(
+            parameters,
+            body,
+            self.variable_environment.clone(),
+            self.lexical_environment.clone(),
+            &self.scopes,
+            self.contains_direct_eval,
+            interner,
+        )
+    }
 }
 
 impl FunctionCompiler {
@@ -44,7 +103,69 @@ impl FunctionCompiler {
             name_scope: None,
             spanned_source_text,
             source_path: SourcePath::None,
+            ast_owner: None,
         }
+    }
+
+    /// Sets the AST owner: with one, the function compiles on its first call.
+    pub(crate) fn ast_owner(mut self, owner: Option<AstOwner>) -> Self {
+        self.ast_owner = owner;
+        self
+    }
+
+    /// Compiles the function now, or makes a stub that compiles it on its
+    /// first call when the AST outlives this compile (an AST owner is set).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn compile_or_defer(
+        self,
+        parameters: &FormalParameterList,
+        body: &FunctionBody,
+        variable_environment: Scope,
+        lexical_environment: Scope,
+        scopes: &FunctionScopes,
+        contains_direct_eval: bool,
+        interner: &mut Interner,
+    ) -> Gc<CodeBlock> {
+        if self.ast_owner.is_none() {
+            return self.compile(
+                parameters,
+                body,
+                variable_environment,
+                lexical_environment,
+                scopes,
+                contains_direct_eval,
+                interner,
+            );
+        }
+        // What a function object reads before a call, as `compile` sets it.
+        let strict = self.strict || body.strict();
+        let mut code = CodeBlock::new(self.name.clone(), parameters.length(), strict);
+        let mut flags = code.flags.get();
+        flags.set(CodeBlockFlags::IS_ASYNC, self.r#async);
+        flags.set(CodeBlockFlags::IS_GENERATOR, self.generator);
+        flags.set(
+            CodeBlockFlags::HAS_PROTOTYPE_PROPERTY,
+            !self.arrow && !self.method && !self.r#async && !self.generator,
+        );
+        code.flags.set(flags);
+        if self.arrow {
+            code.this_mode = ThisMode::Lexical;
+        }
+        code.source_info = SourceInfo::new(
+            SourceMap::new(Box::default(), self.source_path.clone()),
+            self.name.clone(),
+            self.spanned_source_text.clone(),
+        );
+        code.lazy = Some(Box::new(LazyFunction {
+            compiler: self,
+            parameters,
+            body,
+            variable_environment,
+            lexical_environment,
+            scopes: scopes.clone(),
+            contains_direct_eval,
+        }));
+        Gc::new(code)
     }
 
     /// Set the name of the function.
@@ -126,6 +247,7 @@ impl FunctionCompiler {
         self.strict = self.strict || body.strict();
 
         let length = parameters.length();
+        let ast_owner = self.ast_owner.take();
 
         let mut compiler = ByteCompiler::new(
             self.name,
@@ -142,6 +264,7 @@ impl FunctionCompiler {
         );
 
         compiler.length = length;
+        compiler.ast_owner = ast_owner;
         compiler.code_block_flags.set(
             CodeBlockFlags::HAS_PROTOTYPE_PROPERTY,
             !self.arrow && !self.method && !self.r#async && !self.generator,

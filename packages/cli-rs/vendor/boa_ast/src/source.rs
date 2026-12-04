@@ -25,6 +25,20 @@ pub struct Script {
 }
 
 impl Script {
+    /// Replaces each symbol of the script with `f(symbol)` (see
+    /// [`Module::remap_symbols`]).
+    pub fn remap_symbols(&mut self, f: &mut dyn FnMut(Sym) -> Sym) {
+        struct Remap<'f>(&'f mut dyn FnMut(Sym) -> Sym);
+        impl<'ast> VisitorMut<'ast> for Remap<'_> {
+            type BreakTy = std::convert::Infallible;
+            fn visit_sym_mut(&mut self, node: &'ast mut Sym) -> ControlFlow<Self::BreakTy> {
+                *node = (self.0)(*node);
+                ControlFlow::Continue(())
+            }
+        }
+        let _ = self.statements.visit_with_mut(&mut Remap(f));
+    }
+
     /// Creates a new `ScriptNode`.
     #[must_use]
     pub const fn new(statements: StatementList) -> Self {

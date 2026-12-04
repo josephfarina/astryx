@@ -214,6 +214,22 @@ impl<'a, R: ReadChar> Parser<'a, R> {
         Ok((module, source))
     }
 
+    /// Parses the full input as an [ECMAScript Script][spec], without the scope analysis
+    /// (see [`Parser::parse_module_unanalyzed`]); [`analyze_script_scope`] finishes it.
+    ///
+    /// # Errors
+    ///
+    /// Will return `Err` on any parsing error, including invalid reads of the bytes being parsed.
+    ///
+    /// [spec]: https://tc39.es/ecma262/#prod-Script
+    pub fn parse_script_unanalyzed(
+        &mut self,
+        interner: &mut Interner,
+    ) -> ParseResult<ScriptParseOutput> {
+        self.cursor.set_goal(InputElement::HashbangOrRegExp);
+        ScriptParser::new(false).parse(&mut self.cursor, interner)
+    }
+
     /// Parses the full input as an [ECMAScript Module][spec], without the scope analysis.
     ///
     /// The parse needs only an interner, so it can run on any thread with an
@@ -621,6 +637,22 @@ pub fn analyze_module_scope(
     interner: &Interner,
 ) -> ParseResult<()> {
     module
+        .analyze_scope(scope, interner)
+        .map_err(Error::scope_analysis)
+}
+
+/// The scope analysis of a script parsed by [`Parser::parse_script_unanalyzed`]:
+/// together they do what [`Parser::parse_script_with_source`] does.
+///
+/// # Errors
+///
+/// Returns the scope analysis error, as `parse_script_with_source` does.
+pub fn analyze_script_scope(
+    script: &mut boa_ast::Script,
+    scope: &Scope,
+    interner: &Interner,
+) -> ParseResult<()> {
+    script
         .analyze_scope(scope, interner)
         .map_err(Error::scope_analysis)
 }

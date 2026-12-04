@@ -91,7 +91,7 @@ use thin_vec::ThinVec;
 pub(crate) use declarations::{
     global_declaration_instantiation_context, prepare_eval_declaration_instantiation,
 };
-pub(crate) use function::FunctionCompiler;
+pub(crate) use function::{AstOwner, FunctionCompiler, LazyFunction};
 pub(crate) use jump_control::JumpControlInfo;
 pub(crate) use register::*;
 
@@ -580,6 +580,10 @@ pub struct ByteCompiler<'ctx> {
 
     #[cfg(feature = "annex-b")]
     pub(crate) annex_b_function_names: Vec<Sym>,
+
+    /// The AST being compiled, when it outlives the compile: its functions
+    /// then compile on their first call (see `LazyFunction`).
+    pub(crate) ast_owner: Option<AstOwner>,
 }
 
 pub(crate) enum BindingKind {
@@ -695,6 +699,7 @@ impl<'ctx> ByteCompiler<'ctx> {
 
             #[cfg(feature = "annex-b")]
             annex_b_function_names: Vec::new(),
+            ast_owner: None,
             in_with,
             v8_names: Vec::new(),
             v8_pattern_src: None,
@@ -2495,7 +2500,8 @@ impl<'ctx> ByteCompiler<'ctx> {
             .in_with(self.in_with)
             .name_scope(name_scope.cloned())
             .source_path(self.source_path.clone())
-            .compile(
+            .ast_owner(self.ast_owner.clone())
+            .compile_or_defer(
                 parameters,
                 body,
                 self.variable_scope.clone(),
@@ -2576,7 +2582,8 @@ impl<'ctx> ByteCompiler<'ctx> {
             .in_with(self.in_with)
             .name_scope(name_scope.cloned())
             .source_path(self.source_path.clone())
-            .compile(
+            .ast_owner(self.ast_owner.clone())
+            .compile_or_defer(
                 parameters,
                 body,
                 self.variable_scope.clone(),
@@ -2830,6 +2837,8 @@ impl<'ctx> ByteCompiler<'ctx> {
             global_fns: self.global_fns.into_boxed_slice(),
             global_vars: self.global_vars.into_boxed_slice(),
             debug_id: CodeBlock::get_next_codeblock_id(),
+            lazy: None,
+            compiled: boa_gc::GcRefCell::new(None),
             #[cfg(feature = "trace")]
             traced: Cell::new(false),
         }

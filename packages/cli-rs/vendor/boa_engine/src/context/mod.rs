@@ -844,7 +844,7 @@ impl Context {
     }
 
     /// Returns `true` if this context is in strict mode.
-    pub(crate) const fn is_strict(&self) -> bool {
+    pub const fn is_strict(&self) -> bool {
         self.strict
     }
 

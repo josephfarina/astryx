@@ -296,6 +296,8 @@ pub struct Loader {
     cjs: RefCell<HashMap<(PathBuf, u32), JsObject>>,
     /// Files handed to the preparation workers, not loaded yet.
     prefetched: std::sync::Arc<super::prefetch::Queued>,
+    /// Workers' parses of CommonJS modules, by path, until `require` runs them.
+    scripts: RefCell<HashMap<PathBuf, super::prefetch::ParsedScript>>,
 }
 
 fn loader() -> Rc<Loader> {
@@ -557,6 +559,16 @@ impl Loader {
         super::prefetch::queue_imports(specs.iter().map(String::as_str), from, &graph);
     }
 
+    /// A worker's parse of the CommonJS module at `path`, if one was made.
+    fn take_script(&self, path: &Path) -> Option<super::prefetch::ParsedScript> {
+        if let Some(p) = self.scripts.borrow_mut().remove(path) {
+            return Some(p);
+        }
+        let key = super::prefetch::Key { path: path.to_path_buf(), mode: Mode::Cjs, jsx: false, jsx_auto: false };
+        let slot = self.prefetched.get(&key)?;
+        ph("wait", || slot.take())?.outcome?.script
+    }
+
     /// A worker's preparation of `path`, when one was made for this text.
     fn take_prefetched(&self, path: &Path, flavor: Flavor, original: &str) -> Option<(Prepared, Option<super::prefetch::Parsed>)> {
         let key = super::prefetch::Key { path: path.to_path_buf(), mode: flavor.mode, jsx: flavor.jsx, jsx_auto: flavor.jsx_auto };
@@ -566,6 +578,9 @@ impl Loader {
             return None;
         }
         let outcome = done.outcome?;
+        if let Some(script) = outcome.script {
+            self.scripts.borrow_mut().insert(path.to_path_buf(), script);
+        }
         let p = Prepared { esm: outcome.esm, text: outcome.text.into() };
         let key = PrepareKey { path: key.path, mode: key.mode, jsx: key.jsx, jsx_auto: key.jsx_auto };
         self.prepared.borrow_mut().insert(key, (original.into(), p.clone()));
@@ -618,7 +633,15 @@ impl Loader {
             let wrapped = format!(
                 "(function (exports, require, module, __filename, __dirname) {{{text}\n}})"
             );
-            let f = ph("cjsparse", || context.eval(Source::from_bytes(wrapped.as_str()).with_path(path))).map_err(|e| {
+            let ready = self.take_script(path).filter(|p| p.wrapped == wrapped && !context.is_strict());
+            let f = match ready {
+                Some(p) => ph("adopt", || {
+                    boa_engine::Script::from_unanalyzed((p.script, p.source), &p.interner, Some(path.to_path_buf()), None, context)
+                        .and_then(|script| script.evaluate(context))
+                }),
+                None => ph("cjsparse", || context.eval(Source::from_bytes(wrapped.as_str()).with_path(path))),
+            }
+            .map_err(|e| {
                 let flavor = Flavor { mode: if jiti { Mode::Jiti } else { Mode::Cjs }, jsx: false, profile: 0, jsx_auto: false, gen };
                 syntax_failure(&text, path, flavor, e, context)
             })?;

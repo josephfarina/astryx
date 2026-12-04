@@ -66,15 +66,31 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
 - `module/mod.rs`: `Module::from_unanalyzed` makes a module from a parse
   that ran on another thread with its own interner (its symbols move to the
   context's interner, then the scope analysis runs), and `Module::requests`
-  lists a module's static import requests; `context/mod.rs`:
-  `next_parser_identifier` is public. Used by `src/js/prefetch.rs`.
+  lists a module's static import requests; `script.rs`:
+  `Script::from_unanalyzed`, the same for a script; `context/mod.rs`:
+  `next_parser_identifier` and `is_strict` are public. Used by
+  `src/js/prefetch.rs`.
+- Lazy compilation (`bytecompiler/function.rs` `LazyFunction`,
+  `FunctionCompiler::compile_or_defer`; `vm/code_block.rs` `lazy`,
+  `compiled`, `CodeBlock::for_call`; `builtins/function/mod.rs` calls and
+  constructs through `for_call`): a function of a module or script compiles
+  on its first call, not when the module links. The module and script keep
+  their AST (`module/source.rs`, `script.rs`: held in an `Rc`) for it. The
+  stub code block carries what a function object reads before a call
+  (name, length, flags, source text); `for_call` asserts the compiled code
+  block agrees. Class elements and `eval`/`Function` code still compile at
+  once.
 
 ## boa_ast 0.22.0
 
 Source: the `boa_ast` 0.22.0 crate as published (Unlicense OR MIT). Patches:
 
-- `src/source.rs`: `Module::remap_symbols` replaces every symbol of a module
-  (for `Module::from_unanalyzed`).
+- `src/source.rs`: `Module::remap_symbols` and `Script::remap_symbols`
+  replace every symbol (for `from_unanalyzed`).
+- `src/operations/mod.rs`: `VarScopedDeclaration` borrows its declarations
+  instead of cloning them (each function's declaration instantiation
+  cloned every nested function declaration; lazy compilation also needs
+  the compiled nodes to be the AST's own).
 
 - `src/scope.rs`: each scope keeps a name → position index of its bindings
   (`Inner::names`, kept in step with the append-only binding list), so
@@ -95,8 +111,9 @@ Patches (speed only; results unchanged):
   read; `src/lexer/cursor.rs`: dropping a peeked character skips the array
   rotate when it is the only one.
 - `src/parser/mod.rs`: `Parser::parse_module_unanalyzed` and
-  `analyze_module_scope` split `parse_module_with_source` in two, so the
-  parse can run on a worker thread.
+  `analyze_module_scope` (and the script pair) split
+  `parse_module_with_source` in two, so the parse can run on a worker
+  thread.
 
 ## boa_gc 0.22.0
 

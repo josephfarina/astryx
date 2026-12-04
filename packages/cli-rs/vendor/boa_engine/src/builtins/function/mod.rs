@@ -1013,6 +1013,8 @@ pub(crate) fn function_call(
 
     drop(function);
 
+    let code = CodeBlock::for_call(&code, context);
+
     let env_fp = environments.len() as u32;
 
     let frame = CallFrame::new(code, script_or_module, environments, realm)
@@ -1122,6 +1124,8 @@ fn function_construct(
     let environments = function.environments.clone();
     let script_or_module = function.script_or_module.clone();
     drop(function);
+
+    let code = CodeBlock::for_call(&code, context);
 
     let env_fp = environments.len() as u32;
 

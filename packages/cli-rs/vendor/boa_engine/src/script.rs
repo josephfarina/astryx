@@ -45,7 +45,7 @@ impl std::fmt::Debug for Script {
 
 #[derive(Trace, Debug, Finalize)]
 enum ScriptPhase {
-    Ast(#[unsafe_ignore_trace] boa_ast::Script),
+    Ast(#[unsafe_ignore_trace] std::rc::Rc<boa_ast::Script>),
     Codeblock(Gc<CodeBlock>),
 }
 
@@ -106,7 +106,51 @@ impl Script {
         Ok(Self {
             inner: Gc::new(Inner {
                 realm: realm.unwrap_or_else(|| context.realm().clone()),
-                phase: GcRefCell::new(ScriptPhase::Ast(code)),
+                phase: GcRefCell::new(ScriptPhase::Ast(std::rc::Rc::new(code))),
+                source_text,
+                loaded_modules: GcRefCell::default(),
+                host_defined: HostDefined::default(),
+                path,
+            }),
+        })
+    }
+
+    /// Makes a script from a parse that ran apart from the context
+    /// (`boa_parser::Parser::parse_script_unanalyzed` with `interner`, in
+    /// sloppy mode): the script [`Script::parse`] makes of the same source
+    /// when the context is not strict (see [`crate::Module::from_unanalyzed`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns the scope analysis error `Script::parse` returns.
+    pub fn from_unanalyzed(
+        parsed: (boa_ast::Script, boa_ast::SourceText),
+        interner: &boa_interner::Interner,
+        path: Option<std::path::PathBuf>,
+        realm: Option<Realm>,
+        context: &mut Context,
+    ) -> JsResult<Self> {
+        let (mut code, source) = parsed;
+        {
+            let target = context.interner_mut();
+            let mut map: Vec<Option<boa_interner::Sym>> = vec![None; interner.len() + 1];
+            code.remap_symbols(&mut |sym| {
+                let slot = &mut map[sym.get()];
+                *slot.get_or_insert_with(|| target.get_or_intern(interner.resolve_expect(sym).utf16()))
+            });
+        }
+        let scope = context.realm().scope().clone();
+        boa_parser::parser::analyze_script_scope(&mut code, &scope, context.interner())?;
+        if !context.optimizer_options().is_empty() {
+            context.optimize_statement_list(code.statements_mut());
+        }
+
+        let source_text = SourceText::new(source);
+
+        Ok(Self {
+            inner: Gc::new(Inner {
+                realm: realm.unwrap_or_else(|| context.realm().clone()),
+                phase: GcRefCell::new(ScriptPhase::Ast(std::rc::Rc::new(code))),
                 source_text,
                 loaded_modules: GcRefCell::default(),
                 host_defined: HostDefined::default(),
@@ -155,6 +199,8 @@ impl Script {
             {
                 compiler.annex_b_function_names = annex_b_function_names;
             }
+            // The script's functions compile on their first call.
+            compiler.ast_owner = Some(crate::bytecompiler::AstOwner(source.clone()));
 
             compiler.global_declaration_instantiation(source);
             compiler.compile_statement_list(source.statements(), true, false);
