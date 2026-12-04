@@ -15,6 +15,7 @@ import {createHash} from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {CASES_DIR, caseEnv, ensureDirs, jsBin, pool, runCase} from './lib.mjs';
+import {makePrograms} from './fuzz-programs.mjs';
 import {FIXTURES, JS_CLI, setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
@@ -41,6 +42,11 @@ const SKIP_FLAGS = new Set((opt('skip-flags', '') || '').split(',').filter(Boole
 // --experimental: fuzz the finished experimental commands (icon and the theme commands that need
 // no editor) instead of the stable ones.
 const EXPERIMENTAL = argv.includes('--experimental');
+// Share of inputs that write user modules first (theme sources, astryx.config, integration
+// manifests and docs; fuzz-programs.mjs) and then run a command that loads them.
+const PROGRAMS = Number(opt('programs', 0.3));
+// Share of inputs that pass the root --base option (a hidden global option: the manifest omits it).
+const BASE = SKIP_FLAGS.has('--base') ? 0 : Number(opt('base-share', 0.08));
 
 function findCliRoot(bin) {
   let dir = path.dirname(bin);
@@ -77,6 +83,8 @@ function shuffle(a) {
   }
   return a;
 }
+
+const programInput = makePrograms({chance, pick, int});
 
 // ---- entities, read from the JS CLI ----
 function js(args, fixture = 'large') {
@@ -591,6 +599,49 @@ function plausible(p) {
   }
 }
 
+const BASE_VALUES = ['@acme/base', '@acme/base', '@other/base', 'core', '@astryxdesign/core', '@acme/addon', '@acme/badbase', '@acme/plain', 'nope-pkg', '', '@acme/widgets', 'Core', '@acme/base@2'];
+const BASE_FIXTURES = ['bases/onlybase', 'bases/withcore', 'bases/twobases', 'bases/authoring', 'bases/selfbase', 'bases/broken'];
+
+/** The leading command words of argv (after root options), for an input made outside generate(). */
+function commandWords(args) {
+  const words = [];
+  for (const a of args) {
+    const name = [...words, a].join(' ');
+    if (!commandsByName.has(name)) break;
+    words.push(a);
+  }
+  return words;
+}
+
+/** An input that writes user modules with `pre` steps and then runs a command that loads them. */
+function generateProgram() {
+  const c = programInput(EXPERIMENTAL);
+  return {c, p: commandWords(c.args)};
+}
+
+/** Adds the root --base option to an input, in one of the spellings the CLI accepts. */
+function withBase(g) {
+  const v = pick(BASE_VALUES);
+  const tokens = chance(0.3) ? [`--base=${v}`] : ['--base', v];
+  const args = [...g.c.args];
+  if (chance(0.5)) args.unshift(...tokens);
+  else args.splice(int(g.p.length, args.length), 0, ...tokens);
+  const c = {...g.c, args};
+  if (chance(0.6)) {
+    const f = pick(BASE_FIXTURES);
+    delete c.cwd;
+    c.fixture = 'bases';
+    c.cwd = f;
+    delete c.pre;
+  }
+  return {c, p: g.p};
+}
+
+function generateAny() {
+  const g = chance(PROGRAMS) ? generateProgram() : generate();
+  return chance(BASE) ? withBase(g) : g;
+}
+
 function generate() {
   const {cmd, p} = chooseCommand();
   const state = {};
@@ -749,6 +800,12 @@ async function minimize(c, d, p) {
     }
     return false;
   };
+  if (cur.pre?.length > 1) {
+    for (let i = cur.pre.length - 1; i >= 0; i--) {
+      if (i >= cur.pre.length) continue;
+      await tryCase({...cur, pre: cur.pre.filter((_, j) => j !== i)});
+    }
+  }
   for (const k of ['pre', 'tty']) {
     if (cur[k] != null) {
       const {[k]: _, ...rest} = cur;
@@ -833,7 +890,7 @@ if (recheck.length) console.error(`fuzz: rechecked ${recheck.length} known signa
 const inputs = [];
 const seen = new Set();
 while (inputs.length < N) {
-  const g = generate();
+  const g = generateAny();
   const k = caseKey(g.c);
   if (seen.has(k) || existing.has(k)) continue;
   seen.add(k);
