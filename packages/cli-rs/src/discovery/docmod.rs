@@ -27,21 +27,34 @@ pub enum Loader {
 static OWN: &str = include_str!("generated/own-modules.json");
 
 struct Own {
-    hashes: Map<String, Value>,
-    modules: Map<String, Value>,
+    hashes: &'static serde_json::value::RawValue,
+    /// Each module's entry, parsed when first asked for: most runs read a
+    /// few of them, and parsing the whole file cost every run several ms.
+    modules: std::collections::HashMap<String, (&'static serde_json::value::RawValue, OnceLock<Value>)>,
 }
 
 fn own() -> &'static Own {
     static O: OnceLock<Own> = OnceLock::new();
     O.get_or_init(|| {
-        let v: Value = serde_json::from_str(OWN).expect("embedded own-modules.json");
-        let Value::Object(mut m) = v else { panic!("own-modules.json") };
-        let take = |m: &mut Map<String, Value>, k: &str| match m.remove(k) {
-            Some(Value::Object(o)) => o,
-            _ => Map::new(),
-        };
-        Own { hashes: take(&mut m, "hashes"), modules: take(&mut m, "modules") }
+        #[derive(serde::Deserialize)]
+        struct Raw {
+            #[serde(borrow)]
+            hashes: &'static serde_json::value::RawValue,
+            #[serde(borrow)]
+            modules: std::collections::HashMap<String, &'static serde_json::value::RawValue>,
+        }
+        let raw: Raw = serde_json::from_str(OWN).expect("embedded own-modules.json");
+        Own {
+            hashes: raw.hashes,
+            modules: raw.modules.into_iter().map(|(k, v)| (k, (v, OnceLock::new()))).collect(),
+        }
     })
+}
+
+/// The embedded entry of the CLI-owned module at `rel`.
+fn own_module(rel: &str) -> Option<&'static Value> {
+    let (raw, parsed) = own().modules.get(rel)?;
+    Some(parsed.get_or_init(|| serde_json::from_str(raw.get()).expect("embedded own-modules.json entry")))
 }
 
 /// The path of `file` relative to the CLI root, when it lies inside it.
@@ -58,7 +71,7 @@ pub fn cli_relative(file: &str) -> Option<String> {
 /// The embedded namespace of a CLI-owned module, if one was embedded.
 pub fn embedded(file: &str) -> Option<Result<Namespace, JsError>> {
     let rel = cli_relative(file)?;
-    let entry = own().modules.get(&rel)?;
+    let entry = own_module(&rel)?;
     if let Some(Value::Object(ns)) = entry.get("ok") {
         return Some(Ok(ns.clone()));
     }
@@ -108,6 +121,24 @@ pub fn import(file: &str, loader: Loader) -> Result<Namespace, JsError> {
     crate::js::import_module(Path::new(file), &ImportOptions { jsx, fresh: false })
 }
 
+/// Starts preparing doc modules the caller is about to `import` with
+/// `loader` (see `crate::js::prefetch_modules`); embedded ones need none.
+pub fn prefetch(files: &[String], loader: Loader) {
+    let mut by_jsx: [Vec<std::path::PathBuf>; 2] = [Vec::new(), Vec::new()];
+    for file in files {
+        if cli_relative(file).is_some_and(|rel| own().modules.contains_key(&rel)) {
+            continue;
+        }
+        let jsx = loader == Loader::Template && file.ends_with(".ts");
+        by_jsx[usize::from(jsx)].push(std::path::PathBuf::from(file));
+    }
+    for (jsx, paths) in by_jsx.iter().enumerate() {
+        if !paths.is_empty() {
+            crate::js::prefetch_modules(paths, &ImportOptions { jsx: jsx == 1, fresh: false });
+        }
+    }
+}
+
 /// `importDocModule(file)`.
 pub fn import_doc_module(file: &str) -> Result<Namespace, JsError> {
     import(file, Loader::User)
@@ -151,8 +182,11 @@ pub fn first_export<'a>(ns: &'a Namespace, names: &[&str]) -> Option<&'a Value> 
 }
 
 /// Hashes of the sources the embedded namespaces came from.
-pub fn embedded_hashes() -> &'static Map<String, Value> {
-    &own().hashes
+pub fn embedded_hashes() -> Map<String, Value> {
+    match serde_json::from_str(own().hashes.get()) {
+        Ok(Value::Object(m)) => m,
+        _ => Map::new(),
+    }
 }
 
 #[cfg(test)]
@@ -166,7 +200,7 @@ mod tests {
     fn embedded_modules_are_fresh() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("cli");
         let mut stale = Vec::new();
-        for (rel, want) in embedded_hashes() {
+        for (rel, want) in &embedded_hashes() {
             let got = std::fs::read(root.join(rel))
                 .map(|b| sha2::Sha256::digest(&b).iter().map(|x| format!("{x:02x}")).collect::<String>())
                 .unwrap_or_default();

@@ -103,6 +103,8 @@ pub fn collect_identities(loaded: &Record) -> (Identities, Vec<IdentityError>) {
             load_error: integ::has(loaded, "__loadError"),
         };
         let records = super::component_discovery::discover_integration_components(&li, true);
+        let docs: Vec<String> = records.iter().map(|r| r.doc_path.to_string_lossy().into_owned()).collect();
+        super::docmod::prefetch(&docs, super::docmod::Loader::User);
         let mut loads: Vec<(String, bool)> = Vec::new();
         for rec in records {
             let doc = rec.doc_path.to_string_lossy().into_owned();

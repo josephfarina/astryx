@@ -37,7 +37,9 @@ pub fn cli_root_namespace_names() -> Vec<String> {
             continue;
         }
         let Some(text) = p::read_to_string(&p::join2(&dir, &f)) else { continue };
-        if ns.find(&text).is_none() || pl.find(&text).is_some() {
+        // The pattern needs the word "namespace": a text without it cannot
+        // match, and the scan of a large text is slow.
+        if !text.contains("namespace") || ns.find(&text).is_none() || pl.find(&text).is_some() {
             continue;
         }
         if let Some(m) = nm.find(&text) {
