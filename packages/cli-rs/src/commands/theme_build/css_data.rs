@@ -1,6 +1,6 @@
-//! The two answers theme build asks of css-tree (foundation/runtime/
-//! css-tree.mjs): whether a name is a CSS property's, and whether a value
-//! with no function in it is no color. The data is css-tree's lexer data
+//! The answers theme build asks of css-tree (foundation/runtime/
+//! css-tree.mjs): whether a name is a CSS property's, whether a value with
+//! no function in it is no color, and which properties a shorthand sets. The data is css-tree's lexer data
 //! (lib/data.js: mdn-data's syntaxes and properties with css-tree's patch)
 //! for the versions the CLI pins, compiled into css_data.json by
 //! scripts/gen-css-data.mjs; a test fails when it is stale.
@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 struct Data {
     properties: Map<String, Value>,
     types: Map<String, Value>,
+    computed: Map<String, Value>,
 }
 
 fn data() -> Option<&'static Data> {
@@ -19,7 +20,8 @@ fn data() -> Option<&'static Data> {
         let v: Value = serde_json::from_str(include_str!("css_data.json")).ok()?;
         let properties = v.get("properties")?.as_array()?.iter().filter_map(|p| Some((p.as_str()?.to_string(), Value::Bool(true)))).collect();
         let types = v.get("types")?.as_object()?.clone();
-        Some(Data { properties, types })
+        let computed = v.get("computed")?.as_object()?.clone();
+        Some(Data { properties, types, computed })
     })
     .as_ref()
 }
@@ -27,6 +29,53 @@ fn data() -> Option<&'static Data> {
 /// `name in cssTree().lexer.properties`.
 pub fn is_property(name: &str) -> bool {
     data().map_or(false, |d| d.properties.contains_key(name))
+}
+
+/// `longhandsOf(prop)`: every longhand a shorthand sets, through the
+/// shorthands inside it (border sets border-color, so border-top-color), as
+/// mdn-data's `computed` lists name them; empty for no shorthand.
+pub fn longhands_of(prop: &str) -> std::rc::Rc<Vec<String>> {
+    thread_local! {
+        static CACHE: std::cell::RefCell<std::collections::HashMap<String, std::rc::Rc<Vec<String>>>> = Default::default();
+    }
+    if let Some(hit) = CACHE.with(|c| c.borrow().get(prop).cloned()) {
+        return hit;
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |out: &mut Vec<String>, p: &str| {
+        if !out.iter().any(|x| x == p) {
+            out.push(p.to_string());
+        }
+    };
+    if let Some(list) = data().and_then(|d| d.computed.get(prop)).and_then(|v| v.as_array()) {
+        for p in list {
+            let Some(p) = p.as_str() else { continue };
+            if p == prop {
+                continue;
+            }
+            add(&mut out, p);
+            for q in longhands_of(p).iter() {
+                add(&mut out, q);
+            }
+        }
+    }
+    let out = std::rc::Rc::new(out);
+    CACHE.with(|c| c.borrow_mut().insert(prop.to_string(), out.clone()));
+    out
+}
+
+/// `coversProperty(a, b)`: setting `a` sets `b` too, as one of its
+/// longhands or a shorthand whose every longhand `a` sets.
+pub fn covers_property(a: &str, b: &str) -> bool {
+    if a == b {
+        return false;
+    }
+    let of = longhands_of(a);
+    if of.iter().any(|x| x == b) {
+        return true;
+    }
+    let sub = longhands_of(b);
+    !sub.is_empty() && sub.iter().all(|x| of.iter().any(|y| y == x))
 }
 
 /// The keywords `<color>` takes without a function, each keyword
@@ -151,6 +200,14 @@ mod tests {
         }
         let version = read_json(&pkg).unwrap()["version"].clone();
         assert_eq!(embedded["cssTree"], version, "{stale}");
+        let computed: Map<String, Value> = mdn("properties")
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(_, r)| r.get("computed").map_or(false, |c| c.is_array()))
+            .map(|(k, r)| (k.clone(), r["computed"].clone()))
+            .collect();
+        assert_eq!(embedded["computed"].as_object(), Some(&computed), "{stale}");
     }
 
     /// css-tree's `lexer.matchType('color', …)` answers, recorded from Node.
@@ -180,6 +237,11 @@ mod tests {
             assert_eq!(is_other_than_color(v), other, "{v}");
         }
         assert!(is_property("color-scheme"));
+        assert!(covers_property("border", "border-top-color"));
+        assert!(covers_property("border", "border-top"));
+        assert!(!covers_property("overflow", "overflow-wrap"));
+        assert!(!covers_property("transform", "transform-origin"));
+        assert!(longhands_of("color").is_empty());
         assert!(!is_property("colorPrimary"));
     }
 }

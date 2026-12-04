@@ -36,11 +36,21 @@ while (queue.length) {
   for (const m of data.types[name].matchAll(/<([^>\s]+)>/g)) queue.push(m[1]);
 }
 
+// mdn-data's property records, as css-tree resolves them: the `computed`
+// list of each property that has one.
+const fromCssTree = createRequire(path.join(cssTreeDir, 'package.json'));
+const mdnProperties = fromCssTree('mdn-data/css/properties.json');
+/** @type {Record<string, string[]>} */
+const computed = {};
+for (const [name, record] of Object.entries(mdnProperties))
+  if (Array.isArray(record?.computed)) computed[name] = record.computed;
+
 const out = {
   cssTree: JSON.parse(fs.readFileSync(path.join(cssTreeDir, 'package.json'), 'utf8')).version,
   properties: Object.keys(data.properties),
   types: Object.fromEntries(Object.entries(types).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+  computed,
 };
 const dest = path.join(crate, 'src', 'commands', 'theme_build', 'css_data.json');
 fs.writeFileSync(dest, `${JSON.stringify(out, null, 1)}\n`);
-console.log(`wrote ${path.relative(crate, dest)}: ${out.properties.length} properties, ${Object.keys(out.types).length} types`);
+console.log(`wrote ${path.relative(crate, dest)}: ${out.properties.length} properties, ${Object.keys(out.types).length} types, ${Object.keys(out.computed).length} computed lists`);
