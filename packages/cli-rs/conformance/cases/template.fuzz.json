@@ -18,5 +18,16 @@
       ""
     ],
     "fixture": "author"
+  },
+  {
+    "id": "fuzz_template_--base_-acme-base_--no-skeleton@bases_6e23f9",
+    "args": [
+      "template",
+      "--base",
+      "@acme/base",
+      "--no-skeleton"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
   }
 ]
