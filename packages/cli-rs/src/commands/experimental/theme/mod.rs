@@ -24,19 +24,21 @@ use crate::text::levenshtein::levenshtein_distance;
 pub static WORDS: crate::commands::theme::words::ThemeWords = crate::commands::theme::words::ThemeWords {
     group: "experimental theme",
     build: "compile",
-    explain: None,
+    explain: Some(compile::theme_refusal),
     template_editor_files_only: true,
     missing_source: Some(compile::missing_source),
-    preflight: None,
-    follow: None,
-    hold: None,
+    preflight: Some(compile::compile_problem),
+    follow: Some(compile::follow_compile),
+    hold: Some(compile::hold),
 };
 
 /// The group's command line start (`PREFIX`).
 pub const PREFIX: &str = "astryx experimental theme";
 
-/// `MOVED`: old and sibling names, and where each now is, by group word.
-fn moved(group: &str, word: &str) -> Option<&'static str> {
+/// `MOVED[group]?.[word]`: old and sibling names, and where each now is, by
+/// group word. MOVED is a plain object, so a word such as `constructor`
+/// finds the member it inherits from `Object.prototype`, shown as JS prints it.
+fn moved(group: &str, word: &str) -> Option<String> {
     let table: &[(&str, &str)] = match group {
         "theme" => &[
             ("build", "compile"),
@@ -52,9 +54,9 @@ fn moved(group: &str, word: &str) -> Option<&'static str> {
         ],
         "editor" => &[("explain", "how"), ("reset", "undo"), ("help", "--help"), ("palette", "set")],
         "preview" => &[("help", "--help")],
-        _ => &[],
+        _ => return None,
     };
-    table.iter().find(|(w, _)| *w == word).map(|(_, to)| *to)
+    crate::commands::upgrade::transforms::jsproto::lookup(table, word).map(|hit| hit.string())
 }
 
 /// The subcommands of a group its help base serves, in registration order.
@@ -77,7 +79,7 @@ pub fn group(inv: &Invocation, out: &mut Out) -> CmdResult {
         ranked.sort_by_key(|name| levenshtein_distance(&word, name));
         let typo = ranked.first().filter(|top| normal::typo_of(&word, top)).cloned();
         let theme_here = || context::editor_themes_at(&crate::commands::template::fsutil::path_str(&inv.cwd)).contains(&word);
-        let moved_to: Option<String> = moved(group, &word).map(String::from).or_else(|| {
+        let moved_to: Option<String> = moved(group, &word).or_else(|| {
             if typo.is_none() && group == "preview" && theme_here() {
                 Some(format!("add --theme {word}"))
             } else {
