@@ -96,5 +96,8 @@ pub fn context(cwd: &Path) -> R<Ctx> {
         Err(e) => return Err(e),
     };
     let c = super::compiler::Compiler::new(&project, &parts);
+    // The palette reads the theme's own source tokens through the settings
+    // module's reader, as the JS registers it when that module loads.
+    super::palette::set_own_token_reader(|cwd, slug| super::compile::own_source_token_values(cwd, slug));
     Ok(Ctx { project, parts, unchecked, unchecked_code, c, run: Default::default() })
 }
