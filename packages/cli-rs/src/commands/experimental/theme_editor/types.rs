@@ -59,3 +59,13 @@ pub type Wrote = indexmap::IndexMap<std::path::PathBuf, Option<Vec<u8>>>;
 /// The base theme as `baseResolved` gives it: `{light, dark, components,
 /// onDark}`, each token map name to value.
 pub type Base = Value;
+
+/// `resolvedTokens(ctx, slug)`: the built theme's tokens in each mode, and
+/// (not enumerable in the JS) the tokens each part sets for itself.
+#[derive(Debug, Clone, Default)]
+pub struct Resolved {
+    pub light: indexmap::IndexMap<String, String>,
+    pub dark: indexmap::IndexMap<String, String>,
+    /// part -> {token: value}
+    pub parts: indexmap::IndexMap<String, indexmap::IndexMap<String, String>>,
+}

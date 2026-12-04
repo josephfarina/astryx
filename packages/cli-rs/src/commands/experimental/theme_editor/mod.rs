@@ -26,6 +26,7 @@ pub mod normal;
 pub mod palette;
 pub mod project;
 pub mod render;
+pub mod resolved;
 pub mod settings;
 pub mod tables;
 pub mod types;
