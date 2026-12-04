@@ -301,6 +301,7 @@ pub fn theme_build_family(
     cli_root: &str,
     log: &mut Logger,
     private_var_error: &mut bool,
+    command_words: Option<&'static crate::commands::theme::words::ThemeWords>,
 ) -> Result<Value, ApiError> {
     let key_ok = regex(r"^[a-z0-9]+(?:-[a-z0-9]+)*$").find(family_key).is_some();
     if !key_ok {
@@ -309,7 +310,7 @@ pub fn theme_build_family(
     let mut fam = super::build_impl::family_load(cwd, cli_root)?;
     let mut prepared: Vec<Prepared> = Vec::new();
     for (file, _) in plan_sources(files, cwd) {
-        let opts = BuildOptions { out: None, check: false, icons_specifier: icons_specifier.map(String::from), batch: None };
+        let opts = BuildOptions { out: None, check: false, icons_specifier: icons_specifier.map(String::from), batch: None, command_words: None };
         fam.prepared = None;
         super::build_impl::theme_build_internal(&file, &opts, cwd, cli_root, log, false, None, private_var_error, Some(&mut fam))?;
         match fam.prepared.take() {
@@ -550,7 +551,7 @@ pub fn theme_build_family(
             arg_paths.extend(paths.iter().cloned());
             match super::build_impl::outside_check_remedy(&dests, &paths, cwd, &arg_paths, &extra) {
                 Some(lines) => log.warn(&format!("\n  {}", lines.join("\n  "))),
-                None => log.warn(&format!("\n  Rebuild with: {rebuild_command}")),
+                None => log.warn(&format!("\n  Rebuild with: {}", super::build_impl::rebuild_line(&rebuild_command, command_words))),
             }
         }
         let missing: Vec<String> = writes.iter().filter(|w| w.2 && !Path::new(&w.0).exists()).map(|w| rel(&w.0)).collect();

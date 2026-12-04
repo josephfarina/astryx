@@ -97,6 +97,24 @@ pub struct BuildOptions {
     pub check: bool,
     pub icons_specifier: Option<String>,
     pub batch: Option<std::rc::Rc<Batch>>,
+    /// The words of the group that runs the build, for the lines it prints
+    /// (`commandWords`); none outside a CLI command.
+    pub command_words: Option<&'static crate::commands::theme::words::ThemeWords>,
+}
+
+/// `rebuildLine(command, words)`: a printed rebuild command in the words of
+/// the group that runs the build.
+pub fn rebuild_line(command: &str, words: Option<&crate::commands::theme::words::ThemeWords>) -> String {
+    match words {
+        Some(w) if w.group != "theme" => {
+            let re = regress::Regex::new(r"\btheme build\b").expect("regex");
+            match re.find(command) {
+                Some(m) => format!("{}{} {}{}", &command[..m.start()], w.group, w.build, &command[m.end()..]),
+                None => command.to_string(),
+            }
+        }
+        _ => command.to_string(),
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -831,6 +849,36 @@ fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::
 
 const THEME_MODULE_EXTENSIONS: [&str; 10] = [".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx", ".mjs", ".cjs", ".js", ".json"];
 
+/// `moduleAnswers(dir, specifier)`: whether a relative import resolves from
+/// a module in `dir`, as jiti reads it with the build's module extensions.
+fn module_answers(dir: &str, specifier: &str) -> bool {
+    let profile = crate::js::resolve::Profile {
+        extensions: Some([".ts", ".tsx", ".mts", ".cts", ".mtsx", ".ctsx", ".mjs", ".cjs", ".js", ".jsx", ".json"].iter().map(|e| e.to_string()).collect()),
+        ..Default::default()
+    };
+    match crate::js::resolve::resolve_with(specifier, &Path::new(dir).join("index.js"), crate::js::resolve::Mode::Jiti, &profile) {
+        Ok(crate::js::resolve::Resolved::File(p)) => p.is_file(),
+        _ => false,
+    }
+}
+
+/// `rebasedImport(specifier, fromDir, toDir)`: a relative import moved from
+/// a module in `fromDir` to one in `toDir`.
+fn rebased_import(specifier: &str, from_dir: &str, to_dir: &str, cwd: &str) -> String {
+    if !specifier.starts_with("./") && !specifier.starts_with("../") {
+        return specifier.to_string();
+    }
+    if nodepath::resolve(cwd, &[from_dir]) == nodepath::resolve(cwd, &[to_dir]) {
+        return specifier.to_string();
+    }
+    let moved = nodepath::relative(cwd, to_dir, &nodepath::resolve(cwd, &[from_dir, specifier]));
+    if moved.starts_with("./") || moved.starts_with("../") {
+        moved
+    } else {
+        format!("./{moved}")
+    }
+}
+
 /// `isDefinedTheme(theme)`: a theme object defineTheme() made carries the
 /// surface data it adds (the `__onDark` key) or a built module's mark, with
 /// its tokens. Any other object is raw input.
@@ -1002,7 +1050,8 @@ fn confine_output(dest: &str, root: &str, remedy: &str, shown: &str) -> Result<(
     }
 }
 
-fn refused_output(dest: &str, root: &str) -> bool {
+/// `refusedOutput(dest, root)`: whether a build may not write `dest`.
+pub fn refused_output(dest: &str, root: &str) -> bool {
     confine_output(dest, root, "", dest).is_err()
 }
 
@@ -1940,6 +1989,40 @@ pub fn theme_build_internal(
     };
     let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, &nodepath::basename(&out_path), local_icons.as_ref(), opts.icons_specifier.as_deref(), local_slots.as_ref())?
         + &color_modes.as_ref().map(|m| format!("export const colorModes = [\"{m}\"];\n")).unwrap_or_default() };
+    // A relative registry or slot import is written as the theme source
+    // spells it: an app can put the compiled module beside the outputs. With
+    // the outputs in another folder (--out), one that nothing there answers to
+    // is said, with the import that names the source's own file from there.
+    if let Some(local) = local.as_ref().filter(|_| nodepath::resolve(cwd, &[&out_dir]) != nodepath::dirname(&file_path)) {
+        let named = |b: &super::self_contained::Binding| {
+            opts.icons_specifier.is_some()
+                && icon_info.as_ref().is_some_and(|i| i.icons_specifier_import_path.as_deref() == Some(b.0.as_str()) && i.icons_specifier_local_name.as_deref() == Some(b.2.as_str()))
+        };
+        let mut specs: Vec<&str> = Vec::new();
+        for b in local.icons.iter().chain(local.slots.iter()).flat_map(|i| i.imports.iter()) {
+            if !named(b) && (b.0.starts_with("./") || b.0.starts_with("../")) && !specs.contains(&b.0.as_str()) {
+                specs.push(&b.0);
+            }
+        }
+        for spec in specs {
+            // A compiled module this build writes answers to its import.
+            let at = nodepath::resolve(cwd, &[&out_dir, spec]);
+            if local.writes.iter().any(|w| nodepath::resolve(cwd, &[&w.dest]) == at) || module_answers(&out_dir, spec) {
+                continue;
+            }
+            let there = rebased_import(spec, &nodepath::dirname(&file_path), &out_dir, cwd);
+            let registry = icon_info.as_ref().and_then(|i| i.icons_specifier_import_path.as_deref()) == Some(spec);
+            let dir = nodepath::relative(cwd, cwd, &out_dir);
+            let w = format!(
+                "{} imports '{spec}' as the theme source writes it, and nothing answers to it from {}/, so the built module does not load there: {}, or put the compiled module there",
+                nodepath::relative(cwd, cwd, &js_path),
+                if dir.is_empty() { "." } else { &dir },
+                if registry { format!("give --icons-specifier '{there}' (the registry, from there)") } else { format!("the module is '{there}' from there") }
+            );
+            log.warn(&format!("  [warn] {source}{w}"));
+            warnings.push(w);
+        }
+    }
     let dts_content = header("ts")
         + &super::module::built_types(&resolved, icon_info.as_ref(), variants_file.as_deref())
         + &color_modes.as_ref().map(|m| format!("export declare const colorModes: readonly [\"{m}\"];\n")).unwrap_or_default();
@@ -2078,7 +2161,7 @@ pub fn theme_build_internal(
                         &words.iter().map(|w| shell_word(w)).collect::<Vec<_>>().join(" "),
                         Some(cwd),
                     );
-                    log.warn(&format!("\n  Rebuild with: {rebuild}"));
+                    log.warn(&format!("\n  Rebuild with: {}", rebuild_line(&rebuild, opts.command_words)));
                 }
             }
         }
@@ -2288,7 +2371,7 @@ pub fn detail_chosen(inv: &Invocation) -> bool {
 }
 
 /// The action's non-watch, non-family path: build each theme in order.
-pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crate::cli::command::Suggestion>) -> CmdResult {
+pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<super::Offer>) -> CmdResult {
     let json = inv.json();
     let cwd = inv.cwd.to_string_lossy().into_owned();
     let cli_root = inv.cli_root.to_string_lossy().into_owned();
@@ -2306,6 +2389,7 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crat
         check,
         icons_specifier: inv.opt_str("iconsSpecifier").map(String::from),
         batch: Some(batch.clone()),
+        command_words: Some(crate::commands::theme::words::words_of(inv)),
     };
     let report = !json && !check && (files.len() > 1 || compact);
     let mut trailers: Vec<Trailer> = Vec::new();
@@ -2399,17 +2483,17 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crat
             replay(out, std::mem::take(&mut failed_lines));
             let (_, e) = failure.take().unwrap();
             let first = vec![super::build_without(&cwd, &files[..1], &super::BuildFlags::from(inv), &[], "build the first theme on its own")];
-            return super::refuse_theme(out, e, first);
+            return super::refuse_theme(inv, out, e, first);
         }
         if deferred {
             if let Err(we) = publish(out, &mut built_lines) {
-                return super::refuse_theme(out, we, write_failed_fallback(inv, files));
+                return super::refuse_theme(inv, out, we, write_failed_fallback(inv, files));
             }
             replay(out, std::mem::take(&mut failed_lines));
         }
     } else if deferred {
         if let Err(we) = publish(out, &mut built_lines) {
-            return super::refuse_theme(out, we, write_failed_fallback(inv, files));
+            return super::refuse_theme(inv, out, we, write_failed_fallback(inv, files));
         }
     }
     let mut log = Logger { out: &mut *out, silent: json };
@@ -2446,7 +2530,16 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<crat
             };
             e.message = format!("{m} The themes before it were built and written: {}.", written.join(", "));
         }
-        return super::refuse_theme(out, e, fallback);
+        // One theme's refusal names a build the group checks and repairs.
+        if files.len() == 1 {
+            if let Some(follow) = crate::commands::theme::words::words_of(inv).follow {
+                e = match follow(e, &cwd) {
+                    Ok(followed) => followed,
+                    Err(thrown) => return Err(crate::commands::theme::words::uncaught(out, &thrown)),
+                };
+            }
+        }
+        return super::refuse_theme(inv, out, e, fallback);
     }
     if json {
         if files.len() == 1 {
@@ -2489,7 +2582,7 @@ pub fn check_up_to_date(entry: &str, cwd: &str, cli_root: &str) -> Result<bool, 
     }
     let mut out = Out::new(true, std::path::PathBuf::from(cwd));
     let mut log = Logger { out: &mut out, silent: true };
-    let opts = BuildOptions { out: None, check: true, icons_specifier: None, batch: None };
+    let opts = BuildOptions { out: None, check: true, icons_specifier: None, batch: None, command_words: None };
     let mut pve = false;
     match theme_build_internal(entry, &opts, cwd, cli_root, &mut log, false, None, &mut pve, None) {
         Ok(Some(r)) => Ok(r["data"]["upToDate"] == Value::Bool(true)),
@@ -2537,7 +2630,7 @@ pub fn validate_private_inputs(entry: &str, cwd: &str, cli_root: &str) -> Result
 }
 
 /// `buildWithout([], 'run the same build again once the files can be written')`.
-fn write_failed_fallback(inv: &Invocation, files: &[String]) -> Vec<crate::cli::command::Suggestion> {
+fn write_failed_fallback(inv: &Invocation, files: &[String]) -> Vec<super::Offer> {
     let cwd = inv.cwd.to_string_lossy().into_owned();
     vec![super::build_without(&cwd, files, &super::BuildFlags::from(inv), &[], "run the same build again once the files can be written")]
 }

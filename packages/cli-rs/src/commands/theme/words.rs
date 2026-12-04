@@ -15,18 +15,51 @@ pub struct ThemeWords {
     pub group: &'static str,
     /// The build subcommand's name: `build` or `compile`.
     pub build: &'static str,
-    /// A clearer refusal for this group, or none (`explain`).
-    pub explain: Option<fn(err: &ApiError, inv: &Invocation) -> Option<ApiError>>,
+    /// A clearer refusal for this group, or none (`explain`). An error it
+    /// throws itself ends the run as an uncaught one.
+    pub explain: Option<fn(err: &ApiError, inv: &Invocation) -> Result<Option<ApiError>, ApiError>>,
     /// In a folder the theme editor made, the template write protects only
     /// the editor's own files (the experimental group's `template`).
     pub template_editor_files_only: bool,
     /// For a source file that is not there, this group's way to write it
     /// again (`missingSource`).
     pub missing_source: Option<fn(file: &str, cwd: &str) -> Option<Suggestion>>,
+    /// A refusal before a build starts, or none (`preflight`). An error it
+    /// throws itself ends the run as an uncaught one.
+    pub preflight: Option<fn(files: &[String], run: &RunMode, cwd: &str) -> Result<Option<BuildError>, ApiError>>,
+    /// The refusal with its first suggested build checked and repaired as
+    /// the build would check it (`follow`).
+    pub follow: Option<fn(err: BuildError, cwd: &str) -> Result<BuildError, ApiError>>,
+    /// What the group holds while a build or check runs (`hold`), taken
+    /// before the build starts; an error it throws ends the run as an
+    /// uncaught one.
+    pub hold: Option<fn(files: &[String], cwd: &str, check: bool, out: Option<&str>) -> Result<(), ApiError>>,
+}
+
+/// A build's refusal (the build API's own error).
+pub type BuildError = crate::commands::theme_build::build_impl::ApiError;
+
+/// The mode of a build a group's `preflight` checks: the options as given
+/// (an empty `--out` stays empty).
+#[derive(Clone, Default, Debug)]
+pub struct RunMode {
+    pub check: bool,
+    pub family: bool,
+    pub icons_specifier: Option<String>,
+    pub out: Option<String>,
 }
 
 /// `THEME_WORDS`.
-pub const THEME_WORDS: ThemeWords = ThemeWords { group: "theme", build: "build", explain: None, template_editor_files_only: false, missing_source: None };
+pub const THEME_WORDS: ThemeWords = ThemeWords {
+    group: "theme",
+    build: "build",
+    explain: None,
+    template_editor_files_only: false,
+    missing_source: None,
+    preflight: None,
+    follow: None,
+    hold: None,
+};
 
 /// The words of the group that ran a command: the experimental copies
 /// register under `experimental theme`.
@@ -104,7 +137,11 @@ pub fn in_group_words(text: &str, words: &ThemeWords, argv: &[String]) -> String
 /// it words it, with `fallback` when it names no command.
 pub fn theme_error(inv: &Invocation, out: &mut Out, err: ApiError, fallback: Vec<Suggestion>) -> CmdResult {
     let words = words_of(inv);
-    let err = words.explain.and_then(|explain| explain(&err, inv)).unwrap_or(err);
+    let err = match words.explain.map(|explain| explain(&err, inv)) {
+        Some(Err(thrown)) => return Err(uncaught(out, &thrown)),
+        Some(Ok(Some(clearer))) => clearer,
+        _ => err,
+    };
     let local = |t: &str| in_group_words(t, words, &inv.argv);
     let given = if err.suggestions.is_empty() { fallback } else { err.suggestions };
     let suggestions = given
@@ -113,6 +150,12 @@ pub fn theme_error(inv: &Invocation, out: &mut Out, err: ApiError, fallback: Vec
         .collect();
     let opts = if err.code.is_empty() { ErrorOpts::default() } else { ErrorOpts::code(&err.code) };
     out.cli_error(&local(&err.message), opts.suggestions(suggestions))
+}
+
+/// An error a group's hook throws, reported as the CLI reports an uncaught
+/// throw (`handleFatal`).
+pub fn uncaught(out: &mut Out, thrown: &ApiError) -> crate::cli::command::Exit {
+    out.fatal("AstryxError", &thrown.message, Some(&thrown.code))
 }
 
 /// `themeCommand(words, sub, args, reason)`: a command of this CLI as this

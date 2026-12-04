@@ -27,6 +27,9 @@ pub static WORDS: crate::commands::theme::words::ThemeWords = crate::commands::t
     explain: None,
     template_editor_files_only: true,
     missing_source: Some(compile::missing_source),
+    preflight: None,
+    follow: None,
+    hold: None,
 };
 
 /// The group's command line start (`PREFIX`).
