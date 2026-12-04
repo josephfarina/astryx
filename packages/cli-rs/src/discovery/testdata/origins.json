@@ -1,0 +1,6178 @@
+{
+ "inputs": {
+  "files": {
+   "pkg/assign.ts": "const a = 1;\nexport = a;\n",
+   "pkg/broken/b-arrow.js": "export const a = => 1;\n",
+   "pkg/broken/b-await.js": "function f() { await x; }\nexport {f};\n",
+   "pkg/broken/b-brace.js": "export function A() {\n  return 1;\n",
+   "pkg/broken/b-default.js": "export default {\n  a: 1,\n",
+   "pkg/broken/b-dup.js": "export const a = 1;\nexport const a = 2;\n",
+   "pkg/broken/b-generic.tsx": "export const f = <T>(x: T) => x;\n",
+   "pkg/broken/b-import.js": "import {a from './x';\n",
+   "pkg/broken/b-jsx.tsx": "export const A = () => <div><span></div>;\n",
+   "pkg/broken/b-keyword.js": "export const class = 1;\n",
+   "pkg/broken/b-paren.js": "export const a = (1 + 2;\n",
+   "pkg/broken/b-string.js": "export const a = 'abc;\n",
+   "pkg/broken/b-ts.ts": "export const a: = 1;\n",
+   "pkg/broken.js": "export const a = ;\n",
+   "pkg/cjs.js": "module.exports = {a: 1};\nexport const b = 1;\n",
+   "pkg/def.js": "export default function Def() {}\n",
+   "pkg/icons/deep.js": "export const DeepIcon = () => null;\n",
+   "pkg/icons/index.js": "export * from '../index.js';\n",
+   "pkg/icons/more.js": "export const SearchIcon = () => null;\nexport const TrashIcon = () => null;\nexport const HomeIcon = () => null;\nexport * from './deep.js';\n",
+   "pkg/icons/x.js": "export const XIcon = () => null;\nexport function YIcon() {}\n",
+   "pkg/index.js": "export {XIcon, YIcon as ZIcon} from './icons/x.js';\nexport * from './icons/more.js';\nexport * as ns from './icons/more.js';\nimport {Lib} from 'lib';\nimport Def from './def.js';\nimport * as All from './def.js';\nexport {Lib, Def, All};\nexport const Alias = XIconLocal;\nimport {XIcon as XIconLocal} from './icons/x.js';\nexport const themeIcons = {close: XIconLocal, search: <SearchIcon />, trash: createElement(TrashIcon), home: React.createElement(HomeIcon, null), bad: 1 + 2, nope: <a.b />};\nimport {SearchIcon, TrashIcon, HomeIcon} from './icons/more.js';\nexport const data = {a: 1};\nexport const list = [1];\nexport const str = 'x';\nexport function Fn() {}\nexport class Klass {}\nexport const arrow = () => null;\nexport const called = make();\nexport const member = Obj.prop;\nexport const wrapped = (XIconLocal as any);\nexport default Fn;\nexport declare const amb: number;\nexport type T = string;\nexport interface I {}\nexport const enum CE { A }\nexport enum E { A }\nexport namespace NS { export const a = 1; }\nexport const {d1, d2} = obj;\nexport const dyn = {...spread};\nexport const computed = {[k]: 1};\nexport const method = {m() {}};\nexport {missing} from './nowhere.js';\nexport {fromLib} from 'otherlib';\n",
+   "pkg/node_modules/lib/main.js": "export const Lib = 1;\n",
+   "pkg/node_modules/lib/package.json": "{\"name\":\"lib\",\"main\":\"main.js\"}",
+   "pkg/ns.ts": "export namespace Icons { export const InnerIcon = () => null; export namespace Deep { export function DeepFn() {} } }\ndeclare module 'virtual' { export const V: number; export default function vd(): void; }\nnamespace Hidden { export const HiddenIcon = () => null; }\nexport const top = 1;\n",
+   "pkg/package.json": "{\"name\":\"pkg\",\"exports\":{\".\":\"./index.js\",\"./icons\":\"./icons/index.js\"}}",
+   "pkg/reexport-broken.js": "export * from './broken.js';\nexport const ok = 1;\n",
+   "pkg/scalars.ts": "export const s = 'a' as const;\nexport const t = `x`;\nexport const u = `x${1}`;\nexport const n = (3);\nexport const b = true satisfies boolean;\nexport const o = {};\nconst inner = 'q';\nexport {inner as aliasS};\nexport default 42;\nexport declare const d: string;\nexport type T = 1;\nexport * from './icons/more.js';\nexport * as nsx from './icons/x.js';\n",
+   "pkg/uses-ns.ts": "import {InnerIcon, HiddenIcon, DeepFn, V, top} from './ns.ts';\nexport const Alias2 = InnerIcon;\nexport const Alias3 = HiddenIcon;\nexport const Alias4 = DeepFn;\nexport const Alias5 = V;\nexport const Alias6 = top;\nexport const map2 = {inner: InnerIcon, hidden: <HiddenIcon />, deep: DeepFn, top};\nexport {InnerIcon as ReInner} from './ns.ts';\n"
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": {
+  "cases": [
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "s",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "t",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "u",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "n",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "b",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "o",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "aliasS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "d",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "nsx",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "InnerIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "V",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "top",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Alias2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Alias3",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Alias4",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Alias5",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Alias6",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "map2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Icons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "ReInner",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "HiddenIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "XIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "ZIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "YIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "YIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "YIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "DeepIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/deep.js",
+     "name": "DeepIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/deep.js",
+     "name": "DeepIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "SearchIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/more.js",
+     "name": "SearchIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/more.js",
+     "name": "SearchIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "ns",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "more.js exports ns, but this check could not follow it to the declaration.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Lib",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/node_modules/lib/main.js",
+     "name": "Lib"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "number",
+    "aliased": {
+     "file": "<scratch>/pkg/node_modules/lib/main.js",
+     "name": "Lib"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Def",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports Def from a default import of \"./def.js\", which this check does not follow.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "All",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports All from a namespace import of \"./def.js\", which this check does not follow.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Alias",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "themeIcons",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "themeIcons"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "themeIcons"
+    },
+    "bindings": [
+     [
+      "close",
+      {
+       "file": "<scratch>/pkg/icons/x.js",
+       "name": "XIcon"
+      }
+     ],
+     [
+      "search",
+      {
+       "file": "<scratch>/pkg/icons/more.js",
+       "name": "SearchIcon"
+      }
+     ],
+     [
+      "trash",
+      {
+       "file": "<scratch>/pkg/icons/more.js",
+       "name": "TrashIcon"
+      }
+     ],
+     [
+      "home",
+      {
+       "file": "<scratch>/pkg/icons/more.js",
+       "name": "HomeIcon"
+      }
+     ],
+     [
+      "bad",
+      null
+     ],
+     [
+      "nope",
+      null
+     ]
+    ]
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "data",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "data"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "data"
+    },
+    "bindings": [
+     [
+      "a",
+      null
+     ]
+    ]
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "list",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "list"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "list"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "str",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "str"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "string",
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "str"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Fn",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Fn"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Fn"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "Klass",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Klass"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Klass"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "arrow",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "arrow"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "arrow"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "called",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "called"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "called"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "member",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "member"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "wrapped",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "wrapped"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "default",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Fn"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Fn"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "amb",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "T",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "I",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "CE",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js declares CE as an ambient or const declaration, which has no runtime value this check can see.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "E",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports E, but this check could not follow it to the declaration.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "NS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports NS as a TypeScript namespace, which has a runtime value only when it holds one.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "d1",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "dyn",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "dyn"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "dyn"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "computed",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "computed"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "computed"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "method",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "method"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "method"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "missing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "fromLib",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "nothing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "a",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/index.js",
+    "name": "b",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "s",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "t",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "u",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "n",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "b",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "o",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "aliasS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "d",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "nsx",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "InnerIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "V",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "top",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Alias2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Alias3",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Alias4",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Alias5",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Alias6",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "map2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Icons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "ReInner",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "HiddenIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "XIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "ZIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "YIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "YIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "YIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "DeepIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/deep.js",
+     "name": "DeepIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/deep.js",
+     "name": "DeepIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "SearchIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/more.js",
+     "name": "SearchIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/more.js",
+     "name": "SearchIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "ns",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "more.js exports ns, but this check could not follow it to the declaration.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Lib",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/node_modules/lib/main.js",
+     "name": "Lib"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "number",
+    "aliased": {
+     "file": "<scratch>/pkg/node_modules/lib/main.js",
+     "name": "Lib"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Def",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports Def from a default import of \"./def.js\", which this check does not follow.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "All",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports All from a namespace import of \"./def.js\", which this check does not follow.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Alias",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "themeIcons",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "themeIcons"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "themeIcons"
+    },
+    "bindings": [
+     [
+      "close",
+      {
+       "file": "<scratch>/pkg/icons/x.js",
+       "name": "XIcon"
+      }
+     ],
+     [
+      "search",
+      {
+       "file": "<scratch>/pkg/icons/more.js",
+       "name": "SearchIcon"
+      }
+     ],
+     [
+      "trash",
+      {
+       "file": "<scratch>/pkg/icons/more.js",
+       "name": "TrashIcon"
+      }
+     ],
+     [
+      "home",
+      {
+       "file": "<scratch>/pkg/icons/more.js",
+       "name": "HomeIcon"
+      }
+     ],
+     [
+      "bad",
+      null
+     ],
+     [
+      "nope",
+      null
+     ]
+    ]
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "data",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "data"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "data"
+    },
+    "bindings": [
+     [
+      "a",
+      null
+     ]
+    ]
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "list",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "list"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "list"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "str",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "str"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "string",
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "str"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Fn",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Fn"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Fn"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "Klass",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Klass"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Klass"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "arrow",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "arrow"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "arrow"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "called",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "called"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "called"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "member",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "member"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "wrapped",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "wrapped"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/x.js",
+     "name": "XIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "default",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Fn"
+    },
+    "reason": null,
+    "plain": "lacks",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "Fn"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "amb",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "T",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "I",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "CE",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js declares CE as an ambient or const declaration, which has no runtime value this check can see.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "E",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports E, but this check could not follow it to the declaration.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "NS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports NS as a TypeScript namespace, which has a runtime value only when it holds one.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "d1",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "dyn",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "dyn"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "dyn"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "computed",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "computed"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "computed"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "method",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "method"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/index.js",
+     "name": "method"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "missing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "fromLib",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "nothing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "a",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/icons/index.js",
+    "name": "b",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "index.js exports a destructured binding, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "s",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "t",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "u",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "n",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "b",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/cjs.js",
+     "name": "b"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "number",
+    "aliased": {
+     "file": "<scratch>/pkg/cjs.js",
+     "name": "b"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "o",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "aliasS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "d",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "nsx",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "InnerIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "V",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "top",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Alias2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Alias3",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Alias4",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Alias5",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Alias6",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "map2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Icons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "ReInner",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "HiddenIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "XIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "ZIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "YIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "DeepIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "SearchIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "ns",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Lib",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Def",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "All",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Alias",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "themeIcons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "data",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "list",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "str",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Fn",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "Klass",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "arrow",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "called",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "member",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "wrapped",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "default",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "amb",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "T",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "I",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "CE",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "E",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "NS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "d1",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "dyn",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "computed",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "method",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "missing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "fromLib",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "nothing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "a",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "cjs.js uses CommonJS exports, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/cjs.js",
+    "name": "b",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/cjs.js",
+     "name": "b"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "number",
+    "aliased": {
+     "file": "<scratch>/pkg/cjs.js",
+     "name": "b"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "s",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "t",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "u",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "n",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "b",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "o",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "aliasS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "d",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "nsx",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "InnerIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "V",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "top",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Alias2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Alias3",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Alias4",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Alias5",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Alias6",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "map2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Icons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "ReInner",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "HiddenIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "XIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "ZIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "YIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "DeepIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "SearchIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "ns",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Lib",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Def",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "All",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Alias",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "themeIcons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "data",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "list",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "str",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Fn",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "Klass",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "arrow",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "called",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "member",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "wrapped",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "default",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "amb",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "T",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "I",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "CE",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "E",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "NS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "d1",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "dyn",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "computed",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "method",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "missing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "fromLib",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "nothing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "a",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/assign.ts",
+    "name": "b",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "assign.ts uses `export =`, whose names this check does not read.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "s",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "t",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "u",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "n",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "b",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "o",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "aliasS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "d",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "nsx",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "InnerIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "V",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "top",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Alias2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Alias3",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Alias4",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Alias5",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Alias6",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "map2",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Icons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "ReInner",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "HiddenIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "XIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "ZIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "YIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "DeepIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "SearchIcon",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "ns",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Lib",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Def",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "All",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Alias",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "themeIcons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "data",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "list",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "str",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Fn",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "Klass",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "arrow",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "called",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "member",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "wrapped",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "default",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "amb",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "T",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "I",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "CE",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "E",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "NS",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "d1",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "dyn",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "computed",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "method",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "missing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "fromLib",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "nothing",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "a",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/broken.js",
+    "name": "b",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "broken.js could not be read or parsed.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "s",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "t",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "u",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "n",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "b",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "o",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "aliasS",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "d",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "nsx",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "InnerIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "V",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "top",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/ns.ts",
+     "name": "top"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "number",
+    "aliased": {
+     "file": "<scratch>/pkg/ns.ts",
+     "name": "top"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Alias2",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Alias3",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Alias4",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Alias5",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Alias6",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "map2",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Icons",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "ns.ts exports Icons as a TypeScript namespace, which has a runtime value only when it holds one.",
+    "plain": "unknown",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "ReInner",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "HiddenIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "XIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "ZIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "YIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "DeepIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "SearchIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "ns",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Lib",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Def",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "All",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Alias",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "themeIcons",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "data",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "list",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "str",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Fn",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "Klass",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "arrow",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "called",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "member",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "wrapped",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "default",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "amb",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "T",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "I",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "CE",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "E",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "NS",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "d1",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "dyn",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "computed",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "method",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "missing",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "fromLib",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "nothing",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "a",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/ns.ts",
+    "name": "b",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "s",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "t",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "u",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "n",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "b",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "o",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "aliasS",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "d",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "nsx",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "InnerIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "V",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "top",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Alias2",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/uses-ns.ts",
+     "name": "Alias2"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/ns.ts",
+     "name": "InnerIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Alias3",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/uses-ns.ts",
+     "name": "Alias3"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/ns.ts",
+     "name": "HiddenIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Alias4",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/uses-ns.ts",
+     "name": "Alias4"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/ns.ts",
+     "name": "DeepFn"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Alias5",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/uses-ns.ts",
+     "name": "Alias5"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/ns.ts",
+     "name": "V"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Alias6",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/ns.ts",
+     "name": "top"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "number",
+    "aliased": {
+     "file": "<scratch>/pkg/ns.ts",
+     "name": "top"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "map2",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/uses-ns.ts",
+     "name": "map2"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/uses-ns.ts",
+     "name": "map2"
+    },
+    "bindings": [
+     [
+      "inner",
+      {
+       "file": "<scratch>/pkg/ns.ts",
+       "name": "InnerIcon"
+      }
+     ],
+     [
+      "hidden",
+      {
+       "file": "<scratch>/pkg/ns.ts",
+       "name": "HiddenIcon"
+      }
+     ],
+     [
+      "deep",
+      {
+       "file": "<scratch>/pkg/ns.ts",
+       "name": "DeepFn"
+      }
+     ],
+     [
+      "top",
+      {
+       "file": "<scratch>/pkg/ns.ts",
+       "name": "top"
+      }
+     ]
+    ]
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Icons",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "ReInner",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "HiddenIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "XIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "ZIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "YIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "DeepIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "SearchIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "ns",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Lib",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Def",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "All",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Alias",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "themeIcons",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "data",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "list",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "str",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Fn",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "Klass",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "arrow",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "called",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "member",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "wrapped",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "default",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "amb",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "T",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "I",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "CE",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "E",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "NS",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "d1",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "dyn",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "computed",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "method",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "missing",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "fromLib",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "nothing",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "a",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/uses-ns.ts",
+    "name": "b",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "s",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "s"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "string",
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "s"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "t",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "t"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "string",
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "t"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "u",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "u"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "u"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "n",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "n"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "number",
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "n"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "b",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "b"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "boolean",
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "b"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "o",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "o"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "o"
+    },
+    "bindings": []
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "aliasS",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "inner"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "string",
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "inner"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "d",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "nsx",
+    "verdict": "unknown",
+    "origin": null,
+    "reason": "x.js exports nsx, but this check could not follow it to the declaration.",
+    "plain": "exports",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "InnerIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "V",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "top",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Alias2",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Alias3",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Alias4",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Alias5",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Alias6",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "map2",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Icons",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "ReInner",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "HiddenIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "XIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "ZIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "YIcon",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "DeepIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/deep.js",
+     "name": "DeepIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/deep.js",
+     "name": "DeepIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "SearchIcon",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/icons/more.js",
+     "name": "SearchIcon"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "component",
+    "scalar": null,
+    "aliased": {
+     "file": "<scratch>/pkg/icons/more.js",
+     "name": "SearchIcon"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "ns",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Lib",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Def",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "All",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Alias",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "themeIcons",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "data",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "list",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "str",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Fn",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "Klass",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "arrow",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "called",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "member",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "wrapped",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "default",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "default"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "number",
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "default"
+    },
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "amb",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "T",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "I",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "CE",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "E",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "NS",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "d1",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "dyn",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "computed",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "method",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "missing",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "fromLib",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "nothing",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "a",
+    "verdict": "lacks",
+    "origin": null,
+    "reason": null,
+    "plain": "lacks",
+    "kind": "unknown",
+    "scalar": null,
+    "aliased": null,
+    "bindings": null
+   },
+   {
+    "file": "<scratch>/pkg/scalars.ts",
+    "name": "b",
+    "verdict": "exports",
+    "origin": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "b"
+    },
+    "reason": null,
+    "plain": "exports",
+    "kind": "data",
+    "scalar": "boolean",
+    "aliased": {
+     "file": "<scratch>/pkg/scalars.ts",
+     "name": "b"
+    },
+    "bindings": null
+   }
+  ],
+  "failures": [
+   [
+    "<scratch>/pkg/index.js",
+    null
+   ],
+   [
+    "<scratch>/pkg/broken.js",
+    [
+     "<scratch>/pkg/broken.js",
+     "Unexpected token (1:17)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/reexport-broken.js",
+    [
+     "<scratch>/pkg/broken.js",
+     "Unexpected token (1:17)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/ns.ts",
+    null
+   ],
+   [
+    "<scratch>/pkg/broken/b-brace.js",
+    [
+     "<scratch>/pkg/broken/b-brace.js",
+     "Unexpected token (3:0)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-string.js",
+    [
+     "<scratch>/pkg/broken/b-string.js",
+     "Unterminated string constant. (1:17)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-jsx.tsx",
+    [
+     "<scratch>/pkg/broken/b-jsx.tsx",
+     "Unterminated JSX contents. (1:40)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-default.js",
+    [
+     "<scratch>/pkg/broken/b-default.js",
+     "Unexpected token (3:0)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-ts.ts",
+    [
+     "<scratch>/pkg/broken/b-ts.ts",
+     "Unexpected token (1:16)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-keyword.js",
+    [
+     "<scratch>/pkg/broken/b-keyword.js",
+     "Unexpected keyword 'class'. (1:13)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-paren.js",
+    [
+     "<scratch>/pkg/broken/b-paren.js",
+     "Unexpected token, expected \",\" (1:23)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-arrow.js",
+    [
+     "<scratch>/pkg/broken/b-arrow.js",
+     "Unexpected token (1:17)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-import.js",
+    [
+     "<scratch>/pkg/broken/b-import.js",
+     "Unexpected token, expected \",\" (1:10)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-dup.js",
+    [
+     "<scratch>/pkg/broken/b-dup.js",
+     "Identifier 'a' has already been declared. (2:13)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-await.js",
+    [
+     "<scratch>/pkg/broken/b-await.js",
+     "Unexpected reserved word 'await'. (1:15)"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken/b-generic.tsx",
+    null
+   ]
+  ],
+  "followed": [
+   [
+    "<scratch>/pkg/index.js",
+    [
+     "Alias",
+     "All",
+     "DeepIcon",
+     "Def",
+     "Fn",
+     "HomeIcon",
+     "Klass",
+     "Lib",
+     "SearchIcon",
+     "TrashIcon",
+     "XIcon",
+     "ZIcon",
+     "arrow",
+     "called",
+     "computed",
+     "data",
+     "dyn",
+     "fromLib",
+     "list",
+     "member",
+     "method",
+     "missing",
+     "str",
+     "themeIcons",
+     "wrapped"
+    ]
+   ],
+   [
+    "<scratch>/pkg/icons/index.js",
+    [
+     "Alias",
+     "All",
+     "DeepIcon",
+     "Def",
+     "Fn",
+     "HomeIcon",
+     "Klass",
+     "Lib",
+     "SearchIcon",
+     "TrashIcon",
+     "XIcon",
+     "ZIcon",
+     "arrow",
+     "called",
+     "computed",
+     "data",
+     "dyn",
+     "fromLib",
+     "list",
+     "member",
+     "method",
+     "missing",
+     "str",
+     "themeIcons",
+     "wrapped"
+    ]
+   ],
+   [
+    "<scratch>/pkg/scalars.ts",
+    [
+     "DeepIcon",
+     "HomeIcon",
+     "SearchIcon",
+     "TrashIcon",
+     "aliasS",
+     "b",
+     "n",
+     "o",
+     "s",
+     "t",
+     "u"
+    ]
+   ],
+   [
+    "<scratch>/pkg/ns.ts",
+    [
+     "top"
+    ]
+   ],
+   [
+    "<scratch>/pkg/cjs.js",
+    [
+     "b"
+    ]
+   ],
+   [
+    "<scratch>/pkg/broken.js",
+    []
+   ]
+  ]
+ }
+}

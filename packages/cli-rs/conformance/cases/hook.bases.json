@@ -1,0 +1,30 @@
+[
+  {
+    "id": "bases_hook_--list_@onlybase",
+    "args": [
+      "hook",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_hook_--list_--json_@onlybase",
+    "args": [
+      "hook",
+      "--list",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_hook_useTheme_@onlybase",
+    "args": [
+      "hook",
+      "useTheme"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

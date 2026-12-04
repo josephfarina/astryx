@@ -1,0 +1,10 @@
+[
+  {
+    "id": "fuzz_hook_hook_68a557",
+    "args": [
+      "hook",
+      "hook"
+    ],
+    "fixture": "app"
+  }
+]

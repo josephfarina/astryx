@@ -1,0 +1,62 @@
+[
+  {
+    "id": "fuzz_init_--_--agent-docs-path-.tsx_--remove-agents@fuzzodd_3c56f6",
+    "args": [
+      "init",
+      "--",
+      "--agent-docs-path=ü.tsx",
+      "--remove-agents"
+    ],
+    "fixture": "fuzzodd",
+    "cwd": "fuzzodd/emptyconfig"
+  },
+  {
+    "id": "fuzz_init_--_--agent-windsurf_6e6494",
+    "args": [
+      "init",
+      "--",
+      "--agent=windsurf"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_--_init_--all@initdone_b6fccd",
+    "args": [
+      "--",
+      "init",
+      "--all"
+    ],
+    "fixture": "initdone"
+  },
+  {
+    "id": "fuzz_init_--_--agent-docs-path_-tmp-x_f4590d",
+    "args": [
+      "init",
+      "--",
+      "--agent-docs-path",
+      "/tmp/x"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_init_--all@yarnpnpzip",
+    "args": [
+      "init",
+      "--all"
+    ],
+    "fixture": "yarnpnpzip"
+  },
+  {
+    "id": "fuzz_init_pre_a1358e",
+    "args": [
+      "init"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "const config = { integrations: [\"@acme/kit\".padStart(12, ' ').trim()], \"skills\": { to: ['skills', './team'] }, \"experimental\": { iconSet: 'nope' }, \"hooks\": { postCodemod: [{ name: 'fmt', buildCommand: ({files}) => null }] } };\nexport default config;\n"
+      }
+    ]
+  }
+]

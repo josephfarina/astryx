@@ -1,0 +1,784 @@
+{
+ "inputs": {
+  "files": {
+   "home/.bunfig.toml": "globalDir = \"<scratch>/bunglobal\"\n",
+   "home/.npmrc": "global-dir=<scratch>/pnpmdir\n"
+  },
+  "dirs": [
+   "app/node_modules/@astryxdesign/cli",
+   "bunglobal/node_modules/@astryxdesign/cli",
+   "buninst/install/global/node_modules/@astryxdesign/cli",
+   "home/.bun/install/global/node_modules/@astryxdesign/cli",
+   "home/.config/yarn/global/node_modules/@astryxdesign/cli",
+   "home/.local/share/pnpm/global/5/.pnpm/@astryxdesign+cli@1.0.0/node_modules/@astryxdesign/cli",
+   "home/.local/share/pnpm/global/5/node_modules/@astryxdesign/cli",
+   "home/.local/share/pnpm/global/v11/abc/node_modules/.pnpm/@astryxdesign+cli@1.0.0/node_modules/@astryxdesign/cli",
+   "home/.local/share/pnpm/global/v11/abc/node_modules/@astryxdesign/cli",
+   "home/.npm/_npx/123/node_modules/@astryxdesign/cli",
+   "lookalike/install/global/node_modules/@astryxdesign/cli",
+   "nomodules/cli",
+   "pnpmdir/5/node_modules/@astryxdesign/cli",
+   "pnpmhome/global/5/node_modules/@astryxdesign/cli",
+   "xdg/pnpm/global/v11/x/node_modules/@astryxdesign/cli",
+   "xdg/yarn/global/node_modules/@astryxdesign/cli",
+   "yarnglobal/node_modules/@astryxdesign/cli"
+  ]
+ },
+ "fixtures": null,
+ "value": {
+  "home": "<scratch>/home",
+  "cases": [
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/home/.bun/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.bun/install/global",
+     "knownGlobal": true
+    },
+    "global": [
+     "bun",
+     "<scratch>/home/.bun/install/global"
+    ]
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/bunglobal/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/bunglobal",
+     "knownGlobal": false
+    },
+    "global": [
+     "bun",
+     "<scratch>/bunglobal"
+    ]
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/buninst/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/buninst/install/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/home/.config/yarn/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.config/yarn/global",
+     "knownGlobal": true
+    },
+    "global": [
+     "yarn",
+     "<scratch>/home/.config/yarn/global"
+    ]
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/yarnglobal/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/yarnglobal",
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/xdg/yarn/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/xdg/yarn/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/home/.local/share/pnpm/global/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/5",
+     "knownGlobal": true
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/home/.local/share/pnpm/global/5"
+    ]
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/home/.local/share/pnpm/global/v11/abc/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/v11/abc",
+     "knownGlobal": true
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/home/.local/share/pnpm/global/v11/abc"
+    ]
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/home/.local/share/pnpm/global/v11/abc/node_modules/.pnpm/@astryxdesign+cli@1.0.0/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/v11/abc",
+     "knownGlobal": true
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/home/.local/share/pnpm/global/v11/abc"
+    ]
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/home/.local/share/pnpm/global/5/.pnpm/@astryxdesign+cli@1.0.0/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/5",
+     "knownGlobal": true
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/home/.local/share/pnpm/global/5"
+    ]
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/pnpmhome/global/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/pnpmhome/global/5",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/xdg/pnpm/global/v11/x/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/xdg/pnpm/global/v11/x",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/pnpmdir/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/pnpmdir/5",
+     "knownGlobal": false
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/pnpmdir/5"
+    ]
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/home/.npm/_npx/123/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": true,
+     "owner": null,
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/app/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/app",
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/lookalike/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/lookalike/install/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "plain",
+    "envVars": {},
+    "root": "<scratch>/nomodules/cli",
+    "place": {
+     "runner": false,
+     "owner": null,
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/home/.bun/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.bun/install/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/bunglobal/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/bunglobal",
+     "knownGlobal": false
+    },
+    "global": [
+     "bun",
+     "<scratch>/bunglobal"
+    ]
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/buninst/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/buninst/install/global",
+     "knownGlobal": true
+    },
+    "global": [
+     "bun",
+     "<scratch>/buninst/install/global"
+    ]
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/home/.config/yarn/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.config/yarn/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/yarnglobal/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/yarnglobal",
+     "knownGlobal": false
+    },
+    "global": [
+     "yarn",
+     "<scratch>/yarnglobal"
+    ]
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/xdg/yarn/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/xdg/yarn/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/home/.local/share/pnpm/global/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/5",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/home/.local/share/pnpm/global/v11/abc/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/v11/abc",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/home/.local/share/pnpm/global/v11/abc/node_modules/.pnpm/@astryxdesign+cli@1.0.0/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/v11/abc",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/home/.local/share/pnpm/global/5/.pnpm/@astryxdesign+cli@1.0.0/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/5",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/pnpmhome/global/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/pnpmhome/global/5",
+     "knownGlobal": true
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/pnpmhome/global/5"
+    ]
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/xdg/pnpm/global/v11/x/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/xdg/pnpm/global/v11/x",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/pnpmdir/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/pnpmdir/5",
+     "knownGlobal": false
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/pnpmdir/5"
+    ]
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/home/.npm/_npx/123/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": true,
+     "owner": null,
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/app/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/app",
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/lookalike/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/lookalike/install/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "custom",
+    "envVars": {
+     "BUN_INSTALL": "<scratch>/buninst",
+     "YARN_GLOBAL_FOLDER": "<scratch>/yarnglobal",
+     "PNPM_HOME": "<scratch>/pnpmhome",
+     "XDG_DATA_HOME": "<scratch>/xdg"
+    },
+    "root": "<scratch>/nomodules/cli",
+    "place": {
+     "runner": false,
+     "owner": null,
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/home/.bun/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.bun/install/global",
+     "knownGlobal": true
+    },
+    "global": [
+     "bun",
+     "<scratch>/home/.bun/install/global"
+    ]
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/bunglobal/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/bunglobal",
+     "knownGlobal": false
+    },
+    "global": [
+     "bun",
+     "<scratch>/bunglobal"
+    ]
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/buninst/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/buninst/install/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/home/.config/yarn/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.config/yarn/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/yarnglobal/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/yarnglobal",
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/xdg/yarn/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/xdg/yarn/global",
+     "knownGlobal": true
+    },
+    "global": [
+     "yarn",
+     "<scratch>/xdg/yarn/global"
+    ]
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/home/.local/share/pnpm/global/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/5",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/home/.local/share/pnpm/global/v11/abc/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/v11/abc",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/home/.local/share/pnpm/global/v11/abc/node_modules/.pnpm/@astryxdesign+cli@1.0.0/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/v11/abc",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/home/.local/share/pnpm/global/5/.pnpm/@astryxdesign+cli@1.0.0/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/home/.local/share/pnpm/global/5",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/pnpmhome/global/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/pnpmhome/global/5",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/xdg/pnpm/global/v11/x/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/xdg/pnpm/global/v11/x",
+     "knownGlobal": true
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/xdg/pnpm/global/v11/x"
+    ]
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/pnpmdir/5/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/pnpmdir/5",
+     "knownGlobal": false
+    },
+    "global": [
+     "pnpm",
+     "<scratch>/pnpmdir/5"
+    ]
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/home/.npm/_npx/123/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": true,
+     "owner": null,
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/app/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/app",
+     "knownGlobal": false
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/lookalike/install/global/node_modules/@astryxdesign/cli",
+    "place": {
+     "runner": false,
+     "owner": "<scratch>/lookalike/install/global",
+     "knownGlobal": true
+    },
+    "global": null
+   },
+   {
+    "env": "xdg",
+    "envVars": {
+     "XDG_DATA_HOME": "<scratch>/xdg",
+     "XDG_CONFIG_HOME": "<scratch>/xdgconf"
+    },
+    "root": "<scratch>/nomodules/cli",
+    "place": {
+     "runner": false,
+     "owner": null,
+     "knownGlobal": false
+    },
+    "global": null
+   }
+  ]
+ }
+}

@@ -1,0 +1,457 @@
+{
+ "inputs": {
+  "files": {},
+  "dirs": []
+ },
+ "fixtures": "fixtures-a28a51cdf2ee",
+ "value": [
+  {
+   "dir": "<fixtures>/author",
+   "name": "@acme/widgets",
+   "result": {
+    "files": [
+     {
+      "path": "<fixtures>/author/docs/widgets.doc.mjs",
+      "root": "docs"
+     },
+     {
+      "path": "<fixtures>/author/src/components/WidgetCard/WidgetCard.doc.mjs",
+      "root": "components"
+     }
+    ],
+    "unread": [],
+    "fixtures": 0
+   }
+  },
+  {
+   "dir": "<fixtures>/integration",
+   "name": "@acme/kit",
+   "result": {
+    "files": [
+     {
+      "path": "<fixtures>/integration/node_modules/@acme/kit/components/AcmeBadge.doc.ts",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/integration/node_modules/@acme/kit/components/AcmeCard.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/integration/node_modules/@acme/kit/docs/acme-guide.doc.mjs",
+      "root": "docs"
+     },
+     {
+      "path": "<fixtures>/integration/node_modules/@acme/kit/templates/hero.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/integration/node_modules/@acme/kit/themes/ocean/oceanTheme.doc.mjs",
+      "root": "themes"
+     }
+    ],
+    "unread": [],
+    "fixtures": 0
+   }
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/charts",
+   "result": {
+    "files": [
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/charts/blocks/ChartShowcase.template.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/charts/blocks/ChartTrendComparison.template.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/charts/src/Chart.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/charts/src/ChartAxis.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/charts/src/ChartGrid.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/charts/src/ChartLegend.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/charts/src/ChartSwatch.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/charts/src/ChartTooltip.doc.mjs",
+      "root": "components"
+     }
+    ],
+    "unread": [],
+    "fixtures": 0
+   }
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/lab",
+   "result": {
+    "files": [
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/AudioPlayerShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/AudioPlayerVoiceMemo.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/CommentComposerShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/CommentPinInMargin.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/CommentPinShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/CommentsInCard.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/CommentsInline.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/CommentsShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/CommentThreadInPopover.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/CommentThreadShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/DialogHeroHeaderShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/DiffViewerShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/EmojiPickerInPopover.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/EmojiPickerShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/InfinityTableShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/ListInputBudgetAllocation.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/ListInputFamilyMembers.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/ListInputMailingList.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/ListInputShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/MediaPlayerInlineNote.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/MediaPlayerShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/SelectableCardGroupShippingSpeed.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/SelectableCardGroupShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/VideoPlayerAutoplayLoop.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks/VideoPlayerShowcase.doc.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartArea.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartBar.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartCandlestick.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartDot.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartDotGL.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartDotGLInteractive.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartHeatmapGL.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartLine.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chart/ChartStreamGL.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chat/ChatEmojiPicker.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chat/ChatReactionBar.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chat/ChatTypingIndicator.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chat/ChatUnreadDivider.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Chat/ChatVirtualizer.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/ChatReasoning/ChatReasoning.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/CircleCheckIndicator/CircleCheckIndicator.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/CircularProgress/CircularProgress.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/CodeEditor/CodeEditor.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/CommentPin/CommentPin.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Comments/CommentComposer.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Comments/Comments.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Comments/CommentThread.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/DialogHeroHeader/DialogHeroHeader.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/DiffViewer/DiffViewer.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/EmojiPicker/EmojiPicker.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/LineClamp/LineClamp.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/ListInput/ListInput.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/LogStream/LogStream.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/MediaPlayer/MediaPlayer.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/NavigationStack/NavigationStack.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/PageControl/PageControl.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Radial/RadialChart.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Sankey/SankeyChart.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Schedule/Schedule.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/SelectableCardGroup/SelectableCardGroup.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Stat/Stat.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/SVGIcon/SVGIcon.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/SVGIcon/WeightedSVGIcon.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/TabBar/TabBar.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/TabBarMoreList/TabBarMoreList.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/TableInfinity/useTableInfinityVirtualization.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/TableRowExpansionDataSource/useTableRowExpansionDataSource.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/TableServerPagination/useTableServerPagination.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/TableTreeDataSource/useTableTreeDataSource.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/ThreeD/ThreeDBar.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/ThreeD/ThreeDChart.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/ThreeD/ThreeDScatter.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/ThreeD/ThreeDScatterGL.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/ThreeD/ThreeDSurface.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/Tour/Tour.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/lab/src/TransferList/TransferList.doc.mjs",
+      "root": "components"
+     }
+    ],
+    "unread": [],
+    "fixtures": 0
+   }
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/richtext",
+   "result": {
+    "files": [
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/richtext/blocks/RichTextEditorShowcase.template.mjs",
+      "root": "templates"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/richtext/src/RichTextEditor.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/richtext/src/RichTextEditorAutoLinkPlugin.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/richtext/src/RichTextEditorToolbar.doc.mjs",
+      "root": "components"
+     },
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/richtext/src/RichTextView.doc.mjs",
+      "root": "components"
+     }
+    ],
+    "unread": [],
+    "fixtures": 0
+   }
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/vega",
+   "result": {
+    "files": [
+     {
+      "path": "<fixtures>/large/node_modules/@astryxdesign/vega/src/VegaChart.doc.mjs",
+      "root": "components"
+     }
+    ],
+    "unread": [],
+    "fixtures": 0
+   }
+  }
+ ]
+}

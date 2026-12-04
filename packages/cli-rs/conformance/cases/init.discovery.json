@@ -1,0 +1,176 @@
+[
+  {
+    "id": "disc_igrange",
+    "args": [
+      "init"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igrange"
+  },
+  {
+    "id": "disc_igrange_claude",
+    "args": [
+      "init",
+      "--agent",
+      "claude"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igrange"
+  },
+  {
+    "id": "disc_igrange_all_json",
+    "args": [
+      "init",
+      "--agent",
+      "all",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igrange"
+  },
+  {
+    "id": "disc_igclass",
+    "args": [
+      "init"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igclass"
+  },
+  {
+    "id": "disc_igclass_claude",
+    "args": [
+      "init",
+      "--agent",
+      "claude"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igclass"
+  },
+  {
+    "id": "disc_igclass_all_json",
+    "args": [
+      "init",
+      "--agent",
+      "all",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igclass"
+  },
+  {
+    "id": "disc_igbracket",
+    "args": [
+      "init"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igbracket"
+  },
+  {
+    "id": "disc_igbracket_claude",
+    "args": [
+      "init",
+      "--agent",
+      "claude"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igbracket"
+  },
+  {
+    "id": "disc_igbracket_all_json",
+    "args": [
+      "init",
+      "--agent",
+      "all",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igbracket"
+  },
+  {
+    "id": "disc_ignomatch",
+    "args": [
+      "init"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/ignomatch"
+  },
+  {
+    "id": "disc_ignomatch_claude",
+    "args": [
+      "init",
+      "--agent",
+      "claude"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/ignomatch"
+  },
+  {
+    "id": "disc_ignomatch_all_json",
+    "args": [
+      "init",
+      "--agent",
+      "all",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/ignomatch"
+  },
+  {
+    "id": "disc_ignegated",
+    "args": [
+      "init"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/ignegated"
+  },
+  {
+    "id": "disc_ignegated_claude",
+    "args": [
+      "init",
+      "--agent",
+      "claude"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/ignegated"
+  },
+  {
+    "id": "disc_ignegated_all_json",
+    "args": [
+      "init",
+      "--agent",
+      "all",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/ignegated"
+  },
+  {
+    "id": "disc_igescape",
+    "args": [
+      "init"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igescape"
+  },
+  {
+    "id": "disc_igescape_claude",
+    "args": [
+      "init",
+      "--agent",
+      "claude"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igescape"
+  },
+  {
+    "id": "disc_igescape_all_json",
+    "args": [
+      "init",
+      "--agent",
+      "all",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/igescape"
+  }
+]

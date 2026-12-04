@@ -1,0 +1,162 @@
+{
+ "inputs": {
+  "files": {
+   "components/Group.doc.mjs": "export default {type: 'component', name: 'Group', components: [{name: 'A', props: [{name: 'x', type: 'string', description: 'x'}]}]};\nexport const docsDense = {components: [{name: 'A', propDescriptions: {y: 'z', x: 'ok'}}]};\n",
+   "components/Thing.doc.mjs": "export default {type: 'component', name: 'Thing', props: [\n  {name: 'size', type: 'string', description: 'a'},\n  {name: 'size', type: 'string', description: 'b'},\n  {name: 'color / tone', type: 'string', description: 'c'},\n  {name: 'tone', type: 'string', description: 'd'},\n]};\nexport const docsZh = {propDescriptions: {sise: '大小', color: '颜色', nothingclose: 'x'}};\n",
+   "docs/guid.doc.zh.mjs": "export const docsZh = {};\n",
+   "docs/guide.doc.mjs": "export default {type: 'generic', name: 'guide', title: 'Guide', description: 'd', sections: [\n  {title: 'Intro', content: []},\n  {title: 'Setup', content: [{type: 'prose', text: 'a'}]},\n  {title: 'Setup!', content: [{type: 'prose', text: 'b'}]},\n]};\n",
+   "docs/zzz.doc.dense.mjs": "export const docsDense = {};\n",
+   "package.json": "{\"name\":\"@x/pkg\",\"version\":\"1.0.0\"}"
+  },
+  "dirs": []
+ },
+ "fixtures": "fixtures-a28a51cdf2ee",
+ "value": [
+  {
+   "dir": "<scratch>",
+   "name": "@x/pkg",
+   "integration": {
+    "components": "<scratch>/components",
+    "docs": "<scratch>/docs"
+   },
+   "issues": [
+    {
+     "code": "unknown_translated_prop",
+     "severity": "warning",
+     "message": "docsDense.components[0].propDescriptions names \"y\", but no prop entry of A is named \"y\" (an overlay matches an entry's whole name), so that text is never shown.",
+     "fix": "In components/Group.doc.mjs, rename the key \"y\" in docsDense.components[0].propDescriptions to \"x\".",
+     "file": "components/Group.doc.mjs",
+     "line": 2
+    },
+    {
+     "code": "duplicate_prop",
+     "severity": "warning",
+     "message": "Thing's prop \"size\" is documented twice: props[0] and props[1].",
+     "fix": "In components/Thing.doc.mjs, delete props[1] (the second \"size\" entry), keeping what it adds in props[0].",
+     "file": "components/Thing.doc.mjs",
+     "line": 3
+    },
+    {
+     "code": "duplicate_prop",
+     "severity": "warning",
+     "message": "Thing's prop \"tone\" is documented twice: props[2] and props[3].",
+     "fix": "In components/Thing.doc.mjs, delete props[3] (the second \"tone\" entry), keeping what it adds in props[2].",
+     "file": "components/Thing.doc.mjs",
+     "line": 5
+    },
+    {
+     "code": "unknown_translated_prop",
+     "severity": "warning",
+     "message": "docsZh.propDescriptions names \"sise\", but no prop entry of Thing is named \"sise\" (an overlay matches an entry's whole name), so that text is never shown.",
+     "fix": "In components/Thing.doc.mjs, rename the key \"sise\" in docsZh.propDescriptions to \"size\".",
+     "file": "components/Thing.doc.mjs",
+     "line": 7
+    },
+    {
+     "code": "unknown_translated_prop",
+     "severity": "warning",
+     "message": "docsZh.propDescriptions names \"color\", but no prop entry of Thing is named \"color\" (an overlay matches an entry's whole name), so that text is never shown.",
+     "fix": "In components/Thing.doc.mjs, rename the key \"color\" in docsZh.propDescriptions to \"color / tone\".",
+     "file": "components/Thing.doc.mjs",
+     "line": 7
+    },
+    {
+     "code": "unknown_translated_prop",
+     "severity": "warning",
+     "message": "docsZh.propDescriptions names \"nothingclose\", but no prop entry of Thing is named \"nothingclose\" (an overlay matches an entry's whole name), so that text is never shown.",
+     "fix": "In components/Thing.doc.mjs, remove \"nothingclose\" from docsZh.propDescriptions, or document the prop \"nothingclose\" first.",
+     "file": "components/Thing.doc.mjs",
+     "line": 7
+    },
+    {
+     "code": "empty_section",
+     "severity": "warning",
+     "message": "Topic \"guide\" section \"Intro\" (sections[0]) has no content, so it reads as a bare title.",
+     "fix": "In docs/guide.doc.mjs, give sections[0] content, such as content: [{type: 'prose', text: '…'}], or delete the section.",
+     "file": "docs/guide.doc.mjs",
+     "line": 2
+    },
+    {
+     "code": "duplicate_section_key",
+     "severity": "warning",
+     "message": "Topic \"guide\": sections[1] \"Setup\" and sections[2] \"Setup!\" both have the key \"setup\", so `astryx docs guide setup` opens only sections[1]; sections[2] is served at \"setup-2\", a key no one wrote.",
+     "fix": "In docs/guide.doc.mjs, give sections[2] its own title, or write the key it is already served at: id: 'setup-2'.",
+     "file": "docs/guide.doc.mjs",
+     "line": 4
+    },
+    {
+     "code": "orphan_doc_overlay",
+     "severity": "warning",
+     "message": "docs/guid.doc.zh.mjs overlays a topic file guid.doc.mjs that does not exist, so it ships and is never read.",
+     "fix": "Rename docs/guid.doc.zh.mjs to docs/guide.doc.zh.mjs, the overlay of guide.doc.mjs.",
+     "file": "docs/guid.doc.zh.mjs",
+     "line": 1
+    },
+    {
+     "code": "orphan_doc_overlay",
+     "severity": "warning",
+     "message": "docs/zzz.doc.dense.mjs overlays a topic file zzz.doc.mjs that does not exist, so it ships and is never read.",
+     "fix": "Delete docs/zzz.doc.dense.mjs, or add the topic it translates as docs/zzz.doc.mjs.",
+     "file": "docs/zzz.doc.dense.mjs",
+     "line": 1
+    }
+   ]
+  },
+  {
+   "dir": "<fixtures>/author",
+   "name": "@acme/widgets",
+   "integration": {
+    "components": "<fixtures>/author/src/components",
+    "docs": "<fixtures>/author/docs"
+   },
+   "packageDir": "<fixtures>/author",
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/integration",
+   "name": "@acme/kit",
+   "integration": {
+    "components": "<fixtures>/integration/node_modules/@acme/kit/components",
+    "docs": "<fixtures>/integration/node_modules/@acme/kit/docs"
+   },
+   "packageDir": "<fixtures>/integration/node_modules/@acme/kit",
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/charts",
+   "integration": {
+    "components": "<fixtures>/large/node_modules/@astryxdesign/charts/src"
+   },
+   "packageDir": "<fixtures>/large/node_modules/@astryxdesign/charts",
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/lab",
+   "integration": {
+    "components": "<fixtures>/large/node_modules/@astryxdesign/lab/src"
+   },
+   "packageDir": "<fixtures>/large/node_modules/@astryxdesign/lab",
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/richtext",
+   "integration": {
+    "components": "<fixtures>/large/node_modules/@astryxdesign/richtext/src"
+   },
+   "packageDir": "<fixtures>/large/node_modules/@astryxdesign/richtext",
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/vega",
+   "integration": {
+    "components": "<fixtures>/large/node_modules/@astryxdesign/vega/src"
+   },
+   "packageDir": "<fixtures>/large/node_modules/@astryxdesign/vega",
+   "issues": []
+  }
+ ]
+}

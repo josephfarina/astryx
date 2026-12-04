@@ -1,0 +1,565 @@
+[
+ {
+  "id": "editor-edit3_set_color_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "#ff0000"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_color_token_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "#ff0000",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_spacing_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--spacing-4",
+   "20px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_radius_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--radius-element",
+   "6px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_page_color",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-background-body",
+   "#fafafa"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_border_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-border",
+   "#cccccc"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_font_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--font-family-body",
+   "Georgia, serif"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_font_size_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--font-size-md",
+   "18px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_token_one_mode",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-text-primary",
+   "#eeeeee"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--mode",
+    "dark-only"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_syntax_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-syntax-keyword",
+   "#aa00aa"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_token_unchanged",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "#ff0000"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--color-accent",
+    "#ff0000"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_token_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accnt",
+   "red"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_token_bad_value",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--spacing-4",
+   "banana"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_font_token_bad",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--font-family-body",
+   "700"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_dial_over_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "spacing",
+   "compact"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--spacing-4",
+    "20px"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_dial_--mode",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "accent",
+   "red",
+   "--mode",
+   "dark"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_set_corners_--mode",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "corners",
+   "pill",
+   "--mode",
+   "dark"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_undo_token_step",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--color-accent",
+    "#ff0000"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_undo_token_named",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "--color-accent"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--color-accent",
+    "#ff0000"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_undo_token_under_dial",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "--color-accent",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "blue"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--color-accent",
+    "#ff0000"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_undo_token_one_mode",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "--color-text-primary"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--mode",
+    "dark-only"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--color-text-primary",
+    "#eeeeee"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit3_undo_step_over_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--spacing-4",
+    "20px"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--color-accent",
+    "red"
+   ]
+  ]
+ }
+]

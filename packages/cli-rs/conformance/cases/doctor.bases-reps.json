@@ -1,0 +1,36 @@
+[
+  {
+    "id": "reps_doctor_@inproj",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/inproj"
+  },
+  {
+    "id": "reps_doctor_--json_@inproj",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/inproj"
+  },
+  {
+    "id": "reps_doctor_@outside",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/outside"
+  },
+  {
+    "id": "reps_doctor_--json_@outside",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "replacements",
+    "cwd": "replacements/outside"
+  }
+]

@@ -1,0 +1,470 @@
+[
+  {
+    "id": "mcp_--help",
+    "args": [
+      "mcp",
+      "--help"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp",
+    "args": [
+      "mcp"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_--json",
+    "args": [
+      "mcp",
+      "--json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_-h",
+    "args": [
+      "mcp",
+      "-h"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "help_mcp",
+    "args": [
+      "help",
+      "mcp"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_--bogus-flag",
+    "args": [
+      "mcp",
+      "--bogus-flag"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_--bogus-flag_--json",
+    "args": [
+      "mcp",
+      "--bogus-flag",
+      "--json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_extra1_extra2_extra3",
+    "args": [
+      "mcp",
+      "extra1",
+      "extra2",
+      "extra3"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_extra1_extra2_extra3_--json",
+    "args": [
+      "mcp",
+      "extra1",
+      "extra2",
+      "extra3",
+      "--json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_@empty",
+    "args": [
+      "mcp"
+    ],
+    "fixture": "empty",
+    "gen": true
+  },
+  {
+    "id": "mcp_--json_@empty",
+    "args": [
+      "mcp",
+      "--json"
+    ],
+    "fixture": "empty",
+    "gen": true
+  },
+  {
+    "id": "mcp_@nocore",
+    "args": [
+      "mcp"
+    ],
+    "fixture": "nocore",
+    "gen": true
+  },
+  {
+    "id": "mcp_--json_@nocore",
+    "args": [
+      "mcp",
+      "--json"
+    ],
+    "fixture": "nocore",
+    "gen": true
+  },
+  {
+    "id": "mcp_@brokencore",
+    "args": [
+      "mcp"
+    ],
+    "fixture": "brokencore",
+    "gen": true
+  },
+  {
+    "id": "mcp_--json_@brokencore",
+    "args": [
+      "mcp",
+      "--json"
+    ],
+    "fixture": "brokencore",
+    "gen": true
+  },
+  {
+    "id": "mcp_@plain",
+    "args": [
+      "mcp"
+    ],
+    "fixture": "plain",
+    "gen": true
+  },
+  {
+    "id": "mcp_--json_@plain",
+    "args": [
+      "mcp",
+      "--json"
+    ],
+    "fixture": "plain",
+    "gen": true
+  },
+  {
+    "id": "mcp_@large",
+    "args": [
+      "mcp"
+    ],
+    "fixture": "large",
+    "gen": true
+  },
+  {
+    "id": "mcp_--json_@large",
+    "args": [
+      "mcp",
+      "--json"
+    ],
+    "fixture": "large",
+    "gen": true
+  },
+  {
+    "id": "mcp_@integration",
+    "args": [
+      "mcp"
+    ],
+    "fixture": "integration",
+    "gen": true
+  },
+  {
+    "id": "mcp_--json_@integration",
+    "args": [
+      "mcp",
+      "--json"
+    ],
+    "fixture": "integration",
+    "gen": true
+  },
+  {
+    "id": "ex_mcp_--docs-only",
+    "args": [
+      "mcp",
+      "--docs-only"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "ex_mcp_--docs-only_@empty",
+    "args": [
+      "mcp",
+      "--docs-only"
+    ],
+    "fixture": "empty",
+    "gen": true
+  },
+  {
+    "id": "ex_mcp_--docs-only_@integration",
+    "args": [
+      "mcp",
+      "--docs-only"
+    ],
+    "fixture": "integration",
+    "gen": true
+  },
+  {
+    "id": "ex_mcp_--docs-only_@large",
+    "args": [
+      "mcp",
+      "--docs-only"
+    ],
+    "fixture": "large",
+    "gen": true
+  },
+  {
+    "id": "ex_mcp_--docs-only_--json",
+    "args": [
+      "mcp",
+      "--docs-only",
+      "--json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_--docs-only_--help",
+    "args": [
+      "mcp",
+      "--docs-only",
+      "--help"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--json_--json",
+    "args": [
+      "mcp",
+      "--json",
+      "--json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--help_--json",
+    "args": [
+      "mcp",
+      "--help",
+      "--json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--json_--help",
+    "args": [
+      "mcp",
+      "--json",
+      "--help"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_-h_--bogus",
+    "args": [
+      "mcp",
+      "-h",
+      "--bogus"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--bogus_-h",
+    "args": [
+      "mcp",
+      "--bogus",
+      "-h"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_-V",
+    "args": [
+      "mcp",
+      "-V"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--version",
+    "args": [
+      "mcp",
+      "--version"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--JSON",
+    "args": [
+      "mcp",
+      "--JSON"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--jso",
+    "args": [
+      "mcp",
+      "--jso"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--no-json",
+    "args": [
+      "mcp",
+      "--no-json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--json-1",
+    "args": [
+      "mcp",
+      "--json=1"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_-x",
+    "args": [
+      "mcp",
+      "-x"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_-hV",
+    "args": [
+      "mcp",
+      "-hV"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--_--json",
+    "args": [
+      "mcp",
+      "--",
+      "--json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_--_-h",
+    "args": [
+      "mcp",
+      "--",
+      "-h"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_x",
+    "args": [
+      "mcp",
+      ""
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_-",
+    "args": [
+      "mcp",
+      "ü中文"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_-5",
+    "args": [
+      "mcp",
+      "-5"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_---x",
+    "args": [
+      "mcp",
+      "--=x"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv_mcp_---json",
+    "args": [
+      "mcp",
+      "---json"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv-repeat_mcp_--docs-only_--docs-only",
+    "args": [
+      "mcp",
+      "--docs-only",
+      "--docs-only"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv-booleq_mcp_--docs-only-yes",
+    "args": [
+      "mcp",
+      "--docs-only=yes"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "argv-negate_mcp_--no-docs-only",
+    "args": [
+      "mcp",
+      "--no-docs-only"
+    ],
+    "fixture": "app",
+    "gen": true
+  },
+  {
+    "id": "mcp_nosuchsub",
+    "args": [
+      "mcp",
+      "nosuchsub"
+    ],
+    "fixture": "app",
+    "gen": true
+  }
+]

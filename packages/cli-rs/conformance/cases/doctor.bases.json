@@ -1,0 +1,39 @@
+[
+  {
+    "id": "bases_doctor_@onlybase",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_doctor_--json_@onlybase",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--base_@acme-base_doctor_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "doctor",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_doctor_--json_@authoring",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/authoring"
+  }
+]

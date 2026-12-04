@@ -1,0 +1,48 @@
+[
+  {
+    "id": "bases_manifest_--json_@onlybase",
+    "args": [
+      "manifest",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_manifest_--json_@withcore",
+    "args": [
+      "manifest",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_manifest_--json_@twobases",
+    "args": [
+      "manifest",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "bases_--base_@acme-base_manifest_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "manifest",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_manifest_@onlybase",
+    "args": [
+      "manifest"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

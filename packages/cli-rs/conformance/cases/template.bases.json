@@ -1,0 +1,99 @@
+[
+  {
+    "id": "bases_template_--list_@onlybase",
+    "args": [
+      "template",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_template_--list_--json_@onlybase",
+    "args": [
+      "template",
+      "--list",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_template_base-hero_@onlybase",
+    "args": [
+      "template",
+      "base-hero"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_template_dashboard_@onlybase",
+    "args": [
+      "template",
+      "dashboard"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_template_dashboard_--json_@onlybase",
+    "args": [
+      "template",
+      "dashboard",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_template_base-hero_--skeleton_@onlybase",
+    "args": [
+      "template",
+      "base-hero",
+      "--skeleton"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_template_base-hero_--skeleton_--json_@onlybase",
+    "args": [
+      "template",
+      "base-hero",
+      "--skeleton",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_template_--cdn_@onlybase",
+    "args": [
+      "template",
+      "--cdn"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--base_@acme-base_template_--list_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "template",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_template_--list_@withcore",
+    "args": [
+      "template",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  }
+]

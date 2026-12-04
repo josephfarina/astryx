@@ -1,0 +1,303 @@
+[
+  {
+    "id": "fuzz_integration@doctor-integrations_5fbc8e",
+    "args": [
+      "integration"
+    ],
+    "fixture": "doctor-integrations",
+    "cwd": "doctor-integrations/oneclicommand"
+  },
+  {
+    "id": "fuzz_integration_verify@doctor-author2_0fc4d1",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "doctor-author2",
+    "cwd": "doctor-author2/kit"
+  },
+  {
+    "id": "fuzz_integration_verify@doctor-ts_a91be1",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "doctor-ts",
+    "cwd": "doctor-ts/kit"
+  },
+  {
+    "id": "fuzz_integration_pack_--check@iconfresh_208728",
+    "args": [
+      "integration",
+      "pack",
+      "--check"
+    ],
+    "fixture": "iconfresh"
+  },
+  {
+    "id": "fuzz_integration_verify@author_pre_d54392",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "author",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "template",
+        "my-page"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_verify_pre_d4895e",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "template",
+        "guide"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_verify_pre_a36f53",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "component",
+        "Fancy"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_pack_--check_pre_904c74",
+    "args": [
+      "integration",
+      "pack",
+      "--check"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "component",
+        "Fancy"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_pack_--check@author_pre_a5d1d7",
+    "args": [
+      "integration",
+      "pack",
+      "--check"
+    ],
+    "fixture": "author",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "theme",
+        "guide"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_pack_--check@author_pre_b18e3c",
+    "args": [
+      "integration",
+      "pack",
+      "--check"
+    ],
+    "fixture": "author",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "template",
+        "my-page"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_pack_--check_pre_97e038",
+    "args": [
+      "integration",
+      "pack",
+      "--check"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "theme",
+        "my-page"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_verify@monorepo_pre_c962b2",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "monorepo",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "doc",
+        "guide"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_pack_--check_--json@themes_pre_fb48ff",
+    "args": [
+      "integration",
+      "pack",
+      "--check",
+      "--json"
+    ],
+    "fixture": "themes",
+    "pre": [
+      [
+        "integration",
+        "add",
+        "template",
+        "guide"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_integration_check@sweep-int_d211e4",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "sweep-int",
+    "cwd": "sweep-int/documented"
+  },
+  {
+    "id": "fuzz_integration_check@author_pre_903c54",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "src/components/FancyList/FancyList.tsx",
+        "text": "export function FancyList() { return null; }\n"
+      },
+      {
+        "write": "src/components/FancyList/FancyList.doc.ts",
+        "text": "class K5 { static v = \"Heading text.\"; #p = `g text.`; get w() { return 'Headin' + this.#p; } }\nconst v6 = \"Act\" + \"ions\";\nconst v7 = { description: (() => { let s4 = ''; outer: for (const ch of \"Shows a thing with {@link component:Button}.\") { for (;;) { s4 += ch; continue outer; } } return s4; })() };\nexport const doc = { \"type\": 'component', ...{ \"name\": Object.freeze({ v: `FancyList` }).v }, category: v6, \"usage\": v7, \"props\": [{ name: 'title', type: \"'a' | 'b'\", description: new K5().w }] };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_integration_verify@author_pre_3de7ad",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "src/components/widget-card/widget-card.doc.ts",
+        "text": "const C147 = ({ a: { b: undefined } })?.a?.b?.c ?? \"\" + ``;\nconst v148 = { description: C147 };\nexport const doc = { [`type`]: 'component', \"name\": "
+      }
+    ]
+  },
+  {
+    "id": "fuzz_integration_pack_--check@author_pre_d9bf55",
+    "args": [
+      "integration",
+      "pack",
+      "--check"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "src/components/widget-card/widget-card.doc.ts",
+        "text": "class K281 { static v = `widget-card`; #p = 't-card'; get w() { return `widge` + this.#p; } }\nexport const doc = { type: `component`, \"name\": ({ a: { b: undefined } })?.a?.b?.c ?? new K281().w, \"category\": [...(function* () { yield `Data D`; yield `isplay`; })()].join(''), get \"usage\"() { return { description: String.raw`` }; }, get \"props\"() { return []; }, keywords: [(() => { let s282 = ''; outer: for (const ch of \"zorblax\") { for (;;) { s282 += ch; continue outer; } } return s282; })(), String.raw`card`] };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_integration_verify@author_pre_157182",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "docs/topic3251.doc.ts",
+        "text": "const {d3252 = \"Widget guide.\"} = {};\nconst doc: a"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_integration_check_pre_1f0cb9",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.integration.mjs",
+        "text": "export default { ...{ \"components\": ({ get v() "
+      }
+    ]
+  },
+  {
+    "id": "fuzz_integration_check@author_pre_349c0d",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "astryx.integration.mjs",
+        "text": "const manifest = { ...{ \"components\": (() => `./nope`)() }, docs: './docs', [(1n + 1n > 1n ? [`t`, `e`, \"m\", \"p\", \"l\", \"a\", 't', `e`, `s`].join('') : 'x')]: `./templates` };\nexport default manifest;\n"
+      },
+      {
+        "write": "src/components/Ü/Ü.doc.ts",
+        "text": "export default { type: \"component\", \"name\": ({ get v() { return `Ü`; } }).v, category: (`NOPE`.toLowerCase() === `nope` && `NOPE` === 'NOPE' ? `Nope` : ''), \"usage\": { description: ({ get v() { return 'é ü 按钮'; } }).v }, get \"props\"() { return [{ name: 'title', type: `'a' | 'b'`, description: \"Heading text.\", required: true }]; } };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_integration_verify_pre_3ddab4",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.integration.mjs",
+        "text": "const manifest = { \"components\": './nope', templates: `./templates` };\nexport defa"
+      }
+    ]
+  }
+]

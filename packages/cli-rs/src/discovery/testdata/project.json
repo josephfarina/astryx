@@ -1,0 +1,591 @@
+{
+ "inputs": {
+  "files": {},
+  "dirs": []
+ },
+ "fixtures": "fixtures-a28a51cdf2ee",
+ "value": [
+  {
+   "dir": "<fixtures>/app",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [],
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/author",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [
+    {
+     "name": "@acme/widgets",
+     "providerId": "@acme/widgets",
+     "version": "0.1.0",
+     "components": "<fixtures>/author/src/components",
+     "templates": {
+      "__js": "undefined"
+     },
+     "codemods": {
+      "__js": "undefined"
+     },
+     "docs": "<fixtures>/author/docs",
+     "themes": {
+      "__js": "undefined"
+     },
+     "themeProvider": {
+      "__js": "undefined"
+     },
+     "iconSets": {
+      "__js": "undefined"
+     },
+     "issuesUrl": {
+      "__js": "undefined"
+     },
+     "logo": {
+      "__js": "undefined"
+     },
+     "agentDocs": {
+      "__js": "undefined"
+     },
+     "cliCommand": {
+      "__js": "undefined"
+     },
+     "installGuidance": {
+      "__js": "undefined"
+     },
+     "base": {
+      "__js": "undefined"
+     },
+     "__cliCommandError": {
+      "__js": "undefined"
+     },
+     "__installGuidanceError": {
+      "__js": "undefined"
+     },
+     "__agentDocsError": {
+      "__js": "undefined"
+     },
+     "__unknownKeys": [],
+     "__ignoredFields": [],
+     "__declaredKeys": [
+      "components",
+      "docs"
+     ],
+     "__debug": {
+      "__js": "undefined"
+     },
+     "__gapReport": {
+      "__js": "undefined"
+     },
+     "__gapReportError": {
+      "__js": "undefined"
+     },
+     "__discover": {
+      "__js": "undefined"
+     },
+     "__discoverError": {
+      "__js": "undefined"
+     },
+     "__spec": "@acme/widgets",
+     "__packageDir": "<fixtures>/author",
+     "__packageExports": null,
+     "__manifestFile": "<fixtures>/author/astryx.integration.mjs",
+     "__local": true
+    }
+   ],
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/brokencore",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [],
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/empty",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [],
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/inputs",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [],
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/integration",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [
+    {
+     "name": "@acme/kit",
+     "providerId": "@acme/kit",
+     "version": "1.2.3",
+     "components": "<fixtures>/integration/node_modules/@acme/kit/components",
+     "templates": "<fixtures>/integration/node_modules/@acme/kit/templates",
+     "codemods": {
+      "__js": "undefined"
+     },
+     "docs": "<fixtures>/integration/node_modules/@acme/kit/docs",
+     "themes": "<fixtures>/integration/node_modules/@acme/kit/themes",
+     "themeProvider": {
+      "__js": "undefined"
+     },
+     "iconSets": {
+      "__js": "undefined"
+     },
+     "issuesUrl": {
+      "__js": "undefined"
+     },
+     "logo": {
+      "__js": "undefined"
+     },
+     "agentDocs": {
+      "__js": "undefined"
+     },
+     "cliCommand": {
+      "__js": "undefined"
+     },
+     "installGuidance": {
+      "__js": "undefined"
+     },
+     "base": {
+      "__js": "undefined"
+     },
+     "__cliCommandError": {
+      "__js": "undefined"
+     },
+     "__installGuidanceError": {
+      "__js": "undefined"
+     },
+     "__agentDocsError": {
+      "__js": "undefined"
+     },
+     "__unknownKeys": [],
+     "__ignoredFields": [],
+     "__declaredKeys": [
+      "components",
+      "templates",
+      "docs",
+      "themes"
+     ],
+     "__debug": {
+      "__js": "undefined"
+     },
+     "__gapReport": {
+      "__js": "undefined"
+     },
+     "__gapReportError": {
+      "__js": "undefined"
+     },
+     "__discover": {
+      "__js": "undefined"
+     },
+     "__discoverError": {
+      "__js": "undefined"
+     },
+     "__spec": "@acme/kit",
+     "__packageDir": "<fixtures>/integration/node_modules/@acme/kit",
+     "__packageExports": null,
+     "__manifestFile": "<fixtures>/integration/node_modules/@acme/kit/astryx.integration.mjs",
+     "__autolinked": true,
+     "__dependencyField": "dependencies"
+    }
+   ],
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/large",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [
+    {
+     "name": "@astryxdesign/charts",
+     "providerId": "@astryxdesign/charts",
+     "version": "0.1.9",
+     "components": "<fixtures>/large/node_modules/@astryxdesign/charts/src",
+     "templates": "<fixtures>/large/node_modules/@astryxdesign/charts/blocks",
+     "codemods": {
+      "__js": "undefined"
+     },
+     "docs": {
+      "__js": "undefined"
+     },
+     "themes": {
+      "__js": "undefined"
+     },
+     "themeProvider": {
+      "__js": "undefined"
+     },
+     "iconSets": {
+      "__js": "undefined"
+     },
+     "issuesUrl": "https://github.com/meta/astryx/issues",
+     "logo": {
+      "__js": "undefined"
+     },
+     "agentDocs": {
+      "__js": "undefined"
+     },
+     "cliCommand": {
+      "__js": "undefined"
+     },
+     "installGuidance": {
+      "__js": "undefined"
+     },
+     "base": {
+      "__js": "undefined"
+     },
+     "__cliCommandError": {
+      "__js": "undefined"
+     },
+     "__installGuidanceError": {
+      "__js": "undefined"
+     },
+     "__agentDocsError": {
+      "__js": "undefined"
+     },
+     "__unknownKeys": [],
+     "__ignoredFields": [],
+     "__declaredKeys": [
+      "components",
+      "templates",
+      "issuesUrl"
+     ],
+     "__debug": {
+      "__js": "undefined"
+     },
+     "__gapReport": {
+      "__js": "undefined"
+     },
+     "__gapReportError": {
+      "__js": "undefined"
+     },
+     "__discover": {
+      "__js": "undefined"
+     },
+     "__discoverError": {
+      "__js": "undefined"
+     },
+     "__spec": "@astryxdesign/charts",
+     "__packageDir": "<fixtures>/large/node_modules/@astryxdesign/charts",
+     "__packageExports": {
+      ".": {
+       "source": "./src/index.ts",
+       "types": "./dist/index.d.ts",
+       "default": "./dist/index.js"
+      },
+      "./charts.css": {
+       "default": "./dist/charts.css"
+      }
+     },
+     "__manifestFile": "<fixtures>/large/node_modules/@astryxdesign/charts/astryx.integration.mjs",
+     "__autolinked": true,
+     "__dependencyField": "dependencies"
+    },
+    {
+     "name": "@astryxdesign/lab",
+     "providerId": "@astryxdesign/lab",
+     "version": "0.1.9",
+     "components": "<fixtures>/large/node_modules/@astryxdesign/lab/src",
+     "templates": "<fixtures>/large/node_modules/@astryxdesign/lab/blocks",
+     "codemods": {
+      "__js": "undefined"
+     },
+     "docs": {
+      "__js": "undefined"
+     },
+     "themes": {
+      "__js": "undefined"
+     },
+     "themeProvider": {
+      "__js": "undefined"
+     },
+     "iconSets": {
+      "__js": "undefined"
+     },
+     "issuesUrl": "https://github.com/meta/astryx/issues",
+     "logo": {
+      "__js": "undefined"
+     },
+     "agentDocs": {
+      "__js": "undefined"
+     },
+     "cliCommand": {
+      "__js": "undefined"
+     },
+     "installGuidance": {
+      "__js": "undefined"
+     },
+     "base": {
+      "__js": "undefined"
+     },
+     "__cliCommandError": {
+      "__js": "undefined"
+     },
+     "__installGuidanceError": {
+      "__js": "undefined"
+     },
+     "__agentDocsError": {
+      "__js": "undefined"
+     },
+     "__unknownKeys": [],
+     "__ignoredFields": [],
+     "__declaredKeys": [
+      "components",
+      "templates",
+      "issuesUrl"
+     ],
+     "__debug": {
+      "__js": "undefined"
+     },
+     "__gapReport": {
+      "__js": "undefined"
+     },
+     "__gapReportError": {
+      "__js": "undefined"
+     },
+     "__discover": {
+      "__js": "undefined"
+     },
+     "__discoverError": {
+      "__js": "undefined"
+     },
+     "__spec": "@astryxdesign/lab",
+     "__packageDir": "<fixtures>/large/node_modules/@astryxdesign/lab",
+     "__packageExports": {
+      ".": {
+       "source": "./src/index.ts",
+       "types": "./dist/index.d.ts",
+       "default": "./dist/index.js"
+      },
+      "./lab.css": {
+       "default": "./dist/lab.css"
+      }
+     },
+     "__manifestFile": "<fixtures>/large/node_modules/@astryxdesign/lab/astryx.integration.mjs",
+     "__autolinked": true,
+     "__dependencyField": "dependencies"
+    },
+    {
+     "name": "@astryxdesign/richtext",
+     "providerId": "@astryxdesign/richtext",
+     "version": "0.7.18",
+     "components": "<fixtures>/large/node_modules/@astryxdesign/richtext/src",
+     "templates": "<fixtures>/large/node_modules/@astryxdesign/richtext/blocks",
+     "codemods": {
+      "__js": "undefined"
+     },
+     "docs": {
+      "__js": "undefined"
+     },
+     "themes": {
+      "__js": "undefined"
+     },
+     "themeProvider": {
+      "__js": "undefined"
+     },
+     "iconSets": {
+      "__js": "undefined"
+     },
+     "issuesUrl": "https://github.com/meta/astryx/issues",
+     "logo": {
+      "__js": "undefined"
+     },
+     "agentDocs": {
+      "__js": "undefined"
+     },
+     "cliCommand": {
+      "__js": "undefined"
+     },
+     "installGuidance": {
+      "__js": "undefined"
+     },
+     "base": {
+      "__js": "undefined"
+     },
+     "__cliCommandError": {
+      "__js": "undefined"
+     },
+     "__installGuidanceError": {
+      "__js": "undefined"
+     },
+     "__agentDocsError": {
+      "__js": "undefined"
+     },
+     "__unknownKeys": [],
+     "__ignoredFields": [],
+     "__declaredKeys": [
+      "components",
+      "templates",
+      "issuesUrl"
+     ],
+     "__debug": {
+      "__js": "undefined"
+     },
+     "__gapReport": {
+      "__js": "undefined"
+     },
+     "__gapReportError": {
+      "__js": "undefined"
+     },
+     "__discover": {
+      "__js": "undefined"
+     },
+     "__discoverError": {
+      "__js": "undefined"
+     },
+     "__spec": "@astryxdesign/richtext",
+     "__packageDir": "<fixtures>/large/node_modules/@astryxdesign/richtext",
+     "__packageExports": {
+      ".": {
+       "source": "./src/index.ts",
+       "types": "./dist/index.d.ts",
+       "default": "./dist/index.js"
+      },
+      "./markdown": {
+       "source": "./src/markdown.ts",
+       "types": "./dist/markdown.d.ts",
+       "default": "./dist/markdown.js"
+      },
+      "./richtext.css": {
+       "default": "./dist/richtext.css"
+      }
+     },
+     "__manifestFile": "<fixtures>/large/node_modules/@astryxdesign/richtext/astryx.integration.mjs",
+     "__autolinked": true,
+     "__dependencyField": "dependencies"
+    },
+    {
+     "name": "@astryxdesign/vega",
+     "providerId": "@astryxdesign/vega",
+     "version": "0.1.3",
+     "components": "<fixtures>/large/node_modules/@astryxdesign/vega/src",
+     "templates": {
+      "__js": "undefined"
+     },
+     "codemods": {
+      "__js": "undefined"
+     },
+     "docs": {
+      "__js": "undefined"
+     },
+     "themes": {
+      "__js": "undefined"
+     },
+     "themeProvider": {
+      "__js": "undefined"
+     },
+     "iconSets": {
+      "__js": "undefined"
+     },
+     "issuesUrl": "https://github.com/meta/astryx/issues",
+     "logo": {
+      "__js": "undefined"
+     },
+     "agentDocs": {
+      "__js": "undefined"
+     },
+     "cliCommand": {
+      "__js": "undefined"
+     },
+     "installGuidance": {
+      "__js": "undefined"
+     },
+     "base": {
+      "__js": "undefined"
+     },
+     "__cliCommandError": {
+      "__js": "undefined"
+     },
+     "__installGuidanceError": {
+      "__js": "undefined"
+     },
+     "__agentDocsError": {
+      "__js": "undefined"
+     },
+     "__unknownKeys": [],
+     "__ignoredFields": [],
+     "__declaredKeys": [
+      "components",
+      "issuesUrl"
+     ],
+     "__debug": {
+      "__js": "undefined"
+     },
+     "__gapReport": {
+      "__js": "undefined"
+     },
+     "__gapReportError": {
+      "__js": "undefined"
+     },
+     "__discover": {
+      "__js": "undefined"
+     },
+     "__discoverError": {
+      "__js": "undefined"
+     },
+     "__spec": "@astryxdesign/vega",
+     "__packageDir": "<fixtures>/large/node_modules/@astryxdesign/vega",
+     "__packageExports": {
+      ".": {
+       "source": "./src/index.ts",
+       "types": "./dist/index.d.ts",
+       "import": "./dist/index.mjs",
+       "require": "./dist/index.js"
+      }
+     },
+     "__manifestFile": "<fixtures>/large/node_modules/@astryxdesign/vega/astryx.integration.mjs",
+     "__autolinked": true,
+     "__dependencyField": "dependencies"
+    }
+   ],
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/nocore",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [],
+   "issues": []
+  },
+  {
+   "dir": "<fixtures>/plain",
+   "configPath": null,
+   "config": {
+    "integrations": []
+   },
+   "integrations": [],
+   "loaded": [],
+   "issues": []
+  }
+ ]
+}

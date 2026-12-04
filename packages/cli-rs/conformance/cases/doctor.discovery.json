@@ -1,0 +1,127 @@
+[
+  {
+    "id": "disc_tp_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp"
+  },
+  {
+    "id": "disc_tp_doctor_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp"
+  },
+  {
+    "id": "disc_tp_author_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp-author"
+  },
+  {
+    "id": "disc_tpparts_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpparts"
+  },
+  {
+    "id": "disc_tpparts_doctor_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpparts"
+  },
+  {
+    "id": "disc_tpparts_author_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpparts-author"
+  },
+  {
+    "id": "disc_tpmode_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode"
+  },
+  {
+    "id": "disc_tpmode_doctor_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode"
+  },
+  {
+    "id": "disc_tpmode_author_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode-author"
+  },
+  {
+    "id": "disc_tpdrop_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop"
+  },
+  {
+    "id": "disc_tpdrop_doctor_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop"
+  },
+  {
+    "id": "disc_tpdrop_author_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop-author"
+  },
+  {
+    "id": "disc_tpnone_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpnone"
+  },
+  {
+    "id": "disc_tpnone_doctor_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpnone"
+  },
+  {
+    "id": "disc_tpnone_author_doctor",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpnone-author"
+  }
+]

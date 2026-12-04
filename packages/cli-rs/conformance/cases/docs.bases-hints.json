@@ -1,0 +1,377 @@
+[
+  {
+    "id": "hint_docs_Button",
+    "args": [
+      "docs",
+      "Button"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_Button_@integration",
+    "args": [
+      "docs",
+      "Button"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_Button_--json",
+    "args": [
+      "docs",
+      "Button",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_button",
+    "args": [
+      "docs",
+      "button"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_button_@integration",
+    "args": [
+      "docs",
+      "button"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_button_--json",
+    "args": [
+      "docs",
+      "button",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_useTheme",
+    "args": [
+      "docs",
+      "useTheme"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_useTheme_@integration",
+    "args": [
+      "docs",
+      "useTheme"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_useTheme_--json",
+    "args": [
+      "docs",
+      "useTheme",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_usetheme",
+    "args": [
+      "docs",
+      "usetheme"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_usetheme_@integration",
+    "args": [
+      "docs",
+      "usetheme"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_usetheme_--json",
+    "args": [
+      "docs",
+      "usetheme",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_dashboard",
+    "args": [
+      "docs",
+      "dashboard"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_dashboard_@integration",
+    "args": [
+      "docs",
+      "dashboard"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_dashboard_--json",
+    "args": [
+      "docs",
+      "dashboard",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_Dashboard",
+    "args": [
+      "docs",
+      "Dashboard"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_Dashboard_@integration",
+    "args": [
+      "docs",
+      "Dashboard"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_Dashboard_--json",
+    "args": [
+      "docs",
+      "Dashboard",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_cli-button",
+    "args": [
+      "docs",
+      "cli/button"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_cli-button_@integration",
+    "args": [
+      "docs",
+      "cli/button"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_cli-button_--json",
+    "args": [
+      "docs",
+      "cli/button",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_guides-buttons",
+    "args": [
+      "docs",
+      "guides/buttons"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_guides-buttons_@integration",
+    "args": [
+      "docs",
+      "guides/buttons"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_guides-buttons_--json",
+    "args": [
+      "docs",
+      "guides/buttons",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_layout-AppShell",
+    "args": [
+      "docs",
+      "layout/AppShell"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_layout-AppShell_@integration",
+    "args": [
+      "docs",
+      "layout/AppShell"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_layout-AppShell_--json",
+    "args": [
+      "docs",
+      "layout/AppShell",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_Buton",
+    "args": [
+      "docs",
+      "Buton"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_Buton_@integration",
+    "args": [
+      "docs",
+      "Buton"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_Buton_--json",
+    "args": [
+      "docs",
+      "Buton",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_zorblax",
+    "args": [
+      "docs",
+      "zorblax"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_zorblax_@integration",
+    "args": [
+      "docs",
+      "zorblax"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_zorblax_--json",
+    "args": [
+      "docs",
+      "zorblax",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_AcmeCard",
+    "args": [
+      "docs",
+      "AcmeCard"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_AcmeCard_@integration",
+    "args": [
+      "docs",
+      "AcmeCard"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_AcmeCard_--json",
+    "args": [
+      "docs",
+      "AcmeCard",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_hero",
+    "args": [
+      "docs",
+      "hero"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_hero_@integration",
+    "args": [
+      "docs",
+      "hero"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_hero_--json",
+    "args": [
+      "docs",
+      "hero",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_theme-Button",
+    "args": [
+      "docs",
+      "theme/Button"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_theme-Button_@integration",
+    "args": [
+      "docs",
+      "theme/Button"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_theme-Button_--json",
+    "args": [
+      "docs",
+      "theme/Button",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_date-picker",
+    "args": [
+      "docs",
+      "date-picker"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "hint_docs_date-picker_@integration",
+    "args": [
+      "docs",
+      "date-picker"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "hint_docs_date-picker_--json",
+    "args": [
+      "docs",
+      "date-picker",
+      "--json"
+    ],
+    "fixture": "app"
+  }
+]

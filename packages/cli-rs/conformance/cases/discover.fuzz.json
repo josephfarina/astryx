@@ -1,0 +1,77 @@
+[
+  {
+    "id": "fuzz_discover_--available_--json_--installed@badconfig_ab1139",
+    "args": [
+      "discover",
+      "--available",
+      "--json",
+      "--installed"
+    ],
+    "fixture": "badconfig"
+  },
+  {
+    "id": "fuzz_discover@doctor-author2_44954a",
+    "args": [
+      "discover"
+    ],
+    "fixture": "doctor-author2",
+    "cwd": "doctor-author2/kit"
+  },
+  {
+    "id": "fuzz_discover@integration-packjson_645552",
+    "args": [
+      "discover"
+    ],
+    "fixture": "integration-packjson",
+    "cwd": "integration-packjson/numversion"
+  },
+  {
+    "id": "fuzz_discover@sweep-int_b7c9ae",
+    "args": [
+      "discover"
+    ],
+    "fixture": "sweep-int",
+    "cwd": "sweep-int/typeonly"
+  },
+  {
+    "id": "fuzz_discover_pre_282fd1",
+    "args": [
+      "discover"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "type Cfg = {integrations?: string[]};\nconst v463 = true;\nexport default { ...{ \"integrations\": [42] }, hooks: { postCodemod: [{ name: 'fmt', buildCommand: ({files}) => null }] }, d"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_discover_--json_pre_0f4311",
+    "args": [
+      "discover",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "const {d862 = `https://github.com/acme/kit/issues/new`} = {};\nexport default { \"integrations\": [String.raw`@acme/kit`, "
+      }
+    ]
+  },
+  {
+    "id": "fuzz_discover_--json_pre_3a5025",
+    "args": [
+      "discover",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "type Cfg = {integrations?: string[]};\nexport const config = { \"integrations\": [`@acme/kit`] };\n"
+      }
+    ]
+  }
+]

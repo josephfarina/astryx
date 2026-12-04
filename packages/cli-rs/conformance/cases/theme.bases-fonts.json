@@ -1,0 +1,534 @@
+[
+  {
+    "id": "fonts_theme_build_themes-base.mjs_@direct",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/direct"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--detail_full_@direct",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/direct"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--json_@direct",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/direct"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_--detail_full_@direct",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/direct"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_@direct",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/direct"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_@direct",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/direct"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_--json_@direct",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/direct"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_@viafile",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/viafile"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--detail_full_@viafile",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/viafile"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--json_@viafile",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/viafile"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_--detail_full_@viafile",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/viafile"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_@viafile",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/viafile"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_@viafile",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/viafile"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_--json_@viafile",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/viafile"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_@alias",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/alias"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--detail_full_@alias",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/alias"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--json_@alias",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/alias"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_--detail_full_@alias",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/alias"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_@alias",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/alias"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_@alias",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/alias"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_--json_@alias",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/alias"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_@pages",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/pages"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--detail_full_@pages",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/pages"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--json_@pages",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/pages"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_--detail_full_@pages",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/pages"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_@pages",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/pages"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_@pages",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/pages"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_--json_@pages",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/pages"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_@commented",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/commented"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--detail_full_@commented",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/commented"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_--json_@commented",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/commented"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_--detail_full_@commented",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/commented"
+  },
+  {
+    "id": "fonts_theme_build_themes-base.mjs_themes-deep.mjs_@commented",
+    "args": [
+      "theme",
+      "build",
+      "themes/base.mjs",
+      "themes/deep.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/commented"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_@commented",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/commented"
+  },
+  {
+    "id": "fonts_theme_build_--family_themes-base.mjs_themes-deep.mjs_--family-key_fonts_--json_@commented",
+    "args": [
+      "theme",
+      "build",
+      "--family",
+      "themes/base.mjs",
+      "themes/deep.mjs",
+      "--family-key",
+      "fonts",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/commented"
+  },
+  {
+    "id": "fonts_theme_build_src-my.theme.ts_--detail_full_@direct",
+    "args": [
+      "theme",
+      "build",
+      "src/my.theme.ts",
+      "--detail",
+      "full"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/direct",
+    "pre": [
+      [
+        "theme",
+        "template",
+        "src/my.theme.ts"
+      ]
+    ]
+  },
+  {
+    "id": "fonts_theme_build_themes-needs.mjs_@broken",
+    "args": [
+      "theme",
+      "build",
+      "themes/needs.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/broken"
+  },
+  {
+    "id": "fonts_theme_build_themes-needs.mjs_--json_@broken",
+    "args": [
+      "theme",
+      "build",
+      "themes/needs.mjs",
+      "--json"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/broken"
+  },
+  {
+    "id": "fonts_theme_build_needs_from-themes_@broken",
+    "args": [
+      "theme",
+      "build",
+      "needs.mjs"
+    ],
+    "fixture": "themefonts",
+    "cwd": "themefonts/broken/themes"
+  },
+  {
+    "id": "bases2_theme_list_--all_@onlybase",
+    "args": [
+      "theme",
+      "list",
+      "--all"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases2_theme_add_neutral_@onlybase",
+    "args": [
+      "theme",
+      "add",
+      "neutral"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases2_theme_add_neutral_--json_@onlybase",
+    "args": [
+      "theme",
+      "add",
+      "neutral",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases2_theme_eject_neutral_@onlybase",
+    "args": [
+      "theme",
+      "eject",
+      "neutral"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases2_theme_eject_neutral_--json_@onlybase",
+    "args": [
+      "theme",
+      "eject",
+      "neutral",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

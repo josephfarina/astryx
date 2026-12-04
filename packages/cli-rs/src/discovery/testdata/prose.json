@@ -1,0 +1,158 @@
+{
+ "inputs": {
+  "files": {
+   "docs/menus.doc.mjs": "export default {type: 'generic', name: 'menus', title: 'Menus', description: 'About menus.', sections: [\n  {title: 'Behavior', content: [{type: 'prose', text: \"Menus open from a trigger button and close when the person picks an item or presses Escape anywhere on the page outside the menu panel itself.\"}]},\n  {title: 'Copied', content: [{type: 'prose', text: \"When a project's own CLI is installed but cannot start, Astryx runs the CLI version equal to the project's Core instead, installing it once into a cache in your home folder and reusing it. It uses npm for that, so your npm registry, proxy, and offline settings apply. Its registry calls use Astryx's own short retry and timeout, not npm's fetch-retry or fetch-timeout settings: one retry after a 2-second wait, and at most 30 seconds per request. Deleting the cache is safe: versions come back when a project needs them. Where it lives: {@link generic:reference}.\"}]},\n]};\n",
+   "docs/popovers.doc.mjs": "export default {type: 'generic', name: 'popovers', title: 'Popovers', description: 'It is important to note that popovers float. Basically they float.', sections: [\n  {title: 'Notes', content: [{type: 'prose', text: \"Note that Menus open from a trigger button and close when the person picks an item or presses Escape anywhere on the page outside the menu panel itself.\"}, {type: 'prose', text: 'In order to open it, as mentioned above, click. It is worth noting that \"in order to\" is quoted. Obviously.'}]},\n  {title: 'Glue', content: [{type: 'prose', text: \"it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so it is the one that is there and it was so\"}]},\n]};\n"
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": {
+  "docsDir": "<scratch>/docs",
+  "copied": [
+   {
+    "topic": "popovers",
+    "section": "Notes",
+    "line": 2,
+    "otherTopic": "menus",
+    "otherOwner": "package",
+    "owner": "menus",
+    "text": "Menus open from a trigger button and close when the person picks an item or presses Escape anywhere on the page outside the menu panel itself.",
+    "words": 26,
+    "passages": 1,
+    "message": "\"popovers\" (section \"Notes\", line 2) repeats 26 words of \"menus\" word for word: \"Menus open from a trigger button and close when the person picks an item or presses Escape anywhere on the page outside the menu panel itself.\". \"menus\" keeps it: its name, title or section fits the passage. In \"popovers\", replace that whole passage, from its first word to its last, code ticks included, with {@link generic:menus}."
+   },
+   {
+    "topic": "menus",
+    "section": "Copied",
+    "line": 3,
+    "otherTopic": "install-once",
+    "otherOwner": "core",
+    "owner": "install-once",
+    "text": "When a project's own CLI is installed but cannot start, Astryx runs the CLI version equal to the project's Core instead, installing it once into a cache in your home folder and reusing it. It uses npm for that, so your npm registry, proxy, and offline settings apply. Its registry calls use Astryx's own short retry and timeout, not npm's fetch-retry or fetch-timeout settings: one retry after a 2-second wait, and at most 30 seconds per request. Deleting the cache is safe: versions come back when a project needs them. Where it lives",
+    "words": 93,
+    "passages": 1,
+    "message": "\"menus\" (section \"Copied\", line 3) repeats 93 words of the Core topic \"install-once\" word for word: \"When a project's own CLI is installed but cannot start, Astryx runs the CLI version equal to the project's Core instead, …  the cache is safe: versions come back when a project needs them. Where it lives\". Core keeps the text it shares. In \"menus\", replace that whole passage, from its first word to its last, code ticks included, with {@link @astryxdesign/cli:generic:install-once}."
+   }
+  ],
+  "fluff": [
+   {
+    "topic": "popovers",
+    "kind": "phrase",
+    "phrase": "it is important to note",
+    "section": null,
+    "file": "<scratch>/docs/popovers.doc.mjs",
+    "line": 1,
+    "density": null,
+    "message": "\"popovers\" pads its prose with \"it is important to note\" (line 1). Cut it and the \"that\" after it; the sentence says the same without them."
+   },
+   {
+    "topic": "popovers",
+    "kind": "phrase",
+    "phrase": "basically",
+    "section": null,
+    "file": "<scratch>/docs/popovers.doc.mjs",
+    "line": 1,
+    "density": null,
+    "message": "\"popovers\" pads its prose with \"basically\" (line 1). Cut it; the sentence says the same without it."
+   },
+   {
+    "topic": "popovers",
+    "kind": "phrase",
+    "phrase": "note that",
+    "section": "Notes",
+    "file": "<scratch>/docs/popovers.doc.mjs",
+    "line": 2,
+    "density": null,
+    "message": "\"popovers\" (section \"Notes\") pads its prose with \"note that\" (line 2). Cut it; the sentence says the same without it."
+   },
+   {
+    "topic": "popovers",
+    "kind": "phrase",
+    "phrase": "in order to",
+    "section": "Notes",
+    "file": "<scratch>/docs/popovers.doc.mjs",
+    "line": 2,
+    "density": null,
+    "message": "\"popovers\" (section \"Notes\") pads its prose with \"in order to\" (line 2). Write \"to\" instead."
+   },
+   {
+    "topic": "popovers",
+    "kind": "phrase",
+    "phrase": "as mentioned above",
+    "section": "Notes",
+    "file": "<scratch>/docs/popovers.doc.mjs",
+    "line": 2,
+    "density": null,
+    "message": "\"popovers\" (section \"Notes\") pads its prose with \"as mentioned above\" (line 2). Cut it; the sentence says the same without it."
+   },
+   {
+    "topic": "popovers",
+    "kind": "phrase",
+    "phrase": "it is worth noting",
+    "section": "Notes",
+    "file": "<scratch>/docs/popovers.doc.mjs",
+    "line": 2,
+    "density": null,
+    "message": "\"popovers\" (section \"Notes\") pads its prose with \"it is worth noting\" (line 2). Cut it and the \"that\" after it; the sentence says the same without them."
+   },
+   {
+    "topic": "popovers",
+    "kind": "phrase",
+    "phrase": "obviously",
+    "section": "Notes",
+    "file": "<scratch>/docs/popovers.doc.mjs",
+    "line": 2,
+    "density": null,
+    "message": "\"popovers\" (section \"Notes\") pads its prose with \"obviously\" (line 2). Cut it; the sentence says the same without it."
+   },
+   {
+    "topic": "popovers",
+    "kind": "density",
+    "phrase": null,
+    "section": null,
+    "file": "<scratch>/docs/popovers.doc.mjs",
+    "line": null,
+    "density": 0.155,
+    "message": "\"popovers\" is mostly glue: 15.5% of its 386 prose words carry content, under the 50% floor (Core's guides have a median of 59%). Cut filler and restated context until each sentence states one thing."
+   }
+  ],
+  "filler": [
+   [
+    "It is important to note that x.",
+    [
+     {
+      "phrase": "it is important to note",
+      "at": 0,
+      "thatAfter": true
+     }
+    ]
+   ],
+   [
+    "Note that a note that explains.",
+    [
+     {
+      "phrase": "note that",
+      "at": 0,
+      "thatAfter": false
+     }
+    ]
+   ],
+   [
+    "Don't say 'basically' or `obviously`.",
+    []
+   ],
+   [
+    "non-obviously essentially.",
+    [
+     {
+      "phrase": "essentially",
+      "at": 14,
+      "thatAfter": false
+     }
+    ]
+   ]
+  ],
+  "median": 0.5868613138686132
+ }
+}

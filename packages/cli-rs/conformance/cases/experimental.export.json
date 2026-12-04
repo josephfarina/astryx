@@ -1,0 +1,4012 @@
+[
+ {
+  "id": "x_export_basic",
+  "args": [
+   "experimental",
+   "export",
+   "basic.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_styled",
+  "args": [
+   "experimental",
+   "export",
+   "styled.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_heading",
+  "args": [
+   "experimental",
+   "export",
+   "heading.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_local",
+  "args": [
+   "experimental",
+   "export",
+   "local.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_image",
+  "args": [
+   "experimental",
+   "export",
+   "image.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_logs",
+  "args": [
+   "experimental",
+   "export",
+   "logs.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_nodefault",
+  "args": [
+   "experimental",
+   "export",
+   "nodefault.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_syntax",
+  "args": [
+   "experimental",
+   "export",
+   "syntax.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_browser",
+  "args": [
+   "experimental",
+   "export",
+   "browser.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_throws",
+  "args": [
+   "experimental",
+   "export",
+   "throws.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_missing",
+  "args": [
+   "experimental",
+   "export",
+   "missing.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_missinglocal",
+  "args": [
+   "experimental",
+   "export",
+   "missinglocal.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_dropped",
+  "args": [
+   "experimental",
+   "export",
+   "dropped.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_script",
+  "args": [
+   "experimental",
+   "export",
+   "script.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_sass",
+  "args": [
+   "experimental",
+   "export",
+   "sass.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_imports",
+  "args": [
+   "experimental",
+   "export",
+   "imports.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_badimport",
+  "args": [
+   "experimental",
+   "export",
+   "badimport.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_nodist",
+  "args": [
+   "experimental",
+   "export",
+   "nodist.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_basic_json",
+  "args": [
+   "--json",
+   "experimental",
+   "export",
+   "basic.tsx",
+   "--out",
+   "out.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_basic_title",
+  "args": [
+   "experimental",
+   "export",
+   "basic.tsx",
+   "--title",
+   "Hello there"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_stylex_basic",
+  "args": [
+   "experimental",
+   "export",
+   "stylex/basic.tsx",
+   "--out",
+   "sx.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_import_page",
+  "args": [
+   "experimental",
+   "import",
+   "page.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_import_gen",
+  "args": [
+   "experimental",
+   "import",
+   "gen.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_import_gen-only",
+  "args": [
+   "experimental",
+   "import",
+   "gen-only.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_import_stripped",
+  "args": [
+   "experimental",
+   "import",
+   "stripped.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_import_aliased",
+  "args": [
+   "experimental",
+   "import",
+   "aliased.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_import_mine",
+  "args": [
+   "experimental",
+   "import",
+   "mine.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_import_ignored",
+  "args": [
+   "experimental",
+   "import",
+   "ignored.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_import_page_json",
+  "args": [
+   "--json",
+   "experimental",
+   "import",
+   "page.html",
+   "--out",
+   "back.tsx"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_roundtrip",
+  "args": [
+   "experimental",
+   "import",
+   "out.html"
+  ],
+  "fixture": "renderpages",
+  "pre": [
+   [
+    "experimental",
+    "export",
+    "basic.tsx",
+    "--out",
+    "out.html"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_ai-chat",
+  "args": [
+   "experimental",
+   "export",
+   "src/ai-chat.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ai-chat",
+    "src/ai-chat.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_ai-chat-landing",
+  "args": [
+   "experimental",
+   "export",
+   "src/ai-chat-landing.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ai-chat-landing",
+    "src/ai-chat-landing.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_dashboard",
+  "args": [
+   "experimental",
+   "export",
+   "src/dashboard.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "dashboard",
+    "src/dashboard.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_login",
+  "args": [
+   "experimental",
+   "export",
+   "src/login.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "login",
+    "src/login.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_blank",
+  "args": [
+   "experimental",
+   "export",
+   "src/blank.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "blank",
+    "src/blank.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_canvas-editor",
+  "args": [
+   "experimental",
+   "export",
+   "src/canvas-editor.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "canvas-editor",
+    "src/canvas-editor.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_library",
+  "args": [
+   "experimental",
+   "export",
+   "src/library.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "library",
+    "src/library.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_centered-hero",
+  "args": [
+   "experimental",
+   "export",
+   "src/centered-hero.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "centered-hero",
+    "src/centered-hero.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_payment-form",
+  "args": [
+   "experimental",
+   "export",
+   "src/payment-form.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "payment-form",
+    "src/payment-form.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_checkout-wizard",
+  "args": [
+   "experimental",
+   "export",
+   "src/checkout-wizard.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "checkout-wizard",
+    "src/checkout-wizard.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_classic-gallery",
+  "args": [
+   "experimental",
+   "export",
+   "src/classic-gallery.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "classic-gallery",
+    "src/classic-gallery.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_table-collapsible",
+  "args": [
+   "experimental",
+   "export",
+   "src/table-collapsible.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "table-collapsible",
+    "src/table-collapsible.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_table-comparison",
+  "args": [
+   "experimental",
+   "export",
+   "src/table-comparison.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "table-comparison",
+    "src/table-comparison.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_contact-form",
+  "args": [
+   "experimental",
+   "export",
+   "src/contact-form.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "contact-form",
+    "src/contact-form.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_course-detail",
+  "args": [
+   "experimental",
+   "export",
+   "src/course-detail.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "course-detail",
+    "src/course-detail.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_dashboard-comparison",
+  "args": [
+   "experimental",
+   "export",
+   "src/dashboard-comparison.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "dashboard-comparison",
+    "src/dashboard-comparison.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_form-wizard-dialog",
+  "args": [
+   "experimental",
+   "export",
+   "src/form-wizard-dialog.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "form-wizard-dialog",
+    "src/form-wizard-dialog.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_documentation",
+  "args": [
+   "experimental",
+   "export",
+   "src/documentation.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "documentation",
+    "src/documentation.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_documentation-design",
+  "args": [
+   "experimental",
+   "export",
+   "src/documentation-design.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "documentation-design",
+    "src/documentation-design.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_documentation-technical",
+  "args": [
+   "experimental",
+   "export",
+   "src/documentation-technical.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "documentation-technical",
+    "src/documentation-technical.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_dashboard-scorecard",
+  "args": [
+   "experimental",
+   "export",
+   "src/dashboard-scorecard.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "dashboard-scorecard",
+    "src/dashboard-scorecard.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_file-explorer",
+  "args": [
+   "experimental",
+   "export",
+   "src/file-explorer.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "file-explorer",
+    "src/file-explorer.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_table-filter",
+  "args": [
+   "experimental",
+   "export",
+   "src/table-filter.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "table-filter",
+    "src/table-filter.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_form-wizard",
+  "args": [
+   "experimental",
+   "export",
+   "src/form-wizard.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "form-wizard",
+    "src/form-wizard.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_dashboard-cohort-funnel",
+  "args": [
+   "experimental",
+   "export",
+   "src/dashboard-cohort-funnel.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "dashboard-cohort-funnel",
+    "src/dashboard-cohort-funnel.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_gallery-hero",
+  "args": [
+   "experimental",
+   "export",
+   "src/gallery-hero.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "gallery-hero",
+    "src/gallery-hero.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_table-grouped",
+  "args": [
+   "experimental",
+   "export",
+   "src/table-grouped.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "table-grouped",
+    "src/table-grouped.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_ide",
+  "args": [
+   "experimental",
+   "export",
+   "src/ide.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ide",
+    "src/ide.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_table-inbox",
+  "args": [
+   "experimental",
+   "export",
+   "src/table-inbox.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "table-inbox",
+    "src/table-inbox.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_incident-console",
+  "args": [
+   "experimental",
+   "export",
+   "src/incident-console.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "incident-console",
+    "src/incident-console.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AlertDialogDeleteConfirmation",
+  "args": [
+   "experimental",
+   "export",
+   "src/AlertDialogDeleteConfirmation.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AlertDialogDeleteConfirmation",
+    "src/AlertDialogDeleteConfirmation.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AlertDialogAsyncAction",
+  "args": [
+   "experimental",
+   "export",
+   "src/AlertDialogAsyncAction.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AlertDialogAsyncAction",
+    "src/AlertDialogAsyncAction.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AppShellShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/AppShellShowcase.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AppShellShowcase",
+    "src/AppShellShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AppShellContentOnly",
+  "args": [
+   "experimental",
+   "export",
+   "src/AppShellContentOnly.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AppShellContentOnly",
+    "src/AppShellContentOnly.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AppShellSideNavOnly",
+  "args": [
+   "experimental",
+   "export",
+   "src/AppShellSideNavOnly.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AppShellSideNavOnly",
+    "src/AppShellSideNavOnly.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AppShellTopNavOnly",
+  "args": [
+   "experimental",
+   "export",
+   "src/AppShellTopNavOnly.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AppShellTopNavOnly",
+    "src/AppShellTopNavOnly.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AppShellTopNavWithSideNav",
+  "args": [
+   "experimental",
+   "export",
+   "src/AppShellTopNavWithSideNav.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AppShellTopNavWithSideNav",
+    "src/AppShellTopNavWithSideNav.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AppShellWithBanner",
+  "args": [
+   "experimental",
+   "export",
+   "src/AppShellWithBanner.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AppShellWithBanner",
+    "src/AppShellWithBanner.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AspectRatioShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/AspectRatioShowcase.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AspectRatioShowcase",
+    "src/AspectRatioShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AspectRatioWidescreen",
+  "args": [
+   "experimental",
+   "export",
+   "src/AspectRatioWidescreen.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AspectRatioWidescreen",
+    "src/AspectRatioWidescreen.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AspectRatioCircleImage",
+  "args": [
+   "experimental",
+   "export",
+   "src/AspectRatioCircleImage.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AspectRatioCircleImage",
+    "src/AspectRatioCircleImage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AspectRatioImageGallery",
+  "args": [
+   "experimental",
+   "export",
+   "src/AspectRatioImageGallery.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AspectRatioImageGallery",
+    "src/AspectRatioImageGallery.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AspectRatioWithSkeleton",
+  "args": [
+   "experimental",
+   "export",
+   "src/AspectRatioWithSkeleton.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AspectRatioWithSkeleton",
+    "src/AspectRatioWithSkeleton.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AspectRatioSquareImage",
+  "args": [
+   "experimental",
+   "export",
+   "src/AspectRatioSquareImage.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AspectRatioSquareImage",
+    "src/AspectRatioSquareImage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_AvatarShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/AvatarShowcase.tsx",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AvatarShowcase",
+    "src/AvatarShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_AvatarGroupInteractive",
+  "args": [
+   "experimental",
+   "export",
+   "src/AvatarGroupInteractive.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AvatarGroupInteractive",
+    "src/AvatarGroupInteractive.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_BaseTypeaheadCustomSearch",
+  "args": [
+   "experimental",
+   "export",
+   "src/BaseTypeaheadCustomSearch.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "BaseTypeaheadCustomSearch",
+    "src/BaseTypeaheadCustomSearch.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_BaseTypeaheadMenu",
+  "args": [
+   "experimental",
+   "export",
+   "src/BaseTypeaheadMenu.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "BaseTypeaheadMenu",
+    "src/BaseTypeaheadMenu.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_BaseTypeaheadShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/BaseTypeaheadShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "BaseTypeaheadShowcase",
+    "src/BaseTypeaheadShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_BottomSheetMobileKeyboard",
+  "args": [
+   "experimental",
+   "export",
+   "src/BottomSheetMobileKeyboard.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "BottomSheetMobileKeyboard",
+    "src/BottomSheetMobileKeyboard.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CalendarShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/CalendarShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CalendarShowcase",
+    "src/CalendarShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatComposerAttachments",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatComposerAttachments.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatComposerAttachments",
+    "src/ChatComposerAttachments.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatDictationDictationStates",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatDictationDictationStates.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatDictationDictationStates",
+    "src/ChatDictationDictationStates.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatSendButtonShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatSendButtonShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatSendButtonShowcase",
+    "src/ChatSendButtonShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CodeBlockBashCommand",
+  "args": [
+   "experimental",
+   "export",
+   "src/CodeBlockBashCommand.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CodeBlockBashCommand",
+    "src/CodeBlockBashCommand.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CommandPaletteEmptyBasic",
+  "args": [
+   "experimental",
+   "export",
+   "src/CommandPaletteEmptyBasic.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CommandPaletteEmptyBasic",
+    "src/CommandPaletteEmptyBasic.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ComplexSelectorShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/ComplexSelectorShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ComplexSelectorShowcase",
+    "src/ComplexSelectorShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DateInputShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/DateInputShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DateInputShowcase",
+    "src/DateInputShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DateTimeInputWithValidation",
+  "args": [
+   "experimental",
+   "export",
+   "src/DateTimeInputWithValidation.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DateTimeInputWithValidation",
+    "src/DateTimeInputWithValidation.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DrawerWidths",
+  "args": [
+   "experimental",
+   "export",
+   "src/DrawerWidths.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DrawerWidths",
+    "src/DrawerWidths.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DrawerHeaderShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/DrawerHeaderShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DrawerHeaderShowcase",
+    "src/DrawerHeaderShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_FieldStatusBasic",
+  "args": [
+   "experimental",
+   "export",
+   "src/FieldStatusBasic.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "FieldStatusBasic",
+    "src/FieldStatusBasic.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useContainerRevealHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useContainerRevealHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useContainerRevealHookUsage",
+    "src/useContainerRevealHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useFocusTrapHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useFocusTrapHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useFocusTrapHookUsage",
+    "src/useFocusTrapHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useIndicatorFocusRingHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useIndicatorFocusRingHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useIndicatorFocusRingHookUsage",
+    "src/useIndicatorFocusRingHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useInputContainerHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useInputContainerHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useInputContainerHookUsage",
+    "src/useInputContainerHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useInputStatusIconHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useInputStatusIconHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useInputStatusIconHookUsage",
+    "src/useInputStatusIconHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useLongPressHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useLongPressHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useLongPressHookUsage",
+    "src/useLongPressHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useOverflowHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useOverflowHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useOverflowHookUsage",
+    "src/useOverflowHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useScrollableAreaHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useScrollableAreaHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useScrollableAreaHookUsage",
+    "src/useScrollableAreaHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useScrollLockHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useScrollLockHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useScrollLockHookUsage",
+    "src/useScrollLockHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useScrollOverflowHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useScrollOverflowHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useScrollOverflowHookUsage",
+    "src/useScrollOverflowHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_HoverCardInteractiveContent",
+  "args": [
+   "experimental",
+   "export",
+   "src/HoverCardInteractiveContent.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "HoverCardInteractiveContent",
+    "src/HoverCardInteractiveContent.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useDirectionHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useDirectionHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useDirectionHookUsage",
+    "src/useDirectionHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ItemDocumentTabs",
+  "args": [
+   "experimental",
+   "export",
+   "src/ItemDocumentTabs.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ItemDocumentTabs",
+    "src/ItemDocumentTabs.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_LayoutPanelShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/LayoutPanelShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "LayoutPanelShowcase",
+    "src/LayoutPanelShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_MarkdownRichContent",
+  "args": [
+   "experimental",
+   "export",
+   "src/MarkdownRichContent.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "MarkdownRichContent",
+    "src/MarkdownRichContent.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_MultiSelectorForm",
+  "args": [
+   "experimental",
+   "export",
+   "src/MultiSelectorForm.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "MultiSelectorForm",
+    "src/MultiSelectorForm.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_OverflowListShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/OverflowListShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "OverflowListShowcase",
+    "src/OverflowListShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_PopoverBottomSheetAlternative",
+  "args": [
+   "experimental",
+   "export",
+   "src/PopoverBottomSheetAlternative.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "PopoverBottomSheetAlternative",
+    "src/PopoverBottomSheetAlternative.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ProgressBarShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/ProgressBarShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ProgressBarShowcase",
+    "src/ProgressBarShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ScrollableAreaOverscrollChaining",
+  "args": [
+   "experimental",
+   "export",
+   "src/ScrollableAreaOverscrollChaining.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ScrollableAreaOverscrollChaining",
+    "src/ScrollableAreaOverscrollChaining.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ScrollableAreaStickyGroupHeaders",
+  "args": [
+   "experimental",
+   "export",
+   "src/ScrollableAreaStickyGroupHeaders.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ScrollableAreaStickyGroupHeaders",
+    "src/ScrollableAreaStickyGroupHeaders.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ScrollableAreaStickyPassthrough",
+  "args": [
+   "experimental",
+   "export",
+   "src/ScrollableAreaStickyPassthrough.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ScrollableAreaStickyPassthrough",
+    "src/ScrollableAreaStickyPassthrough.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_SegmentedControlShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/SegmentedControlShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "SegmentedControlShowcase",
+    "src/SegmentedControlShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_SkeletonShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/SkeletonShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "SkeletonShowcase",
+    "src/SkeletonShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_StepperShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/StepperShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "StepperShowcase",
+    "src/StepperShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TableFloatingBulkActionsTable",
+  "args": [
+   "experimental",
+   "export",
+   "src/TableFloatingBulkActionsTable.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TableFloatingBulkActionsTable",
+    "src/TableFloatingBulkActionsTable.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TableLeadingMarkSelection",
+  "args": [
+   "experimental",
+   "export",
+   "src/TableLeadingMarkSelection.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TableLeadingMarkSelection",
+    "src/TableLeadingMarkSelection.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TabListTabsWithStatusDot",
+  "args": [
+   "experimental",
+   "export",
+   "src/TabListTabsWithStatusDot.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TabListTabsWithStatusDot",
+    "src/TabListTabsWithStatusDot.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TextWrap",
+  "args": [
+   "experimental",
+   "export",
+   "src/TextWrap.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TextWrap",
+    "src/TextWrap.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TimestampRelativeFormat",
+  "args": [
+   "experimental",
+   "export",
+   "src/TimestampRelativeFormat.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TimestampRelativeFormat",
+    "src/TimestampRelativeFormat.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TokenizerShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/TokenizerShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TokenizerShowcase",
+    "src/TokenizerShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ToolbarTableFilter",
+  "args": [
+   "experimental",
+   "export",
+   "src/ToolbarTableFilter.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ToolbarTableFilter",
+    "src/ToolbarTableFilter.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TopNavMegaMenuItemShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/TopNavMegaMenuItemShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TopNavMegaMenuItemShowcase",
+    "src/TopNavMegaMenuItemShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_AnimatorPlayingCards",
+  "args": [
+   "experimental",
+   "export",
+   "src/AnimatorPlayingCards.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AnimatorPlayingCards",
+    "src/AnimatorPlayingCards.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_PanDraggableBox",
+  "args": [
+   "experimental",
+   "export",
+   "src/PanDraggableBox.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "PanDraggableBox",
+    "src/PanDraggableBox.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_PanPlayingCard",
+  "args": [
+   "experimental",
+   "export",
+   "src/PanPlayingCard.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "PanPlayingCard",
+    "src/PanPlayingCard.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_chart_App",
+  "args": [
+   "experimental",
+   "export",
+   "src/App.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_aliased",
+  "args": [
+   "experimental",
+   "export",
+   "src/aliased.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_changing",
+  "args": [
+   "experimental",
+   "export",
+   "src/changing.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_fixed",
+  "args": [
+   "experimental",
+   "export",
+   "src/fixed.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_kinds",
+  "args": [
+   "experimental",
+   "export",
+   "src/kinds.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_legend",
+  "args": [
+   "experimental",
+   "export",
+   "src/legend.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_line",
+  "args": [
+   "experimental",
+   "export",
+   "src/line.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_local",
+  "args": [
+   "experimental",
+   "export",
+   "src/local.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_namespace",
+  "args": [
+   "experimental",
+   "export",
+   "src/namespace.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_package",
+  "args": [
+   "experimental",
+   "export",
+   "src/package.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_sparkline",
+  "args": [
+   "experimental",
+   "export",
+   "src/sparkline.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_chart_throws",
+  "args": [
+   "experimental",
+   "export",
+   "src/throws.tsx"
+  ],
+  "fixture": "rendercharts"
+ },
+ {
+  "id": "x_export_app_App",
+  "args": [
+   "experimental",
+   "export",
+   "src/App.tsx"
+  ],
+  "fixture": "app"
+ },
+ {
+  "id": "x_export_app_App_json",
+  "args": [
+   "--json",
+   "experimental",
+   "export",
+   "src/App.tsx",
+   "--out",
+   "page.html"
+  ],
+  "fixture": "app"
+ },
+ {
+  "id": "x_export_proj_App",
+  "args": [
+   "experimental",
+   "export",
+   "proj/src/App.tsx"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_heading_title",
+  "args": [
+   "experimental",
+   "export",
+   "heading.tsx",
+   "--title",
+   "A <b> & \"q\""
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_abs_out",
+  "args": [
+   "experimental",
+   "export",
+   "basic.tsx",
+   "--out",
+   "/tmp/astryx-conformance/work/renderpages/sub/x.html"
+  ],
+  "fixture": "renderpages"
+ },
+ {
+  "id": "x_export_app_roundtrip",
+  "args": [
+   "experimental",
+   "import",
+   "src/App.html"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "export",
+    "src/App.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_AppShellContentOnly",
+  "args": [
+   "experimental",
+   "export",
+   "src/AppShellContentOnly.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AppShellContentOnly",
+    "src/AppShellContentOnly.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_AspectRatioShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/AspectRatioShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AspectRatioShowcase",
+    "src/AspectRatioShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_AvatarTooltip",
+  "args": [
+   "experimental",
+   "export",
+   "src/AvatarTooltip.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AvatarTooltip",
+    "src/AvatarTooltip.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_AvatarStatusDotShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/AvatarStatusDotShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "AvatarStatusDotShowcase",
+    "src/AvatarStatusDotShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_BannerSectionVariant",
+  "args": [
+   "experimental",
+   "export",
+   "src/BannerSectionVariant.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "BannerSectionVariant",
+    "src/BannerSectionVariant.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_BlockquoteWithCite",
+  "args": [
+   "experimental",
+   "export",
+   "src/BlockquoteWithCite.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "BlockquoteWithCite",
+    "src/BlockquoteWithCite.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_BreadcrumbItemShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/BreadcrumbItemShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "BreadcrumbItemShowcase",
+    "src/BreadcrumbItemShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ButtonSizeVariants",
+  "args": [
+   "experimental",
+   "export",
+   "src/ButtonSizeVariants.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ButtonSizeVariants",
+    "src/ButtonSizeVariants.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CardVariants",
+  "args": [
+   "experimental",
+   "export",
+   "src/CardVariants.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CardVariants",
+    "src/CardVariants.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CarouselCards",
+  "args": [
+   "experimental",
+   "export",
+   "src/CarouselCards.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CarouselCards",
+    "src/CarouselCards.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatComposerFooterActions",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatComposerFooterActions.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatComposerFooterActions",
+    "src/ChatComposerFooterActions.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatComposerDrawerShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatComposerDrawerShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatComposerDrawerShowcase",
+    "src/ChatComposerDrawerShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useChatPasteAsTokenHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useChatPasteAsTokenHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useChatPasteAsTokenHookUsage",
+    "src/useChatPasteAsTokenHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatLayoutScrollButtonLabels",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatLayoutScrollButtonLabels.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatLayoutScrollButtonLabels",
+    "src/ChatLayoutScrollButtonLabels.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatMessageGhost",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatMessageGhost.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatMessageGhost",
+    "src/ChatMessageGhost.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatMessageMetadataTimestamp",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatMessageMetadataTimestamp.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatMessageMetadataTimestamp",
+    "src/ChatMessageMetadataTimestamp.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ChatTokenizedTextBasic",
+  "args": [
+   "experimental",
+   "export",
+   "src/ChatTokenizedTextBasic.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ChatTokenizedTextBasic",
+    "src/ChatTokenizedTextBasic.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CheckboxInputShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/CheckboxInputShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CheckboxInputShowcase",
+    "src/CheckboxInputShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CitationSourceList",
+  "args": [
+   "experimental",
+   "export",
+   "src/CitationSourceList.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CitationSourceList",
+    "src/CitationSourceList.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CodeShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/CodeShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CodeShowcase",
+    "src/CodeShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CollapsibleGroupAccordion",
+  "args": [
+   "experimental",
+   "export",
+   "src/CollapsibleGroupAccordion.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CollapsibleGroupAccordion",
+    "src/CollapsibleGroupAccordion.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CommandPaletteEmptyShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/CommandPaletteEmptyShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CommandPaletteEmptyShowcase",
+    "src/CommandPaletteEmptyShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_CommandPaletteListBasic",
+  "args": [
+   "experimental",
+   "export",
+   "src/CommandPaletteListBasic.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "CommandPaletteListBasic",
+    "src/CommandPaletteListBasic.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ContextMenuItemShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/ContextMenuItemShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ContextMenuItemShowcase",
+    "src/ContextMenuItemShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DateRangeInputShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/DateRangeInputShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DateRangeInputShowcase",
+    "src/DateRangeInputShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DialogScrollingContent",
+  "args": [
+   "experimental",
+   "export",
+   "src/DialogScrollingContent.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DialogScrollingContent",
+    "src/DialogScrollingContent.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DrawerForm",
+  "args": [
+   "experimental",
+   "export",
+   "src/DrawerForm.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DrawerForm",
+    "src/DrawerForm.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DropdownMenuBottomSheet",
+  "args": [
+   "experimental",
+   "export",
+   "src/DropdownMenuBottomSheet.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DropdownMenuBottomSheet",
+    "src/DropdownMenuBottomSheet.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_DropdownMenuItemShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/DropdownMenuItemShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "DropdownMenuItemShowcase",
+    "src/DropdownMenuItemShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_FieldLabelBasic",
+  "args": [
+   "experimental",
+   "export",
+   "src/FieldLabelBasic.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "FieldLabelBasic",
+    "src/FieldLabelBasic.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_FormLayoutNested",
+  "args": [
+   "experimental",
+   "export",
+   "src/FormLayoutNested.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "FormLayoutNested",
+    "src/FormLayoutNested.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_HeadingCardGrid",
+  "args": [
+   "experimental",
+   "export",
+   "src/HeadingCardGrid.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "HeadingCardGrid",
+    "src/HeadingCardGrid.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useListFocusHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useListFocusHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useListFocusHookUsage",
+    "src/useListFocusHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_HoverCardShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/HoverCardShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "HoverCardShowcase",
+    "src/HoverCardShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_IconNonSemanticColors",
+  "args": [
+   "experimental",
+   "export",
+   "src/IconNonSemanticColors.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "IconNonSemanticColors",
+    "src/IconNonSemanticColors.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_IconSemanticColors",
+  "args": [
+   "experimental",
+   "export",
+   "src/IconSemanticColors.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "IconSemanticColors",
+    "src/IconSemanticColors.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_IconShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/IconShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "IconShowcase",
+    "src/IconShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_IconSizes",
+  "args": [
+   "experimental",
+   "export",
+   "src/IconSizes.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "IconSizes",
+    "src/IconSizes.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_IconStatusIcons",
+  "args": [
+   "experimental",
+   "export",
+   "src/IconStatusIcons.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "IconStatusIcons",
+    "src/IconStatusIcons.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useIconHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useIconHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useIconHookUsage",
+    "src/useIconHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_InputGroupShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/InputGroupShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "InputGroupShowcase",
+    "src/InputGroupShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ItemWithMedia",
+  "args": [
+   "experimental",
+   "export",
+   "src/ItemWithMedia.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ItemWithMedia",
+    "src/ItemWithMedia.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_LayoutFooterActions",
+  "args": [
+   "experimental",
+   "export",
+   "src/LayoutFooterActions.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "LayoutFooterActions",
+    "src/LayoutFooterActions.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_LayoutShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/LayoutShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "LayoutShowcase",
+    "src/LayoutShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_LinkExternalLinks",
+  "args": [
+   "experimental",
+   "export",
+   "src/LinkExternalLinks.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "LinkExternalLinks",
+    "src/LinkExternalLinks.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ListItemWithMedia",
+  "args": [
+   "experimental",
+   "export",
+   "src/ListItemWithMedia.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ListItemWithMedia",
+    "src/ListItemWithMedia.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_MarkdownDataTable",
+  "args": [
+   "experimental",
+   "export",
+   "src/MarkdownDataTable.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "MarkdownDataTable",
+    "src/MarkdownDataTable.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_MetadataListCollapsibleMetadata",
+  "args": [
+   "experimental",
+   "export",
+   "src/MetadataListCollapsibleMetadata.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "MetadataListCollapsibleMetadata",
+    "src/MetadataListCollapsibleMetadata.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_MobileNavToggleShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/MobileNavToggleShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "MobileNavToggleShowcase",
+    "src/MobileNavToggleShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_MultiSelectorGhostToolbar",
+  "args": [
+   "experimental",
+   "export",
+   "src/MultiSelectorGhostToolbar.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "MultiSelectorGhostToolbar",
+    "src/MultiSelectorGhostToolbar.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_NumberInputRangeNumberInput",
+  "args": [
+   "experimental",
+   "export",
+   "src/NumberInputRangeNumberInput.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "NumberInputRangeNumberInput",
+    "src/NumberInputRangeNumberInput.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useOutlineFromMarkdownHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useOutlineFromMarkdownHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useOutlineFromMarkdownHookUsage",
+    "src/useOutlineFromMarkdownHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_OverlayShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/OverlayShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "OverlayShowcase",
+    "src/OverlayShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_PopoverHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/PopoverHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "PopoverHookUsage",
+    "src/PopoverHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_usePowerSearchConfigHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/usePowerSearchConfigHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "usePowerSearchConfigHookUsage",
+    "src/usePowerSearchConfigHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_RadioListPricingTier",
+  "args": [
+   "experimental",
+   "export",
+   "src/RadioListPricingTier.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "RadioListPricingTier",
+    "src/RadioListPricingTier.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_SegmentedControlFillLayout",
+  "args": [
+   "experimental",
+   "export",
+   "src/SegmentedControlFillLayout.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "SegmentedControlFillLayout",
+    "src/SegmentedControlFillLayout.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_SelectorOptionDescriptions",
+  "args": [
+   "experimental",
+   "export",
+   "src/SelectorOptionDescriptions.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "SelectorOptionDescriptions",
+    "src/SelectorOptionDescriptions.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_SideNavItemBasic",
+  "args": [
+   "experimental",
+   "export",
+   "src/SideNavItemBasic.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "SideNavItemBasic",
+    "src/SideNavItemBasic.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_SpinnerShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/SpinnerShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "SpinnerShowcase",
+    "src/SpinnerShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_StatusDotShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/StatusDotShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "StatusDotShowcase",
+    "src/StatusDotShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_StepperWidthResponsiveCollapse",
+  "args": [
+   "experimental",
+   "export",
+   "src/StepperWidthResponsiveCollapse.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "StepperWidthResponsiveCollapse",
+    "src/StepperWidthResponsiveCollapse.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_SwitchWithStatus",
+  "args": [
+   "experimental",
+   "export",
+   "src/SwitchWithStatus.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "SwitchWithStatus",
+    "src/SwitchWithStatus.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_StickyColumnsHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/StickyColumnsHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "StickyColumnsHookUsage",
+    "src/StickyColumnsHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TableInlineFilterTable",
+  "args": [
+   "experimental",
+   "export",
+   "src/TableInlineFilterTable.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TableInlineFilterTable",
+    "src/TableInlineFilterTable.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TableShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/TableShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TableShowcase",
+    "src/TableShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TabListTabsWithBadge",
+  "args": [
+   "experimental",
+   "export",
+   "src/TabListTabsWithBadge.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TabListTabsWithBadge",
+    "src/TabListTabsWithBadge.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TextAreaShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/TextAreaShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TextAreaShowcase",
+    "src/TextAreaShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TextInputStatusVariant",
+  "args": [
+   "experimental",
+   "export",
+   "src/TextInputStatusVariant.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TextInputStatusVariant",
+    "src/TextInputStatusVariant.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TextWordBreak",
+  "args": [
+   "experimental",
+   "export",
+   "src/TextWordBreak.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TextWordBreak",
+    "src/TextWordBreak.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ThemeApply",
+  "args": [
+   "experimental",
+   "export",
+   "src/ThemeApply.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ThemeApply",
+    "src/ThemeApply.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ThemeNested",
+  "args": [
+   "experimental",
+   "export",
+   "src/ThemeNested.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ThemeNested",
+    "src/ThemeNested.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ThemeShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/ThemeShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ThemeShowcase",
+    "src/ThemeShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ThemeSwitcher",
+  "args": [
+   "experimental",
+   "export",
+   "src/ThemeSwitcher.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ThemeSwitcher",
+    "src/ThemeSwitcher.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useThemeHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useThemeHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useThemeHookUsage",
+    "src/useThemeHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useThemeNameHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useThemeNameHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useThemeNameHookUsage",
+    "src/useThemeNameHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ThumbnailDisabled",
+  "args": [
+   "experimental",
+   "export",
+   "src/ThumbnailDisabled.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ThumbnailDisabled",
+    "src/ThumbnailDisabled.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TimeInputStates",
+  "args": [
+   "experimental",
+   "export",
+   "src/TimeInputStates.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TimeInputStates",
+    "src/TimeInputStates.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TimestampShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/TimestampShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TimestampShowcase",
+    "src/TimestampShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_useToastHookUsage",
+  "args": [
+   "experimental",
+   "export",
+   "src/useToastHookUsage.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "useToastHookUsage",
+    "src/useToastHookUsage.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TokenizerClear",
+  "args": [
+   "experimental",
+   "export",
+   "src/TokenizerClear.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TokenizerClear",
+    "src/TokenizerClear.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TokenColors",
+  "args": [
+   "experimental",
+   "export",
+   "src/TokenColors.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TokenColors",
+    "src/TokenColors.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_ToolbarThreeSlot",
+  "args": [
+   "experimental",
+   "export",
+   "src/ToolbarThreeSlot.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "ToolbarThreeSlot",
+    "src/ToolbarThreeSlot.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TopNavItemShowcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/TopNavItemShowcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TopNavItemShowcase",
+    "src/TopNavItemShowcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TopNavCenteredNavigation",
+  "args": [
+   "experimental",
+   "export",
+   "src/TopNavCenteredNavigation.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TopNavCenteredNavigation",
+    "src/TopNavCenteredNavigation.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TreeListMailboxTree",
+  "args": [
+   "experimental",
+   "export",
+   "src/TreeListMailboxTree.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TreeListMailboxTree",
+    "src/TreeListMailboxTree.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_TypeaheadWithHelperText",
+  "args": [
+   "experimental",
+   "export",
+   "src/TypeaheadWithHelperText.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "TypeaheadWithHelperText",
+    "src/TypeaheadWithHelperText.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_blk_VisuallyHiddenSupplementaryContext",
+  "args": [
+   "experimental",
+   "export",
+   "src/VisuallyHiddenSupplementaryContext.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "VisuallyHiddenSupplementaryContext",
+    "src/VisuallyHiddenSupplementaryContext.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_dashboard-alert-rail",
+  "args": [
+   "experimental",
+   "export",
+   "src/dashboard-alert-rail.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "dashboard-alert-rail",
+    "src/dashboard-alert-rail.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_dashboard-composition",
+  "args": [
+   "experimental",
+   "export",
+   "src/dashboard-composition.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "dashboard-composition",
+    "src/dashboard-composition.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_dashboard-progress",
+  "args": [
+   "experimental",
+   "export",
+   "src/dashboard-progress.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "dashboard-progress",
+    "src/dashboard-progress.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_detail-page",
+  "args": [
+   "experimental",
+   "export",
+   "src/detail-page.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "detail-page",
+    "src/detail-page.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_editor",
+  "args": [
+   "experimental",
+   "export",
+   "src/editor.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "editor",
+    "src/editor.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_form-two-column",
+  "args": [
+   "experimental",
+   "export",
+   "src/form-two-column.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "form-two-column",
+    "src/form-two-column.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_form-wizard-inline",
+  "args": [
+   "experimental",
+   "export",
+   "src/form-wizard-inline.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "form-wizard-inline",
+    "src/form-wizard-inline.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_form-wizard-vertical",
+  "args": [
+   "experimental",
+   "export",
+   "src/form-wizard-vertical.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "form-wizard-vertical",
+    "src/form-wizard-vertical.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_kanban-board",
+  "args": [
+   "experimental",
+   "export",
+   "src/kanban-board.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "kanban-board",
+    "src/kanban-board.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_login-card",
+  "args": [
+   "experimental",
+   "export",
+   "src/login-card.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "login-card",
+    "src/login-card.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_login-split",
+  "args": [
+   "experimental",
+   "export",
+   "src/login-split.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "login-split",
+    "src/login-split.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_login-sso",
+  "args": [
+   "experimental",
+   "export",
+   "src/login-sso.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "login-sso",
+    "src/login-sso.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_messaging-shell",
+  "args": [
+   "experimental",
+   "export",
+   "src/messaging-shell.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "messaging-shell",
+    "src/messaging-shell.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_mixed-gallery",
+  "args": [
+   "experimental",
+   "export",
+   "src/mixed-gallery.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "mixed-gallery",
+    "src/mixed-gallery.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_product-detail",
+  "args": [
+   "experimental",
+   "export",
+   "src/product-detail.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "product-detail",
+    "src/product-detail.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_product-gallery",
+  "args": [
+   "experimental",
+   "export",
+   "src/product-gallery.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "product-gallery",
+    "src/product-gallery.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_settings",
+  "args": [
+   "experimental",
+   "export",
+   "src/settings.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "settings",
+    "src/settings.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_settings-dialog",
+  "args": [
+   "experimental",
+   "export",
+   "src/settings-dialog.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "settings-dialog",
+    "src/settings-dialog.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_settings-sidebar",
+  "args": [
+   "experimental",
+   "export",
+   "src/settings-sidebar.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "settings-sidebar",
+    "src/settings-sidebar.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_shell-nav",
+  "args": [
+   "experimental",
+   "export",
+   "src/shell-nav.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "shell-nav",
+    "src/shell-nav.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_shell-side-nav",
+  "args": [
+   "experimental",
+   "export",
+   "src/shell-side-nav.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "shell-side-nav",
+    "src/shell-side-nav.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_shell-top-nav",
+  "args": [
+   "experimental",
+   "export",
+   "src/shell-top-nav.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "shell-top-nav",
+    "src/shell-top-nav.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_side-gallery",
+  "args": [
+   "experimental",
+   "export",
+   "src/side-gallery.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "side-gallery",
+    "src/side-gallery.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_table",
+  "args": [
+   "experimental",
+   "export",
+   "src/table.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "table",
+    "src/table.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_table-page",
+  "args": [
+   "experimental",
+   "export",
+   "src/table-page.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "table-page",
+    "src/table-page.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_table-tree",
+  "args": [
+   "experimental",
+   "export",
+   "src/table-tree.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "table-tree",
+    "src/table-tree.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_theme-showcase",
+  "args": [
+   "experimental",
+   "export",
+   "src/theme-showcase.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "theme-showcase",
+    "src/theme-showcase.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_tpl_work-item-detail",
+  "args": [
+   "experimental",
+   "export",
+   "src/work-item-detail.tsx"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "template",
+    "work-item-detail",
+    "src/work-item-detail.tsx"
+   ]
+  ]
+ },
+ {
+  "id": "x_export_props_unknown_App",
+  "args": [
+   "experimental",
+   "export",
+   "unknown/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_unknown_Other",
+  "args": [
+   "experimental",
+   "export",
+   "unknown/src/Other.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_pass_App",
+  "args": [
+   "experimental",
+   "export",
+   "pass/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_runtime_App",
+  "args": [
+   "experimental",
+   "export",
+   "runtime/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_build_App",
+  "args": [
+   "experimental",
+   "export",
+   "build/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_notypes_App",
+  "args": [
+   "experimental",
+   "export",
+   "notypes/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_nocore_App",
+  "args": [
+   "experimental",
+   "export",
+   "nocore/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ }
+]

@@ -1,0 +1,309 @@
+{
+ "inputs": {
+  "files": {
+   "docs/guide.doc.mjs": "const intro = {title: 'Intro', content: [{type: 'prose', text: 'Run `npx astryx docs` first.'}]};\nexport default {type: 'generic', name: 'guide', title: 'Guide', description: 'd', sections: [intro,\n  {title: 'Setup', content: [{type: 'code', lang: 'bash', code: 'npm install x\\npnpm exec astryx build'}, {type: 'prose', text: 'Then `astryx doctor` and `npx astryx docs`.'}]},\n]};\n"
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": {
+  "texts": [
+   [
+    "Run `npx astryx docs` then `pnpm exec astryx build x`.",
+    null,
+    [
+     {
+      "at": 5,
+      "written": "npx astryx docs",
+      "code": "runner_command",
+      "fix": "Write the token `{@command docs}`; the CLI shows it with your project's runner, and a download runner with the bare name fetches an unrelated package called astryx."
+     },
+     {
+      "at": 28,
+      "written": "pnpm exec astryx build",
+      "code": "runner_command",
+      "fix": "Write the token `{@command build}`; the CLI shows it with your project's runner."
+     }
+    ]
+   ],
+   [
+    "npx -y astryx@latest init\npnpm astryx doctor && yarn astryx template x",
+    "bash",
+    [
+     {
+      "at": 0,
+      "written": "npx -y astryx@latest init",
+      "code": "runner_command",
+      "fix": "Write the token `{@command init}`; the CLI shows it with your project's runner, and a download runner with the bare name fetches an unrelated package called astryx."
+     },
+     {
+      "at": 26,
+      "written": "pnpm astryx doctor",
+      "code": "runner_command",
+      "fix": "Write the token `{@command doctor}`; the CLI shows it with your project's runner."
+     },
+     {
+      "at": 48,
+      "written": "yarn astryx template",
+      "code": "runner_command",
+      "fix": "Write the token `{@command template}`; the CLI shows it with your project's runner."
+     }
+    ]
+   ],
+   [
+    "`npm install @astryxdesign/core` and `pnpm add -D x` and `yarn global add astryx`",
+    null,
+    [
+     {
+      "at": 0,
+      "written": "npm install @astryxdesign/core",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm install @astryxdesign/core}`; the CLI shows it in your reader's package manager"
+     },
+     {
+      "at": 37,
+      "written": "pnpm add -D x",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm install x --dev}`; the CLI shows it in your reader's package manager"
+     },
+     {
+      "at": 57,
+      "written": "yarn global add astryx",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm install astryx --global}`; the CLI shows it in your reader's package manager"
+     }
+    ]
+   ],
+   [
+    "`astryx docs theme` `astryx component Button` `npm run build` `pnpm build` `npm test -- --watch`",
+    null,
+    [
+     {
+      "at": 20,
+      "written": "astryx component Button",
+      "code": "plain_command",
+      "fix": "Write `{@command component Button}`; the CLI shows it with your reader's runner and checks that the command exists"
+     },
+     {
+      "at": 46,
+      "written": "npm run build",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm run build}`; the CLI shows it in your reader's package manager"
+     },
+     {
+      "at": 62,
+      "written": "pnpm build",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm run build}`; the CLI shows it in your reader's package manager"
+     },
+     {
+      "at": 75,
+      "written": "npm test -- --watch",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm run test --watch}`; the CLI shows it in your reader's package manager"
+     }
+    ]
+   ],
+   [
+    "{@command docs} {@command nope} {@command --version} {@pm install x} {@pm-only yarn \"why\" foo} {@foo bar} {@@command x} {@command docs",
+    null,
+    [
+     {
+      "at": 0,
+      "written": "{@command docs",
+      "code": "doc_token",
+      "fix": "This token never closes, so it prints as written: end it with `}`, and close any quote inside it"
+     },
+     {
+      "at": 16,
+      "written": "{@command nope}",
+      "code": "doc_token",
+      "fix": "`nope` is not an Astryx command; the commands are blog, build, component, discover, docs, doctor, gap-report, help, hook, init, integration, manifest, mcp, postinstall, search, swizzle, template, theme, upgrade"
+     },
+     {
+      "at": 95,
+      "written": "{@foo bar}",
+      "code": "doc_token",
+      "fix": "Doc tokens are `{@link}`, `{@command}`, `{@pm}` and `{@pm-only}`; write `{@@…}` to show a token as written"
+     }
+    ]
+   ],
+   [
+    "$ npm i -g @astryxdesign/cli\n$ bunx astryx docs # comment\nnpm pkg set name=x",
+    "sh",
+    [
+     {
+      "at": 0,
+      "written": "npm i -g @astryxdesign/cli",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm install @astryxdesign/cli --global}`; the CLI shows it in your reader's package manager"
+     },
+     {
+      "at": 31,
+      "written": "bunx astryx docs",
+      "code": "runner_command",
+      "fix": "Write the token `{@command docs}`; the CLI shows it with your project's runner, and a download runner with the bare name fetches an unrelated package called astryx."
+     },
+     {
+      "at": 58,
+      "written": "npm pkg set name=x",
+      "code": "package_manager_command",
+      "fix": "Only npm runs this; write `{@pm-only npm \"<why only npm>\" pkg set name=x}` with the reason readers see, or the `{@pm …}` step every package manager runs"
+     }
+    ]
+   ],
+   [
+    "npx astryx docs",
+    "tsx",
+    [
+     {
+      "at": 0,
+      "written": "npx astryx docs",
+      "code": "runner_command",
+      "fix": "Write the token `{@command docs}`; the CLI shows it with your project's runner, and a download runner with the bare name fetches an unrelated package called astryx."
+     }
+    ]
+   ],
+   [
+    "`npx tsc --noEmit` `npx @scope/tool` `npm exec -- astryx doctor` `bun x astryx`",
+    null,
+    [
+     {
+      "at": 0,
+      "written": "npx tsc --noEmit",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm exec tsc --noEmit}`; the CLI shows it in your reader's package manager"
+     },
+     {
+      "at": 19,
+      "written": "npx @scope/tool",
+      "code": "package_manager_command",
+      "fix": "Write `{@pm dlx @scope/tool}`; the CLI shows it in your reader's package manager"
+     },
+     {
+      "at": 38,
+      "written": "npm exec -- astryx doctor",
+      "code": "runner_command",
+      "fix": "Write the token `{@command doctor}`; the CLI shows it with your project's runner, and a download runner with the bare name fetches an unrelated package called astryx."
+     },
+     {
+      "at": 66,
+      "written": "bun x astryx",
+      "code": "runner_command",
+      "fix": "Write the token `{@command …}`; the CLI shows it with your project's runner, and a download runner with the bare name fetches an unrelated package called astryx."
+     }
+    ]
+   ]
+  ],
+  "tokens": [
+   [
+    "astryx docs",
+    "{@command docs}"
+   ],
+   [
+    "npx tsc",
+    "{@pm exec tsc}"
+   ],
+   [
+    "npx --yes foo",
+    "{@pm dlx foo}"
+   ],
+   [
+    "pnpm dlx astryx docs",
+    "{@command docs}"
+   ],
+   [
+    "yarn global add x",
+    "{@pm install x --global}"
+   ],
+   [
+    "yarn global list",
+    "{@pm-only yarn-classic \"<why only yarn-classic>\" global list}"
+   ],
+   [
+    "npm i -DE react",
+    "{@pm install react --dev --exact}"
+   ],
+   [
+    "npm run astryx -- docs",
+    "{@command docs}"
+   ],
+   [
+    "npm",
+    "{@pm install}"
+   ],
+   [
+    "pnpm build",
+    "{@pm run build}"
+   ],
+   [
+    "npm pack",
+    "{@pm-only npm \"<why only npm>\" pack}"
+   ],
+   [
+    "pnpm add --frozen x",
+    "{@pm-only pnpm \"<why only pnpm>\" add --frozen x}"
+   ],
+   [
+    "bun add -d x",
+    "{@pm install x --dev}"
+   ],
+   [
+    "npm exec astryx",
+    null
+   ],
+   [
+    "yarn exec -- astryx template x",
+    "{@command template x}"
+   ]
+  ],
+  "docsDir": "<scratch>/docs",
+  "notes": [
+   {
+    "code": "runner_command",
+    "topic": "guide",
+    "section": "Intro",
+    "file": "<scratch>/docs/guide.doc.mjs",
+    "line": 1,
+    "command": "npx astryx docs",
+    "message": "\"guide\" (section \"Intro\") writes `npx astryx docs` (line 1). Write the token `{@command docs}`; the CLI shows it with your project's runner, and a download runner with the bare name fetches an unrelated package called astryx."
+   },
+   {
+    "code": "package_manager_command",
+    "topic": "guide",
+    "section": "Setup",
+    "file": "<scratch>/docs/guide.doc.mjs",
+    "line": 3,
+    "command": "npm install x",
+    "message": "\"guide\" (section \"Setup\") writes `npm install x` (line 3). Write `{@pm install x}`; the CLI shows it in your reader's package manager"
+   },
+   {
+    "code": "runner_command",
+    "topic": "guide",
+    "section": "Setup",
+    "file": "<scratch>/docs/guide.doc.mjs",
+    "line": 3,
+    "command": "pnpm exec astryx build",
+    "message": "\"guide\" (section \"Setup\") writes `pnpm exec astryx build` (line 3). Write the token `{@command build}`; the CLI shows it with your project's runner."
+   },
+   {
+    "code": "plain_command",
+    "topic": "guide",
+    "section": "Setup",
+    "file": "<scratch>/docs/guide.doc.mjs",
+    "line": 3,
+    "command": "astryx doctor",
+    "message": "\"guide\" (section \"Setup\") writes `astryx doctor` (line 3). Write `{@command doctor}`; the CLI shows it with your reader's runner and checks that the command exists"
+   },
+   {
+    "code": "runner_command",
+    "topic": "guide",
+    "section": "Setup",
+    "file": "<scratch>/docs/guide.doc.mjs",
+    "line": 3,
+    "command": "npx astryx docs",
+    "message": "\"guide\" (section \"Setup\") writes `npx astryx docs` (line 3). Write the token `{@command docs}`; the CLI shows it with your project's runner, and a download runner with the bare name fetches an unrelated package called astryx."
+   }
+  ]
+ }
+}

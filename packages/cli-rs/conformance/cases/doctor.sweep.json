@@ -1,0 +1,188 @@
+[
+  {
+    "id": "sweep_doctor_skills_place",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.mjs",
+        "text": "export default { skills: { to: 'skills' } };\n"
+      }
+    ]
+  },
+  {
+    "id": "sweep_doctor_skills_place_after_init_json",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.mjs",
+        "text": "export default { skills: { to: ['skills', './team'] } };\n"
+      },
+      [
+        "init"
+      ]
+    ]
+  },
+  {
+    "id": "sweep_doctor_block_and_skill",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "integration",
+    "pre": [
+      {
+        "write": "astryx.config.mjs",
+        "text": "export default { skills: { to: ['agents-md', 'skills'] } };\n"
+      },
+      [
+        "init"
+      ]
+    ]
+  },
+  {
+    "id": "sweep_doctor_plain_named_skill",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": ".claude/skills/astryx/SKILL.md",
+        "text": "x"
+      }
+    ]
+  },
+  {
+    "id": "sweep_doctor_split_copies",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.mjs",
+        "text": "export default { skills: { to: 'skills' } };\n"
+      },
+      [
+        "init"
+      ],
+      {
+        "write": ".agents/skills/astryx-project/SKILL.md",
+        "text": "mine"
+      }
+    ]
+  },
+  {
+    "id": "native-ts_enum",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "enum Mode { Light, Dark }\nexport default {integrations: [], mode: Mode.Light};\n"
+      }
+    ]
+  },
+  {
+    "id": "native-ts_namespace",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "namespace Kit { export const name = '@acme/kit'; }\nexport default {integrations: []};\n"
+      }
+    ]
+  },
+  {
+    "id": "native-ts_parameter_property",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "class Box { constructor(private size: number) {} }\nexport default {integrations: []};\n"
+      }
+    ]
+  },
+  {
+    "id": "native-ts_angle_assertion",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "const list = <string[]>[];\nexport default {integrations: list};\n"
+      }
+    ]
+  },
+  {
+    "id": "native-ts_extensionless_import",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "package.json",
+        "text": "{\"name\":\"app\",\"version\":\"1.0.0\",\"private\":true,\"type\":\"module\",\"dependencies\":{\"@astryxdesign/core\":\"0.7.18\",\"react\":\"^19.0.0\",\"react-dom\":\"^19.0.0\",\"@stylexjs/stylex\":\"^0.19.0\"}}\n"
+      },
+      {
+        "write": "helper.ts",
+        "text": "export const kits: string[] = [];\n"
+      },
+      {
+        "write": "astryx.config.ts",
+        "text": "import {kits} from './helper';\nexport default {integrations: kits};\n"
+      }
+    ]
+  },
+  {
+    "id": "native-ts_cut_short",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "export default {\n  integrations: [] as string[],\n  docs: { lang: 'en' satisfies"
+      }
+    ]
+  },
+  {
+    "id": "native-ts_valid_module",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "package.json",
+        "text": "{\"name\":\"app\",\"version\":\"1.0.0\",\"private\":true,\"type\":\"module\",\"dependencies\":{\"@astryxdesign/core\":\"0.7.18\",\"react\":\"^19.0.0\",\"react-dom\":\"^19.0.0\",\"@stylexjs/stylex\":\"^0.19.0\"}}\n"
+      },
+      {
+        "write": "helper.ts",
+        "text": "export const kits: string[] = [];\n"
+      },
+      {
+        "write": "astryx.config.ts",
+        "text": "import {kits} from './helper.ts';\ninterface Config { integrations: string[] }\nexport default {integrations: kits} satisfies Config;\n"
+      }
+    ]
+  }
+]

@@ -1,0 +1,311 @@
+[
+  {
+    "id": "tl_broken_local_list",
+    "args": [
+      "theme",
+      "list"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "theme",
+        "template",
+        "src/themes/broken/aTheme.ts"
+      ],
+      [
+        "theme",
+        "template",
+        "src/themes/broken/bTheme.ts"
+      ]
+    ]
+  },
+  {
+    "id": "tl_broken_local_list_json",
+    "args": [
+      "theme",
+      "list",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "theme",
+        "template",
+        "src/themes/broken/aTheme.ts"
+      ],
+      [
+        "theme",
+        "template",
+        "src/themes/broken/bTheme.ts"
+      ]
+    ]
+  },
+  {
+    "id": "tl_broken_local_add",
+    "args": [
+      "theme",
+      "add",
+      "broken"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "theme",
+        "template",
+        "src/themes/broken/aTheme.ts"
+      ],
+      [
+        "theme",
+        "template",
+        "src/themes/broken/bTheme.ts"
+      ]
+    ]
+  },
+  {
+    "id": "tl_broken_local_add_json",
+    "args": [
+      "theme",
+      "add",
+      "broken",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "theme",
+        "template",
+        "src/themes/broken/aTheme.ts"
+      ],
+      [
+        "theme",
+        "template",
+        "src/themes/broken/bTheme.ts"
+      ]
+    ]
+  },
+  {
+    "id": "tl_add_then_remove_last",
+    "args": [
+      "theme",
+      "remove",
+      "neutral"
+    ],
+    "fixture": "large",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "neutral"
+      ]
+    ]
+  },
+  {
+    "id": "tl_add_two_remove_default",
+    "args": [
+      "theme",
+      "remove",
+      "neutral"
+    ],
+    "fixture": "large",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "neutral"
+      ],
+      [
+        "theme",
+        "add",
+        "stone"
+      ]
+    ]
+  },
+  {
+    "id": "tl_add_two_use",
+    "args": [
+      "theme",
+      "use",
+      "stone"
+    ],
+    "fixture": "large",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "neutral"
+      ],
+      [
+        "theme",
+        "add",
+        "stone"
+      ]
+    ]
+  },
+  {
+    "id": "tl_eject_into_named_fork",
+    "args": [
+      "theme",
+      "eject",
+      "neutral",
+      "src/themes/ocean"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "tl_eject_into_named_fork_json",
+    "args": [
+      "theme",
+      "eject",
+      "neutral",
+      "src/themes/ocean",
+      "--json"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "tl_template_existing_other",
+    "args": [
+      "theme",
+      "template",
+      "package.json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "tl_template_existing_ts",
+    "args": [
+      "theme",
+      "template",
+      "x.ts"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "theme",
+        "template",
+        "x.ts"
+      ]
+    ]
+  },
+  {
+    "id": "tl_targets_dotted",
+    "args": [
+      "theme",
+      "targets",
+      " .Button "
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "tb_unmarked_css",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean/oceanTheme.ts"
+    ],
+    "fixture": "integration-themes",
+    "cwd": "integration-themes/cssonly"
+  },
+  {
+    "id": "tb_unmarked_css_json",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean/oceanTheme.ts",
+      "--json"
+    ],
+    "fixture": "integration-themes",
+    "cwd": "integration-themes/cssonly"
+  },
+  {
+    "id": "tb_unmarked_css_check",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean/oceanTheme.ts",
+      "--check"
+    ],
+    "fixture": "integration-themes",
+    "cwd": "integration-themes/cssonly"
+  },
+  {
+    "id": "tb_out_is_source",
+    "args": [
+      "theme",
+      "build",
+      "themes/alpha.mjs",
+      "--out",
+      "themes/alpha.mjs"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "tb_out_other_source",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean.ts",
+      "--out",
+      "out/o.css"
+    ],
+    "fixture": "themes",
+    "pre": [
+      [
+        "theme",
+        "build",
+        "themes/alpha.mjs",
+        "--out",
+        "out/o.css"
+      ]
+    ]
+  },
+  {
+    "id": "tb_out_other_source_json",
+    "args": [
+      "theme",
+      "build",
+      "themes/ocean.ts",
+      "--out",
+      "out/o.css",
+      "--json"
+    ],
+    "fixture": "themes",
+    "pre": [
+      [
+        "theme",
+        "build",
+        "themes/alpha.mjs",
+        "--out",
+        "out/o.css"
+      ]
+    ]
+  },
+  {
+    "id": "tb_batch_after_unmarked",
+    "args": [
+      "theme",
+      "build",
+      "themes/alpha.mjs",
+      "themes/beta.mjs"
+    ],
+    "fixture": "themes",
+    "pre": [
+      [
+        "theme",
+        "template",
+        "themes/beta.ts"
+      ]
+    ]
+  },
+  {
+    "id": "tb_batch_two",
+    "args": [
+      "theme",
+      "build",
+      "themes/alpha.mjs",
+      "themes/beta.mjs",
+      "themes/gamma.mjs"
+    ],
+    "fixture": "themes"
+  }
+]

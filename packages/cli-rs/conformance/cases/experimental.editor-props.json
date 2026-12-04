@@ -1,0 +1,1322 @@
+[
+ {
+  "id": "editor-props_set_padding_card",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_padding_card_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20px",
+   "--on",
+   "card",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_bg_button",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#2563eb",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_bg_button_hover",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#1d4ed8",
+   "--on",
+   "button",
+   "--state",
+   "hover"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_bg_button_state_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#1d4ed8",
+   "--on",
+   "button",
+   "--state",
+   "hovr"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_padding_bad",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "banana",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_padding_bad_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "banana",
+   "--on",
+   "card",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_color_not_color",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "12px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_no_on",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_part_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20px",
+   "--on",
+   "crad"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_prop_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "paddng",
+   "20px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_var_ok",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "var(--color-accent)",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_var_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "var(--color-acent)",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_var_unknown",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "var(--nothing-here)",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_var_fallback",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "var(--x, 12px)",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_cycle",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "var(--color-accent)",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_cycle_pair",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-border",
+   "var(--color-accent)",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--color-accent",
+    "var(--color-border)",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_letter_spacing_heading",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "letter-spacing",
+   "0.02em",
+   "--on",
+   "heading"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_font_weight_heading",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "font-weight",
+   "700",
+   "--on",
+   "heading"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_radius_card",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-radius",
+   "12px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_holding",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "gap",
+   "12px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "20px",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_holding_same",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "24px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "20px",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_undo_back",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "20px",
+    "--on",
+    "card"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "24px",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_undo_back_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "20px",
+    "--on",
+    "card"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "24px",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_undo_named",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "padding",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "20px",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_after_dial",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_bg_button_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#2563eb",
+   "--on",
+   "button",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_shadow_card",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "box-shadow",
+   "0 2px 8px rgba(0,0,0,0.2)",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_pair_color",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#fff #111",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_group",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "12px",
+   "--on",
+   "inputs"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_part_in_place",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "card",
+   "padding",
+   "20px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_dial_on_part",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "corners",
+   "pill",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_many",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "16px",
+    "--on",
+    "card"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "gap",
+    "8px",
+    "--on",
+    "card"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "background-color",
+    "#f8fafc",
+    "--on",
+    "card"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "border-color",
+    "#e2e8f0",
+    "--on",
+    "card"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "background-color",
+    "#2563eb",
+    "--on",
+    "button"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "color",
+    "#ffffff",
+    "--on",
+    "button"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "border-radius",
+    "12px",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_when_variant",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#7c3aed",
+   "--on",
+   "button",
+   "--when",
+   "variant:primary"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_when_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#7c3aed",
+   "--on",
+   "button",
+   "--when",
+   "variant:primry"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_state_list",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#7c3aed",
+   "--on",
+   "button",
+   "--state",
+   "hover,focus-visible"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_undo_state",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "background-color",
+   "--on",
+   "button",
+   "--state",
+   "hover"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "background-color",
+    "#1d4ed8",
+    "--on",
+    "button",
+    "--state",
+    "hover"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_mode_dark",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#111827",
+   "--on",
+   "card",
+   "--mode",
+   "dark"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_mode_not_color",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20px",
+   "--on",
+   "card",
+   "--mode",
+   "dark"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_token_on_part",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "#7c3aed",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_near_keyword",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "text-transform",
+   "upper",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_bare_number",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_@large",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "20px",
+   "--on",
+   "card"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_set_--json_@large",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "background-color",
+   "#2563eb",
+   "--on",
+   "button",
+   "--json"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props_undo_back_@large",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "20px",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ }
+]

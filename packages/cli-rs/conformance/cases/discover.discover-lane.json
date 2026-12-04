@@ -1,0 +1,318 @@
+[
+  {
+    "id": "dl_astryxdesign-theme-gothic_@app",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic-gothic_--json_@app",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic/gothic",
+      "--json"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic_@integration",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic-gothic_--json_@integration",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic/gothic",
+      "--json"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic_@large",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic-gothic_--json_@large",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic/gothic",
+      "--json"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic_@pm-pnpm",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic"
+    ],
+    "fixture": "pm-pnpm"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic-gothic_--json_@pm-pnpm",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic/gothic",
+      "--json"
+    ],
+    "fixture": "pm-pnpm"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic_@pm-bun",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic"
+    ],
+    "fixture": "pm-bun"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic-gothic_--json_@pm-bun",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic/gothic",
+      "--json"
+    ],
+    "fixture": "pm-bun"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic_@nocore",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic"
+    ],
+    "fixture": "nocore"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic-gothic_--json_@nocore",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic/gothic",
+      "--json"
+    ],
+    "fixture": "nocore"
+  },
+  {
+    "id": "dl_astryxdesign-richtext_RichTextEditor_@app",
+    "args": [
+      "discover",
+      "@astryxdesign/richtext",
+      "RichTextEditor"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "dl_astryxdesign-richtext9.9.9_@app",
+    "args": [
+      "discover",
+      "@astryxdesign/richtext@9.9.9"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "dl_astryxdesign-richtext-Nope_@app",
+    "args": [
+      "discover",
+      "@astryxdesign/richtext/Nope"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "dl_astryxdesign-theme-gothic-goth_@integration",
+    "args": [
+      "discover",
+      "@astryxdesign/theme-gothic/goth"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_rich-text-editor_@integration",
+    "args": [
+      "discover",
+      "rich text editor"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_rich-text-editor_--json_@large",
+    "args": [
+      "discover",
+      "rich text editor",
+      "--json"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_creamy-yellow_@integration",
+    "args": [
+      "discover",
+      "creamy yellow"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_creamy-yellow_--json_@large",
+    "args": [
+      "discover",
+      "creamy yellow",
+      "--json"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_gothik_@integration",
+    "args": [
+      "discover",
+      "gothik"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_gothik_--json_@large",
+    "args": [
+      "discover",
+      "gothik",
+      "--json"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_themes_@integration",
+    "args": [
+      "discover",
+      "themes"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_themes_--json_@large",
+    "args": [
+      "discover",
+      "themes",
+      "--json"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_acme-kit-card_@integration",
+    "args": [
+      "discover",
+      "@acme/kit card"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_acme-kit-card_--json_@large",
+    "args": [
+      "discover",
+      "@acme/kit card",
+      "--json"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_color-tokens_@integration",
+    "args": [
+      "discover",
+      "color tokens"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "dl_color-tokens_--json_@large",
+    "args": [
+      "discover",
+      "color tokens",
+      "--json"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_chart_--limit_3_@large",
+    "args": [
+      "discover",
+      "chart",
+      "--limit",
+      "3"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_chart_--available_--type_template_@large",
+    "args": [
+      "discover",
+      "chart",
+      "--available",
+      "--type",
+      "template"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_editor_--installed_@large",
+    "args": [
+      "discover",
+      "editor",
+      "--installed"
+    ],
+    "fixture": "large"
+  },
+  {
+    "id": "dl_--available_@discover-iconsets",
+    "args": [
+      "discover",
+      "--available"
+    ],
+    "fixture": "discover-iconsets"
+  },
+  {
+    "id": "dl_acme-glyphs_@discover-iconsets",
+    "args": [
+      "discover",
+      "@acme/glyphs"
+    ],
+    "fixture": "discover-iconsets"
+  },
+  {
+    "id": "dl_acme-glyphs-glyphs_@discover-iconsets",
+    "args": [
+      "discover",
+      "@acme/glyphs/glyphs"
+    ],
+    "fixture": "discover-iconsets"
+  },
+  {
+    "id": "dl_glyph_--type_icon-set_@discover-iconsets",
+    "args": [
+      "discover",
+      "glyph",
+      "--type",
+      "icon-set"
+    ],
+    "fixture": "discover-iconsets"
+  },
+  {
+    "id": "dl__@docsint",
+    "args": [
+      "discover"
+    ],
+    "fixture": "docsint"
+  },
+  {
+    "id": "dl_--json_@docsint",
+    "args": [
+      "discover",
+      "--json"
+    ],
+    "fixture": "docsint"
+  }
+]

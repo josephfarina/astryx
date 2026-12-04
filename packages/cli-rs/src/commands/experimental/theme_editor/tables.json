@@ -1,0 +1,5888 @@
+{
+ "nameRule": "lowercase letters, digits and dashes, starting with a letter, a dash only between letters or digits (no two in a row, none at the end), 64 characters at most, and not a name Windows reserves (con, prn, aux, nul, com0-com9, lpt0-lpt9, and com¹-com³, lpt¹-lpt³)",
+ "dials": {
+  "corners": {
+   "help": "How round corners are. Rungs: square (0px), small (8px), medium (10px), large (12px), round (16px), 24px (the step between round and pill), pill (fully round), or a size like 6px. more and less step through them in that order, 24px included. Whole theme: sets the 4 corner tokens in the base theme's proportions (containers and pages at most as round as at pill; inner corners at most as round as at round), and gives the chat radius (--radius-chat: a composer, its drawer, message bubbles) from the container radius, at the base theme's ratio of the two and at most one and a half times the base's chat radius, so it follows it and moves the way the corners move. With --on <part or group>: that part's border-radius. Corners are a size, so they are the same in light and dark.",
+   "values": "square|small|medium|large|round|pill|more|less|<size like 6px>",
+   "examples": [
+    "set my corners pill",
+    "set my corners more",
+    "set my corners square --on button",
+    "set my corners large --on containers"
+   ],
+   "words": "round rounded radius corner corners curve curved circle circular pill sharp square border-radius bubbly soft"
+  },
+  "spacing": {
+   "help": "How much room there is: padding, gaps and control heights together. Rungs: tight (x0.75), compact (x0.875), medium (x1), roomy (x1.125), spacious (x1.25). Whole theme: scales every spacing token and control height (a denser theme has shorter controls; the small, medium and large sizes stay apart and in order, none under 24px). With --on <part or group>: only inside it.",
+   "values": "tight|compact|medium|roomy|spacious|more|less",
+   "examples": [
+    "set my spacing compact",
+    "set my spacing more",
+    "set my spacing roomy --on card"
+   ],
+   "words": "spacing space room density padding gap gaps margin breathing spread airy airier spacious roomy roomier loose looser relaxed comfortable sparse padded generous spread out dense denser compact tight tighter condensed cramped crowded packed"
+  },
+  "accent": {
+   "help": "The main brand color: primary buttons, links, selection and the focus ring. From the one color the editor generates its shades, light and dark, and points the accent tokens at them: --color-accent, --color-on-accent, --color-text-accent, --color-icon-accent, --color-accent-muted and --focus-outline-color. The fill keeps the exact color you gave in light, and in dark too when text on it reads at 4.5:1 and it stands out from the dark page at 3:1; otherwise dark mode uses shade 70, where the official themes put a dark fill, or the shade nearest it that passes both, and the result says so. Text on the fill is the neutral color's white or near-black (pure white or black without a neutral color), whichever reads on it. The fill never moves: when no text reads on it, or a pale fill does not stand out from the light page, the result says so. Other tokens move to a nearby shade when they must read: text at 4.5:1, the focus ring at 3:1. `how colors` explains it; the Colors preview page (`preview add`) shows every shade. For an exact color, set the token itself (set my --color-accent \"#7c3aed\"): an exact token always wins over the generated colors.",
+   "values": "<color>",
+   "examples": [
+    "set my accent \"#7c3aed\"",
+    "set my accent rebeccapurple"
+   ],
+   "words": "accent brand primary main color colour key highlight link selection seed"
+  },
+  "neutral": {
+   "help": "The gray of the theme: surfaces (cards, panels, popovers, muted fills), text, icons, borders, skeletons and hover tints. The page background follows it too, at the official theme's page shade of the gray; a colored gray's pale shades fade toward white as a gray scale's do, so the page and the cards on it carry only a faint tint of it. For a clearly tinted page (cream, a pale blue) or a white one, set --color-background-body to that color (with --mode light in a theme with both modes), which then keeps its color. From the one color the editor generates light and dark shades; your exact color sits at its own shade in both modes, and the shades around it follow it. The surface, text, icon, border, skeleton and overlay tokens point at those shades. Secondary text and icons move to a shade that reads on the surfaces. Give a gray with a little color (\"#64748b\") for a cool or warm neutral; a strong color makes colored surfaces. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my neutral \"#64748b\"",
+    "set my neutral \"#78716c\""
+   ],
+   "words": "neutral gray grey surface surfaces background text border tint warm cool slate stone"
+  },
+  "success": {
+   "help": "The success color (done, valid, positive). From it the editor generates light and dark shades, and --color-success, --color-on-success, --color-text-success, --color-icon-success, --color-success-muted, --color-on-success-muted and --color-border-success point at them. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my success \"#16a34a\""
+   ],
+   "words": "success green ok valid positive done status"
+  },
+  "warning": {
+   "help": "The warning color (caution). From it the editor generates light and dark shades, and the --color-warning tokens (fill, on, text, icon, muted, on-muted, border) point at them. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my warning \"#f59e0b\""
+   ],
+   "words": "warning caution yellow amber status"
+  },
+  "danger": {
+   "help": "The danger color (errors, destructive actions). From it the editor generates light and dark shades, and the --color-error tokens (fill, on, text, icon, muted, on-muted, border) point at them. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my danger \"#dc2626\""
+   ],
+   "words": "danger error destructive red invalid negative status"
+  },
+  "info": {
+   "help": "The info color (notices, help). From it the editor generates light and dark shades, and the --color-info tokens (fill, on, text, icon, muted, on-muted, border) point at them. `how colors` explains it.",
+   "values": "<color>",
+   "examples": [
+    "set my info \"#0284c7\""
+   ],
+   "words": "info information notice help blue status"
+  },
+  "vibrancy": {
+   "help": "How saturated the generated colors are: 0 is gray, 100 the most vivid, 50 the default; more and less step by 10. Every color the theme sets (accent, neutral, success, warning, danger, info) is generated again; each exact color you gave stays as given at its own shade, and the shades around it get more or less color. more at 100 and less at 0 change nothing, so they are refused. The whole theme only, and only once the theme sets a color; undoing the last color removes vibrancy too.",
+   "values": "<0-100>|more|less",
+   "examples": [
+    "set my vibrancy 70",
+    "set my vibrancy less"
+   ],
+   "words": "vibrancy vibrant saturation saturated colorful colourful vivid muted dull washed pastel intense"
+  },
+  "font": {
+   "help": "The typeface. System presets (fonts systems ship, so no package loads them; a system with none of a stack shows its own font of that kind, and a picture says when this machine draws a serif, monospace or cursive stack in a font of another kind): system, tahoma, verdana, segoe, helvetica, georgia, serif, mono, courier, comic. Open fonts with a loading package: inter, roboto, poppins, figtree, dm-sans, manrope, space-grotesk, ibm-plex-sans, ibm-plex-mono, jetbrains-mono, nunito, source-serif, mona-sans, geist, geist-mono (previews show them when the package is installed; the result names the import line for the app). Also: rounded (Nunito, an open font: it loads once its package is installed, and until then shows Varela Round or the system font), any family name in quotes, or a whole stack with commas (\"Inter, Helvetica, sans-serif\"). Whole theme: body and headings. With --on heading|body|code: only that role. An open font loads only once its package is installed (the result of set names the install line for your package manager, and the closest font that needs no install); any other font must be loaded by the app.",
+   "values": "system|tahoma|verdana|segoe|helvetica|georgia|serif|mono|courier|rounded|comic|inter|roboto|poppins|figtree|dm-sans|manrope|space-grotesk|ibm-plex-sans|ibm-plex-mono|jetbrains-mono|nunito|source-serif|mona-sans|geist|geist-mono|\"<family or stack>\"",
+   "examples": [
+    "set my font mono",
+    "set my font serif --on heading",
+    "set my font \"Inter\""
+   ],
+   "words": "font typeface type family letters serif sans mono monospace typography"
+  },
+  "headings": {
+   "help": "How headings look, all levels and display sizes together. Weight: light (300), regular (400), medium (500), semibold (600), bold (700), heavy (800). Tracking (letter spacing): tight (-0.02em), tighter (-0.04em), normal (0), wide (0.02em). Set one word at a time: weight words and tracking words are separate settings. headings always wins over type for weight and tracking, whatever the order. Whole theme only; for one heading level use font-weight --on heading --when level:<1-6>.",
+   "values": "light|regular|medium|semibold|bold|heavy|tight|tighter|normal|wide",
+   "examples": [
+    "set my headings bold",
+    "set my headings tight"
+   ],
+   "words": "heading headings title titles display headline bold heavy weight tracking letter spacing tight"
+  },
+  "surfaces": {
+   "help": "How panels (cards, dialogs, popovers, menus, the banner) sit on the page. flat: no border, no shadow, a tinted fill (menus, popovers and dialogs, which float over the page, keep their own fill and a hairline border instead). outlined: a 1px border, no shadow. raised: no border, a soft shadow. glass: see-through fill with a blur and a faint light edge. Moves every container at once.",
+   "values": "flat|outlined|raised|glass",
+   "examples": [
+    "set my surfaces outlined",
+    "set my surfaces raised"
+   ],
+   "words": "surface surfaces panel panels flat outlined raised elevated glass frosted blur depth"
+  },
+  "buttons": {
+   "help": "The button style, all variants together. solid: filled primary (the default). outline: primary is an accent outline with accent text. soft: primary is a light accent tint with accent text. caps: solid with uppercase, bold, spaced labels that never shrink. Corners come from the corners dial (corners pill --on button).",
+   "values": "solid|outline|soft|caps",
+   "examples": [
+    "set my buttons outline",
+    "set my buttons caps"
+   ],
+   "words": "cta solid outline outlined soft tint caps uppercase filled"
+  },
+  "badges": {
+   "help": "The badge style, the status and category badges together, in the theme's own status and category colors; the neutral badge keeps its look. solid: each status badge filled with its status color, its text in that color's on-color; each category badge filled with a strong color of its hue, its text in the page color or the primary text color. soft: each status badge a light tint of its color with text in that tint's on-color; the category badges keep their look. outline: each status and category badge a thin line in its own text color, with that text, on the surface it sits on. Each badge takes the first of its colors that reads at 4.5:1. A badge none of whose own colors read on the base falls back to a pair that reads, where one exists, and the set result names it: in solid it keeps its tint; in outline it draws the primary text inside a line of its color. show names a badge that still does not read. A property the theme sets on the badge itself stays, in the modes it is set for. Corners come from the corners dial (corners <value> --on badge).",
+   "values": "solid|soft|outline",
+   "examples": [
+    "set my badges soft",
+    "set my badges outline"
+   ],
+   "words": "badge badges tag tags label labels chip chips status solid filled soft tint tinted outline outlined"
+  },
+  "type": {
+   "help": "The type personality: how far headings step up from body text and how they are set. compact: small steps (x1.15), semibold. standard: the default (x1.2). editorial: bigger steps (x1.3), tight tracking, semibold. display: big steps (x1.4), heavy weight, tighter tracking (a marketing feel). Text below the base size keeps its standard sizes, so small text stays readable. Works with text-size; a headings setting keeps its weight or tracking whatever the order. Phones (touch screens below 1024px wide) keep the base theme reading sizes.",
+   "values": "compact|standard|editorial|display",
+   "examples": [
+    "set my type display",
+    "set my type editorial"
+   ],
+   "words": "typography personality editorial display marketing scale hierarchy hero"
+  },
+  "text-size": {
+   "help": "Base text size; every heading size scales from it. Rungs: small (13px), medium (14px), large (15px), larger (16px), or a number of pixels from 10 to 32. Phones (touch screens below 1024px wide) keep the base theme reading sizes.",
+   "values": "small|medium|large|larger|more|less|<number>",
+   "unit": "px",
+   "examples": [
+    "set my text-size small",
+    "set my text-size more"
+   ],
+   "words": "text size font size small big large scale"
+  },
+  "base": {
+   "examples": [
+    "set my base neutral",
+    "set my base none"
+   ],
+   "words": "base start starting built-in extends foundation"
+  },
+  "mode": {
+   "help": "Which color modes the theme supports. light-only / dark-only: the colors the theme sets get one value, its mode's shade; settings saved for the other mode stay saved but do not apply (the result names them); the in-app preview starts in that mode with no switch. both (default): colors without --mode apply to both; --mode light|dark sets one side, and the other side keeps the base theme's value.",
+   "values": "both|light-only|dark-only",
+   "examples": [
+    "set my mode dark-only"
+   ],
+   "words": "mode light dark only night day scheme"
+  }
+ },
+ "families": {
+  "inputs": [
+   "text-input",
+   "text-area",
+   "number-input",
+   "date-input",
+   "time-input",
+   "date-time-input",
+   "date-range-input",
+   "selector",
+   "multi-selector",
+   "complex-selector",
+   "typeahead",
+   "tokenizer",
+   "file-input"
+  ],
+  "containers": [
+   "card",
+   "dialog",
+   "drawer",
+   "popover",
+   "hover-card",
+   "bottom-sheet",
+   "selectable-card",
+   "clickable-card"
+  ],
+  "checks": [
+   "checkbox-indicator",
+   "radio-indicator"
+  ],
+  "menus": [
+   "dropdown-menu",
+   "selector-popup",
+   "multi-selector-popup",
+   "typeahead-dropdown",
+   "context-menu"
+  ]
+ },
+ "groups": {
+  "text": [
+   "color",
+   "fill",
+   "-webkit-text-fill-color",
+   "caret-color"
+  ],
+  "background": [
+   "background-color",
+   "background-image",
+   "background"
+  ],
+  "border": [
+   "border-color",
+   "border-top-color",
+   "border-bottom-color",
+   "border-left-color",
+   "border-right-color",
+   "border-block-color",
+   "border-inline-color",
+   "border-width",
+   "border-style",
+   "outline-color"
+  ],
+  "corners": [
+   "border-radius",
+   "border-start-start-radius",
+   "border-start-end-radius",
+   "border-end-start-radius",
+   "border-end-end-radius",
+   "border-top-left-radius",
+   "border-top-right-radius",
+   "border-bottom-left-radius",
+   "border-bottom-right-radius"
+  ],
+  "shadow": [
+   "box-shadow"
+  ],
+  "spacing": [
+   "padding",
+   "padding-block",
+   "padding-inline",
+   "padding-top",
+   "padding-bottom",
+   "padding-inline-start",
+   "padding-inline-end",
+   "padding-left",
+   "padding-right",
+   "gap",
+   "row-gap",
+   "column-gap",
+   "margin",
+   "margin-block",
+   "margin-inline",
+   "margin-top",
+   "margin-bottom",
+   "margin-left",
+   "margin-right",
+   "margin-block-start",
+   "margin-block-end",
+   "margin-inline-start",
+   "margin-inline-end"
+  ],
+  "font": [
+   "font-family",
+   "font-size",
+   "font-weight",
+   "line-height",
+   "letter-spacing",
+   "text-transform"
+  ],
+  "size": [
+   "height",
+   "min-height",
+   "width",
+   "min-width",
+   "block-size",
+   "inline-size"
+  ]
+ },
+ "corners": [
+  [
+   "square",
+   0
+  ],
+  [
+   "small",
+   8
+  ],
+  [
+   "medium",
+   10
+  ],
+  [
+   "large",
+   12
+  ],
+  [
+   "round",
+   16
+  ],
+  [
+   "pill",
+   9999
+  ]
+ ],
+ "typeStyles": {
+  "compact": {
+   "ratio": 1.15,
+   "weight": "600",
+   "tracking": "0"
+  },
+  "standard": {
+   "ratio": 1.2,
+   "weight": null,
+   "tracking": null
+  },
+  "editorial": {
+   "ratio": 1.3,
+   "weight": "600",
+   "tracking": "-0.02em"
+  },
+  "display": {
+   "ratio": 1.4,
+   "weight": "800",
+   "tracking": "-0.035em"
+  }
+ },
+ "headingWeights": {
+  "light": "300",
+  "regular": "400",
+  "medium": "500",
+  "semibold": "600",
+  "bold": "700",
+  "heavy": "800"
+ },
+ "headingTracking": {
+  "tight": "-0.02em",
+  "tighter": "-0.04em",
+  "normal": "0",
+  "wide": "0.02em"
+ },
+ "gate": {
+  "readings": [
+   [
+    "more",
+    [
+     "less"
+    ]
+   ],
+   [
+    "less",
+    [
+     "more"
+    ]
+   ],
+   [
+    "rounded-none",
+    [
+     "square"
+    ]
+   ],
+   [
+    "rounded-sm",
+    [
+     "2px"
+    ]
+   ],
+   [
+    "rounded",
+    [
+     "4px",
+     "9999px",
+     "nunito, \"varela round\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "rounded-md",
+    [
+     "6px"
+    ]
+   ],
+   [
+    "rounded-lg",
+    [
+     "8px"
+    ]
+   ],
+   [
+    "rounded-xl",
+    [
+     "12px"
+    ]
+   ],
+   [
+    "rounded-2xl",
+    [
+     "16px"
+    ]
+   ],
+   [
+    "rounded-3xl",
+    [
+     "24px"
+    ]
+   ],
+   [
+    "rounded-full",
+    [
+     "pill"
+    ]
+   ],
+   [
+    "half",
+    [
+     "0.5"
+    ]
+   ],
+   [
+    "half-transparent",
+    [
+     "0.5"
+    ]
+   ],
+   [
+    "opaque",
+    [
+     "1"
+    ]
+   ],
+   [
+    "solid",
+    [
+     "1"
+    ]
+   ],
+   [
+    "caps",
+    [
+     "uppercase"
+    ]
+   ],
+   [
+    "all-caps",
+    [
+     "uppercase"
+    ]
+   ],
+   [
+    "upper",
+    [
+     "uppercase",
+     "caps"
+    ]
+   ],
+   [
+    "lower",
+    [
+     "lowercase"
+    ]
+   ],
+   [
+    "title",
+    [
+     "capitalize"
+    ]
+   ],
+   [
+    "no-caps",
+    [
+     "none"
+    ]
+   ],
+   [
+    "round",
+    [
+     "9999px"
+    ]
+   ],
+   [
+    "pill",
+    [
+     "9999px"
+    ]
+   ],
+   [
+    "circle",
+    [
+     "50%"
+    ]
+   ],
+   [
+    "square",
+    [
+     "0"
+    ]
+   ],
+   [
+    "thin",
+    [
+     "100",
+     "light"
+    ]
+   ],
+   [
+    "extralight",
+    [
+     "200",
+     "light"
+    ]
+   ],
+   [
+    "light",
+    [
+     "300",
+     "light",
+     "light-only"
+    ]
+   ],
+   [
+    "regular",
+    [
+     "400",
+     "regular"
+    ]
+   ],
+   [
+    "normal",
+    [
+     "400",
+     "0",
+     "regular"
+    ]
+   ],
+   [
+    "medium",
+    [
+     "500",
+     "14px",
+     "medium"
+    ]
+   ],
+   [
+    "semibold",
+    [
+     "600",
+     "semibold"
+    ]
+   ],
+   [
+    "bold",
+    [
+     "700",
+     "bold"
+    ]
+   ],
+   [
+    "heavy",
+    [
+     "800",
+     "heavy"
+    ]
+   ],
+   [
+    "extrabold",
+    [
+     "800",
+     "heavy"
+    ]
+   ],
+   [
+    "ultrabold",
+    [
+     "800",
+     "heavy"
+    ]
+   ],
+   [
+    "black",
+    [
+     "900",
+     "heavy"
+    ]
+   ],
+   [
+    "100",
+    [
+     "thin"
+    ]
+   ],
+   [
+    "200",
+    [
+     "extralight"
+    ]
+   ],
+   [
+    "300",
+    [
+     "light"
+    ]
+   ],
+   [
+    "400",
+    [
+     "regular",
+     "normal"
+    ]
+   ],
+   [
+    "500",
+    [
+     "medium"
+    ]
+   ],
+   [
+    "600",
+    [
+     "semibold"
+    ]
+   ],
+   [
+    "700",
+    [
+     "bold"
+    ]
+   ],
+   [
+    "800",
+    [
+     "heavy",
+     "extrabold",
+     "ultrabold"
+    ]
+   ],
+   [
+    "900",
+    [
+     "black"
+    ]
+   ],
+   [
+    "airy",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "loose",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "relaxed",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "comfortable",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "open",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "sparse",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "generous",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "dense",
+    [
+     "compact"
+    ]
+   ],
+   [
+    "cramped",
+    [
+     "compact"
+    ]
+   ],
+   [
+    "condensed",
+    [
+     "compact"
+    ]
+   ],
+   [
+    "packed",
+    [
+     "compact"
+    ]
+   ],
+   [
+    "system",
+    [
+     "system-ui, -apple-system, \"segoe ui\", roboto, sans-serif",
+     "both"
+    ]
+   ],
+   [
+    "tahoma",
+    [
+     "tahoma, verdana, \"segoe ui\", sans-serif"
+    ]
+   ],
+   [
+    "verdana",
+    [
+     "verdana, tahoma, sans-serif"
+    ]
+   ],
+   [
+    "segoe",
+    [
+     "\"segoe ui\", tahoma, sans-serif"
+    ]
+   ],
+   [
+    "helvetica",
+    [
+     "helvetica, arial, sans-serif"
+    ]
+   ],
+   [
+    "georgia",
+    [
+     "georgia, \"times new roman\", serif"
+    ]
+   ],
+   [
+    "serif",
+    [
+     "georgia, \"times new roman\", serif"
+    ]
+   ],
+   [
+    "mono",
+    [
+     "ui-monospace, \"sf mono\", menlo, consolas, monospace"
+    ]
+   ],
+   [
+    "courier",
+    [
+     "\"courier new\", courier, monospace"
+    ]
+   ],
+   [
+    "comic",
+    [
+     "\"comic sans ms\", \"comic neue\", cursive"
+    ]
+   ],
+   [
+    "inter",
+    [
+     "inter, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "roboto",
+    [
+     "roboto, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "poppins",
+    [
+     "poppins, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "figtree",
+    [
+     "figtree, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "dm-sans",
+    [
+     "\"dm sans\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "manrope",
+    [
+     "manrope, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "space-grotesk",
+    [
+     "\"space grotesk\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "ibm-plex-sans",
+    [
+     "\"ibm plex sans\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "ibm-plex-mono",
+    [
+     "\"ibm plex mono\", ui-monospace, monospace"
+    ]
+   ],
+   [
+    "jetbrains-mono",
+    [
+     "\"jetbrains mono\", ui-monospace, monospace"
+    ]
+   ],
+   [
+    "nunito",
+    [
+     "nunito, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "source-serif",
+    [
+     "\"source serif 4\", georgia, serif"
+    ]
+   ],
+   [
+    "mona-sans",
+    [
+     "\"mona sans\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "geist",
+    [
+     "\"geist sans\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "geist-mono",
+    [
+     "\"geist mono\", ui-monospace, monospace"
+    ]
+   ],
+   [
+    "none",
+    [
+     "flat",
+     "normal",
+     "square",
+     "tight"
+    ]
+   ],
+   [
+    "off",
+    [
+     "flat",
+     "normal",
+     "tight"
+    ]
+   ],
+   [
+    "no",
+    [
+     "flat",
+     "normal",
+     "square",
+     "tight"
+    ]
+   ],
+   [
+    "0",
+    [
+     "flat",
+     "square",
+     "tight"
+    ]
+   ],
+   [
+    "false",
+    [
+     "flat",
+     "normal"
+    ]
+   ],
+   [
+    "flat",
+    [
+     "flat",
+     "square"
+    ]
+   ],
+   [
+    "true",
+    [
+     "dark-only",
+     "light-only"
+    ]
+   ],
+   [
+    "yes",
+    [
+     "dark-only",
+     "light-only"
+    ]
+   ],
+   [
+    "on",
+    [
+     "dark-only",
+     "light-only"
+    ]
+   ],
+   [
+    "1",
+    [
+     "dark-only",
+     "light-only"
+    ]
+   ],
+   [
+    "hand",
+    [
+     "pointer"
+    ]
+   ],
+   [
+    "small",
+    [
+     "13px"
+    ]
+   ],
+   [
+    "large",
+    [
+     "15px"
+    ]
+   ],
+   [
+    "larger",
+    [
+     "16px"
+    ]
+   ],
+   [
+    "tight",
+    [
+     "-0.02em"
+    ]
+   ],
+   [
+    "tighter",
+    [
+     "-0.04em"
+    ]
+   ],
+   [
+    "wide",
+    [
+     "0.02em"
+    ]
+   ],
+   [
+    "x-small",
+    [
+     "10"
+    ]
+   ],
+   [
+    "x-large",
+    [
+     "24"
+    ]
+   ],
+   [
+    "xx-large",
+    [
+     "32"
+    ]
+   ],
+   [
+    "0%",
+    [
+     "square"
+    ]
+   ],
+   [
+    "sharp",
+    [
+     "square"
+    ]
+   ],
+   [
+    "zero",
+    [
+     "square",
+     "tight"
+    ]
+   ],
+   [
+    "elevated",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "elevation",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "shadow",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "shadows",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "lifted",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "frosted",
+    [
+     "glass"
+    ]
+   ],
+   [
+    "blur",
+    [
+     "glass"
+    ]
+   ],
+   [
+    "blurred",
+    [
+     "glass"
+    ]
+   ],
+   [
+    "translucent",
+    [
+     "glass"
+    ]
+   ],
+   [
+    "bordered",
+    [
+     "outlined",
+     "outline"
+    ]
+   ],
+   [
+    "border",
+    [
+     "outlined"
+    ]
+   ],
+   [
+    "borders",
+    [
+     "outlined"
+    ]
+   ],
+   [
+    "lined",
+    [
+     "outlined"
+    ]
+   ],
+   [
+    "outline",
+    [
+     "outlined"
+    ]
+   ],
+   [
+    "plain",
+    [
+     "flat"
+    ]
+   ],
+   [
+    "minimal",
+    [
+     "flat"
+    ]
+   ],
+   [
+    "tint",
+    [
+     "soft"
+    ]
+   ],
+   [
+    "tinted",
+    [
+     "soft"
+    ]
+   ],
+   [
+    "subtle",
+    [
+     "soft"
+    ]
+   ],
+   [
+    "outlined",
+    [
+     "outline"
+    ]
+   ],
+   [
+    "filled",
+    [
+     "solid"
+    ]
+   ],
+   [
+    "fill",
+    [
+     "solid"
+    ]
+   ],
+   [
+    "uppercase",
+    [
+     "caps"
+    ]
+   ],
+   [
+    "allcaps",
+    [
+     "caps"
+    ]
+   ],
+   [
+    "capitals",
+    [
+     "caps"
+    ]
+   ],
+   [
+    "ghost",
+    [
+     "outline"
+    ]
+   ],
+   [
+    "auto",
+    [
+     "both"
+    ]
+   ],
+   [
+    "default",
+    [
+     "both"
+    ]
+   ],
+   [
+    "dark",
+    [
+     "dark-only"
+    ]
+   ]
+  ],
+  "numericTables": [
+   {
+    "things": [
+     "type"
+    ],
+    "table": [
+     [
+      "compact",
+      1.15
+     ],
+     [
+      "standard",
+      1.2
+     ],
+     [
+      "editorial",
+      1.3
+     ],
+     [
+      "display",
+      1.4
+     ]
+    ],
+    "domain": [
+     1,
+     2
+    ]
+   },
+   {
+    "things": [
+     "headings",
+     "font-weight"
+    ],
+    "table": [
+     [
+      "light",
+      300
+     ],
+     [
+      "regular",
+      400
+     ],
+     [
+      "medium",
+      500
+     ],
+     [
+      "semibold",
+      600
+     ],
+     [
+      "bold",
+      700
+     ],
+     [
+      "heavy",
+      800
+     ]
+    ],
+    "domain": [
+     1,
+     1000
+    ]
+   },
+   {
+    "things": [
+     "spacing"
+    ],
+    "table": [
+     [
+      "tight",
+      0.75
+     ],
+     [
+      "compact",
+      0.875
+     ],
+     [
+      "medium",
+      1
+     ],
+     [
+      "roomy",
+      1.125
+     ],
+     [
+      "spacious",
+      1.25
+     ]
+    ],
+    "domain": [
+     "-Infinity",
+     "Infinity"
+    ]
+   },
+   {
+    "things": [
+     "text-size"
+    ],
+    "table": [
+     [
+      "small",
+      13
+     ],
+     [
+      "medium",
+      14
+     ],
+     [
+      "large",
+      15
+     ],
+     [
+      "larger",
+      16
+     ]
+    ],
+    "domain": [
+     "-Infinity",
+     "Infinity"
+    ]
+   }
+  ],
+  "ranges": [
+   {
+    "things": [
+     "font-weight",
+     "--font-weight-*"
+    ],
+    "min": 1,
+    "max": 1000
+   },
+   {
+    "things": [
+     "text-size"
+    ],
+    "min": 10,
+    "max": 32
+   },
+   {
+    "things": [
+     "vibrancy"
+    ],
+    "min": 0,
+    "max": 100
+   }
+  ],
+  "typoWords": [
+   "serif",
+   "sans-serif",
+   "monospace",
+   "system-ui",
+   "cursive",
+   "fantasy",
+   "ui-serif",
+   "ui-sans-serif",
+   "ui-monospace",
+   "ui-rounded",
+   "system",
+   "tahoma",
+   "verdana",
+   "segoe",
+   "helvetica",
+   "georgia",
+   "mono",
+   "courier",
+   "rounded",
+   "comic",
+   "inter",
+   "roboto",
+   "poppins",
+   "figtree",
+   "dm-sans",
+   "manrope",
+   "space-grotesk",
+   "ibm-plex-sans",
+   "ibm-plex-mono",
+   "jetbrains-mono",
+   "nunito",
+   "source-serif",
+   "mona-sans",
+   "geist",
+   "geist-mono",
+   "arial",
+   "arial black",
+   "courier new",
+   "times",
+   "times new roman",
+   "trebuchet ms",
+   "impact",
+   "comic sans ms",
+   "-apple-system",
+   "helvetica neue",
+   "apple color emoji",
+   "menlo",
+   "palatino",
+   "gill sans",
+   "snell roundhand",
+   "avenir",
+   "avenir next",
+   "avenir next condensed",
+   "optima",
+   "futura",
+   "didot",
+   "baskerville",
+   "bodoni 72",
+   "hoefler text",
+   "american typewriter",
+   "cochin",
+   "copperplate",
+   "rockwell",
+   "marker felt",
+   "noteworthy",
+   "chalkboard se",
+   "chalkduster",
+   "zapfino",
+   "papyrus",
+   "arial rounded mt bold",
+   "pingfang sc",
+   "pingfang tc",
+   "pingfang hk",
+   "hiragino sans",
+   "hiragino mincho pron",
+   "apple sd gothic neo",
+   "arial narrow",
+   "andale mono",
+   "blinkmacsystemfont",
+   "monaco",
+   "lucida grande",
+   "geneva",
+   "big caslon",
+   "iowan old style",
+   "athelas",
+   "seravek",
+   "skia",
+   "superclarendon",
+   "chalkboard",
+   "apple chancery",
+   "herculanum",
+   "phosphate",
+   "trattatello",
+   "hiragino sans gb",
+   "hiragino kaku gothic pron",
+   "segoe ui",
+   "segoe ui emoji",
+   "segoe ui symbol",
+   "segoe ui historic",
+   "segoe ui light",
+   "segoe ui semilight",
+   "segoe ui semibold",
+   "segoe ui black",
+   "segoe ui variable",
+   "segoe ui variable display",
+   "segoe ui variable text",
+   "segoe ui variable small",
+   "segoe print",
+   "segoe script",
+   "segoe fluent icons",
+   "segoe mdl2 assets",
+   "consolas",
+   "cambria",
+   "cambria math",
+   "calibri",
+   "calibri light",
+   "candara",
+   "corbel",
+   "constantia",
+   "bahnschrift",
+   "sitka",
+   "sitka text",
+   "sitka small",
+   "sitka heading",
+   "sitka display",
+   "sitka banner",
+   "sitka subheading",
+   "franklin gothic medium",
+   "gabriola",
+   "ebrima",
+   "gadugi",
+   "ink free",
+   "javanese text",
+   "leelawadee ui",
+   "lucida console",
+   "lucida sans unicode",
+   "microsoft sans serif",
+   "mv boli",
+   "myanmar text",
+   "nirmala ui",
+   "palatino linotype",
+   "sylfaen",
+   "symbol",
+   "webdings",
+   "wingdings",
+   "marlett",
+   "brush script mt",
+   "old english text mt",
+   "microsoft yahei",
+   "microsoft yahei ui",
+   "microsoft jhenghei",
+   "microsoft jhenghei ui",
+   "simsun",
+   "simhei",
+   "nsimsun",
+   "meiryo",
+   "yu gothic",
+   "yu mincho",
+   "ms gothic",
+   "ms mincho",
+   "malgun gothic",
+   "微软雅黑",
+   "宋体",
+   "黑体",
+   "noto color emoji",
+   "noto sans",
+   "noto serif",
+   "noto sans mono",
+   "liberation mono",
+   "liberation sans",
+   "liberation serif",
+   "dejavu sans",
+   "dejavu sans mono",
+   "cantarell",
+   "ubuntu",
+   "ubuntu mono",
+   "sf pro",
+   "sf pro text",
+   "sf pro display",
+   "sf pro rounded",
+   "sf compact",
+   "sf compact text",
+   "sf compact display",
+   "sf compact rounded",
+   "sf mono",
+   "new york",
+   "sfmono-regular"
+  ],
+  "declaredValues": {
+   "base": [
+    "none"
+   ],
+   "mode": [
+    "both",
+    "light-only",
+    "dark-only"
+   ]
+  },
+  "weightWords": {
+   "thin": "100",
+   "extralight": "200",
+   "light": "300",
+   "regular": "400",
+   "normal": "400",
+   "medium": "500",
+   "semibold": "600",
+   "bold": "700",
+   "heavy": "800",
+   "extrabold": "800",
+   "ultrabold": "800",
+   "black": "900"
+  },
+  "units": [
+   "px",
+   "em",
+   "rem",
+   "ex",
+   "rex",
+   "ch",
+   "rch",
+   "cap",
+   "rcap",
+   "ic",
+   "ric",
+   "lh",
+   "rlh",
+   "vw",
+   "vh",
+   "vi",
+   "vb",
+   "vmin",
+   "vmax",
+   "svw",
+   "svh",
+   "svi",
+   "svb",
+   "svmin",
+   "svmax",
+   "lvw",
+   "lvh",
+   "lvi",
+   "lvb",
+   "lvmin",
+   "lvmax",
+   "dvw",
+   "dvh",
+   "dvi",
+   "dvb",
+   "dvmin",
+   "dvmax",
+   "cqw",
+   "cqh",
+   "cqi",
+   "cqb",
+   "cqmin",
+   "cqmax",
+   "cm",
+   "mm",
+   "q",
+   "in",
+   "pt",
+   "pc",
+   "s",
+   "ms",
+   "deg",
+   "grad",
+   "rad",
+   "turn",
+   "hz",
+   "khz",
+   "dpi",
+   "dpcm",
+   "dppx",
+   "x"
+  ],
+  "unitTypes": {
+   "px": "length",
+   "em": "length",
+   "rem": "length",
+   "ex": "length",
+   "rex": "length",
+   "ch": "length",
+   "rch": "length",
+   "cap": "length",
+   "rcap": "length",
+   "ic": "length",
+   "ric": "length",
+   "lh": "length",
+   "rlh": "length",
+   "vw": "length",
+   "vh": "length",
+   "vi": "length",
+   "vb": "length",
+   "vmin": "length",
+   "vmax": "length",
+   "svw": "length",
+   "svh": "length",
+   "svi": "length",
+   "svb": "length",
+   "svmin": "length",
+   "svmax": "length",
+   "lvw": "length",
+   "lvh": "length",
+   "lvi": "length",
+   "lvb": "length",
+   "lvmin": "length",
+   "lvmax": "length",
+   "dvw": "length",
+   "dvh": "length",
+   "dvi": "length",
+   "dvb": "length",
+   "dvmin": "length",
+   "dvmax": "length",
+   "cqw": "length",
+   "cqh": "length",
+   "cqi": "length",
+   "cqb": "length",
+   "cqmin": "length",
+   "cqmax": "length",
+   "cm": "length",
+   "mm": "length",
+   "q": "length",
+   "in": "length",
+   "pt": "length",
+   "pc": "length",
+   "s": "time",
+   "ms": "time",
+   "deg": "angle",
+   "grad": "angle",
+   "rad": "angle",
+   "turn": "angle",
+   "hz": "frequency",
+   "khz": "frequency",
+   "dpi": "resolution",
+   "dpcm": "resolution",
+   "dppx": "resolution",
+   "x": "resolution"
+  },
+  "wholeNumberProperties": [
+   "box-flex-group",
+   "box-ordinal-group",
+   "column-count",
+   "counter-increment",
+   "counter-reset",
+   "counter-set",
+   "font-feature-settings",
+   "grid-area",
+   "grid-column",
+   "grid-column-end",
+   "grid-column-start",
+   "grid-row",
+   "grid-row-end",
+   "grid-row-start",
+   "hyphenate-limit-chars",
+   "line-clamp",
+   "math-depth",
+   "max-lines",
+   "order",
+   "orphans",
+   "reading-order",
+   "text-combine-upright",
+   "widows",
+   "z-index"
+  ]
+ },
+ "dialWords": {
+  "surfaces": {
+   "elevated": "raised",
+   "elevation": "raised",
+   "shadow": "raised",
+   "shadows": "raised",
+   "lifted": "raised",
+   "frosted": "glass",
+   "blur": "glass",
+   "blurred": "glass",
+   "translucent": "glass",
+   "bordered": "outlined",
+   "border": "outlined",
+   "borders": "outlined",
+   "lined": "outlined",
+   "outline": "outlined",
+   "plain": "flat",
+   "minimal": "flat"
+  },
+  "badges": {
+   "tint": "soft",
+   "tinted": "soft",
+   "subtle": "soft",
+   "outlined": "outline",
+   "bordered": "outline",
+   "filled": "solid",
+   "fill": "solid"
+  },
+  "buttons": {
+   "uppercase": "caps",
+   "upper": "caps",
+   "allcaps": "caps",
+   "capitals": "caps",
+   "tint": "soft",
+   "tinted": "soft",
+   "subtle": "soft",
+   "outlined": "outline",
+   "bordered": "outline",
+   "ghost": "outline",
+   "filled": "solid",
+   "fill": "solid"
+  },
+  "mode": {
+   "auto": "both",
+   "system": "both",
+   "default": "both",
+   "light": "light-only",
+   "dark": "dark-only"
+  }
+ },
+ "spacing": [
+  [
+   "tight",
+   0.75
+  ],
+  [
+   "compact",
+   0.875
+  ],
+  [
+   "medium",
+   1
+  ],
+  [
+   "roomy",
+   1.125
+  ],
+  [
+   "spacious",
+   1.25
+  ]
+ ],
+ "textSize": [
+  [
+   "small",
+   13
+  ],
+  [
+   "medium",
+   14
+  ],
+  [
+   "large",
+   15
+  ],
+  [
+   "larger",
+   16
+  ]
+ ],
+ "tailwindRadius": {
+  "rounded-none": "square",
+  "rounded-sm": "2px",
+  "rounded": "4px",
+  "rounded-md": "6px",
+  "rounded-lg": "8px",
+  "rounded-xl": "12px",
+  "rounded-2xl": "16px",
+  "rounded-3xl": "24px",
+  "rounded-full": "pill"
+ },
+ "noRounding": [
+  "0",
+  "0%",
+  "none",
+  "sharp",
+  "zero",
+  "no",
+  "flat"
+ ],
+ "noSpace": [
+  "0",
+  "none",
+  "zero",
+  "no",
+  "off"
+ ],
+ "cssSizeKeywords": {
+  "xx-small": 9,
+  "x-small": 10,
+  "x-large": 24,
+  "xx-large": 32,
+  "xxx-large": 48
+ },
+ "paletteDials": [
+  "accent",
+  "neutral",
+  "success",
+  "warning",
+  "danger",
+  "info"
+ ],
+ "compile": {
+  "surfaces": {
+   "flat": {
+    "borderStyle": "none",
+    "boxShadow": "none",
+    "backgroundColor": "var(--color-background-muted)"
+   },
+   "outlined": {
+    "borderStyle": "solid",
+    "borderWidth": "1px",
+    "borderColor": "var(--color-border)",
+    "boxShadow": "none"
+   },
+   "raised": {
+    "borderStyle": "none",
+    "boxShadow": "var(--shadow-med)"
+   },
+   "glass": {
+    "backgroundColor": "color-mix(in srgb, var(--color-background-card) 72%, transparent)",
+    "backdropFilter": "blur(14px) saturate(1.4)",
+    "borderStyle": "solid",
+    "borderWidth": "1px",
+    "borderColor": "rgb(255 255 255 / 0.22)",
+    "boxShadow": "var(--shadow-low)"
+   }
+  },
+  "floatingSurfaces": {
+   "flat": {
+    "borderStyle": "solid",
+    "borderWidth": "1px",
+    "borderColor": "var(--color-border)",
+    "boxShadow": "none"
+   }
+  },
+  "floatingPanels": [
+   "dialog",
+   "popover",
+   "drawer",
+   "hover-card",
+   "dropdown-menu",
+   "selector-popup"
+  ],
+  "surfaceParts": [
+   "card",
+   "dialog",
+   "popover",
+   "drawer",
+   "hover-card",
+   "dropdown-menu",
+   "selector-popup",
+   "banner-frame"
+  ],
+  "fonts": {
+   "system": [
+    "system-ui",
+    "-apple-system, \"Segoe UI\", Roboto, sans-serif"
+   ],
+   "tahoma": [
+    "Tahoma",
+    "Verdana, \"Segoe UI\", sans-serif"
+   ],
+   "verdana": [
+    "Verdana",
+    "Tahoma, sans-serif"
+   ],
+   "segoe": [
+    "Segoe UI",
+    "Tahoma, sans-serif"
+   ],
+   "helvetica": [
+    "Helvetica",
+    "Arial, sans-serif"
+   ],
+   "georgia": [
+    "Georgia",
+    "\"Times New Roman\", serif"
+   ],
+   "serif": [
+    "Georgia",
+    "\"Times New Roman\", serif"
+   ],
+   "mono": [
+    "ui-monospace",
+    "\"SF Mono\", Menlo, Consolas, monospace"
+   ],
+   "courier": [
+    "Courier New",
+    "Courier, monospace"
+   ],
+   "rounded": [
+    "Nunito",
+    "\"Varela Round\", system-ui, sans-serif"
+   ],
+   "comic": [
+    "Comic Sans MS",
+    "\"Comic Neue\", cursive"
+   ]
+  },
+  "openFonts": {
+   "inter": {
+    "family": "Inter",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/inter"
+   },
+   "roboto": {
+    "family": "Roboto",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/roboto"
+   },
+   "poppins": {
+    "family": "Poppins",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/poppins"
+   },
+   "figtree": {
+    "family": "Figtree",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/figtree"
+   },
+   "dm-sans": {
+    "family": "DM Sans",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/dm-sans"
+   },
+   "manrope": {
+    "family": "Manrope",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/manrope"
+   },
+   "space-grotesk": {
+    "family": "Space Grotesk",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/space-grotesk"
+   },
+   "ibm-plex-sans": {
+    "family": "IBM Plex Sans",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/ibm-plex-sans"
+   },
+   "ibm-plex-mono": {
+    "family": "IBM Plex Mono",
+    "fallbacks": "ui-monospace, monospace",
+    "pkg": "@fontsource/ibm-plex-mono"
+   },
+   "jetbrains-mono": {
+    "family": "JetBrains Mono",
+    "fallbacks": "ui-monospace, monospace",
+    "pkg": "@fontsource/jetbrains-mono"
+   },
+   "nunito": {
+    "family": "Nunito",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/nunito"
+   },
+   "source-serif": {
+    "family": "Source Serif 4",
+    "fallbacks": "Georgia, serif",
+    "pkg": "@fontsource/source-serif-4"
+   },
+   "mona-sans": {
+    "family": "Mona Sans",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/mona-sans"
+   },
+   "geist": {
+    "family": "Geist Sans",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/geist-sans"
+   },
+   "geist-mono": {
+    "family": "Geist Mono",
+    "fallbacks": "ui-monospace, monospace",
+    "pkg": "@fontsource/geist-mono"
+   }
+  },
+  "cardLike": [
+   "clickable-card",
+   "selectable-card"
+  ],
+  "wrappedParts": {
+   "chat-composer": {
+    "box": "the rounded composer body"
+   }
+  },
+  "groupRoles": [
+   "button-like",
+   "overlays",
+   "option-rows",
+   "selected-items",
+   "accent-fills",
+   "inset-fields",
+   "status-surfaces",
+   "overlay-headers",
+   "controls"
+  ],
+  "colorPropParts": [
+   "text",
+   "heading",
+   "link"
+  ],
+  "autoSpread": [
+   "inputs",
+   "checks"
+  ],
+  "commonStates": [
+   "hover",
+   "active",
+   "focus",
+   "focus-visible",
+   "focus-within",
+   "disabled"
+  ],
+  "liftParts": [
+   [
+    "item",
+    "selected",
+    "--color-accent-muted"
+   ],
+   [
+    "tree-list-item",
+    "selected",
+    "--color-accent-muted"
+   ],
+   [
+    "file-input",
+    "mode:dropzone",
+    "--color-accent-muted"
+   ],
+   [
+    "citation",
+    "variant:number",
+    "--color-accent-muted"
+   ],
+   [
+    "segmented-control-item",
+    "base",
+    "--color-neutral"
+   ],
+   [
+    "card",
+    "variant:blue",
+    "--color-background-blue"
+   ],
+   [
+    "card",
+    "variant:cyan",
+    "--color-background-cyan"
+   ],
+   [
+    "card",
+    "variant:green",
+    "--color-background-green"
+   ],
+   [
+    "card",
+    "variant:orange",
+    "--color-background-orange"
+   ],
+   [
+    "card",
+    "variant:pink",
+    "--color-background-pink"
+   ],
+   [
+    "card",
+    "variant:purple",
+    "--color-background-purple"
+   ],
+   [
+    "card",
+    "variant:red",
+    "--color-background-red"
+   ],
+   [
+    "card",
+    "variant:teal",
+    "--color-background-teal"
+   ],
+   [
+    "card",
+    "variant:yellow",
+    "--color-background-yellow"
+   ]
+  ]
+ },
+ "part": {
+  "colorProps": "^(color|background-color|border(-(top|right|bottom|left|block|inline))?-color|outline-color|fill|stroke|caret-color|text-decoration-color)$",
+  "obsoleteKeywords": {
+   "cursor": {
+    "hand": "pointer"
+   }
+  },
+  "propertyWords": {
+   "opacity": {
+    "half": "0.5",
+    "half-transparent": "0.5",
+    "opaque": "1",
+    "solid": "1"
+   },
+   "text-transform": {
+    "caps": "uppercase",
+    "all-caps": "uppercase",
+    "upper": "uppercase",
+    "lower": "lowercase",
+    "title": "capitalize",
+    "no-caps": "none"
+   },
+   "border-radius": {
+    "round": "9999px",
+    "rounded": "9999px",
+    "pill": "9999px",
+    "circle": "50%",
+    "square": "0"
+   }
+  },
+  "stateWords": [
+   "hover",
+   "active",
+   "focus",
+   "focus-visible",
+   "focus-within",
+   "disabled",
+   "pressed",
+   "selected",
+   "highlighted",
+   "checked",
+   "open",
+   "expanded",
+   "visited"
+  ],
+  "deviceWords": [
+   "phone",
+   "phones",
+   "mobile",
+   "tablet",
+   "tablets",
+   "desktop",
+   "laptop",
+   "ipad",
+   "iphone",
+   "android",
+   "ios",
+   "touch",
+   "small-screen",
+   "small-screens",
+   "large-screen",
+   "large-screens",
+   "print"
+  ],
+  "stateSynonyms": {
+   "pressed": [
+    "isPressed",
+    "active"
+   ],
+   "press": [
+    "isPressed",
+    "active"
+   ],
+   "on": [
+    "isPressed",
+    "checked",
+    "selected"
+   ],
+   "down": [
+    "active"
+   ],
+   "clicked": [
+    "active"
+   ],
+   "hovered": [
+    "hover"
+   ],
+   "focused": [
+    "focus-visible",
+    "focus-within",
+    "focus"
+   ],
+   "checked": [
+    "checked",
+    "selected"
+   ],
+   "selected": [
+    "selected",
+    "checked"
+   ],
+   "open": [
+    "open",
+    "expanded"
+   ],
+   "expanded": [
+    "expanded",
+    "open"
+   ],
+   "inactive": [
+    "disabled"
+   ]
+  },
+  "wholeThemeEquivalent": {
+   "border-radius": "corners",
+   "font-size": "text-size",
+   "font-family": "font",
+   "color": "--color-text-primary",
+   "background": "--color-background-body",
+   "background-color": "--color-background-body"
+  },
+  "colorDialWords": [
+   [
+    "brand",
+    [
+     "accent"
+    ]
+   ],
+   [
+    "primary",
+    [
+     "accent"
+    ]
+   ],
+   [
+    "gray",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "grey",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "warm",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "cool",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "slate",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "stone",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "ok",
+    [
+     "success"
+    ]
+   ],
+   [
+    "valid",
+    [
+     "success"
+    ]
+   ],
+   [
+    "positive",
+    [
+     "success"
+    ]
+   ],
+   [
+    "done",
+    [
+     "success"
+    ]
+   ],
+   [
+    "caution",
+    [
+     "warning"
+    ]
+   ],
+   [
+    "amber",
+    [
+     "warning"
+    ]
+   ],
+   [
+    "error",
+    [
+     "danger"
+    ]
+   ],
+   [
+    "destructive",
+    [
+     "danger"
+    ]
+   ],
+   [
+    "invalid",
+    [
+     "danger"
+    ]
+   ],
+   [
+    "negative",
+    [
+     "danger"
+    ]
+   ],
+   [
+    "information",
+    [
+     "info"
+    ]
+   ],
+   [
+    "notice",
+    [
+     "info"
+    ]
+   ],
+   [
+    "help",
+    [
+     "info"
+    ]
+   ],
+   [
+    "vibrant",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "saturation",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "saturated",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "colorful",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "colourful",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "vivid",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "dull",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "washed",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "pastel",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "intense",
+    [
+     "vibrancy"
+    ]
+   ]
+  ],
+  "dialValueWords": [
+   {
+    "words": "^(?:shadows?|elevation)$",
+    "values": [
+     "none",
+     "off",
+     "no",
+     "0",
+     "false",
+     "flat"
+    ],
+    "dial": "surfaces",
+    "value": "flat"
+   },
+   {
+    "words": "^(?:dark|darkmode)$",
+    "values": [
+     "true",
+     "yes",
+     "on",
+     "1"
+    ],
+    "dial": "mode",
+    "value": "dark-only"
+   },
+   {
+    "words": "^(?:light|lightmode)$",
+    "values": [
+     "true",
+     "yes",
+     "on",
+     "1"
+    ],
+    "dial": "mode",
+    "value": "light-only"
+   }
+  ],
+  "density": {
+   "roomy": [
+    "airy",
+    "airier",
+    "spacious",
+    "roomy",
+    "roomier",
+    "loose",
+    "looser",
+    "relaxed",
+    "comfortable",
+    "sparse",
+    "padded",
+    "generous",
+    "spread out"
+   ],
+   "dense": [
+    "dense",
+    "denser",
+    "compact",
+    "tight",
+    "tighter",
+    "condensed"
+   ],
+   "crowded": [
+    "cramped",
+    "crowded",
+    "packed"
+   ]
+  },
+  "direct": {
+   "text": "color",
+   "background": "background",
+   "border": "border",
+   "corners": "border-radius",
+   "shadow": "box-shadow",
+   "spacing": "padding",
+   "font": "font-weight",
+   "size": "min-height"
+  }
+ },
+ "own": {
+  "pseudoClasses": [
+   "active",
+   "active-view-transition",
+   "active-view-transition-type",
+   "any-link",
+   "autofill",
+   "blank",
+   "buffering",
+   "checked",
+   "closed",
+   "current",
+   "default",
+   "defined",
+   "dir",
+   "disabled",
+   "empty",
+   "enabled",
+   "first",
+   "first-child",
+   "first-of-type",
+   "focus",
+   "focus-visible",
+   "focus-within",
+   "fullscreen",
+   "future",
+   "has",
+   "has-slotted",
+   "heading",
+   "host",
+   "host-context",
+   "hover",
+   "in-range",
+   "indeterminate",
+   "interest-source",
+   "interest-target",
+   "invalid",
+   "is",
+   "lang",
+   "last-child",
+   "last-of-type",
+   "left",
+   "link",
+   "local-link",
+   "modal",
+   "muted",
+   "not",
+   "nth-child",
+   "nth-col",
+   "nth-last-child",
+   "nth-last-col",
+   "nth-last-of-type",
+   "nth-of-type",
+   "only-child",
+   "only-of-type",
+   "open",
+   "optional",
+   "out-of-range",
+   "past",
+   "paused",
+   "picture-in-picture",
+   "placeholder-shown",
+   "playing",
+   "popover-open",
+   "read-only",
+   "read-write",
+   "required",
+   "right",
+   "root",
+   "scope",
+   "seeking",
+   "stalled",
+   "state",
+   "target",
+   "target-after",
+   "target-before",
+   "target-current",
+   "target-within",
+   "user-invalid",
+   "user-valid",
+   "valid",
+   "visited",
+   "volume-locked",
+   "where",
+   "xr-overlay"
+  ],
+  "pseudoElements": [
+   "after",
+   "backdrop",
+   "before",
+   "checkmark",
+   "column",
+   "cue",
+   "cue-region",
+   "details-content",
+   "file-selector-button",
+   "first-letter",
+   "first-line",
+   "grammar-error",
+   "highlight",
+   "marker",
+   "part",
+   "picker",
+   "picker-icon",
+   "placeholder",
+   "scroll-button",
+   "scroll-marker",
+   "scroll-marker-group",
+   "search-text",
+   "selection",
+   "slotted",
+   "spelling-error",
+   "target-text",
+   "view-transition",
+   "view-transition-group",
+   "view-transition-image-pair",
+   "view-transition-new",
+   "view-transition-old"
+  ],
+  "oneColonPseudoElements": [
+   "after",
+   "before",
+   "first-letter",
+   "first-line"
+  ],
+  "mdnSelectors": [
+   "Type selectors",
+   "Class selectors",
+   "ID selectors",
+   "Universal selectors",
+   "Attribute selectors",
+   "Nesting selector",
+   "Selector list",
+   "Next-sibling combinator",
+   "Subsequent-sibling combinator",
+   "Child combinator",
+   "Descendant combinator",
+   "Column combinator",
+   "Namespace separator",
+   "Pseudo-classes",
+   "Pseudo-elements",
+   ":active",
+   ":active-view-transition",
+   ":active-view-transition-type()",
+   ":any-link",
+   ":autofill",
+   ":blank",
+   ":buffering",
+   ":checked",
+   ":current",
+   ":default",
+   ":defined",
+   ":dir()",
+   ":disabled",
+   ":empty",
+   ":enabled",
+   ":first",
+   ":first-child",
+   ":first-of-type",
+   ":focus",
+   ":focus-visible",
+   ":focus-within",
+   ":fullscreen",
+   ":future",
+   ":has()",
+   ":has-slotted",
+   ":host",
+   ":host()",
+   ":host-context()",
+   ":hover",
+   ":in-range",
+   ":indeterminate",
+   ":invalid",
+   ":is()",
+   ":lang()",
+   ":last-child",
+   ":last-of-type",
+   ":left",
+   ":link",
+   ":local-link",
+   ":modal",
+   ":muted",
+   ":not()",
+   ":nth-child()",
+   ":nth-last-child()",
+   ":nth-last-of-type()",
+   ":nth-of-type()",
+   ":only-child",
+   ":only-of-type",
+   ":open",
+   ":optional",
+   ":out-of-range",
+   ":past",
+   ":paused",
+   ":picture-in-picture",
+   ":placeholder-shown",
+   ":playing",
+   ":popover-open",
+   ":read-only",
+   ":read-write",
+   ":required",
+   ":right",
+   ":root",
+   ":scope",
+   ":seeking",
+   ":stalled",
+   ":state()",
+   ":target",
+   ":target-current",
+   ":target-within",
+   ":user-invalid",
+   ":user-valid",
+   ":valid",
+   ":visited",
+   ":volume-locked",
+   ":where()",
+   ":xr-overlay",
+   "::-ms-browse",
+   "::-ms-check",
+   "::-ms-clear",
+   "::-ms-expand",
+   "::-ms-fill",
+   "::-ms-fill-lower",
+   "::-ms-fill-upper",
+   "::-ms-reveal",
+   "::-ms-thumb",
+   "::-ms-ticks-after",
+   "::-ms-ticks-before",
+   "::-ms-tooltip",
+   "::-ms-track",
+   "::-ms-value",
+   "::-moz-progress-bar",
+   "::-moz-range-progress",
+   "::-moz-range-thumb",
+   "::-moz-range-track",
+   "::-webkit-progress-bar",
+   "::-webkit-progress-inner-value",
+   "::-webkit-progress-value",
+   "::-webkit-slider-runnable-track",
+   "::-webkit-slider-thumb",
+   "::after",
+   "::backdrop",
+   "::before",
+   "::checkmark",
+   "::cue",
+   "::cue()",
+   "::cue-region",
+   "::cue-region()",
+   "::details-content",
+   "::file-selector-button",
+   "::first-letter",
+   "::first-line",
+   "::grammar-error",
+   "::highlight()",
+   "::marker",
+   "::part()",
+   "::picker-icon",
+   "::picker()",
+   "::placeholder",
+   "::scroll-marker",
+   "::scroll-marker-group",
+   "::selection",
+   "::slotted()",
+   "::spelling-error",
+   "::target-text",
+   "::view-transition",
+   "::view-transition-group()",
+   "::view-transition-image-pair()",
+   "::view-transition-new()",
+   "::view-transition-old()"
+  ],
+  "vendorProperties": [
+   "-ms-accelerator",
+   "-ms-block-progression",
+   "-ms-content-zoom-chaining",
+   "-ms-content-zoom-limit",
+   "-ms-content-zoom-limit-max",
+   "-ms-content-zoom-limit-min",
+   "-ms-content-zoom-snap",
+   "-ms-content-zoom-snap-points",
+   "-ms-content-zoom-snap-type",
+   "-ms-content-zooming",
+   "-ms-filter",
+   "-ms-flow-from",
+   "-ms-flow-into",
+   "-ms-grid-columns",
+   "-ms-grid-rows",
+   "-ms-high-contrast-adjust",
+   "-ms-hyphenate-limit-chars",
+   "-ms-hyphenate-limit-lines",
+   "-ms-hyphenate-limit-zone",
+   "-ms-ime-align",
+   "-ms-overflow-style",
+   "-ms-scroll-chaining",
+   "-ms-scroll-limit",
+   "-ms-scroll-limit-x-max",
+   "-ms-scroll-limit-x-min",
+   "-ms-scroll-limit-y-max",
+   "-ms-scroll-limit-y-min",
+   "-ms-scroll-rails",
+   "-ms-scroll-snap-points-x",
+   "-ms-scroll-snap-points-y",
+   "-ms-scroll-snap-type",
+   "-ms-scroll-snap-x",
+   "-ms-scroll-snap-y",
+   "-ms-scroll-translation",
+   "-ms-scrollbar-3dlight-color",
+   "-ms-scrollbar-arrow-color",
+   "-ms-scrollbar-base-color",
+   "-ms-scrollbar-darkshadow-color",
+   "-ms-scrollbar-face-color",
+   "-ms-scrollbar-highlight-color",
+   "-ms-scrollbar-shadow-color",
+   "-ms-scrollbar-track-color",
+   "-ms-text-autospace",
+   "-ms-touch-select",
+   "-ms-user-select",
+   "-ms-wrap-flow",
+   "-ms-wrap-margin",
+   "-ms-wrap-through",
+   "-moz-appearance",
+   "-moz-binding",
+   "-moz-border-bottom-colors",
+   "-moz-border-left-colors",
+   "-moz-border-right-colors",
+   "-moz-border-top-colors",
+   "-moz-context-properties",
+   "-moz-float-edge",
+   "-moz-force-broken-image-icon",
+   "-moz-orient",
+   "-moz-outline-radius",
+   "-moz-outline-radius-bottomleft",
+   "-moz-outline-radius-bottomright",
+   "-moz-outline-radius-topleft",
+   "-moz-outline-radius-topright",
+   "-moz-stack-sizing",
+   "-moz-text-blink",
+   "-moz-user-focus",
+   "-moz-user-input",
+   "-moz-user-modify",
+   "-moz-window-dragging",
+   "-moz-window-shadow",
+   "-webkit-appearance",
+   "-webkit-border-before",
+   "-webkit-border-before-color",
+   "-webkit-border-before-style",
+   "-webkit-border-before-width",
+   "-webkit-box-reflect",
+   "-webkit-line-clamp",
+   "-webkit-mask",
+   "-webkit-mask-attachment",
+   "-webkit-mask-clip",
+   "-webkit-mask-composite",
+   "-webkit-mask-image",
+   "-webkit-mask-origin",
+   "-webkit-mask-position",
+   "-webkit-mask-position-x",
+   "-webkit-mask-position-y",
+   "-webkit-mask-repeat",
+   "-webkit-mask-repeat-x",
+   "-webkit-mask-repeat-y",
+   "-webkit-mask-size",
+   "-webkit-overflow-scrolling",
+   "-webkit-tap-highlight-color",
+   "-webkit-text-fill-color",
+   "-webkit-text-stroke",
+   "-webkit-text-stroke-color",
+   "-webkit-text-stroke-width",
+   "-webkit-touch-callout",
+   "-webkit-user-modify",
+   "-webkit-user-select",
+   "-moz-background-clip",
+   "-moz-border-radius-bottomleft",
+   "-moz-border-radius-bottomright",
+   "-moz-border-radius-topleft",
+   "-moz-border-radius-topright",
+   "-moz-control-character-visibility",
+   "-moz-osx-font-smoothing",
+   "-moz-user-select",
+   "-ms-flex-align",
+   "-ms-flex-item-align",
+   "-ms-flex-line-pack",
+   "-ms-flex-negative",
+   "-ms-flex-pack",
+   "-ms-flex-order",
+   "-ms-flex-positive",
+   "-ms-flex-preferred-size",
+   "-ms-interpolation-mode",
+   "-ms-grid-column-align",
+   "-ms-grid-row-align",
+   "-ms-hyphenate-limit-last",
+   "-webkit-background-clip",
+   "-webkit-column-break-after",
+   "-webkit-column-break-before",
+   "-webkit-column-break-inside",
+   "-webkit-font-smoothing",
+   "-webkit-mask-box-image",
+   "-webkit-print-color-adjust",
+   "-webkit-text-security",
+   "-webkit-user-drag"
+  ]
+ },
+ "showcaseGroups": [
+  "actions",
+  "inputs",
+  "selection",
+  "navigation",
+  "feedback",
+  "data",
+  "containers",
+  "overlays",
+  "pages"
+ ],
+ "cssWideKeywords": [
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "revert-layer",
+  "default"
+ ],
+ "fontGenerics": [
+  "serif",
+  "sans-serif",
+  "monospace",
+  "system-ui",
+  "cursive",
+  "fantasy",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded"
+ ],
+ "systemFamilies": [
+  "helvetica",
+  "arial",
+  "arial black",
+  "courier",
+  "courier new",
+  "georgia",
+  "times",
+  "times new roman",
+  "verdana",
+  "tahoma",
+  "trebuchet ms",
+  "impact",
+  "comic sans ms",
+  "-apple-system",
+  "helvetica neue",
+  "apple color emoji",
+  "menlo",
+  "palatino",
+  "gill sans",
+  "snell roundhand",
+  "avenir",
+  "avenir next",
+  "avenir next condensed",
+  "optima",
+  "futura",
+  "didot",
+  "baskerville",
+  "bodoni 72",
+  "hoefler text",
+  "american typewriter",
+  "cochin",
+  "copperplate",
+  "rockwell",
+  "marker felt",
+  "noteworthy",
+  "chalkboard se",
+  "chalkduster",
+  "zapfino",
+  "papyrus",
+  "arial rounded mt bold",
+  "pingfang sc",
+  "pingfang tc",
+  "pingfang hk",
+  "hiragino sans",
+  "hiragino mincho pron",
+  "apple sd gothic neo",
+  "arial narrow",
+  "andale mono",
+  "blinkmacsystemfont",
+  "monaco",
+  "lucida grande",
+  "geneva",
+  "big caslon",
+  "iowan old style",
+  "athelas",
+  "seravek",
+  "skia",
+  "superclarendon",
+  "chalkboard",
+  "apple chancery",
+  "herculanum",
+  "phosphate",
+  "trattatello",
+  "hiragino sans gb",
+  "hiragino kaku gothic pron",
+  "segoe ui",
+  "segoe ui emoji",
+  "segoe ui symbol",
+  "segoe ui historic",
+  "segoe ui light",
+  "segoe ui semilight",
+  "segoe ui semibold",
+  "segoe ui black",
+  "segoe ui variable",
+  "segoe ui variable display",
+  "segoe ui variable text",
+  "segoe ui variable small",
+  "segoe print",
+  "segoe script",
+  "segoe fluent icons",
+  "segoe mdl2 assets",
+  "consolas",
+  "cambria",
+  "cambria math",
+  "calibri",
+  "calibri light",
+  "candara",
+  "corbel",
+  "constantia",
+  "bahnschrift",
+  "sitka",
+  "sitka text",
+  "sitka small",
+  "sitka heading",
+  "sitka display",
+  "sitka banner",
+  "sitka subheading",
+  "franklin gothic medium",
+  "gabriola",
+  "ebrima",
+  "gadugi",
+  "ink free",
+  "javanese text",
+  "leelawadee ui",
+  "lucida console",
+  "lucida sans unicode",
+  "microsoft sans serif",
+  "mv boli",
+  "myanmar text",
+  "nirmala ui",
+  "palatino linotype",
+  "sylfaen",
+  "symbol",
+  "webdings",
+  "wingdings",
+  "marlett",
+  "brush script mt",
+  "old english text mt",
+  "microsoft yahei",
+  "microsoft yahei ui",
+  "microsoft jhenghei",
+  "microsoft jhenghei ui",
+  "simsun",
+  "simhei",
+  "nsimsun",
+  "meiryo",
+  "yu gothic",
+  "yu mincho",
+  "ms gothic",
+  "ms mincho",
+  "malgun gothic",
+  "微软雅黑",
+  "宋体",
+  "黑体",
+  "roboto",
+  "noto color emoji",
+  "noto sans",
+  "noto serif",
+  "noto sans mono",
+  "liberation mono",
+  "liberation sans",
+  "liberation serif",
+  "dejavu sans",
+  "dejavu sans mono",
+  "cantarell",
+  "ubuntu",
+  "ubuntu mono",
+  "sf pro",
+  "sf pro text",
+  "sf pro display",
+  "sf pro rounded",
+  "sf compact",
+  "sf compact text",
+  "sf compact display",
+  "sf compact rounded",
+  "sf mono",
+  "new york",
+  "sfmono-regular"
+ ],
+ "oneSystemFamilies": [
+  [
+   "-apple-system",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "helvetica neue",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "apple color emoji",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "menlo",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "palatino",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "gill sans",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "snell roundhand",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "avenir",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "avenir next",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "avenir next condensed",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "optima",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "futura",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "didot",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "baskerville",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "bodoni 72",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "hoefler text",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "american typewriter",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "cochin",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "copperplate",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "rockwell",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "marker felt",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "noteworthy",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "chalkboard se",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "chalkduster",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "zapfino",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "papyrus",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "arial rounded mt bold",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "pingfang sc",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "pingfang tc",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "pingfang hk",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "hiragino sans",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "hiragino mincho pron",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "apple sd gothic neo",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "arial narrow",
+   "macOS"
+  ],
+  [
+   "andale mono",
+   "macOS"
+  ],
+  [
+   "blinkmacsystemfont",
+   "macOS"
+  ],
+  [
+   "monaco",
+   "macOS"
+  ],
+  [
+   "lucida grande",
+   "macOS"
+  ],
+  [
+   "geneva",
+   "macOS"
+  ],
+  [
+   "big caslon",
+   "macOS"
+  ],
+  [
+   "iowan old style",
+   "macOS"
+  ],
+  [
+   "athelas",
+   "macOS"
+  ],
+  [
+   "seravek",
+   "macOS"
+  ],
+  [
+   "skia",
+   "macOS"
+  ],
+  [
+   "superclarendon",
+   "macOS"
+  ],
+  [
+   "chalkboard",
+   "macOS"
+  ],
+  [
+   "apple chancery",
+   "macOS"
+  ],
+  [
+   "herculanum",
+   "macOS"
+  ],
+  [
+   "phosphate",
+   "macOS"
+  ],
+  [
+   "trattatello",
+   "macOS"
+  ],
+  [
+   "hiragino sans gb",
+   "macOS"
+  ],
+  [
+   "hiragino kaku gothic pron",
+   "macOS"
+  ],
+  [
+   "segoe ui",
+   "Windows"
+  ],
+  [
+   "segoe ui emoji",
+   "Windows"
+  ],
+  [
+   "segoe ui symbol",
+   "Windows"
+  ],
+  [
+   "segoe ui historic",
+   "Windows"
+  ],
+  [
+   "segoe ui light",
+   "Windows"
+  ],
+  [
+   "segoe ui semilight",
+   "Windows"
+  ],
+  [
+   "segoe ui semibold",
+   "Windows"
+  ],
+  [
+   "segoe ui black",
+   "Windows"
+  ],
+  [
+   "segoe ui variable",
+   "Windows"
+  ],
+  [
+   "segoe ui variable display",
+   "Windows"
+  ],
+  [
+   "segoe ui variable text",
+   "Windows"
+  ],
+  [
+   "segoe ui variable small",
+   "Windows"
+  ],
+  [
+   "segoe print",
+   "Windows"
+  ],
+  [
+   "segoe script",
+   "Windows"
+  ],
+  [
+   "segoe fluent icons",
+   "Windows"
+  ],
+  [
+   "segoe mdl2 assets",
+   "Windows"
+  ],
+  [
+   "consolas",
+   "Windows"
+  ],
+  [
+   "cambria",
+   "Windows"
+  ],
+  [
+   "cambria math",
+   "Windows"
+  ],
+  [
+   "calibri",
+   "Windows"
+  ],
+  [
+   "calibri light",
+   "Windows"
+  ],
+  [
+   "candara",
+   "Windows"
+  ],
+  [
+   "corbel",
+   "Windows"
+  ],
+  [
+   "constantia",
+   "Windows"
+  ],
+  [
+   "bahnschrift",
+   "Windows"
+  ],
+  [
+   "sitka",
+   "Windows"
+  ],
+  [
+   "sitka text",
+   "Windows"
+  ],
+  [
+   "sitka small",
+   "Windows"
+  ],
+  [
+   "sitka heading",
+   "Windows"
+  ],
+  [
+   "sitka display",
+   "Windows"
+  ],
+  [
+   "sitka banner",
+   "Windows"
+  ],
+  [
+   "sitka subheading",
+   "Windows"
+  ],
+  [
+   "franklin gothic medium",
+   "Windows"
+  ],
+  [
+   "gabriola",
+   "Windows"
+  ],
+  [
+   "ebrima",
+   "Windows"
+  ],
+  [
+   "gadugi",
+   "Windows"
+  ],
+  [
+   "ink free",
+   "Windows"
+  ],
+  [
+   "javanese text",
+   "Windows"
+  ],
+  [
+   "leelawadee ui",
+   "Windows"
+  ],
+  [
+   "lucida console",
+   "Windows"
+  ],
+  [
+   "lucida sans unicode",
+   "Windows"
+  ],
+  [
+   "microsoft sans serif",
+   "Windows"
+  ],
+  [
+   "mv boli",
+   "Windows"
+  ],
+  [
+   "myanmar text",
+   "Windows"
+  ],
+  [
+   "nirmala ui",
+   "Windows"
+  ],
+  [
+   "palatino linotype",
+   "Windows"
+  ],
+  [
+   "sylfaen",
+   "Windows"
+  ],
+  [
+   "symbol",
+   "Windows"
+  ],
+  [
+   "webdings",
+   "Windows"
+  ],
+  [
+   "wingdings",
+   "Windows"
+  ],
+  [
+   "marlett",
+   "Windows"
+  ],
+  [
+   "brush script mt",
+   "Windows"
+  ],
+  [
+   "old english text mt",
+   "Windows"
+  ],
+  [
+   "microsoft yahei",
+   "Windows"
+  ],
+  [
+   "microsoft yahei ui",
+   "Windows"
+  ],
+  [
+   "microsoft jhenghei",
+   "Windows"
+  ],
+  [
+   "microsoft jhenghei ui",
+   "Windows"
+  ],
+  [
+   "simsun",
+   "Windows"
+  ],
+  [
+   "simhei",
+   "Windows"
+  ],
+  [
+   "nsimsun",
+   "Windows"
+  ],
+  [
+   "meiryo",
+   "Windows"
+  ],
+  [
+   "yu gothic",
+   "Windows"
+  ],
+  [
+   "yu mincho",
+   "Windows"
+  ],
+  [
+   "ms gothic",
+   "Windows"
+  ],
+  [
+   "ms mincho",
+   "Windows"
+  ],
+  [
+   "malgun gothic",
+   "Windows"
+  ],
+  [
+   "微软雅黑",
+   "Windows"
+  ],
+  [
+   "宋体",
+   "Windows"
+  ],
+  [
+   "黑体",
+   "Windows"
+  ],
+  [
+   "roboto",
+   "Android and ChromeOS"
+  ],
+  [
+   "noto color emoji",
+   "Android and ChromeOS"
+  ],
+  [
+   "noto sans",
+   "Android, ChromeOS and Linux"
+  ],
+  [
+   "noto serif",
+   "Android, ChromeOS and Linux"
+  ],
+  [
+   "noto sans mono",
+   "Android, ChromeOS and Linux"
+  ],
+  [
+   "liberation mono",
+   "Linux"
+  ],
+  [
+   "liberation sans",
+   "Linux"
+  ],
+  [
+   "liberation serif",
+   "Linux"
+  ],
+  [
+   "dejavu sans",
+   "Linux"
+  ],
+  [
+   "dejavu sans mono",
+   "Linux"
+  ],
+  [
+   "cantarell",
+   "Linux"
+  ],
+  [
+   "ubuntu",
+   "Linux"
+  ],
+  [
+   "ubuntu mono",
+   "Linux"
+  ]
+ ],
+ "cssProperties": [
+  "accent-color",
+  "align-content",
+  "align-items",
+  "align-self",
+  "align-tracks",
+  "alignment-baseline",
+  "all",
+  "anchor-name",
+  "anchor-scope",
+  "animation",
+  "animation-composition",
+  "animation-delay",
+  "animation-direction",
+  "animation-duration",
+  "animation-fill-mode",
+  "animation-iteration-count",
+  "animation-name",
+  "animation-play-state",
+  "animation-range",
+  "animation-range-end",
+  "animation-range-start",
+  "animation-timeline",
+  "animation-timing-function",
+  "animation-trigger",
+  "appearance",
+  "aspect-ratio",
+  "backdrop-filter",
+  "backface-visibility",
+  "background",
+  "background-attachment",
+  "background-blend-mode",
+  "background-clip",
+  "background-color",
+  "background-image",
+  "background-origin",
+  "background-position",
+  "background-position-x",
+  "background-position-y",
+  "background-repeat",
+  "background-size",
+  "baseline-shift",
+  "baseline-source",
+  "block-size",
+  "border",
+  "border-block",
+  "border-block-color",
+  "border-block-end",
+  "border-block-end-color",
+  "border-block-end-style",
+  "border-block-end-width",
+  "border-block-start",
+  "border-block-start-color",
+  "border-block-start-style",
+  "border-block-start-width",
+  "border-block-style",
+  "border-block-width",
+  "border-bottom",
+  "border-bottom-color",
+  "border-bottom-left-radius",
+  "border-bottom-right-radius",
+  "border-bottom-style",
+  "border-bottom-width",
+  "border-collapse",
+  "border-color",
+  "border-end-end-radius",
+  "border-end-start-radius",
+  "border-image",
+  "border-image-outset",
+  "border-image-repeat",
+  "border-image-slice",
+  "border-image-source",
+  "border-image-width",
+  "border-inline",
+  "border-inline-color",
+  "border-inline-end",
+  "border-inline-end-color",
+  "border-inline-end-style",
+  "border-inline-end-width",
+  "border-inline-start",
+  "border-inline-start-color",
+  "border-inline-start-style",
+  "border-inline-start-width",
+  "border-inline-style",
+  "border-inline-width",
+  "border-left",
+  "border-left-color",
+  "border-left-style",
+  "border-left-width",
+  "border-radius",
+  "border-right",
+  "border-right-color",
+  "border-right-style",
+  "border-right-width",
+  "border-spacing",
+  "border-start-end-radius",
+  "border-start-start-radius",
+  "border-style",
+  "border-top",
+  "border-top-color",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-top-style",
+  "border-top-width",
+  "border-width",
+  "bottom",
+  "box-align",
+  "box-decoration-break",
+  "box-direction",
+  "box-flex",
+  "box-flex-group",
+  "box-lines",
+  "box-ordinal-group",
+  "box-orient",
+  "box-pack",
+  "box-shadow",
+  "box-sizing",
+  "break-after",
+  "break-before",
+  "break-inside",
+  "caption-side",
+  "caret",
+  "caret-animation",
+  "caret-color",
+  "caret-shape",
+  "clear",
+  "clip",
+  "clip-path",
+  "clip-rule",
+  "color",
+  "color-interpolation-filters",
+  "color-scheme",
+  "column-count",
+  "column-fill",
+  "column-gap",
+  "column-height",
+  "column-rule",
+  "column-rule-color",
+  "column-rule-style",
+  "column-rule-width",
+  "column-span",
+  "column-width",
+  "column-wrap",
+  "columns",
+  "contain",
+  "contain-intrinsic-block-size",
+  "contain-intrinsic-height",
+  "contain-intrinsic-inline-size",
+  "contain-intrinsic-size",
+  "contain-intrinsic-width",
+  "container",
+  "container-name",
+  "container-type",
+  "content",
+  "content-visibility",
+  "corner-block-end-shape",
+  "corner-block-start-shape",
+  "corner-bottom-shape",
+  "corner-bottom-left-shape",
+  "corner-bottom-right-shape",
+  "corner-end-end-shape",
+  "corner-end-start-shape",
+  "corner-inline-end-shape",
+  "corner-inline-start-shape",
+  "corner-left-shape",
+  "corner-right-shape",
+  "corner-shape",
+  "corner-start-start-shape",
+  "corner-start-end-shape",
+  "corner-top-shape",
+  "corner-top-left-shape",
+  "corner-top-right-shape",
+  "counter-increment",
+  "counter-reset",
+  "counter-set",
+  "cursor",
+  "cx",
+  "cy",
+  "d",
+  "direction",
+  "display",
+  "dominant-baseline",
+  "dynamic-range-limit",
+  "empty-cells",
+  "field-sizing",
+  "fill",
+  "fill-opacity",
+  "fill-rule",
+  "filter",
+  "flex",
+  "flex-basis",
+  "flex-direction",
+  "flex-flow",
+  "flex-grow",
+  "flex-shrink",
+  "flex-wrap",
+  "float",
+  "flood-color",
+  "flood-opacity",
+  "font",
+  "font-family",
+  "font-feature-settings",
+  "font-kerning",
+  "font-language-override",
+  "font-optical-sizing",
+  "font-palette",
+  "font-size",
+  "font-size-adjust",
+  "font-smooth",
+  "font-stretch",
+  "font-style",
+  "font-synthesis",
+  "font-synthesis-position",
+  "font-synthesis-small-caps",
+  "font-synthesis-style",
+  "font-synthesis-weight",
+  "font-variant",
+  "font-variant-alternates",
+  "font-variant-caps",
+  "font-variant-east-asian",
+  "font-variant-emoji",
+  "font-variant-ligatures",
+  "font-variant-numeric",
+  "font-variant-position",
+  "font-variation-settings",
+  "font-weight",
+  "font-width",
+  "forced-color-adjust",
+  "gap",
+  "grid",
+  "grid-area",
+  "grid-auto-columns",
+  "grid-auto-flow",
+  "grid-auto-rows",
+  "grid-column",
+  "grid-column-end",
+  "grid-column-gap",
+  "grid-column-start",
+  "grid-gap",
+  "grid-row",
+  "grid-row-end",
+  "grid-row-gap",
+  "grid-row-start",
+  "grid-template",
+  "grid-template-areas",
+  "grid-template-columns",
+  "grid-template-rows",
+  "hanging-punctuation",
+  "height",
+  "hyphenate-character",
+  "hyphenate-limit-chars",
+  "hyphens",
+  "image-orientation",
+  "image-rendering",
+  "image-resolution",
+  "initial-letter",
+  "initial-letter-align",
+  "inline-size",
+  "inset",
+  "inset-block",
+  "inset-block-end",
+  "inset-block-start",
+  "inset-inline",
+  "inset-inline-end",
+  "inset-inline-start",
+  "interpolate-size",
+  "isolation",
+  "interactivity",
+  "interest-delay",
+  "interest-delay-end",
+  "interest-delay-start",
+  "justify-content",
+  "justify-items",
+  "justify-self",
+  "justify-tracks",
+  "left",
+  "letter-spacing",
+  "lighting-color",
+  "line-break",
+  "line-clamp",
+  "line-height",
+  "line-height-step",
+  "list-style",
+  "list-style-image",
+  "list-style-position",
+  "list-style-type",
+  "margin",
+  "margin-block",
+  "margin-block-end",
+  "margin-block-start",
+  "margin-bottom",
+  "margin-inline",
+  "margin-inline-end",
+  "margin-inline-start",
+  "margin-left",
+  "margin-right",
+  "margin-top",
+  "margin-trim",
+  "marker",
+  "marker-end",
+  "marker-mid",
+  "marker-start",
+  "mask",
+  "mask-border",
+  "mask-border-mode",
+  "mask-border-outset",
+  "mask-border-repeat",
+  "mask-border-slice",
+  "mask-border-source",
+  "mask-border-width",
+  "mask-clip",
+  "mask-composite",
+  "mask-image",
+  "mask-mode",
+  "mask-origin",
+  "mask-position",
+  "mask-repeat",
+  "mask-size",
+  "mask-type",
+  "masonry-auto-flow",
+  "math-depth",
+  "math-shift",
+  "math-style",
+  "max-block-size",
+  "max-height",
+  "max-inline-size",
+  "max-lines",
+  "max-width",
+  "min-block-size",
+  "min-height",
+  "min-inline-size",
+  "min-width",
+  "mix-blend-mode",
+  "object-fit",
+  "object-position",
+  "object-view-box",
+  "offset",
+  "offset-anchor",
+  "offset-distance",
+  "offset-path",
+  "offset-position",
+  "offset-rotate",
+  "opacity",
+  "order",
+  "orphans",
+  "outline",
+  "outline-color",
+  "outline-offset",
+  "outline-style",
+  "outline-width",
+  "overflow",
+  "overflow-anchor",
+  "overflow-block",
+  "overflow-clip-box",
+  "overflow-clip-margin",
+  "overflow-inline",
+  "overflow-wrap",
+  "overflow-x",
+  "overflow-y",
+  "overlay",
+  "overscroll-behavior",
+  "overscroll-behavior-block",
+  "overscroll-behavior-inline",
+  "overscroll-behavior-x",
+  "overscroll-behavior-y",
+  "padding",
+  "padding-block",
+  "padding-block-end",
+  "padding-block-start",
+  "padding-bottom",
+  "padding-inline",
+  "padding-inline-end",
+  "padding-inline-start",
+  "padding-left",
+  "padding-right",
+  "padding-top",
+  "page",
+  "paint-order",
+  "perspective",
+  "perspective-origin",
+  "place-content",
+  "place-items",
+  "place-self",
+  "pointer-events",
+  "position",
+  "position-anchor",
+  "position-area",
+  "position-try",
+  "position-try-fallbacks",
+  "position-try-order",
+  "position-visibility",
+  "print-color-adjust",
+  "quotes",
+  "r",
+  "reading-flow",
+  "reading-order",
+  "resize",
+  "right",
+  "rotate",
+  "row-gap",
+  "ruby-align",
+  "ruby-merge",
+  "ruby-overhang",
+  "ruby-position",
+  "rx",
+  "ry",
+  "scale",
+  "scroll-behavior",
+  "scroll-initial-target",
+  "scroll-margin",
+  "scroll-margin-block",
+  "scroll-margin-block-end",
+  "scroll-margin-block-start",
+  "scroll-margin-bottom",
+  "scroll-margin-inline",
+  "scroll-margin-inline-end",
+  "scroll-margin-inline-start",
+  "scroll-margin-left",
+  "scroll-margin-right",
+  "scroll-margin-top",
+  "scroll-marker-group",
+  "scroll-padding",
+  "scroll-padding-block",
+  "scroll-padding-block-end",
+  "scroll-padding-block-start",
+  "scroll-padding-bottom",
+  "scroll-padding-inline",
+  "scroll-padding-inline-end",
+  "scroll-padding-inline-start",
+  "scroll-padding-left",
+  "scroll-padding-right",
+  "scroll-padding-top",
+  "scroll-snap-align",
+  "scroll-snap-stop",
+  "scroll-snap-type",
+  "scroll-target-group",
+  "scroll-timeline",
+  "scroll-timeline-axis",
+  "scroll-timeline-name",
+  "scrollbar-color",
+  "scrollbar-gutter",
+  "scrollbar-width",
+  "shape-image-threshold",
+  "shape-margin",
+  "shape-outside",
+  "shape-rendering",
+  "speak-as",
+  "stop-color",
+  "stop-opacity",
+  "stroke",
+  "stroke-color",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "stroke-opacity",
+  "stroke-width",
+  "tab-size",
+  "table-layout",
+  "text-align",
+  "text-align-last",
+  "text-anchor",
+  "text-autospace",
+  "text-box",
+  "text-box-edge",
+  "text-box-trim",
+  "text-combine-upright",
+  "text-decoration",
+  "text-decoration-color",
+  "text-decoration-inset",
+  "text-decoration-line",
+  "text-decoration-skip",
+  "text-decoration-skip-ink",
+  "text-decoration-style",
+  "text-decoration-thickness",
+  "text-emphasis",
+  "text-emphasis-color",
+  "text-emphasis-position",
+  "text-emphasis-style",
+  "text-indent",
+  "text-justify",
+  "text-orientation",
+  "text-overflow",
+  "text-rendering",
+  "text-shadow",
+  "text-size-adjust",
+  "text-spacing-trim",
+  "text-transform",
+  "text-underline-offset",
+  "text-underline-position",
+  "text-wrap",
+  "text-wrap-mode",
+  "text-wrap-style",
+  "timeline-scope",
+  "timeline-trigger",
+  "timeline-trigger-name",
+  "timeline-trigger-exit-range",
+  "timeline-trigger-exit-range-end",
+  "timeline-trigger-exit-range-start",
+  "timeline-trigger-range",
+  "timeline-trigger-range-end",
+  "timeline-trigger-range-start",
+  "timeline-trigger-source",
+  "top",
+  "touch-action",
+  "transform",
+  "transform-box",
+  "transform-origin",
+  "transform-style",
+  "transition",
+  "transition-behavior",
+  "transition-delay",
+  "transition-duration",
+  "transition-property",
+  "transition-timing-function",
+  "translate",
+  "trigger-scope",
+  "unicode-bidi",
+  "user-select",
+  "vector-effect",
+  "vertical-align",
+  "view-timeline",
+  "view-timeline-axis",
+  "view-timeline-inset",
+  "view-timeline-name",
+  "view-transition-class",
+  "view-transition-name",
+  "visibility",
+  "white-space",
+  "white-space-collapse",
+  "widows",
+  "width",
+  "will-change",
+  "word-break",
+  "word-spacing",
+  "word-wrap",
+  "writing-mode",
+  "x",
+  "y",
+  "z-index",
+  "zoom",
+  "border-shape",
+  "flex-line-count",
+  "frame-sizing",
+  "link-parameters",
+  "path-length",
+  "scroll-axis-lock",
+  "text-fit",
+  "timeline-trigger-activation-range",
+  "timeline-trigger-activation-range-end",
+  "timeline-trigger-activation-range-start",
+  "timeline-trigger-active-range",
+  "timeline-trigger-active-range-end",
+  "timeline-trigger-active-range-start",
+  "view-transition-scope",
+  "window-drag"
+ ],
+ "docs": {
+  "editor": {
+   "name": "experimental theme editor",
+   "options": [],
+   "examples": [
+    {
+     "label": "Start a theme",
+     "cli": "astryx experimental theme editor new brand --like neutral"
+    },
+    {
+     "label": "Round everything",
+     "cli": "astryx experimental theme editor set brand corners pill"
+    },
+    {
+     "label": "Ask how",
+     "cli": "astryx experimental theme editor how \"white text in the banner\""
+    },
+    {
+     "label": "See it all",
+     "cli": "astryx experimental theme editor show brand"
+    }
+   ]
+  },
+  "new": {
+   "name": "experimental theme editor new",
+   "options": [
+    {
+     "flag": "--like <theme>",
+     "param": "options.like"
+    },
+    {
+     "flag": "--png",
+     "param": "options.png"
+    },
+    {
+     "flag": "--corners <rung>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--spacing <rung>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--accent <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--neutral <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--success <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--warning <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--danger <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--info <color>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--vibrancy <0-100>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--font <font>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--headings <style>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--surfaces <style>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--buttons <style>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--type <style>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--text-size <size>",
+     "param": "options.settings"
+    },
+    {
+     "flag": "--mode <modes>",
+     "param": "options.settings"
+    }
+   ],
+   "examples": [
+    {
+     "label": "Start on a built-in theme",
+     "cli": "astryx experimental theme editor new brand --like neutral"
+    },
+    {
+     "label": "Start from Astryx defaults",
+     "cli": "astryx experimental theme editor new brand"
+    },
+    {
+     "label": "Start with settings, in one build",
+     "cli": "astryx experimental theme editor new brand --like neutral --accent \"#7c3aed\" --font inter --corners round --vibrancy 60"
+    }
+   ]
+  },
+  "set": {
+   "name": "experimental theme editor set",
+   "options": [
+    {
+     "flag": "--on <where>",
+     "param": "options.on"
+    },
+    {
+     "flag": "--when <prop:value>",
+     "param": "options.when"
+    },
+    {
+     "flag": "--state <state>",
+     "param": "options.state"
+    },
+    {
+     "flag": "--mode <mode>",
+     "param": "options.mode"
+    },
+    {
+     "flag": "--only",
+     "param": "options.only"
+    },
+    {
+     "flag": "--png",
+     "param": "options.png"
+    }
+   ],
+   "examples": [
+    {
+     "label": "A big move with a dial",
+     "cli": "astryx experimental theme editor set brand corners pill"
+    },
+    {
+     "label": "Step a dial",
+     "cli": "astryx experimental theme editor set brand spacing more"
+    },
+    {
+     "label": "The brand color: its shades are generated, light and dark",
+     "cli": "astryx experimental theme editor set brand accent \"#7c3aed\""
+    },
+    {
+     "label": "The gray of surfaces and text",
+     "cli": "astryx experimental theme editor set brand neutral \"#64748b\""
+    },
+    {
+     "label": "How saturated the generated colors are",
+     "cli": "astryx experimental theme editor set brand vibrancy 70"
+    },
+    {
+     "label": "An exact accent that wins over the generated colors",
+     "cli": "astryx experimental theme editor set brand --color-accent \"#7c3aed\""
+    },
+    {
+     "label": "A token, dark mode only",
+     "cli": "astryx experimental theme editor set brand --color-text-primary \"#e5e7eb\" --mode dark"
+    },
+    {
+     "label": "A CSS property on a part",
+     "cli": "astryx experimental theme editor set brand background \"linear-gradient(#f6d365, #fda085)\" --on app-shell-header"
+    },
+    {
+     "label": "One variant in one state",
+     "cli": "astryx experimental theme editor set brand background-color \"#f3e8ff\" --on button --when variant:ghost --state hover"
+    },
+    {
+     "label": "Zebra rows: the odd rows of every data-driven table striped (in an isStriped table, also set the even rows transparent with --when parity:even --state striped to clear Core's own stripe)",
+     "cli": "astryx experimental theme editor set brand background-color \"#f9f9f9\" --on table-row --when parity:odd"
+    },
+    {
+     "label": "Every input",
+     "cli": "astryx experimental theme editor set brand border \"1px solid #9ca3af\" --on inputs"
+    }
+   ]
+  },
+  "show": {
+   "name": "experimental theme editor show",
+   "options": [
+    {
+     "flag": "--on <part>",
+     "param": "options.on"
+    },
+    {
+     "flag": "--section <name>",
+     "param": "options.section"
+    },
+    {
+     "flag": "--png",
+     "param": "options.png"
+    }
+   ],
+   "examples": [
+    {
+     "label": "Everything",
+     "cli": "astryx experimental theme editor show brand"
+    },
+    {
+     "label": "With pictures",
+     "cli": "astryx experimental theme editor show brand --png"
+    },
+    {
+     "label": "One part's resolved values, for any theme",
+     "cli": "astryx experimental theme editor show neutral --on card"
+    }
+   ]
+  },
+  "undo": {
+   "name": "experimental theme editor undo",
+   "options": [
+    {
+     "flag": "--on <where>",
+     "param": "options.on"
+    },
+    {
+     "flag": "--when <prop:value>",
+     "param": "options.when"
+    },
+    {
+     "flag": "--state <state>",
+     "param": "options.state"
+    },
+    {
+     "flag": "--mode <mode>",
+     "param": "options.mode"
+    },
+    {
+     "flag": "--only",
+     "param": "options.only"
+    },
+    {
+     "flag": "--png",
+     "param": "options.png"
+    }
+   ],
+   "examples": [
+    {
+     "label": "Step back",
+     "cli": "astryx experimental theme editor undo brand"
+    },
+    {
+     "label": "Remove a whole-theme dial",
+     "cli": "astryx experimental theme editor undo brand corners"
+    },
+    {
+     "label": "Remove a part setting",
+     "cli": "astryx experimental theme editor undo brand background --on app-shell-header"
+    }
+   ]
+  },
+  "how": {
+   "name": "experimental theme editor how",
+   "options": [
+    {
+     "flag": "--list",
+     "param": "options.list"
+    },
+    {
+     "flag": "--theme <name>",
+     "param": "options.theme"
+    },
+    {
+     "flag": "--at <points...>",
+     "param": "options.at"
+    }
+   ],
+   "examples": [
+    {
+     "label": "A part",
+     "cli": "astryx experimental theme editor how banner"
+    },
+    {
+     "label": "A question",
+     "cli": "astryx experimental theme editor how \"bold white text in the header\""
+    },
+    {
+     "label": "A question, with commands for one theme",
+     "cli": "astryx experimental theme editor how \"remove shadows from cards\" --theme brand"
+    },
+    {
+     "label": "A setting",
+     "cli": "astryx experimental theme editor how --color-accent"
+    },
+    {
+     "label": "Colors in a picture",
+     "cli": "astryx experimental theme editor how target.png --at \"40,20;300,180\""
+    },
+    {
+     "label": "How the colors are made",
+     "cli": "astryx experimental theme editor how colors"
+    },
+    {
+     "label": "A color question in plain words",
+     "cli": "astryx experimental theme editor how \"make it more colorful\""
+    },
+    {
+     "label": "Every dial",
+     "cli": "astryx experimental theme editor how --list dials"
+    },
+    {
+     "label": "Accent tokens",
+     "cli": "astryx experimental theme editor how accent --list tokens"
+    },
+    {
+     "label": "Asks how understands: change a dial",
+     "cli": "astryx experimental theme editor how \"make everything more compact\""
+    },
+    {
+     "label": "Asks how understands: change a dial",
+     "cli": "astryx experimental theme editor how \"make it more colorful\""
+    },
+    {
+     "label": "Asks how understands: a part's property, by an amount or a value",
+     "cli": "astryx experimental theme editor how \"card padding 2 steps more\""
+    },
+    {
+     "label": "Asks how understands: a part's property, by an amount or a value",
+     "cli": "astryx experimental theme editor how \"card padding 24x24px\""
+    },
+    {
+     "label": "Asks how understands: a direction, with or without a reference",
+     "cli": "astryx experimental theme editor how \"make the card background lighter\""
+    },
+    {
+     "label": "Asks how understands: a direction, with or without a reference",
+     "cli": "astryx experimental theme editor how \"make the card padding bigger than 24px\""
+    },
+    {
+     "label": "Asks how understands: comparisons with another part",
+     "cli": "astryx experimental theme editor how \"make primary buttons as round as cards\""
+    },
+    {
+     "label": "Asks how understands: comparisons with another part",
+     "cli": "astryx experimental theme editor how \"make cards 4px rounder than buttons\""
+    },
+    {
+     "label": "Asks how understands: everything except some parts, or keeping a part",
+     "cli": "astryx experimental theme editor how \"make everything rounder except buttons and cards\""
+    },
+    {
+     "label": "Asks how understands: everything except some parts, or keeping a part",
+     "cli": "astryx experimental theme editor how \"make everything rounder but keep cards as they are\""
+    },
+    {
+     "label": "Asks how understands: prohibitions",
+     "cli": "astryx experimental theme editor how \"make everything rounder; never round the inputs\""
+    },
+    {
+     "label": "Asks how understands: prohibitions",
+     "cli": "astryx experimental theme editor how \"never use pure black for text\""
+    },
+    {
+     "label": "Asks how understands: one mode",
+     "cli": "astryx experimental theme editor how \"make shadows darker in dark mode\""
+    },
+    {
+     "label": "Asks how understands: one mode",
+     "cli": "astryx experimental theme editor how \"in dark mode, cards should be #1c1c1e\""
+    },
+    {
+     "label": "Asks how understands: removals",
+     "cli": "astryx experimental theme editor how \"no shadow and no border on dialogs\""
+    },
+    {
+     "label": "Asks how understands: removals",
+     "cli": "astryx experimental theme editor how \"remove the card background\""
+    },
+    {
+     "label": "Asks how understands: a part's own piece taken away",
+     "cli": "astryx experimental theme editor how \"hide the code block copy button\""
+    },
+    {
+     "label": "Asks how understands: one variant made to look like another",
+     "cli": "astryx experimental theme editor how \"ghost buttons look like the default button\""
+    },
+    {
+     "label": "Asks how understands: several changes in one ask",
+     "cli": "astryx experimental theme editor how \"cards: 8px radius; buttons: 4px\""
+    },
+    {
+     "label": "Asks how understands: several changes in one ask",
+     "cli": "astryx experimental theme editor how \"rounder cards without shadows\""
+    },
+    {
+     "label": "Asks how understands: value questions",
+     "cli": "astryx experimental theme editor how \"what is the padding of buttons\""
+    },
+    {
+     "label": "Asks how understands: value questions",
+     "cli": "astryx experimental theme editor how \"how round are the cards now?\""
+    }
+   ]
+  }
+ },
+ "catalog": {
+  "samplePage": {
+   "__element": "AppShell",
+   "props": {
+    "height": "auto",
+    "contentPadding": 4,
+    "topNav": {
+     "__element": "TopNav",
+     "props": {
+      "label": "Main",
+      "heading": {
+       "__element": "Text",
+       "props": {
+        "weight": "bold"
+       },
+       "children": [
+        "Open Items"
+       ]
+      },
+      "startContent": {
+       "__element": "HStack",
+       "props": {
+        "gap": 1
+       },
+       "children": [
+        {
+         "__element": "TopNavItem",
+         "props": {
+          "label": "Inbox",
+          "href": "#",
+          "isSelected": true
+         }
+        },
+        {
+         "__element": "TopNavItem",
+         "props": {
+          "label": "Projects",
+          "href": "#"
+         }
+        },
+        {
+         "__element": "TopNavItem",
+         "props": {
+          "label": "Reports",
+          "href": "#"
+         }
+        }
+       ]
+      },
+      "endContent": {
+       "__element": "Button",
+       "props": {
+        "label": "New item",
+        "variant": "primary",
+        "size": "sm"
+       }
+      }
+     }
+    },
+    "sideNav": {
+     "__element": "SideNav",
+     "props": {
+      "label": "Sections"
+     },
+     "children": [
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "My tasks",
+        "href": "#",
+        "isSelected": true
+       }
+      },
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "Team",
+        "href": "#"
+       }
+      },
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "Archive",
+        "href": "#"
+       }
+      }
+     ]
+    }
+   },
+   "children": [
+    {
+     "__element": "VStack",
+     "props": {
+      "gap": 4
+     },
+     "children": [
+      {
+       "__element": "VStack",
+       "props": {
+        "gap": 1
+       },
+       "children": [
+        {
+         "__element": "Heading",
+         "props": {
+          "level": 1,
+          "type": "display-2"
+         },
+         "children": [
+          "Plan the week ahead"
+         ]
+        },
+        {
+         "__element": "Text",
+         "props": {
+          "type": "supporting"
+         },
+         "children": [
+          "Everything your team is working on, in one place. ",
+          {
+           "__element": "Link",
+           "props": {
+            "href": "#"
+           },
+           "children": [
+            "See the plan"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "__element": "Heading",
+       "props": {
+        "level": 2
+       },
+       "children": [
+        "My tasks"
+       ]
+      },
+      {
+       "__element": "Banner",
+       "props": {
+        "status": "info",
+        "title": "Weekly sync moved to Thursday",
+        "description": "The agenda doc is updated.",
+        "collapsible": false
+       }
+      },
+      {
+       "__element": "TabList",
+       "props": {
+        "value": "open"
+       },
+       "children": [
+        {
+         "__element": "Tab",
+         "props": {
+          "value": "open",
+          "label": "Open"
+         }
+        },
+        {
+         "__element": "Tab",
+         "props": {
+          "value": "done",
+          "label": "Done"
+         }
+        },
+        {
+         "__element": "Tab",
+         "props": {
+          "value": "all",
+          "label": "All"
+         }
+        }
+       ]
+      },
+      {
+       "__element": "HStack",
+       "props": {
+        "gap": 4,
+        "align": "start"
+       },
+       "children": [
+        {
+         "__element": "Card",
+         "props": {
+          "width": 340
+         },
+         "children": [
+          {
+           "__element": "VStack",
+           "props": {
+            "gap": 3
+           },
+           "children": [
+            {
+             "__element": "HStack",
+             "props": {
+              "gap": 2,
+              "align": "center"
+             },
+             "children": [
+              {
+               "__element": "Heading",
+               "props": {
+                "level": 3
+               },
+               "children": [
+                "New task"
+               ]
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "info",
+                "label": "Draft"
+               }
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "neutral",
+                "label": "Personal"
+               }
+              }
+             ]
+            },
+            {
+             "__element": "Text",
+             "props": {
+              "type": "body"
+             },
+             "children": [
+              "Shared with your team. ",
+              {
+               "__element": "Link",
+               "props": {
+                "href": "#"
+               },
+               "children": [
+                "Change who sees it"
+               ]
+              }
+             ]
+            },
+            {
+             "__element": "TextInput",
+             "props": {
+              "label": "Title",
+              "value": "Prepare launch notes"
+             }
+            },
+            {
+             "__element": "Switch",
+             "props": {
+              "label": "Notify my team",
+              "value": true
+             }
+            },
+            {
+             "__element": "CheckboxInput",
+             "props": {
+              "label": "Add to calendar",
+              "value": true
+             }
+            },
+            {
+             "__element": "ProgressBar",
+             "props": {
+              "label": "Progress",
+              "value": 60,
+              "hasValueLabel": true
+             }
+            },
+            {
+             "__element": "HStack",
+             "props": {
+              "gap": 2,
+              "wrap": "wrap"
+             },
+             "children": [
+              {
+               "__element": "Button",
+               "props": {
+                "label": "Save",
+                "variant": "primary"
+               }
+              },
+              {
+               "__element": "Button",
+               "props": {
+                "label": "Preview",
+                "variant": "secondary"
+               }
+              },
+              {
+               "__element": "Button",
+               "props": {
+                "label": "Cancel",
+                "variant": "ghost"
+               }
+              },
+              {
+               "__element": "Button",
+               "props": {
+                "label": "Delete",
+                "variant": "destructive"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "__element": "Card",
+         "props": {
+          "width": 400
+         },
+         "children": [
+          {
+           "__element": "VStack",
+           "props": {
+            "gap": 3
+           },
+           "children": [
+            {
+             "__element": "Heading",
+             "props": {
+              "level": 3
+             },
+             "children": [
+              "This week"
+             ]
+            },
+            {
+             "__element": "Table",
+             "props": {
+              "data": [
+               {
+                "id": 1,
+                "task": "Review Q4 roadmap",
+                "owner": "Alex",
+                "status": "In progress"
+               },
+               {
+                "id": 2,
+                "task": "Ship onboarding flow",
+                "owner": "Sam",
+                "status": "Done"
+               },
+               {
+                "id": 3,
+                "task": "Fix login timeout",
+                "owner": "Riley",
+                "status": "Blocked"
+               }
+              ],
+              "idKey": "id",
+              "isStriped": true,
+              "columns": [
+               {
+                "key": "task",
+                "header": "Task"
+               },
+               {
+                "key": "owner",
+                "header": "Owner"
+               },
+               {
+                "key": "status",
+                "header": "Status"
+               }
+              ]
+             }
+            },
+            {
+             "__element": "HStack",
+             "props": {
+              "gap": 2,
+              "align": "center"
+             },
+             "children": [
+              {
+               "__element": "StatusDot",
+               "props": {
+                "variant": "success",
+                "label": "ok"
+               }
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "success",
+                "label": "2 done"
+               }
+              },
+              {
+               "__element": "StatusDot",
+               "props": {
+                "variant": "warning",
+                "label": "risk"
+               }
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "warning",
+                "label": "1 at risk"
+               }
+              },
+              {
+               "__element": "StatusDot",
+               "props": {
+                "variant": "error",
+                "label": "blocked"
+               }
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "error",
+                "label": "1 blocked"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "sampleSearchItems": [
+   {
+    "id": "design",
+    "label": "Design"
+   },
+   {
+    "id": "engineering",
+    "label": "Engineering"
+   },
+   {
+    "id": "research",
+    "label": "Research"
+   },
+   {
+    "id": "marketing",
+    "label": "Marketing"
+   }
+  ],
+  "openScenes": [
+   {
+    "name": "DropdownMenu",
+    "label": "submenu",
+    "openable": true,
+    "tree": {
+     "__element": "DropdownMenu",
+     "props": {
+      "button": {
+       "label": "Move"
+      },
+      "items": [
+       {
+        "label": "Rename"
+       },
+       {
+        "label": "Move to",
+        "items": [
+         {
+          "label": "Inbox"
+         },
+         {
+          "label": "Archive"
+         },
+         {
+          "label": "Trash"
+         }
+        ]
+       },
+       {
+        "label": "Delete"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "Popover",
+    "label": "form",
+    "open": true,
+    "anchored": true,
+    "tree": {
+     "__element": "Popover",
+     "props": {
+      "isOpen": true,
+      "label": "Filter tasks",
+      "hasAutoFocus": false,
+      "content": {
+       "__element": "VStack",
+       "props": {
+        "gap": 3
+       },
+       "children": [
+        {
+         "__element": "TextInput",
+         "props": {
+          "label": "Owner",
+          "value": "Alex"
+         }
+        },
+        {
+         "__element": "CheckboxInput",
+         "props": {
+          "label": "Only open items",
+          "value": true
+         }
+        },
+        {
+         "__element": "HStack",
+         "props": {
+          "gap": 2
+         },
+         "children": [
+          {
+           "__element": "Button",
+           "props": {
+            "label": "Apply",
+            "variant": "primary"
+           }
+          },
+          {
+           "__element": "Button",
+           "props": {
+            "label": "Reset",
+            "variant": "ghost"
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "children": {
+       "__element": "Button",
+       "props": {
+        "label": "Filter",
+        "variant": "secondary"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "DateTimeInput",
+    "label": "time list",
+    "openable": true,
+    "tree": {
+     "__element": "DateTimeInput",
+     "props": {
+      "label": "Starts",
+      "value": "2026-11-16T09:30",
+      "timeOptionInterval": 30
+     }
+    }
+   },
+   {
+    "name": "Table",
+    "label": "selected and sorted",
+    "mounted": true,
+    "tree": {
+     "__element": "Table",
+     "props": {
+      "idKey": "id",
+      "data": [
+       {
+        "id": "1",
+        "name": "Alice",
+        "role": "Engineer",
+        "status": "Active"
+       },
+       {
+        "id": "2",
+        "name": "Bob",
+        "role": "Designer",
+        "status": "Away"
+       },
+       {
+        "id": "3",
+        "name": "Charlie",
+        "role": "Manager",
+        "status": "Active"
+       }
+      ],
+      "columns": [
+       {
+        "key": "name",
+        "header": "Name",
+        "sortable": true
+       },
+       {
+        "key": "role",
+        "header": "Role",
+        "sortable": true
+       },
+       {
+        "key": "status",
+        "header": "Status"
+       }
+      ],
+      "plugins": {
+       "selection": {
+        "__plugin": "useTableSelection",
+        "selected": [
+         "2"
+        ]
+       },
+       "sortable": {
+        "__plugin": "useTableSortable",
+        "sort": [
+         {
+          "sortKey": "name",
+          "direction": "ascending"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "CommandPalette",
+    "label": "highlighted",
+    "mounted": true,
+    "tree": {
+     "__element": "CommandPalette",
+     "props": {
+      "isOpen": true,
+      "isInline": true,
+      "searchSource": {
+       "__code": "SAMPLE_SOURCE"
+      },
+      "value": "engineering"
+     }
+    }
+   },
+   {
+    "name": "MobileNav",
+    "label": "open",
+    "open": true,
+    "tree": {
+     "__element": "MobileNav",
+     "props": {
+      "isOpen": true,
+      "header": "Navigation"
+     },
+     "children": [
+      {
+       "__element": "SideNavSection",
+       "props": {
+        "title": "Main"
+       },
+       "children": [
+        {
+         "__element": "SideNavItem",
+         "props": {
+          "label": "Inbox",
+          "href": "#",
+          "isSelected": true
+         }
+        },
+        {
+         "__element": "SideNavItem",
+         "props": {
+          "label": "Projects",
+          "href": "#"
+         }
+        },
+        {
+         "__element": "SideNavItem",
+         "props": {
+          "label": "Reports",
+          "href": "#"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "sheetCss": "body{margin:0}.cs-bar{position:sticky;top:0;z-index:100;display:flex;gap:14px;align-items:center;padding:8px 14px;font:12px ui-monospace,monospace;background:Canvas;color:CanvasText;border-bottom:1px solid #8884}body:has(#cs-light:checked),body:has(#cs-light:checked) [data-astryx-theme]{color-scheme:light!important}body:has(#cs-dark:checked),body:has(#cs-dark:checked) [data-astryx-theme]{color-scheme:dark!important}.cs-dark{display:none}@media (prefers-color-scheme:dark){.cs-light{display:none}.cs-dark{display:block}}body:has(#cs-light:checked) .cs-light,body:has(#cs-dark:checked) .cs-dark{display:block!important}body:has(#cs-light:checked) .cs-dark,body:has(#cs-dark:checked) .cs-light{display:none!important}.cs-group-name{font:600 14px ui-monospace,monospace;margin:16px 14px 0;opacity:.75}.cs-sheet{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px;padding:14px}.cs-sheet>.cs-cell{flex:1 1 360px;min-width:min-content;max-width:100%;box-sizing:border-box}.cs-pages{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}.cs-cell{border:1px dashed #8885;padding:10px;overflow:clip;overflow-clip-margin:8px}.cs-pages .cs-cell{max-height:none}.cs-open-group .cs-cell dialog{max-height:calc((860px - (var(--cs-examples, 1) - 1) * 34px) / var(--cs-examples, 1))!important}.cs-name{font:600 12px ui-monospace,monospace;opacity:.6;margin-bottom:8px}.cs-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}.cs-label{font:10px ui-monospace,monospace;opacity:.5}.cs-item{max-width:100%;position:relative;flex:1 1 200px;min-width:min-content}.cs-sheet>.cs-cell:has(table,pre,.astryx-app-shell){flex-basis:100%}.cs-sheet>.cs-cell:has(table,pre,.astryx-app-shell)>.cs-row>.cs-item{flex-basis:100%}.cs-sheet .cs-item .astryx-app-shell{height:360px!important;min-height:0!important}.cs-item .astryx-aspect-ratio{outline:1px dashed #8888}.cs-item:has([role=\"separator\"][aria-orientation=\"vertical\"]) [data-astryx-theme]{display:flex;height:64px}.cs-strip{padding:16px 14px;border-top:1px dashed #8885}.cs-strip-name{font:600 12px ui-monospace,monospace;opacity:.6;margin-bottom:8px}.cs-strip-row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}.cs-strip-item{max-width:300px;position:relative}.cs-strip [popover][data-astryx-layer-root]{display:block!important;position:relative!important;inset:auto!important;margin:8px 0 0!important;translate:none!important;transform:none!important}.cs-cell [popover][data-astryx-layer-root]{display:block!important;position:relative!important;inset:auto!important;margin:8px 0 0!important;translate:none!important;transform:none!important;box-sizing:border-box!important}.cs-cell [data-astryx-layer-nest]{display:flex;align-items:flex-start;gap:4px}.cs-cell [data-astryx-layer-nest] > [data-astryx-layer-root]{margin-top:8px!important}.cs-cell:has(.cs-open):not(:has(.cs-open [data-astryx-layer-root])){display:none}.cs-section-overlays .cs-open-group .cs-sheet>.cs-cell{flex-basis:200px}.cs-section-overlays .cs-open-group .cs-sheet>.cs-cell:has(dialog){flex-basis:240px}.cs-section-overlays .cs-open-group .cs-sheet>.cs-cell:has(table,pre,.astryx-app-shell){flex-basis:100%}.cs-section-overlays .cs-open-group .cs-cell dialog{max-height:260px!important}.cs-states-grid{display:grid;gap:10px;padding:14px}.cs-states-row{display:grid;grid-template-columns:160px repeat(4,minmax(0,1fr));gap:14px;align-items:center}.cs-states-cell{min-width:0;overflow:clip;overflow-clip-margin:8px;padding:6px}.cs-cell dialog > *{max-width:100%!important;position:relative!important;inset:auto!important}.cs-cell dialog{display:block!important;position:relative!important;inset:auto!important;margin:0!important;max-width:100%!important;max-height:300px!important;translate:none!important;transform:none!important}.cs-sheet>.cs-cell:has(dialog),.cs-cell:has(dialog) .cs-item{min-width:0}",
+  "sheetOrder": [
+   "Heading",
+   "Text",
+   "Button",
+   "Badge",
+   "Banner",
+   "Card",
+   "TextInput",
+   "TextArea",
+   "NumberInput",
+   "Selector",
+   "CheckboxInput",
+   "Switch",
+   "ProgressBar",
+   "TabList",
+   "SegmentedControl",
+   "TopNav",
+   "SideNav",
+   "Table",
+   "StatusDot"
+  ],
+  "sampleControls": [
+   {
+    "tree": {
+     "__element": "Text",
+     "props": {
+      "weight": "bold"
+     },
+     "children": [
+      "Open Items"
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 1
+     },
+     "children": [
+      {
+       "__element": "TopNavItem",
+       "props": {
+        "label": "Inbox",
+        "href": "#",
+        "isSelected": true
+       }
+      }
+     ]
+    },
+    "label": "selected"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 1
+     },
+     "children": [
+      {
+       "__element": "TopNavItem",
+       "props": {
+        "label": "Projects",
+        "href": "#"
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "Button",
+     "props": {
+      "label": "New item",
+      "variant": "primary",
+      "size": "sm"
+     }
+    },
+    "label": "primary sm"
+   },
+   {
+    "tree": {
+     "__element": "SideNav",
+     "props": {
+      "label": "Sections"
+     },
+     "children": [
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "My tasks",
+        "href": "#",
+        "isSelected": true
+       }
+      }
+     ]
+    },
+    "label": "selected"
+   },
+   {
+    "tree": {
+     "__element": "SideNav",
+     "props": {
+      "label": "Sections"
+     },
+     "children": [
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "Team",
+        "href": "#"
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 1
+     },
+     "children": [
+      {
+       "__element": "Heading",
+       "props": {
+        "level": 1,
+        "type": "display-2"
+       },
+       "children": [
+        "Plan the week ahead"
+       ]
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "Text",
+     "props": {
+      "type": "supporting"
+     },
+     "children": [
+      {
+       "__element": "Link",
+       "props": {
+        "href": "#"
+       },
+       "children": [
+        "See the plan"
+       ]
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 4
+     },
+     "children": [
+      {
+       "__element": "Banner",
+       "props": {
+        "status": "info",
+        "title": "Weekly sync moved to Thursday",
+        "description": "The agenda doc is updated.",
+        "collapsible": false
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "TabList",
+     "props": {
+      "value": "open"
+     },
+     "children": [
+      {
+       "__element": "Tab",
+       "props": {
+        "value": "open",
+        "label": "Open"
+       }
+      }
+     ]
+    },
+    "label": "selected"
+   },
+   {
+    "tree": {
+     "__element": "TabList",
+     "props": {
+      "value": "open"
+     },
+     "children": [
+      {
+       "__element": "Tab",
+       "props": {
+        "value": "done",
+        "label": "Done"
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "info",
+        "label": "Draft"
+       }
+      }
+     ]
+    },
+    "label": "info"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "neutral",
+        "label": "Personal"
+       }
+      }
+     ]
+    },
+    "label": "neutral"
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "TextInput",
+       "props": {
+        "label": "Title",
+        "value": "Prepare launch notes"
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "Switch",
+       "props": {
+        "label": "Notify my team",
+        "value": true
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "CheckboxInput",
+       "props": {
+        "label": "Add to calendar",
+        "value": true
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "ProgressBar",
+       "props": {
+        "label": "Progress",
+        "value": 60,
+        "hasValueLabel": true
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "wrap": "wrap"
+     },
+     "children": [
+      {
+       "__element": "Button",
+       "props": {
+        "label": "Save",
+        "variant": "primary"
+       }
+      }
+     ]
+    },
+    "label": "primary"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "wrap": "wrap"
+     },
+     "children": [
+      {
+       "__element": "Button",
+       "props": {
+        "label": "Preview",
+        "variant": "secondary"
+       }
+      }
+     ]
+    },
+    "label": "secondary"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "wrap": "wrap"
+     },
+     "children": [
+      {
+       "__element": "Button",
+       "props": {
+        "label": "Cancel",
+        "variant": "ghost"
+       }
+      }
+     ]
+    },
+    "label": "ghost"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "wrap": "wrap"
+     },
+     "children": [
+      {
+       "__element": "Button",
+       "props": {
+        "label": "Delete",
+        "variant": "destructive"
+       }
+      }
+     ]
+    },
+    "label": "destructive"
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "Table",
+       "props": {
+        "data": [
+         {
+          "id": 1,
+          "task": "Review Q4 roadmap",
+          "owner": "Alex",
+          "status": "In progress"
+         },
+         {
+          "id": 2,
+          "task": "Ship onboarding flow",
+          "owner": "Sam",
+          "status": "Done"
+         },
+         {
+          "id": 3,
+          "task": "Fix login timeout",
+          "owner": "Riley",
+          "status": "Blocked"
+         }
+        ],
+        "idKey": "id",
+        "isStriped": true,
+        "columns": [
+         {
+          "key": "task",
+          "header": "Task"
+         },
+         {
+          "key": "owner",
+          "header": "Owner"
+         },
+         {
+          "key": "status",
+          "header": "Status"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "StatusDot",
+       "props": {
+        "variant": "success",
+        "label": "ok"
+       }
+      }
+     ]
+    },
+    "label": "success"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "success",
+        "label": "2 done"
+       }
+      }
+     ]
+    },
+    "label": "success"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "StatusDot",
+       "props": {
+        "variant": "warning",
+        "label": "risk"
+       }
+      }
+     ]
+    },
+    "label": "warning"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "warning",
+        "label": "1 at risk"
+       }
+      }
+     ]
+    },
+    "label": "warning"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "StatusDot",
+       "props": {
+        "variant": "error",
+        "label": "blocked"
+       }
+      }
+     ]
+    },
+    "label": "error"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "error",
+        "label": "1 blocked"
+       }
+      }
+     ]
+    },
+    "label": "error"
+   }
+  ],
+  "topBarComponents": [
+   "TopNav",
+   "TopNavHeading",
+   "SegmentedControl",
+   "SegmentedControlItem"
+  ],
+  "pageFunctions": [
+   "function openGroupOf(section) {\n  return section && section !== 'overlays' ? section + ', open' : 'overlays';\n}",
+   "function sheetGroups(drawn, openGroup) {\n  /** @type {Array<{name: string, cells: Array<{name: string, list: any[]}>}>} */\n  const groups = [];\n  const small = (/** @type {any} */ it) =>\n    it.opened || (it.open && it.anchored);\n  const ordered =\n    openGroup === 'overlays'\n      ? [...drawn.filter(small), ...drawn.filter(it => !small(it))]\n      : [...drawn.filter(it => !it.opened), ...drawn.filter(it => it.opened)];\n  for (const it of ordered) {\n    let g = groups.find((/** @type {any} */ x) => x.name === (it.group ?? ''));\n    if (!g) {\n      g = {name: it.group ?? '', cells: []};\n      groups.push(g);\n    }\n    let c = g.cells.find((/** @type {any} */ x) => x.name === it.name);\n    if (!c) {\n      c = {name: it.name, list: []};\n      g.cells.push(c);\n    }\n    if (!c.list.some((/** @type {any} */ x) => x.label === it.label))\n      c.list.push(it);\n  }\n  return groups;\n}",
+   "function sheetSectionClass(name, openGroup) {\n  return (\n    (name === openGroup ? 'cs-group cs-open-group' : 'cs-group') +\n    ' cs-family-' +\n    name.replace(/[^a-z0-9]+/g, '-')\n  );\n}"
+  ],
+  "layerGlobal": "__astryxRenderLayer",
+  "pageBody": "const h = React.createElement;\nexport function openLayerElements() {\n  return ITEMS.map(it => { const node = el(it.tree); return theme ? h(Theme, {theme, mode: MODE === 'system' ? 'light' : MODE}, node) : node; });\n}\nexport default function Page() {\n  if (LAYOUT === 'catalog') {\n    return h('div', null, ITEMS.map((it, i) => {\n      const markup = html(it.tree);\n      return markup == null ? null : h('section', {key: i, 'data-cat': it.name, dangerouslySetInnerHTML: {__html: markup}});\n    }));\n  }\n  const rendered = ITEMS.map(it => ({...it, markup: modes(it.tree, it.mounted ? 'mounted' : it.open)})).filter(it => it.markup != null);\n  // A part only in this page for its open look (the overlays section alone)\n  // is not shown closed.\n  const done = rendered.filter(it => !it.onlyOpen);\n  // A part with a closed control that opens a popup (a dropdown's menu\n  // button, a selector's field: the controls the drawing presses), or with\n  // a layer's marker and no such control (a context menu's area, which a\n  // right click opens), is shown open too, with the overlays, so a look's\n  // menus and lists show in the pictures.\n  // On one family's own page its parts drawn open follow the family, named\n  // for it; on the whole sheet they join the overlays.\n  const OPEN_GROUP = openGroupOf(SECTION);\n  const opensPopup = html => html.includes('<template></template>') || (html.match(/<[^>]*\\baria-expanded=\"false\"[^>]*>/g) ?? []).some(tag => /\\baria-haspopup=|\\brole=\"combobox\"/.test(tag));\n  for (const it of rendered) {\n    const m = it.markup;\n    if (!it.openable || !opensPopup(m.one ?? m.light)) continue;\n    const open = modes(it.openTree ?? it.tree, 'ifOpen');\n    if (open) done.push({...it, group: OPEN_GROUP, label: it.label || 'open', markup: open, opened: true});\n  }\n  // A control of the sample page drawn in each state a person puts it in:\n  // the render's stylesheet applies a state's rules to what is marked with\n  // it (render-page.mjs), so a picture shows hover, keyboard focus and a\n  // press with no pointer or keyboard. Hover and press reach the control\n  // and all it holds, as a pointer over it does; focus reaches the first\n  // element that takes it, as a Tab does.\n  const FOCUSABLE = /<(?:button|input|select|textarea)\\b|<a\\b(?=[^>]*\\shref=)|<[a-z][\\w-]*\\b(?=[^>]*\\stabindex=\"0\")/;\n  const inState = (html, state) => {\n    if (state === 'focus') { const m = FOCUSABLE.exec(html); return m ? html.slice(0, m.index) + m[0] + ' data-astryx-state=\"focus\"' + html.slice(m.index + m[0].length) : html; }\n    return '<div data-astryx-state=\"' + state + '\">' + html + '</div>';\n  };\n  const STATES = [['rest', null], ['hover', 'hover'], ['focus-visible', 'focus'], ['pressed', 'hover active']];\n  const stated = [];\n  for (const it of done.filter(x => x.states)) {\n    const m = it.markup;\n    if (!FOCUSABLE.test(m.one ?? m.light)) continue;\n    const each = f => m.one != null ? {one: f(m.one)} : {light: f(m.light), dark: f(m.dark)};\n    stated.push({...it, rows: STATES.map(([label, s]) => ({label, markup: s ? each(html => inState(html, s)) : m}))});\n  }\n  const drawn = done.filter(x => !x.states);\n  const part = (m, key) => m.one != null\n    ? h('div', {key, dangerouslySetInnerHTML: {__html: m.one}})\n    : h(React.Fragment, {key}, h('div', {className: 'cs-light', dangerouslySetInnerHTML: {__html: m.light}}), h('div', {className: 'cs-dark', dangerouslySetInnerHTML: {__html: m.dark}}));\n  const bar = MODE === 'system'\n    ? h('div', {className: 'cs-bar'}, h('strong', null, TITLE),\n        ['auto', 'light', 'dark'].map(m => h('label', {key: m}, h('input', {type: 'radio', name: 'cs-mode', id: 'cs-' + m, defaultChecked: m === 'auto'}), ' ' + m)))\n    : h('div', {className: 'cs-bar'}, h('strong', null, TITLE), h('span', null, MODE + ' only'));\n  let body;\n  if (LAYOUT === 'page') {\n    // The page, then the overlays drawn open in a strip below it.\n    const strip = drawn.filter(it => it.strip || it.opened);\n    body = [\n      ...drawn.filter(it => !it.strip && !it.opened).map((it, i) => part(it.markup, i)),\n      strip.length\n        ? h('section', {key: 'strip', className: 'cs-strip'},\n            h('div', {className: 'cs-strip-name'}, 'open overlays'),\n            h('div', {className: 'cs-strip-row'}, strip.map((it, i) => h('div', {key: i, className: 'cs-strip-item'},\n              h('div', {className: 'cs-label'}, it.name),\n              part(it.markup)))))\n        : null,\n    ];\n  } else {\n    const groups = sheetGroups(drawn, OPEN_GROUP);\n    body = groups.map(g => h('section', {key: g.name, className: sheetSectionClass(g.name, OPEN_GROUP)},\n      g.name ? h('h2', {className: 'cs-group-name'}, g.name) : null,\n      h('div', {className: g.name === 'pages' ? 'cs-pages' : 'cs-sheet'}, g.cells.map(c => h('div', {key: c.name, className: 'cs-cell', style: {'--cs-examples': c.list.length}},\n        h('div', {className: 'cs-name'}, c.name),\n        h('div', {className: 'cs-row'}, c.list.map((x, j) => h('div', {key: j, className: 'cs-item'},\n          x.label ? h('div', {className: 'cs-label'}, x.label) : null,\n          x.opened ? h('div', {className: 'cs-open'}, part(x.markup)) : part(x.markup)))))))));\n    // On the overlays section's own page the states come first, so its\n    // picture shows them in its first screen.\n    if (stated.length)\n      body[SECTION === 'overlays' ? 'unshift' : 'push'](h('section', {key: 'states', className: 'cs-group cs-states cs-family-states'},\n        h('h2', {className: 'cs-group-name'}, 'states'),\n        h('div', {className: 'cs-states-grid'},\n          h('div', {className: 'cs-states-row cs-states-head'}, h('div', null), STATES.map(([label]) => h('div', {key: label, className: 'cs-label'}, label))),\n          stated.map((it, i) => h('div', {key: i, className: 'cs-states-row'},\n            h('div', {className: 'cs-name'}, it.name + (it.label ? ' ' + it.label : '')),\n            it.rows.map((r, j) => h('div', {key: j, className: 'cs-states-cell'}, part(r.markup))))))));\n  }\n  const page = h('div', {className: SECTION ? 'cs-page cs-section-' + SECTION : 'cs-page', style: {background: 'var(--color-background-body)', color: 'var(--color-text-primary)', minHeight: '100vh'}}, bar, body);\n  return h('main', null, h('style', {dangerouslySetInnerHTML: {__html: SHEET_CSS}}), theme ? h(Theme, {theme, mode: MODE}, page) : page);\n}"
+ }
+}

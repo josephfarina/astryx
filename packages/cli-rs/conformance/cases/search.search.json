@@ -1,0 +1,12 @@
+[
+  {"id": "search-lane_code-sample_json_@compkit", "args": ["search", "code", "sample", "--json"], "fixture": "compkit"},
+  {"id": "search-lane_theme_@compkit", "args": ["search", "theme"], "fixture": "compkit"},
+  {"id": "search-lane_share-a-page_@docsint", "args": ["search", "share", "a", "page", "--json"], "fixture": "docsint"},
+  {"id": "search-lane_acme-card_json_@integration", "args": ["search", "acme", "card", "--json", "--limit", "5"], "fixture": "integration"},
+  {"id": "search-lane_glim-tray-sortde-rows", "args": ["search", "glim", "tray", "sortde", "rows"], "fixture": "app"},
+  {"id": "search-lane_breadcrumbitm", "args": ["search", "breadcrumbitm", "--verbose"], "fixture": "app"},
+  {"id": "search-lane_table-header-sticky", "args": ["search", "table", "header", "with", "sticky", "columns", "--json"], "fixture": "app"},
+  {"id": "search-lane_drawer-side-panel", "args": ["search", "drawer", "side", "panel"], "fixture": "app"},
+  {"id": "search-lane_tokens-color_type-doc", "args": ["search", "tokens-color", "--type", "doc"], "fixture": "app"},
+  {"id": "search-lane_spinner_type-component", "args": ["search", "spinner", "--type", "component", "--verbose"], "fixture": "app"}
+]

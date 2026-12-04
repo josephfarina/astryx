@@ -1,0 +1,87 @@
+[
+ {
+  "id": "se_midnight",
+  "args": [
+   "theme",
+   "build",
+   "fam/themes/ocean-midnight.mjs"
+  ],
+  "fixture": "themes"
+ },
+ {
+  "id": "se_midnight_json",
+  "args": [
+   "theme",
+   "build",
+   "fam/themes/ocean-midnight.mjs",
+   "--json"
+  ],
+  "fixture": "themes"
+ },
+ {
+  "id": "se_midnight_check_json",
+  "args": [
+   "theme",
+   "build",
+   "fam/themes/ocean-midnight.mjs",
+   "--check",
+   "--json"
+  ],
+  "fixture": "themes",
+  "pre": [
+   [
+    "theme",
+    "build",
+    "fam/themes/ocean-midnight.mjs"
+   ]
+  ]
+ },
+ {
+  "id": "se_midnight_check_stale_json",
+  "args": [
+   "theme",
+   "build",
+   "fam/themes/ocean-midnight.mjs",
+   "--check",
+   "--json"
+  ],
+  "fixture": "themes"
+ },
+ {
+  "id": "se_midnight_check",
+  "args": [
+   "theme",
+   "build",
+   "fam/themes/ocean-midnight.mjs",
+   "--check"
+  ],
+  "fixture": "themes",
+  "pre": [
+   [
+    "theme",
+    "build",
+    "fam/themes/ocean-midnight.mjs"
+   ]
+  ]
+ },
+ {
+  "id": "se_calm_deep_json",
+  "args": [
+   "theme",
+   "build",
+   "fam/themes/.hidden/ocean-calm-deep.mjs",
+   "--json"
+  ],
+  "fixture": "themes"
+ },
+ {
+  "id": "se_calm_json",
+  "args": [
+   "theme",
+   "build",
+   "fam/themes/.hidden/ocean-calm.mjs",
+   "--json"
+  ],
+  "fixture": "themes"
+ }
+]

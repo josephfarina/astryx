@@ -1,0 +1,125 @@
+[
+  {
+    "id": "bases2_build_@tp",
+    "args": [
+      "build"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp"
+  },
+  {
+    "id": "bases2_build_--json_@tp",
+    "args": [
+      "build",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp"
+  },
+  {
+    "id": "bases2_build_a-dashboard-with-charts_@tp",
+    "args": [
+      "build",
+      "a dashboard with charts"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp"
+  },
+  {
+    "id": "bases2_build_after-theme-add_@tp",
+    "args": [
+      "build"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "ocean"
+      ]
+    ]
+  },
+  {
+    "id": "bases2_build_@tpmode",
+    "args": [
+      "build"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode"
+  },
+  {
+    "id": "bases2_build_--json_@tpmode",
+    "args": [
+      "build",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode"
+  },
+  {
+    "id": "bases2_build_a-dashboard-with-charts_@tpmode",
+    "args": [
+      "build",
+      "a dashboard with charts"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode"
+  },
+  {
+    "id": "bases2_build_after-theme-add_@tpmode",
+    "args": [
+      "build"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "ocean"
+      ]
+    ]
+  },
+  {
+    "id": "bases2_build_@tpdrop",
+    "args": [
+      "build"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop"
+  },
+  {
+    "id": "bases2_build_--json_@tpdrop",
+    "args": [
+      "build",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop"
+  },
+  {
+    "id": "bases2_build_a-dashboard-with-charts_@tpdrop",
+    "args": [
+      "build",
+      "a dashboard with charts"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop"
+  },
+  {
+    "id": "bases2_build_after-theme-add_@tpdrop",
+    "args": [
+      "build"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "ocean"
+      ]
+    ]
+  }
+]

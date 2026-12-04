@@ -1,0 +1,152 @@
+[
+  {
+    "id": "disc_tp_add_ocean",
+    "args": [
+      "theme",
+      "add",
+      "ocean"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp"
+  },
+  {
+    "id": "disc_tp_add_ocean_json",
+    "args": [
+      "theme",
+      "add",
+      "ocean",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp"
+  },
+  {
+    "id": "disc_tp_list",
+    "args": [
+      "theme",
+      "list"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp"
+  },
+  {
+    "id": "disc_tpparts_add_ocean",
+    "args": [
+      "theme",
+      "add",
+      "ocean"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpparts"
+  },
+  {
+    "id": "disc_tpparts_add_ocean_json",
+    "args": [
+      "theme",
+      "add",
+      "ocean",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpparts"
+  },
+  {
+    "id": "disc_tpparts_list",
+    "args": [
+      "theme",
+      "list"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpparts"
+  },
+  {
+    "id": "disc_tpmode_add_ocean",
+    "args": [
+      "theme",
+      "add",
+      "ocean"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode"
+  },
+  {
+    "id": "disc_tpmode_add_ocean_json",
+    "args": [
+      "theme",
+      "add",
+      "ocean",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode"
+  },
+  {
+    "id": "disc_tpmode_list",
+    "args": [
+      "theme",
+      "list"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode"
+  },
+  {
+    "id": "disc_tpdrop_add_ocean",
+    "args": [
+      "theme",
+      "add",
+      "ocean"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop"
+  },
+  {
+    "id": "disc_tpdrop_add_ocean_json",
+    "args": [
+      "theme",
+      "add",
+      "ocean",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop"
+  },
+  {
+    "id": "disc_tpdrop_list",
+    "args": [
+      "theme",
+      "list"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop"
+  },
+  {
+    "id": "disc_tpnone_add_ocean",
+    "args": [
+      "theme",
+      "add",
+      "ocean"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpnone"
+  },
+  {
+    "id": "disc_tpnone_add_ocean_json",
+    "args": [
+      "theme",
+      "add",
+      "ocean",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpnone"
+  },
+  {
+    "id": "disc_tpnone_list",
+    "args": [
+      "theme",
+      "list"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpnone"
+  }
+]

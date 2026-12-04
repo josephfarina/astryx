@@ -1,0 +1,129 @@
+[
+  {
+    "id": "fuzz_doctor_--_--built-src_294189",
+    "args": [
+      "doctor",
+      "--",
+      "--built=src"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_doctor@doctor-author2_1948d9",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "doctor-author2",
+    "cwd": "doctor-author2/kit"
+  },
+  {
+    "id": "fuzz_doctor@large_pre_a7cf84",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "large",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "y2k"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_doctor@large_pre_2deaf6",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "large",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "stone"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_doctor_--built_nope.json@large_pre_b0fe31",
+    "args": [
+      "doctor",
+      "--built",
+      "nope.json"
+    ],
+    "fixture": "large",
+    "pre": [
+      [
+        "theme",
+        "add",
+        "gothic"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_doctor@docsbroken_e02742",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "docsbroken"
+  },
+  {
+    "id": "fuzz_doctor_integration_components@iconlooks_e3a8c6",
+    "args": [
+      "doctor",
+      "integration",
+      "components"
+    ],
+    "fixture": "iconlooks"
+  },
+  {
+    "id": "fuzz_doctor@iconapp_d2944c",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "iconapp"
+  },
+  {
+    "id": "fuzz_doctor@author_pre_eb0dc9",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "src/components/Zorb/Zorb.tsx",
+        "text": "export function Zorb() { return null; }\n"
+      },
+      {
+        "write": "src/components/Zorb/Zorb.doc.ts",
+        "text": "const v2093 = (() => `Nope`)();\nconst doc: any = { type: \"component\", \"name\": ({ a: { b: undefined } })?.a?.b?.c ?? `ZORB`.toLowerCase() === 'zorb' && `ZORB` === \"ZORB\" ? 'Zorb' : '', category: v2093, usage: { description: `Shows a thing with {@l${(() => { let s2092 = ''; outer: for (const ch of `ink component:Button}.`) { for (;;) { s2092 += ch; continue outer; } } return s2092; })()}` }, \"props\": [{ name: 'title', type: `'a' | 'b'`, description: JSON.parse(`\"Heading text.\"`) }], \"displayName\": ((t, ...xs) => t.raw.join('') + xs.join(''))`Zorb D${''}isplay` };\nexport default doc;\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_doctor_pre_13f72b",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.mjs",
+        "text": "const {d149 = `@astryxdesign/lab`} = {};\nconst config = { \"integrations\": [d149], ...{ \"skills\": { to: ['skills', './team'] } }, get \"experimental\"() { return { iconSet: ['glyphs', 'outline'] }; }, debug: () => {} };\nexport default config;\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_doctor_pre_fe544e",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "import type {A"
+      }
+    ]
+  }
+]

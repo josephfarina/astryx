@@ -1,0 +1,839 @@
+{
+ "inputs": {
+  "files": {},
+  "dirs": []
+ },
+ "fixtures": "fixtures-a28a51cdf2ee",
+ "value": [
+  {
+   "dir": "<fixtures>/author",
+   "name": "@acme/widgets",
+   "identities": {
+    "themes": [],
+    "components": [
+     "WidgetCard"
+    ],
+    "templates": [],
+    "codemods": [],
+    "docs": [
+     "widgets"
+    ],
+    "agentDocsAppend": []
+   },
+   "errors": [],
+   "required": {
+    "manifest": "astryx.integration.mjs",
+    "roots": [
+     {
+      "kind": "components",
+      "path": "src/components",
+      "files": [
+       "src/components/WidgetCard/WidgetCard.doc.mjs",
+       "src/components/WidgetCard/WidgetCard.tsx"
+      ]
+     },
+     {
+      "kind": "docs",
+      "path": "docs",
+      "files": [
+       "docs/widgets.doc.mjs"
+      ]
+     }
+    ],
+    "allFiles": [
+     "astryx.integration.mjs",
+     "src/components/WidgetCard/WidgetCard.doc.mjs",
+     "src/components/WidgetCard/WidgetCard.tsx",
+     "docs/widgets.doc.mjs"
+    ]
+   }
+  },
+  {
+   "dir": "<fixtures>/integration",
+   "name": "@acme/kit",
+   "identities": {
+    "themes": [
+     {
+      "slug": "ocean",
+      "exportName": "oceanTheme"
+     }
+    ],
+    "components": [
+     "AcmeBadge",
+     "AcmeCard"
+    ],
+    "templates": [
+     {
+      "id": "hero",
+      "type": "block",
+      "name": "Zorblax hero"
+     }
+    ],
+    "codemods": [],
+    "docs": [
+     "acme-guide"
+    ],
+    "agentDocsAppend": []
+   },
+   "errors": [],
+   "required": {
+    "manifest": "astryx.integration.mjs",
+    "roots": [
+     {
+      "kind": "themes",
+      "path": "themes",
+      "files": [
+       "themes/ocean/oceanTheme.doc.mjs",
+       "themes/ocean/oceanTheme.ts"
+      ]
+     },
+     {
+      "kind": "components",
+      "path": "components",
+      "files": [
+       "components/AcmeBadge.doc.ts",
+       "components/AcmeBadge.tsx",
+       "components/AcmeCard.doc.mjs",
+       "components/AcmeCard.tsx"
+      ]
+     },
+     {
+      "kind": "templates",
+      "path": "templates",
+      "files": [
+       "templates/hero.doc.mjs",
+       "templates/hero.tsx"
+      ]
+     },
+     {
+      "kind": "docs",
+      "path": "docs",
+      "files": [
+       "docs/acme-guide.doc.mjs"
+      ]
+     }
+    ],
+    "allFiles": [
+     "astryx.integration.mjs",
+     "themes/ocean/oceanTheme.doc.mjs",
+     "themes/ocean/oceanTheme.ts",
+     "components/AcmeBadge.doc.ts",
+     "components/AcmeBadge.tsx",
+     "components/AcmeCard.doc.mjs",
+     "components/AcmeCard.tsx",
+     "templates/hero.doc.mjs",
+     "templates/hero.tsx",
+     "docs/acme-guide.doc.mjs"
+    ]
+   }
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/charts",
+   "identities": {
+    "themes": [],
+    "components": [
+     "Chart",
+     "ChartAxis",
+     "ChartGrid",
+     "ChartLegend",
+     "ChartSwatch",
+     "ChartTooltip"
+    ],
+    "templates": [
+     {
+      "id": "ChartShowcase",
+      "type": "block",
+      "name": "Chart"
+     },
+     {
+      "id": "ChartTrendComparison",
+      "type": "block",
+      "name": "Chart - Trend Comparison"
+     }
+    ],
+    "codemods": [],
+    "docs": [],
+    "agentDocsAppend": []
+   },
+   "errors": [],
+   "required": {
+    "manifest": "astryx.integration.mjs",
+    "roots": [
+     {
+      "kind": "components",
+      "path": "src",
+      "files": [
+       "src/Chart.doc.mjs",
+       "src/Chart.tsx",
+       "src/ChartAxis.doc.mjs",
+       "src/ChartAxis.tsx",
+       "src/ChartGrid.doc.mjs",
+       "src/ChartGrid.tsx",
+       "src/ChartLegend.doc.mjs",
+       "src/ChartLegend.tsx",
+       "src/ChartSwatch.doc.mjs",
+       "src/ChartSwatch.tsx",
+       "src/ChartTooltip.doc.mjs",
+       "src/ChartTooltip.tsx"
+      ]
+     },
+     {
+      "kind": "templates",
+      "path": "blocks",
+      "files": [
+       "blocks/ChartShowcase.template.mjs",
+       "blocks/ChartShowcase.tsx",
+       "blocks/ChartTrendComparison.template.mjs",
+       "blocks/ChartTrendComparison.tsx"
+      ]
+     }
+    ],
+    "allFiles": [
+     "astryx.integration.mjs",
+     "src/Chart.doc.mjs",
+     "src/Chart.tsx",
+     "src/ChartAxis.doc.mjs",
+     "src/ChartAxis.tsx",
+     "src/ChartGrid.doc.mjs",
+     "src/ChartGrid.tsx",
+     "src/ChartLegend.doc.mjs",
+     "src/ChartLegend.tsx",
+     "src/ChartSwatch.doc.mjs",
+     "src/ChartSwatch.tsx",
+     "src/ChartTooltip.doc.mjs",
+     "src/ChartTooltip.tsx",
+     "blocks/ChartShowcase.template.mjs",
+     "blocks/ChartShowcase.tsx",
+     "blocks/ChartTrendComparison.template.mjs",
+     "blocks/ChartTrendComparison.tsx"
+    ]
+   }
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/lab",
+   "identities": {
+    "themes": [],
+    "components": [
+     "AudioPlayer",
+     "ChartArea",
+     "ChartBar",
+     "ChartCandlestick",
+     "ChartDot",
+     "ChartDotGL",
+     "ChartDotGLInteractive",
+     "ChartHeatmapGL",
+     "ChartLine",
+     "ChartStreamGL",
+     "ChatEmojiPicker",
+     "ChatReactionBar",
+     "ChatReasoning",
+     "ChatTypingIndicator",
+     "ChatUnreadDivider",
+     "ChatVirtualizer",
+     "CircleCheckIndicator",
+     "CircularProgress",
+     "CodeEditor",
+     "CommentComposer",
+     "CommentPin",
+     "CommentThread",
+     "Comments",
+     "DialogHeroHeader",
+     "DiffViewer",
+     "EmojiPicker",
+     "LineClamp",
+     "ListInput",
+     "LogStream",
+     "MediaCaptionsButton",
+     "MediaFullscreenButton",
+     "MediaPlayButton",
+     "MediaPlaybackRate",
+     "MediaPlayer",
+     "MediaPlayerElement",
+     "MediaSeekButton",
+     "MediaTime",
+     "MediaTimeSlider",
+     "MediaVolume",
+     "NavigationScreen",
+     "NavigationStack",
+     "PageControl",
+     "RadialChart",
+     "SVGIcon",
+     "SankeyChart",
+     "Schedule",
+     "SelectableCardGroup",
+     "Stat",
+     "TabBar",
+     "TabBarItem",
+     "TabBarMoreList",
+     "ThreeDBar",
+     "ThreeDChart",
+     "ThreeDScatter",
+     "ThreeDScatterGL",
+     "ThreeDSurface",
+     "Tour",
+     "TransferList",
+     "VideoPlayer",
+     "WeightedSVGIcon",
+     "useTableInfinityVirtualization",
+     "useTableRowExpansionDataSource",
+     "useTableServerPagination",
+     "useTableTreeDataSource"
+    ],
+    "templates": [
+     {
+      "id": "AudioPlayerShowcase",
+      "type": "block",
+      "name": "Podcast episode"
+     },
+     {
+      "id": "AudioPlayerVoiceMemo",
+      "type": "block",
+      "name": "Voice memo"
+     },
+     {
+      "id": "CommentComposerShowcase",
+      "type": "block",
+      "name": "New comment"
+     },
+     {
+      "id": "CommentPinInMargin",
+      "type": "block",
+      "name": "Host-owned placement"
+     },
+     {
+      "id": "CommentPinShowcase",
+      "type": "block",
+      "name": "Avatar-first annotations"
+     },
+     {
+      "id": "CommentsInCard",
+      "type": "block",
+      "name": "Inside a card"
+     },
+     {
+      "id": "CommentsInline",
+      "type": "block",
+      "name": "Inline comments"
+     },
+     {
+      "id": "CommentsShowcase",
+      "type": "block",
+      "name": "Comments panel"
+     },
+     {
+      "id": "CommentThreadInPopover",
+      "type": "block",
+      "name": "In a popover"
+     },
+     {
+      "id": "CommentThreadShowcase",
+      "type": "block",
+      "name": "Margin comment"
+     },
+     {
+      "id": "DialogHeroHeaderShowcase",
+      "type": "block",
+      "name": "DialogHeroHeader"
+     },
+     {
+      "id": "DiffViewerShowcase",
+      "type": "block",
+      "name": "Unified diff from a patch"
+     },
+     {
+      "id": "EmojiPickerInPopover",
+      "type": "block",
+      "name": "In a popover"
+     },
+     {
+      "id": "EmojiPickerShowcase",
+      "type": "block",
+      "name": "Inline picker"
+     },
+     {
+      "id": "InfinityTableShowcase",
+      "type": "block",
+      "name": "Two-axis archive"
+     },
+     {
+      "id": "ListInputBudgetAllocation",
+      "type": "block",
+      "name": "Budget allocation"
+     },
+     {
+      "id": "ListInputFamilyMembers",
+      "type": "block",
+      "name": "Family member declaration"
+     },
+     {
+      "id": "ListInputMailingList",
+      "type": "block",
+      "name": "Mailing list"
+     },
+     {
+      "id": "ListInputShowcase",
+      "type": "block",
+      "name": "Tag options"
+     },
+     {
+      "id": "MediaPlayerInlineNote",
+      "type": "block",
+      "name": "Inline voice note"
+     },
+     {
+      "id": "MediaPlayerShowcase",
+      "type": "block",
+      "name": "Custom layout"
+     },
+     {
+      "id": "SelectableCardGroupShippingSpeed",
+      "type": "block",
+      "name": "Shipping speed"
+     },
+     {
+      "id": "SelectableCardGroupShowcase",
+      "type": "block",
+      "name": "Plan picker"
+     },
+     {
+      "id": "VideoPlayerAutoplayLoop",
+      "type": "block",
+      "name": "Muted autoplay loop"
+     },
+     {
+      "id": "VideoPlayerShowcase",
+      "type": "block",
+      "name": "Video player"
+     }
+    ],
+    "codemods": [],
+    "docs": [],
+    "agentDocsAppend": []
+   },
+   "errors": [],
+   "required": {
+    "manifest": "astryx.integration.mjs",
+    "roots": [
+     {
+      "kind": "components",
+      "path": "src",
+      "files": [
+       "src/Chart/ChartArea.doc.mjs",
+       "src/Chart/ChartArea.tsx",
+       "src/Chart/ChartBar.doc.mjs",
+       "src/Chart/ChartBar.tsx",
+       "src/Chart/ChartCandlestick.doc.mjs",
+       "src/Chart/ChartCandlestick.tsx",
+       "src/Chart/ChartDot.doc.mjs",
+       "src/Chart/ChartDot.tsx",
+       "src/Chart/ChartDotGL.doc.mjs",
+       "src/Chart/ChartDotGL.tsx",
+       "src/Chart/ChartDotGLInteractive.doc.mjs",
+       "src/Chart/ChartDotGLInteractive.tsx",
+       "src/Chart/ChartHeatmapGL.doc.mjs",
+       "src/Chart/ChartHeatmapGL.tsx",
+       "src/Chart/ChartLine.doc.mjs",
+       "src/Chart/ChartLine.tsx",
+       "src/Chart/ChartStreamGL.doc.mjs",
+       "src/Chart/ChartStreamGL.tsx",
+       "src/Chat/ChatEmojiPicker.doc.mjs",
+       "src/Chat/ChatEmojiPicker.tsx",
+       "src/Chat/ChatReactionBar.doc.mjs",
+       "src/Chat/ChatReactionBar.tsx",
+       "src/Chat/ChatTypingIndicator.doc.mjs",
+       "src/Chat/ChatTypingIndicator.tsx",
+       "src/Chat/ChatUnreadDivider.doc.mjs",
+       "src/Chat/ChatUnreadDivider.tsx",
+       "src/Chat/ChatVirtualizer.doc.mjs",
+       "src/Chat/ChatVirtualizer.tsx",
+       "src/ChatReasoning/ChatReasoning.doc.mjs",
+       "src/ChatReasoning/ChatReasoning.tsx",
+       "src/CircleCheckIndicator/CircleCheckIndicator.doc.mjs",
+       "src/CircleCheckIndicator/CircleCheckIndicator.tsx",
+       "src/CircularProgress/CircularProgress.doc.mjs",
+       "src/CircularProgress/CircularProgress.tsx",
+       "src/CodeEditor/CodeEditor.doc.mjs",
+       "src/CodeEditor/CodeEditor.tsx",
+       "src/CommentPin/CommentPin.doc.mjs",
+       "src/CommentPin/CommentPin.tsx",
+       "src/Comments/CommentComposer.doc.mjs",
+       "src/Comments/CommentComposer.tsx",
+       "src/Comments/CommentThread.doc.mjs",
+       "src/Comments/CommentThread.tsx",
+       "src/Comments/Comments.doc.mjs",
+       "src/Comments/Comments.tsx",
+       "src/DialogHeroHeader/DialogHeroHeader.doc.mjs",
+       "src/DialogHeroHeader/DialogHeroHeader.tsx",
+       "src/DiffViewer/DiffViewer.doc.mjs",
+       "src/DiffViewer/DiffViewer.tsx",
+       "src/EmojiPicker/EmojiPicker.doc.mjs",
+       "src/EmojiPicker/EmojiPicker.tsx",
+       "src/LineClamp/LineClamp.doc.mjs",
+       "src/LineClamp/LineClamp.tsx",
+       "src/ListInput/ListInput.doc.mjs",
+       "src/ListInput/ListInput.tsx",
+       "src/LogStream/LogStream.doc.mjs",
+       "src/LogStream/LogStream.tsx",
+       "src/MediaPlayer/MediaPlayer.doc.mjs",
+       "src/MediaPlayer/MediaPlayer.tsx",
+       "src/NavigationStack/NavigationStack.doc.mjs",
+       "src/NavigationStack/NavigationStack.tsx",
+       "src/PageControl/PageControl.doc.mjs",
+       "src/PageControl/PageControl.tsx",
+       "src/Radial/RadialChart.doc.mjs",
+       "src/Radial/RadialChart.tsx",
+       "src/SVGIcon/SVGIcon.doc.mjs",
+       "src/SVGIcon/SVGIcon.tsx",
+       "src/SVGIcon/WeightedSVGIcon.doc.mjs",
+       "src/SVGIcon/WeightedSVGIcon.tsx",
+       "src/Sankey/SankeyChart.doc.mjs",
+       "src/Sankey/SankeyChart.tsx",
+       "src/Schedule/Schedule.doc.mjs",
+       "src/Schedule/Schedule.tsx",
+       "src/SelectableCardGroup/SelectableCardGroup.doc.mjs",
+       "src/SelectableCardGroup/SelectableCardGroup.tsx",
+       "src/Stat/Stat.doc.mjs",
+       "src/Stat/Stat.tsx",
+       "src/TabBar/TabBar.doc.mjs",
+       "src/TabBar/TabBar.tsx",
+       "src/TabBarMoreList/TabBarMoreList.doc.mjs",
+       "src/TabBarMoreList/TabBarMoreList.tsx",
+       "src/TableInfinity/useTableInfinityVirtualization.doc.mjs",
+       "src/TableInfinity/useTableInfinityVirtualization.tsx",
+       "src/TableRowExpansionDataSource/useTableRowExpansionDataSource.doc.mjs",
+       "src/TableRowExpansionDataSource/useTableRowExpansionDataSource.tsx",
+       "src/TableServerPagination/useTableServerPagination.doc.mjs",
+       "src/TableServerPagination/useTableServerPagination.tsx",
+       "src/TableTreeDataSource/useTableTreeDataSource.doc.mjs",
+       "src/TableTreeDataSource/useTableTreeDataSource.tsx",
+       "src/ThreeD/ThreeDBar.doc.mjs",
+       "src/ThreeD/ThreeDBar.tsx",
+       "src/ThreeD/ThreeDChart.doc.mjs",
+       "src/ThreeD/ThreeDChart.tsx",
+       "src/ThreeD/ThreeDScatter.doc.mjs",
+       "src/ThreeD/ThreeDScatter.tsx",
+       "src/ThreeD/ThreeDScatterGL.doc.mjs",
+       "src/ThreeD/ThreeDScatterGL.tsx",
+       "src/ThreeD/ThreeDSurface.doc.mjs",
+       "src/ThreeD/ThreeDSurface.tsx",
+       "src/Tour/Tour.doc.mjs",
+       "src/Tour/Tour.tsx",
+       "src/TransferList/TransferList.doc.mjs",
+       "src/TransferList/TransferList.tsx"
+      ]
+     },
+     {
+      "kind": "templates",
+      "path": "blocks",
+      "files": [
+       "blocks/AudioPlayerShowcase.doc.mjs",
+       "blocks/AudioPlayerShowcase.tsx",
+       "blocks/AudioPlayerVoiceMemo.doc.mjs",
+       "blocks/AudioPlayerVoiceMemo.tsx",
+       "blocks/CommentComposerShowcase.doc.mjs",
+       "blocks/CommentComposerShowcase.tsx",
+       "blocks/CommentPinInMargin.doc.mjs",
+       "blocks/CommentPinInMargin.tsx",
+       "blocks/CommentPinShowcase.doc.mjs",
+       "blocks/CommentPinShowcase.tsx",
+       "blocks/CommentThreadInPopover.doc.mjs",
+       "blocks/CommentThreadInPopover.tsx",
+       "blocks/CommentThreadShowcase.doc.mjs",
+       "blocks/CommentThreadShowcase.tsx",
+       "blocks/CommentsInCard.doc.mjs",
+       "blocks/CommentsInCard.tsx",
+       "blocks/CommentsInline.doc.mjs",
+       "blocks/CommentsInline.tsx",
+       "blocks/CommentsShowcase.doc.mjs",
+       "blocks/CommentsShowcase.tsx",
+       "blocks/DialogHeroHeaderShowcase.doc.mjs",
+       "blocks/DialogHeroHeaderShowcase.tsx",
+       "blocks/DiffViewerShowcase.doc.mjs",
+       "blocks/DiffViewerShowcase.tsx",
+       "blocks/EmojiPickerInPopover.doc.mjs",
+       "blocks/EmojiPickerInPopover.tsx",
+       "blocks/EmojiPickerShowcase.doc.mjs",
+       "blocks/EmojiPickerShowcase.tsx",
+       "blocks/InfinityTableShowcase.doc.mjs",
+       "blocks/InfinityTableShowcase.tsx",
+       "blocks/ListInputBudgetAllocation.doc.mjs",
+       "blocks/ListInputBudgetAllocation.tsx",
+       "blocks/ListInputFamilyMembers.doc.mjs",
+       "blocks/ListInputFamilyMembers.tsx",
+       "blocks/ListInputMailingList.doc.mjs",
+       "blocks/ListInputMailingList.tsx",
+       "blocks/ListInputShowcase.doc.mjs",
+       "blocks/ListInputShowcase.tsx",
+       "blocks/MediaPlayerInlineNote.doc.mjs",
+       "blocks/MediaPlayerInlineNote.tsx",
+       "blocks/MediaPlayerShowcase.doc.mjs",
+       "blocks/MediaPlayerShowcase.tsx",
+       "blocks/SelectableCardGroupShippingSpeed.doc.mjs",
+       "blocks/SelectableCardGroupShippingSpeed.tsx",
+       "blocks/SelectableCardGroupShowcase.doc.mjs",
+       "blocks/SelectableCardGroupShowcase.tsx",
+       "blocks/VideoPlayerAutoplayLoop.doc.mjs",
+       "blocks/VideoPlayerAutoplayLoop.tsx",
+       "blocks/VideoPlayerShowcase.doc.mjs",
+       "blocks/VideoPlayerShowcase.tsx"
+      ]
+     }
+    ],
+    "allFiles": [
+     "astryx.integration.mjs",
+     "src/Chart/ChartArea.doc.mjs",
+     "src/Chart/ChartArea.tsx",
+     "src/Chart/ChartBar.doc.mjs",
+     "src/Chart/ChartBar.tsx",
+     "src/Chart/ChartCandlestick.doc.mjs",
+     "src/Chart/ChartCandlestick.tsx",
+     "src/Chart/ChartDot.doc.mjs",
+     "src/Chart/ChartDot.tsx",
+     "src/Chart/ChartDotGL.doc.mjs",
+     "src/Chart/ChartDotGL.tsx",
+     "src/Chart/ChartDotGLInteractive.doc.mjs",
+     "src/Chart/ChartDotGLInteractive.tsx",
+     "src/Chart/ChartHeatmapGL.doc.mjs",
+     "src/Chart/ChartHeatmapGL.tsx",
+     "src/Chart/ChartLine.doc.mjs",
+     "src/Chart/ChartLine.tsx",
+     "src/Chart/ChartStreamGL.doc.mjs",
+     "src/Chart/ChartStreamGL.tsx",
+     "src/Chat/ChatEmojiPicker.doc.mjs",
+     "src/Chat/ChatEmojiPicker.tsx",
+     "src/Chat/ChatReactionBar.doc.mjs",
+     "src/Chat/ChatReactionBar.tsx",
+     "src/Chat/ChatTypingIndicator.doc.mjs",
+     "src/Chat/ChatTypingIndicator.tsx",
+     "src/Chat/ChatUnreadDivider.doc.mjs",
+     "src/Chat/ChatUnreadDivider.tsx",
+     "src/Chat/ChatVirtualizer.doc.mjs",
+     "src/Chat/ChatVirtualizer.tsx",
+     "src/ChatReasoning/ChatReasoning.doc.mjs",
+     "src/ChatReasoning/ChatReasoning.tsx",
+     "src/CircleCheckIndicator/CircleCheckIndicator.doc.mjs",
+     "src/CircleCheckIndicator/CircleCheckIndicator.tsx",
+     "src/CircularProgress/CircularProgress.doc.mjs",
+     "src/CircularProgress/CircularProgress.tsx",
+     "src/CodeEditor/CodeEditor.doc.mjs",
+     "src/CodeEditor/CodeEditor.tsx",
+     "src/CommentPin/CommentPin.doc.mjs",
+     "src/CommentPin/CommentPin.tsx",
+     "src/Comments/CommentComposer.doc.mjs",
+     "src/Comments/CommentComposer.tsx",
+     "src/Comments/CommentThread.doc.mjs",
+     "src/Comments/CommentThread.tsx",
+     "src/Comments/Comments.doc.mjs",
+     "src/Comments/Comments.tsx",
+     "src/DialogHeroHeader/DialogHeroHeader.doc.mjs",
+     "src/DialogHeroHeader/DialogHeroHeader.tsx",
+     "src/DiffViewer/DiffViewer.doc.mjs",
+     "src/DiffViewer/DiffViewer.tsx",
+     "src/EmojiPicker/EmojiPicker.doc.mjs",
+     "src/EmojiPicker/EmojiPicker.tsx",
+     "src/LineClamp/LineClamp.doc.mjs",
+     "src/LineClamp/LineClamp.tsx",
+     "src/ListInput/ListInput.doc.mjs",
+     "src/ListInput/ListInput.tsx",
+     "src/LogStream/LogStream.doc.mjs",
+     "src/LogStream/LogStream.tsx",
+     "src/MediaPlayer/MediaPlayer.doc.mjs",
+     "src/MediaPlayer/MediaPlayer.tsx",
+     "src/NavigationStack/NavigationStack.doc.mjs",
+     "src/NavigationStack/NavigationStack.tsx",
+     "src/PageControl/PageControl.doc.mjs",
+     "src/PageControl/PageControl.tsx",
+     "src/Radial/RadialChart.doc.mjs",
+     "src/Radial/RadialChart.tsx",
+     "src/SVGIcon/SVGIcon.doc.mjs",
+     "src/SVGIcon/SVGIcon.tsx",
+     "src/SVGIcon/WeightedSVGIcon.doc.mjs",
+     "src/SVGIcon/WeightedSVGIcon.tsx",
+     "src/Sankey/SankeyChart.doc.mjs",
+     "src/Sankey/SankeyChart.tsx",
+     "src/Schedule/Schedule.doc.mjs",
+     "src/Schedule/Schedule.tsx",
+     "src/SelectableCardGroup/SelectableCardGroup.doc.mjs",
+     "src/SelectableCardGroup/SelectableCardGroup.tsx",
+     "src/Stat/Stat.doc.mjs",
+     "src/Stat/Stat.tsx",
+     "src/TabBar/TabBar.doc.mjs",
+     "src/TabBar/TabBar.tsx",
+     "src/TabBarMoreList/TabBarMoreList.doc.mjs",
+     "src/TabBarMoreList/TabBarMoreList.tsx",
+     "src/TableInfinity/useTableInfinityVirtualization.doc.mjs",
+     "src/TableInfinity/useTableInfinityVirtualization.tsx",
+     "src/TableRowExpansionDataSource/useTableRowExpansionDataSource.doc.mjs",
+     "src/TableRowExpansionDataSource/useTableRowExpansionDataSource.tsx",
+     "src/TableServerPagination/useTableServerPagination.doc.mjs",
+     "src/TableServerPagination/useTableServerPagination.tsx",
+     "src/TableTreeDataSource/useTableTreeDataSource.doc.mjs",
+     "src/TableTreeDataSource/useTableTreeDataSource.tsx",
+     "src/ThreeD/ThreeDBar.doc.mjs",
+     "src/ThreeD/ThreeDBar.tsx",
+     "src/ThreeD/ThreeDChart.doc.mjs",
+     "src/ThreeD/ThreeDChart.tsx",
+     "src/ThreeD/ThreeDScatter.doc.mjs",
+     "src/ThreeD/ThreeDScatter.tsx",
+     "src/ThreeD/ThreeDScatterGL.doc.mjs",
+     "src/ThreeD/ThreeDScatterGL.tsx",
+     "src/ThreeD/ThreeDSurface.doc.mjs",
+     "src/ThreeD/ThreeDSurface.tsx",
+     "src/Tour/Tour.doc.mjs",
+     "src/Tour/Tour.tsx",
+     "src/TransferList/TransferList.doc.mjs",
+     "src/TransferList/TransferList.tsx",
+     "blocks/AudioPlayerShowcase.doc.mjs",
+     "blocks/AudioPlayerShowcase.tsx",
+     "blocks/AudioPlayerVoiceMemo.doc.mjs",
+     "blocks/AudioPlayerVoiceMemo.tsx",
+     "blocks/CommentComposerShowcase.doc.mjs",
+     "blocks/CommentComposerShowcase.tsx",
+     "blocks/CommentPinInMargin.doc.mjs",
+     "blocks/CommentPinInMargin.tsx",
+     "blocks/CommentPinShowcase.doc.mjs",
+     "blocks/CommentPinShowcase.tsx",
+     "blocks/CommentThreadInPopover.doc.mjs",
+     "blocks/CommentThreadInPopover.tsx",
+     "blocks/CommentThreadShowcase.doc.mjs",
+     "blocks/CommentThreadShowcase.tsx",
+     "blocks/CommentsInCard.doc.mjs",
+     "blocks/CommentsInCard.tsx",
+     "blocks/CommentsInline.doc.mjs",
+     "blocks/CommentsInline.tsx",
+     "blocks/CommentsShowcase.doc.mjs",
+     "blocks/CommentsShowcase.tsx",
+     "blocks/DialogHeroHeaderShowcase.doc.mjs",
+     "blocks/DialogHeroHeaderShowcase.tsx",
+     "blocks/DiffViewerShowcase.doc.mjs",
+     "blocks/DiffViewerShowcase.tsx",
+     "blocks/EmojiPickerInPopover.doc.mjs",
+     "blocks/EmojiPickerInPopover.tsx",
+     "blocks/EmojiPickerShowcase.doc.mjs",
+     "blocks/EmojiPickerShowcase.tsx",
+     "blocks/InfinityTableShowcase.doc.mjs",
+     "blocks/InfinityTableShowcase.tsx",
+     "blocks/ListInputBudgetAllocation.doc.mjs",
+     "blocks/ListInputBudgetAllocation.tsx",
+     "blocks/ListInputFamilyMembers.doc.mjs",
+     "blocks/ListInputFamilyMembers.tsx",
+     "blocks/ListInputMailingList.doc.mjs",
+     "blocks/ListInputMailingList.tsx",
+     "blocks/ListInputShowcase.doc.mjs",
+     "blocks/ListInputShowcase.tsx",
+     "blocks/MediaPlayerInlineNote.doc.mjs",
+     "blocks/MediaPlayerInlineNote.tsx",
+     "blocks/MediaPlayerShowcase.doc.mjs",
+     "blocks/MediaPlayerShowcase.tsx",
+     "blocks/SelectableCardGroupShippingSpeed.doc.mjs",
+     "blocks/SelectableCardGroupShippingSpeed.tsx",
+     "blocks/SelectableCardGroupShowcase.doc.mjs",
+     "blocks/SelectableCardGroupShowcase.tsx",
+     "blocks/VideoPlayerAutoplayLoop.doc.mjs",
+     "blocks/VideoPlayerAutoplayLoop.tsx",
+     "blocks/VideoPlayerShowcase.doc.mjs",
+     "blocks/VideoPlayerShowcase.tsx"
+    ]
+   }
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/richtext",
+   "identities": {
+    "themes": [],
+    "components": [
+     "RichTextEditor",
+     "RichTextEditorAutoLinkPlugin",
+     "RichTextEditorToolbar",
+     "RichTextView"
+    ],
+    "templates": [
+     {
+      "id": "RichTextEditorShowcase",
+      "type": "block",
+      "name": "RichTextEditor"
+     }
+    ],
+    "codemods": [],
+    "docs": [],
+    "agentDocsAppend": []
+   },
+   "errors": [],
+   "required": {
+    "manifest": "astryx.integration.mjs",
+    "roots": [
+     {
+      "kind": "components",
+      "path": "src",
+      "files": [
+       "src/RichTextEditor.doc.mjs",
+       "src/RichTextEditor.tsx",
+       "src/RichTextEditorAutoLinkPlugin.doc.mjs",
+       "src/RichTextEditorAutoLinkPlugin.tsx",
+       "src/RichTextEditorToolbar.doc.mjs",
+       "src/RichTextEditorToolbar.tsx",
+       "src/RichTextView.doc.mjs",
+       "src/RichTextView.tsx"
+      ]
+     },
+     {
+      "kind": "templates",
+      "path": "blocks",
+      "files": [
+       "blocks/RichTextEditorShowcase.template.mjs",
+       "blocks/RichTextEditorShowcase.tsx"
+      ]
+     }
+    ],
+    "allFiles": [
+     "astryx.integration.mjs",
+     "src/RichTextEditor.doc.mjs",
+     "src/RichTextEditor.tsx",
+     "src/RichTextEditorAutoLinkPlugin.doc.mjs",
+     "src/RichTextEditorAutoLinkPlugin.tsx",
+     "src/RichTextEditorToolbar.doc.mjs",
+     "src/RichTextEditorToolbar.tsx",
+     "src/RichTextView.doc.mjs",
+     "src/RichTextView.tsx",
+     "blocks/RichTextEditorShowcase.template.mjs",
+     "blocks/RichTextEditorShowcase.tsx"
+    ]
+   }
+  },
+  {
+   "dir": "<fixtures>/large",
+   "name": "@astryxdesign/vega",
+   "identities": {
+    "themes": [],
+    "components": [
+     "VegaChart"
+    ],
+    "templates": [],
+    "codemods": [],
+    "docs": [],
+    "agentDocsAppend": []
+   },
+   "errors": [],
+   "required": {
+    "manifest": "astryx.integration.mjs",
+    "roots": [
+     {
+      "kind": "components",
+      "path": "src",
+      "files": [
+       "src/VegaChart.doc.mjs",
+       "src/VegaChart.tsx"
+      ]
+     }
+    ],
+    "allFiles": [
+     "astryx.integration.mjs",
+     "src/VegaChart.doc.mjs",
+     "src/VegaChart.tsx"
+    ]
+   }
+  }
+ ]
+}

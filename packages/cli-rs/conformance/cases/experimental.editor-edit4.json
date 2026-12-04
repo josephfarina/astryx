@@ -1,0 +1,791 @@
+[
+ {
+  "id": "editor-edit4_label_mode",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "accent",
+   "dark: red"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_label_own",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "accent",
+   "accent: #e11d48"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_label_own_token",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--spacing-4",
+   "--spacing-4: 20px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_label_property",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "corners",
+   "margin: 8px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_label_state_on",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "hover: red",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_label_other_setting",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "spacing",
+   "corners: pill"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_label_one_mode_own",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-text-primary",
+   "dark: #eeeeee"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--mode",
+    "dark-only"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_label_google_font",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "font",
+   "Inter:wght@400;600"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_token_on_part",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "#ff0000",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_token_on_part_unread",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--radius-element",
+   "6px",
+   "--on",
+   "avatar"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_token_on_part_cycle",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "var(--color-accent)",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_token_on_part_media_text",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-text-primary",
+   "#111111",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_only_group",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--spacing-4",
+   "4px",
+   "--only"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_mode_word_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "#ff0000",
+   "--mode",
+   "dork"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_mode_word_night",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "#ff0000",
+   "--mode",
+   "night"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_shadow_mode",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--shadow-low",
+   "0 1px 2px rgb(0 0 0 / 0.4)",
+   "--mode",
+   "dark"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_size_token_percent",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--size-element-md",
+   "50%"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_height_word_on_control",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "height",
+   "auto",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_token_one_mode_set",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "#ff0000",
+   "--mode",
+   "dark"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_token_one_mode_undo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "--color-accent",
+   "--mode",
+   "dark"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "--color-accent",
+    "#ff0000",
+    "--mode",
+    "dark"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_headings_half_undo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "headings",
+   "tracking"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "headings",
+    "bold"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "headings",
+    "tight"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_headings_undo_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "headings",
+   "bodl"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "headings",
+    "bold"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "headings",
+    "tight"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_border_width",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--border-width",
+   "2px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_border_width_json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--border-width",
+   "2px",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_corners_kept_parts",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "corners",
+   "square"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "border-radius",
+    "2px",
+    "--on",
+    "card"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_dial_pair",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "accent",
+   "red, blue"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_dial_placeholder",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "corners",
+   "<pill>"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_dial_spaced_unit",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "corners",
+   "8 px"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_dial_two_words",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "headings",
+   "bold tight"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_font_pasted",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "font",
+   "font-family: Georgia;"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_tailwind_opacity",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "--color-accent",
+   "black/50"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit4_font_family_on_part_word",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "font-family",
+   "mono",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ }
+]

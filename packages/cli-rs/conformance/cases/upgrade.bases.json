@@ -1,0 +1,142 @@
+[
+  {
+    "id": "bases_upgrade_@onlybase",
+    "args": [
+      "upgrade"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_upgrade_--json_@onlybase",
+    "args": [
+      "upgrade",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--from_0.1.0_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--from",
+      "0.1.0"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--from_0.1.0_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--from",
+      "0.1.0",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--from_0.1.0_--list_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--from",
+      "0.1.0",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--from_0.1.0_--list_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--from",
+      "0.1.0",
+      "--list",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--from_0.1.0_--apply_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--from",
+      "0.1.0",
+      "--apply",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--registry_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--registry"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--registry_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--registry",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_upgrade_--from_0.1.0_@twobases",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.1.0"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "bases_--base_@acme-plain_upgrade_--from_0.1.0_--json_@broken",
+    "args": [
+      "--base",
+      "@acme/plain",
+      "upgrade",
+      "--from",
+      "0.1.0",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/broken"
+  }
+]

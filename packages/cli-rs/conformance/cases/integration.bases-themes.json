@@ -1,0 +1,15 @@
+[
+  {
+    "id": "bases2_integration_add_theme_x_--from_neutral_@onlybase",
+    "args": [
+      "integration",
+      "add",
+      "theme",
+      "x",
+      "--from",
+      "neutral"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

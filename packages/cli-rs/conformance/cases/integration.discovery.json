@@ -1,0 +1,97 @@
+[
+  {
+    "id": "disc_tp_author_check",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp-author"
+  },
+  {
+    "id": "disc_tp_author_check_json",
+    "args": [
+      "integration",
+      "check",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tp-author"
+  },
+  {
+    "id": "disc_tpparts_author_check",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpparts-author"
+  },
+  {
+    "id": "disc_tpparts_author_check_json",
+    "args": [
+      "integration",
+      "check",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpparts-author"
+  },
+  {
+    "id": "disc_tpmode_author_check",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode-author"
+  },
+  {
+    "id": "disc_tpmode_author_check_json",
+    "args": [
+      "integration",
+      "check",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpmode-author"
+  },
+  {
+    "id": "disc_tpdrop_author_check",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop-author"
+  },
+  {
+    "id": "disc_tpdrop_author_check_json",
+    "args": [
+      "integration",
+      "check",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpdrop-author"
+  },
+  {
+    "id": "disc_tpnone_author_check",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpnone-author"
+  },
+  {
+    "id": "disc_tpnone_author_check_json",
+    "args": [
+      "integration",
+      "check",
+      "--json"
+    ],
+    "fixture": "discovery",
+    "cwd": "discovery/tpnone-author"
+  }
+]

@@ -1,0 +1,30 @@
+{
+ "inputs": {
+  "files": {
+   "pkg/package.json": "{\"name\":\"@x/pkg\"}",
+   "pkg/themes/.hidden/index.ts": "export {};\n",
+   "pkg/themes/broken/index.ts": "export const = ;\n",
+   "pkg/themes/draft/index.ts": "export const x = 1;\n",
+   "pkg/themes/forest/forest.ts": "export const y = 1;\n",
+   "pkg/themes/forest/helper.mjs": "export {};\n",
+   "pkg/themes/lib/index.js": "import '../forest/forest.ts';\nexport {};\n",
+   "pkg/themes/notes/readme.md": "# x",
+   "pkg/themes/ocean/ocean.doc.mjs": "export default {type: 'theme', name: 'ocean', description: 'd'};\n",
+   "pkg/themes/ocean/oceanTheme.ts": "export const oceanTheme = {};\n",
+   "pkg/themes/root.ts": "export * from '@x/pkg/themes/shared/tokens';\n",
+   "pkg/themes/shared/themeBits.ts": "export const b = 1;\n",
+   "pkg/themes/shared/tokens.ts": "export const t = 1;\n"
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": {
+  "root": "<scratch>/pkg/themes",
+  "dir": "<scratch>/pkg",
+  "result": [
+   "<scratch>/pkg/themes/broken",
+   "<scratch>/pkg/themes/draft",
+   "<scratch>/pkg/themes/lib"
+  ]
+ }
+}

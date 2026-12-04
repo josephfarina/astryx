@@ -1,0 +1,587 @@
+[
+ {
+  "id": "editor-edit2_set_unchanged",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "accent",
+   "red"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_unchanged_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "corners",
+   "pill",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--corners",
+    "pill"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_refused",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "accent",
+   "banana"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_refused_typo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "accent",
+   "tomatoe"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_refused_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "corners",
+   "huge",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_after_refused",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "corners",
+    "pill"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "accent",
+    "banana"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_named",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "accent"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red",
+    "--corners",
+    "pill"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_named_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "corners",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red",
+    "--corners",
+    "pill"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_named_value",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "accent",
+   "red"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_named_wrong_value",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "accent",
+   "blue"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_named_not_set",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "corners"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_named_vibrancy_too",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "accent"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red",
+    "--vibrancy",
+    "80"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_vibrancy",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "vibrancy",
+   "80"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_vibrancy",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "vibrancy"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red",
+    "--vibrancy",
+    "80"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_text-size",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "text-size",
+   "large"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_type",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "type",
+   "display"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_headings",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "headings",
+   "bold"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--type",
+    "display"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_type",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "type"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--type",
+    "display"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_font",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "font",
+   "serif"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_font_not_installed",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "font",
+   "Inter"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_font_again",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "font",
+   "mono"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--font",
+    "serif"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_undo_font",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "font"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--font",
+    "serif"
+   ]
+  ]
+ },
+ {
+  "id": "editor-edit2_set_with_saved_font",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "accent",
+   "red"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--font",
+    "serif"
+   ]
+  ]
+ }
+]

@@ -1,0 +1,95 @@
+[
+  {
+    "id": "fuzz_upgrade_--from-0.7.0@upgrade-configured_69da65",
+    "args": [
+      "upgrade",
+      "--from=0.7.0"
+    ],
+    "fixture": "upgrade-configured"
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.5.0_--json_--path_src-App.tsx_7c7a85",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.5.0",
+      "--json",
+      "--path",
+      "src/App.tsx"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_upgrade_--base_-acme-base_--list@bases_dbc057",
+    "args": [
+      "upgrade",
+      "--base",
+      "@acme/base",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.6.0_--json_pre_99ba4d",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.6.0",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "type Cfg = {integrations?: string[]};\nexport default (() => ({ \"integrations\": [\"nope-pkg\"], \"issuesUrl\": (({ a: { b: undefined } })?.a?.b?.c ?? `https://github.com/acme/kit/issues/new`), [`skills`.padStart(9, ' ').trim()]: { to: 'skills' } }))();\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.6.0_pre_37eeee",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.6.0"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.mjs",
+        "text": "export default { [(JSON.parse('\"ski\"') + \"lls\")]: { to: 'skills' } };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.6.0_pre_d3ce05",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.6.0"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "export const config = {  };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.6.0_--json_pre_2c4613",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.6.0",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "export const config = { [[...(function* () { yield `integr`; yield 'ations'; })()].join('')]: [42], skills: { to: ['skills', './team'] }, \"hooks\": { postCodemod: [{ name: 'fmt', buildCommand: ({files}) => null }] } };\n"
+      }
+    ]
+  }
+]

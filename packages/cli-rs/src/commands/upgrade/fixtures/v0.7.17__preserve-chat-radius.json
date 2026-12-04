@@ -1,0 +1,434 @@
+[
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {'--radius-container': '16px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '16px'\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core';\nexport const theme = defineTheme({name: 'app'});",
+  "output": "import {defineTheme} from '@astryxdesign/core';\nexport const theme = defineTheme({\n  name: 'app',\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', radius: {base: 4, multiplier: 1.35}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'app',\n  radius: {base: 4, multiplier: 1.35},\n\n  tokens: {\n    '--radius-chat': '38px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', radius: {base: 4, multiplier: 0}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'app',\n  radius: {base: 4, multiplier: 0},\n\n  tokens: {\n    '--radius-chat': '0px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {'--radius-container': '28px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '28px'\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', radius: {base: 4, multiplier: 0}, tokens: {'--radius-container': '8px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', radius: {base: 4, multiplier: 0}, tokens: {\n  '--radius-chat': '0px',\n  '--radius-container': '8px'\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {'--radius-container': '28px', ...brand}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '28px',\n  ...brand\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {'--radius-chat': '16px'}});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {neutralTheme} from '@astryxdesign/theme-neutral';\nexport const theme = defineTheme({name: 'app', extends: neutralTheme});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {neutralTheme} from '@astryxdesign/theme-neutral';\nexport const theme = defineTheme({name: 'app', extends: neutralTheme, radius: {base: 4, multiplier: 1.5}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {neutralTheme} from '@astryxdesign/theme-neutral';\nexport const theme = defineTheme({\n  name: 'app',\n  extends: neutralTheme,\n  radius: {base: 4, multiplier: 1.5},\n\n  tokens: {\n    '--radius-chat': '42px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {base} from './base';\nexport const theme = defineTheme({name: 'app', extends: base});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {base} from '@/themes/base';\nexport const theme = defineTheme({name: 'app', extends: base});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport * as themes from '@astryxdesign/theme-neutral';\nexport const theme = defineTheme({name: 'app', extends: themes.neutralTheme});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nconst base = defineTheme({name: 'base'});\nexport const theme = defineTheme({name: 'app', extends: base, tokens: {'--radius-container': '8px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nconst base = defineTheme({\n  name: 'base',\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});\nexport const theme = defineTheme({name: 'app', extends: base, tokens: {'--radius-container': '8px'}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\nexport const theme = defineTheme({name: 'app', extends: brandTheme});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate. To keep its previous chat corners, add \"--radius-chat\" to its tokens: the base theme's own --radius-chat, else 28px, or the page step of the base's radius scale (base × 7 × multiplier, in px). If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: brandTheme});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate. To keep its previous chat corners, add \"--radius-chat\" to its tokens: the base theme's own --radius-chat, else 28px, or the page step of the base's radius scale (base × 7 × multiplier, in px). If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: brandTheme});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate. To keep its previous chat corners, add \"--radius-chat\" to its tokens: the base theme's own --radius-chat, else 28px, or the page step of the base's radius scale (base × 7 × multiplier, in px). If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: brandTheme});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nconst base = makeBrandTheme();\nexport const theme = defineTheme({name: 'app', extends: base});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nconst base = makeBrandTheme();\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate. To keep its previous chat corners, add \"--radius-chat\" to its tokens: the base theme's own --radius-chat, else 28px, or the page step of the base's radius scale (base × 7 × multiplier, in px). If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: base});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nconst base = makeBrandTheme();\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate. To keep its previous chat corners, add \"--radius-chat\" to its tokens: the base theme's own --radius-chat, else 28px, or the page step of the base's radius scale (base × 7 × multiplier, in px). If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: base});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nconst base = makeBrandTheme();\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate. To keep its previous chat corners, add \"--radius-chat\" to its tokens: the base theme's own --radius-chat, else 28px, or the page step of the base's radius scale (base × 7 × multiplier, in px). If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: base});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\nexport const theme = defineTheme({name: 'app', extends: brandTheme, tokens: {'--radius-chat': '28px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate, whose radius scale no longer sets it. If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: brandTheme, tokens: {'--radius-chat': '28px'}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate, whose radius scale no longer sets it. If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: brandTheme, tokens: {'--radius-chat': '28px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme extends a theme this upgrade does not migrate, whose radius scale no longer sets it. If the base has an adaptation rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step (base × 7 × multiplier, in px, completed from the theme's radius scale). */\nexport const theme = defineTheme({name: 'app', extends: brandTheme, tokens: {'--radius-chat': '28px'}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\nexport const theme = defineTheme({name: 'app', extends: brandTheme, radius: {base: 5, multiplier: 1}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme's radius scale also completes its base theme's adaptation rules. If the base has a rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step, completed from this theme's scale (base × 7 × multiplier, in px). */\nexport const theme = defineTheme({\n  name: 'app',\n  extends: brandTheme,\n  radius: {base: 5, multiplier: 1},\n\n  tokens: {\n    '--radius-chat': '35px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme's radius scale also completes its base theme's adaptation rules. If the base has a rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step, completed from this theme's scale (base × 7 × multiplier, in px). */\nexport const theme = defineTheme({\n  name: 'app',\n  extends: brandTheme,\n  radius: {base: 5, multiplier: 1},\n\n  tokens: {\n    '--radius-chat': '35px'\n  }\n});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nimport {brandTheme} from '@acme/brand-theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme's radius scale also completes its base theme's adaptation rules. If the base has a rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step, completed from this theme's scale (base × 7 × multiplier, in px). */\nexport const theme = defineTheme({\n  name: 'app',\n  extends: brandTheme,\n  radius: {base: 5, multiplier: 1},\n\n  tokens: {\n    '--radius-chat': '35px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'app',\n  radius: {base: 4, multiplier: 1},\n  adaptations: {rules: [{when: {pointer: 'coarse'}, value: {radius: {multiplier: 2}}}]},\n});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'app',\n  radius: {base: 4, multiplier: 1},\n\n  adaptations: {rules: [{when: {pointer: 'coarse'}, value: {\n    radius: {multiplier: 2},\n\n    tokens: {\n      '--radius-chat': '56px'\n    }\n  }}]},\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'app',\n  tokens: {'--radius-container': '28px'},\n  adaptations: {rules: [{when: {width: {below: 'md'}}, value: {tokens: {'--radius-container': '16px'}}}]},\n});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'app',\n  tokens: {\n    '--radius-chat': '28px',\n    '--radius-container': '28px'\n  },\n  adaptations: {rules: [{when: {width: {below: 'md'}}, value: {tokens: {'--radius-container': '16px'}}}]},\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {...brandTokens}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', tokens: {\n  '--radius-chat': '28px',\n  ...brandTokens\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "export default {name: 'app', tokens: {'--radius-container': '16px'}};",
+  "output": null,
+  "error": "--radius-chat now follows the container radius. The default export looks like a theme, but nothing proves it is an Astryx theme, so it is unchanged. If it is a theme, keep its chat corners: add '--radius-chat': '28px' to its tokens."
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app'});\nexport default {name: 'tokens', tokens: {'--brand': 'red'}};",
+  "output": null,
+  "error": "--radius-chat now follows the container radius. The default export looks like a theme, but nothing proves it is an Astryx theme, so it is unchanged. If it is a theme, keep its chat corners: add '--radius-chat': '28px' to its tokens. This file's defineTheme() themes were not edited either, so add '--radius-chat': '28px' to the tokens of the defineTheme() call on line 2; or run the upgrade again once the default export is migrated."
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "export default {name: 'app', tokens: {'--radius-chat': '28px'}};",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "export default {name: 'app', title: 'Not a theme'};",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const a = defineTheme({...base, name: 'a'});\nexport const b = defineTheme({name: 'b', tokens: brandTokens});\nexport const c = defineTheme({name: 'c', radius: scale});\nconst config = {name: 'd'};\nexport const d = defineTheme(config);\nexport const e = defineTheme({name: 'e', radius: {base: 4, multiplier: 1}, adaptations});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const a = defineTheme({...base, name: 'a'});\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const b = defineTheme({name: 'b', tokens: brandTokens});\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const c = defineTheme({name: 'c', radius: scale});\nconst config = {name: 'd'};\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const d = defineTheme(config);\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const e = defineTheme({\n  name: 'e',\n  radius: {base: 4, multiplier: 1},\n  adaptations,\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const a = defineTheme({...base, name: 'a'});\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const b = defineTheme({name: 'b', tokens: brandTokens});\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const c = defineTheme({name: 'c', radius: scale});\nconst config = {name: 'd'};\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const d = defineTheme(config);\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const e = defineTheme({\n  name: 'e',\n  radius: {base: 4, multiplier: 1},\n  adaptations,\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const a = defineTheme({...base, name: 'a'});\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const b = defineTheme({name: 'b', tokens: brandTokens});\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const c = defineTheme({name: 'c', radius: scale});\nconst config = {name: 'd'};\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const d = defineTheme(config);\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const e = defineTheme({\n  name: 'e',\n  radius: {base: 4, multiplier: 1},\n  adaptations,\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({...base, name: 'app', tokens: {'--radius-chat': '20px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const theme = defineTheme({...base, name: 'app', tokens: {'--radius-chat': '20px'}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const theme = defineTheme({...base, name: 'app', tokens: {'--radius-chat': '20px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and a radius scale no longer sets it. To keep the previous chat corners, add \"--radius-chat\" to this theme's tokens: 28px, or the page step of its radius scale (base × 7 × multiplier, in px). Add the page step of each adaptation rule's radius scale to that rule's tokens too. */\nexport const theme = defineTheme({...base, name: 'app', tokens: {'--radius-chat': '20px'}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from 'other-library';\nexport const theme = defineTheme({name: 'app'});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'app', radius: {base: 4, multiplier: 1}, adaptations: {rules: [{when: {pointer: 'coarse'}, value: {radius: {multiplier: 2}}}]}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'app',\n  radius: {base: 4, multiplier: 1},\n\n  adaptations: {rules: [{when: {pointer: 'coarse'}, value: {\n    radius: {multiplier: 2},\n\n    tokens: {\n      '--radius-chat': '56px'\n    }\n  }}]},\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'app',\n  radius: {base: 4, multiplier: 1},\n\n  adaptations: {rules: [{when: {pointer: 'coarse'}, value: {\n    radius: {multiplier: 2},\n\n    tokens: {\n      '--radius-chat': '56px'\n    }\n  }}]},\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a'});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'a',\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', tokens: {'--radius-container': '16px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '16px'\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', tokens: {'--radius-container': '28px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '28px'\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', radius: {base: 4, multiplier: 1.5}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'a',\n  radius: {base: 4, multiplier: 1.5},\n\n  tokens: {\n    '--radius-chat': '42px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', radius: {base: 4, multiplier: 0}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'a',\n  radius: {base: 4, multiplier: 0},\n\n  tokens: {\n    '--radius-chat': '0px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', radius: {base: 4, multiplier: 0}, tokens: {'--radius-container': '8px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', radius: {base: 4, multiplier: 0}, tokens: {\n  '--radius-chat': '0px',\n  '--radius-container': '8px'\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', tokens: {'--radius-container': '28px', ...{'--radius-container': '12px'}}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '28px',\n  ...{'--radius-container': '12px'}\n}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', tokens: {'--radius-chat': '28px'}}), tokens: {'--radius-container': '8px'}});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', tokens: {'--radius-chat': '28px'}}), radius: {base: 4, multiplier: 1.5}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\n/* TODO(astryx upgrade): --radius-chat now follows the container radius, and this theme's radius scale also completes its base theme's adaptation rules. If the base has a rule with a radius scale, add a rule with the same condition here whose tokens set \"--radius-chat\" to that rule's page step, completed from this theme's scale (base × 7 × multiplier, in px). */\nexport const theme = defineTheme({\n  name: 'a',\n  extends: defineTheme({name: 'base', tokens: {'--radius-chat': '28px'}}),\n  radius: {base: 4, multiplier: 1.5},\n\n  tokens: {\n    '--radius-chat': '42px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', radius: {base: 4, multiplier: 1}, adaptations: {rules: [{when: {pointer: 'coarse'}, value: {radius: {multiplier: 2}}}]}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'a',\n  radius: {base: 4, multiplier: 1},\n\n  adaptations: {rules: [{when: {pointer: 'coarse'}, value: {\n    radius: {multiplier: 2},\n\n    tokens: {\n      '--radius-chat': '56px'\n    }\n  }}]},\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', tokens: {'--radius-container': '28px'}, adaptations: {rules: [{when: {width: {below: 'md'}}, value: {tokens: {'--radius-container': '16px'}}}]}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '28px'\n}, adaptations: {rules: [{when: {width: {below: 'md'}}, value: {tokens: {'--radius-container': '16px'}}}]}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', adaptations: {rules: [{when: {width: {below: 'md'}}, value: {tokens: {'--radius-container': '16px'}}}]}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({\n  name: 'a',\n  adaptations: {rules: [{when: {width: {below: 'md'}}, value: {tokens: {'--radius-container': '16px'}}}]},\n\n  tokens: {\n    '--radius-chat': '28px'\n  }\n});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', radius: {base: 4, multiplier: 0}}), tokens: {'--radius-container': '8px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({\n  name: 'base',\n  radius: {base: 4, multiplier: 0},\n\n  tokens: {\n    '--radius-chat': '0px'\n  }\n}), tokens: {'--radius-container': '8px'}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', tokens: {'--radius-container': '28px'}}), tokens: {'--radius-container': '8px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '28px'\n}}), tokens: {'--radius-container': '8px'}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', tokens: {'--radius-container': '28px'}}), adaptations: {rules: [{when: {width: {below: 'md'}}, value: {tokens: {'--radius-container': '16px'}}}]}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '28px'\n}}), adaptations: {rules: [{when: {width: {below: 'md'}}, value: {tokens: {'--radius-container': '16px'}}}]}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'y2k', radius: {base: 4, multiplier: 0}, tokens: {'--radius-chat': '0px'}}), tokens: {'--radius-container': '8px'}});",
+  "output": null,
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nconst base = defineTheme({name: 'base', tokens: {'--radius-container': '16px'}});\nexport const theme = defineTheme({name: 'a', extends: base, tokens: {'--radius-container': '8px'}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nconst base = defineTheme({name: 'base', tokens: {\n  '--radius-chat': '28px',\n  '--radius-container': '16px'\n}});\nexport const theme = defineTheme({name: 'a', extends: base, tokens: {'--radius-container': '8px'}});",
+  "error": null
+ },
+ {
+  "transform": "v0.7.17/preserve-chat-radius",
+  "path": "theme.ts",
+  "options": null,
+  "source": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', tokens: {'--radius-chat': '28px'}}), adaptations: {rules: [{when: {pointer: 'coarse'}, value: {radius: {base: 4, multiplier: 2}}}]}});",
+  "output": "import {defineTheme} from '@astryxdesign/core/theme';\nexport const theme = defineTheme({name: 'a', extends: defineTheme({name: 'base', tokens: {'--radius-chat': '28px'}}), adaptations: {rules: [{when: {pointer: 'coarse'}, value: {\n  radius: {base: 4, multiplier: 2},\n\n  tokens: {\n    '--radius-chat': '56px'\n  }\n}}]}});",
+  "error": null
+ }
+]

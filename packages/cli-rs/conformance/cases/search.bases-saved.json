@@ -1,0 +1,207 @@
+[
+  {
+    "id": "saved_search_chart_after-discover",
+    "args": [
+      "search",
+      "chart"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_chart",
+    "args": [
+      "search",
+      "chart"
+    ],
+    "fixture": "discover-sources"
+  },
+  {
+    "id": "saved_search_chart_--json_after-discover",
+    "args": [
+      "search",
+      "chart",
+      "--json"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_chart_--json",
+    "args": [
+      "search",
+      "chart",
+      "--json"
+    ],
+    "fixture": "discover-sources"
+  },
+  {
+    "id": "saved_search_report_--type_template_after-discover",
+    "args": [
+      "search",
+      "report",
+      "--type",
+      "template"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_report_--type_template",
+    "args": [
+      "search",
+      "report",
+      "--type",
+      "template"
+    ],
+    "fixture": "discover-sources"
+  },
+  {
+    "id": "saved_search_report_--type_component_after-discover",
+    "args": [
+      "search",
+      "report",
+      "--type",
+      "component"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_report_--type_component",
+    "args": [
+      "search",
+      "report",
+      "--type",
+      "component"
+    ],
+    "fixture": "discover-sources"
+  },
+  {
+    "id": "saved_search_zzzqqq_after-discover",
+    "args": [
+      "search",
+      "zzzqqq"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_zzzqqq",
+    "args": [
+      "search",
+      "zzzqqq"
+    ],
+    "fixture": "discover-sources"
+  },
+  {
+    "id": "saved_search_dial_after-discover",
+    "args": [
+      "search",
+      "dial"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_dial",
+    "args": [
+      "search",
+      "dial"
+    ],
+    "fixture": "discover-sources"
+  },
+  {
+    "id": "saved_search_button_after-discover",
+    "args": [
+      "search",
+      "button"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_button",
+    "args": [
+      "search",
+      "button"
+    ],
+    "fixture": "discover-sources"
+  },
+  {
+    "id": "saved_search_dial_board_after-discover",
+    "args": [
+      "search",
+      "dial",
+      "board"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_dial_board",
+    "args": [
+      "search",
+      "dial",
+      "board"
+    ],
+    "fixture": "discover-sources"
+  },
+  {
+    "id": "saved_search_charts_--type_template_after-discover",
+    "args": [
+      "search",
+      "charts",
+      "--type",
+      "template"
+    ],
+    "fixture": "discover-sources",
+    "pre": [
+      [
+        "discover"
+      ]
+    ]
+  },
+  {
+    "id": "saved_search_charts_--type_template",
+    "args": [
+      "search",
+      "charts",
+      "--type",
+      "template"
+    ],
+    "fixture": "discover-sources"
+  }
+]

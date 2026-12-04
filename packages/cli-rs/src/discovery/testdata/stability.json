@@ -1,0 +1,61 @@
+{
+ "inputs": {
+  "files": {
+   "docs/ns.doc.mjs": "export default {type: 'namespace', name: 'ns', title: 'NS', summary: 'S', stability: 'experimental', slots: {a: {title: 'A', accepts: {kinds: ['generic']}}}};\n",
+   "package.json": "{\"name\":\"@x/stab\",\"version\":\"1.0.0\",\"peerDependencies\":{\"@astryxdesign/cli\":\">=0.6.0\"}}",
+   "templates/broken.doc.mjs": "export default {type: 'block', name: 'Broken', description: 'B.', icons: {X: 'close'}};\n",
+   "templates/broken.tsx": "export default function ( {\n",
+   "templates/hero.doc.mjs": "export default {type: 'block', name: 'Hero', description: 'A hero.', stability: 'experimental', icons: {ArrowIcon: 'arrowRight', Missing: 'close', Star: 'star'}};\n",
+   "templates/hero.tsx": "import {ArrowIcon} from 'icons';\nimport Star from 'star-icon';\nexport default function Hero() { return <div><ArrowIcon/><Star/></div>; }\n"
+  },
+  "dirs": []
+ },
+ "fixtures": null,
+ "value": {
+  "loaded": {
+   "name": "@x/stab",
+   "templates": "<scratch>/templates",
+   "docs": "<scratch>/docs",
+   "__packageDir": "<scratch>"
+  },
+  "pkg": {
+   "name": "@x/stab",
+   "version": "1.0.0",
+   "peerDependencies": {
+    "@astryxdesign/cli": ">=0.6.0"
+   }
+  },
+  "older": [
+   {
+    "file": "docs/ns.doc.mjs",
+    "kind": "namespace",
+    "field": "stability",
+    "message": "docs/ns.doc.mjs sets `stability`: CLIs before 0.7.4 drop this descriptor and hide the package's doc topics, and the package's @astryxdesign/cli peer range admits them. Declare \"@astryxdesign/cli\": \">=0.7.4\" in peerDependencies (optional in peerDependenciesMeta), or remove `stability`."
+   },
+   {
+    "file": "templates/broken.doc.mjs",
+    "kind": "template",
+    "field": "icons",
+    "message": "templates/broken.doc.mjs declares `icons`: CLIs before 0.7.4 drop this descriptor, and the package's @astryxdesign/cli peer range admits them. Declare \"@astryxdesign/cli\": \">=0.7.4\" in peerDependencies (optional in peerDependenciesMeta), or remove `icons`."
+   },
+   {
+    "file": "templates/hero.doc.mjs",
+    "kind": "template",
+    "field": "stability",
+    "message": "templates/hero.doc.mjs sets `stability`: CLIs before 0.7.4 drop this descriptor, and the package's @astryxdesign/cli peer range admits them. Declare \"@astryxdesign/cli\": \">=0.7.4\" in peerDependencies (optional in peerDependenciesMeta), or remove `stability`."
+   },
+   {
+    "file": "templates/hero.doc.mjs",
+    "kind": "template",
+    "field": "icons",
+    "message": "templates/hero.doc.mjs declares `icons`: CLIs before 0.7.4 drop this descriptor, and the package's @astryxdesign/cli peer range admits them. Declare \"@astryxdesign/cli\": \">=0.7.4\" in peerDependencies (optional in peerDependenciesMeta), or remove `icons`."
+   }
+  ],
+  "icons": [
+   {
+    "code": "template_icon_not_imported",
+    "message": "templates/hero.doc.mjs declares icon \"Missing\" in `icons`, which templates/hero.tsx does not import, so it never maps to a project's icon set. Name a named import by the name it imports and a default import by its local name, or remove \"Missing\" from `icons`."
+   }
+  ]
+ }
+}

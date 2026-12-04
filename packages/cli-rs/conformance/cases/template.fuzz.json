@@ -1,0 +1,42 @@
+[
+  {
+    "id": "fuzz_template_centered-hero_deep-a-b-c@discover-iconsets_8e6426",
+    "args": [
+      "template",
+      "centered-hero",
+      "deep/a/b/c"
+    ],
+    "fixture": "discover-iconsets",
+    "cwd": "discover-iconsets/app"
+  },
+  {
+    "id": "fuzz_template__--cdn_@author_ac5e16",
+    "args": [
+      "template",
+      "",
+      "--cdn",
+      ""
+    ],
+    "fixture": "author"
+  },
+  {
+    "id": "fuzz_template_--base_-acme-base_--no-skeleton@bases_6e23f9",
+    "args": [
+      "template",
+      "--base",
+      "@acme/base",
+      "--no-skeleton"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "fuzz_template_--json@doctor-author2_e51be2",
+    "args": [
+      "template",
+      "--json"
+    ],
+    "fixture": "doctor-author2",
+    "cwd": "doctor-author2/kit"
+  }
+]

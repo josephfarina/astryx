@@ -1,0 +1,399 @@
+[
+  {
+    "id": "fuzz_experimental_icon_--json_spacing-dial@badconfig_d54c38",
+    "args": [
+      "experimental",
+      "icon",
+      "--json",
+      "spacing dial"
+    ],
+    "fixture": "badconfig"
+  },
+  {
+    "id": "fuzz_experimental_icon_add_SearchIcon_--from_-acme-icons@doctor-author_39420d",
+    "args": [
+      "experimental",
+      "icon",
+      "add",
+      "SearchIcon",
+      "--from",
+      "@acme/icons"
+    ],
+    "fixture": "doctor-author",
+    "cwd": "doctor-author/badmanifest"
+  },
+  {
+    "id": "fuzz_experimental_icon_new-set_search@fuzzodd_563674",
+    "args": [
+      "experimental",
+      "icon",
+      "new-set",
+      "search"
+    ],
+    "fixture": "fuzzodd",
+    "cwd": "fuzzodd/spaced ü"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-App.tsx_1a7437",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/App.tsx"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_--json_--family-key_ocean_--out__themes-variants.mjs@themes_a16182",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "--json",
+      "--family-key",
+      "ocean",
+      "--out",
+      "",
+      "themes/variants.mjs"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_--json_experimental_theme_compile_fam-themes-.@doctor-author_65dbdd",
+    "args": [
+      "--json",
+      "experimental",
+      "theme",
+      "compile",
+      "fam/themes/."
+    ],
+    "fixture": "doctor-author",
+    "cwd": "doctor-author/badjson"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_stale-alpha.mjs@themes_fba2c0",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "stale/alpha.mjs"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_themes-icons-basic.ts_-o__--family_--json@themes_231c86",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "themes/icons/basic.ts",
+      "-o",
+      "",
+      "--family",
+      "--json"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_themes-beta.mjs_-c@themes_fb87c3",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "themes/beta.mjs",
+      "-c"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_theme_preview_constructor_1b5773",
+    "args": [
+      "experimental",
+      "theme",
+      "preview",
+      "constructor"
+    ],
+    "fixture": "app"
+  },
+  {
+    "id": "fuzz_experimental_theme_eject_astryx_--json@integration_187407",
+    "args": [
+      "experimental",
+      "theme",
+      "eject",
+      "astryx",
+      "--json"
+    ],
+    "fixture": "integration"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_reg-star.mjs_-o_._--json@themes_87b32c",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "reg/star.mjs",
+      "-o",
+      ".",
+      "--json"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_icon_new-definition_--json_sparkle@doctor-author_2d6330",
+    "args": [
+      "experimental",
+      "icon",
+      "new-definition",
+      "--json",
+      "sparkle"
+    ],
+    "fixture": "doctor-author",
+    "cwd": "doctor-author/badjson"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_themes-ocean-oceanTheme.ts_--check@integration-themes_tty_9ae6da",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "themes/ocean/oceanTheme.ts",
+      "--check"
+    ],
+    "fixture": "integration-themes",
+    "cwd": "integration-themes/renamed",
+    "tty": true
+  },
+  {
+    "id": "fuzz_experimental_theme_targets@yarnpnpzip_9d1500",
+    "args": [
+      "experimental",
+      "theme",
+      "targets"
+    ],
+    "fixture": "yarnpnpzip"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-themes-brand.mjs_--json_--family-key_ocean-family@themes_7c9a45",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/themes/brand.mjs",
+      "--json",
+      "--family-key",
+      "ocean-family",
+      "-c",
+      "--family"
+    ],
+    "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_theme_eject_gothic_src-theme_--json_pre_582661",
+    "args": [
+      "experimental",
+      "theme",
+      "eject",
+      "gothic",
+      "src/theme",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      [
+        "experimental",
+        "theme",
+        "eject",
+        "matcha",
+        "src/theme"
+      ]
+    ]
+  },
+  {
+    "id": "fuzz_experimental_theme_list@doctor-integrations_5ab03b",
+    "args": [
+      "experimental",
+      "theme",
+      "list"
+    ],
+    "fixture": "doctor-integrations",
+    "cwd": "doctor-integrations/alias"
+  },
+  {
+    "id": "fuzz_experimental_theme_list@sweep-int_311c32",
+    "args": [
+      "experimental",
+      "theme",
+      "list"
+    ],
+    "fixture": "sweep-int",
+    "cwd": "sweep-int/manifests"
+  },
+  {
+    "id": "fuzz_experimental_theme_remove_butter_--json@doctor-author_f735ac",
+    "args": [
+      "experimental",
+      "theme",
+      "remove",
+      "butter",
+      "--json"
+    ],
+    "fixture": "doctor-author",
+    "cwd": "doctor-author/badjson"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-App.tsx_--json@integration_7a4a75",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/App.tsx",
+      "--json"
+    ],
+    "fixture": "integration",
+    "cwd": "integration/node_modules/@acme/kit"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_gen-t75.js_--json_pre_998f3b",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "gen/t75.js",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "gen/t75.js",
+        "text": "import * as T from '@astryxdesign/core/theme';\nconst {defineTheme} = T;\nconst v77 = (({ a: { b: undefined } })?.a?.b?.c ?? \"#ggg\");\nconst C78 = (({ a: { b: undefined } })?.a?.b?.c ?? (({"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-themes-t848.ts_pre_f76d6b",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/themes/t848.ts"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "src/themes/parent.mjs",
+        "text": "import {defineTheme} from '@astryxdesign/core/theme';\nconst v850 = ((t, ...xs) => t.raw.join('') + xs.join(''))`trans${''}parent`;\nexport default defineTheme({ \"name\": `my-theme`, ...{ \"tokens\": { \"--color-accent-hover\": '#ffffff', \"--radius-md\": `${5 * 4}px` } }, \"components\": { [\"input\"]: { \"type:hero+level:1\": { \"--_local\": (() => { let s849 = ''; outer: for (const ch of '#ffffff') { for (;;) { s849 += ch; continue ou"
+      },
+      {
+        "write": "src/themes/t848.ts",
+        "text": "abstract class Base<T> { abstract get(): T; }\nimport * as P from './parent.mjs';\nconst C852 = (1n + 8n > 1n ? '\\'Fira Sans\\', sans-serif' : 'x');\nclass K853 { static v = `#000`; #p = `00`; get w() { return `#0` + this.#p; } }\nconst theme = { \"extends\": P.default, \"name\": Object.freeze({ v: \"a/b\" }).v, \"tokens\": { \"--font-family-body\": (({ a: { b: undefined } })?.a?.b?.c ?? C852), \"--_private\": ['o', 'k', 'l', \"c\", \"h\", `(`, \"0\", \".\", `7`, \" \", '0', `.`, `1`, \" \", '2', '5', `0`, \")\"].join(''), \"--color-text-primary\": new K853().w, get \"--color-border\"() { return [[...(function* () { yield '#g'; yield \"gg\"; })()].join(''), '#1c2b33']; }, \"--color-bg\": ['color-mix(in srgb, red 30%, blue)', 'color-mix(in srgb, red 30%, blue)'] }, typography: { heading: { family: 'Lobster', fallbacks: 'Georgia, serif' } }, radius: { base: 9 }, adaptations: { widthBreakpoints: { md: 369, lg: 1457 }, rules: [{ when: { contrast: 'more' }, value: { tokens: { \"--color-text-primary\": (30 / 16).toFixed(1) + 'rem' } } }] } };\nexport default theme;\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_themes-gen-t3013.ts_pre_f12ae8",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "themes/gen/t3013.ts"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "themes/gen/t3013.ts",
+        "text": "declare const unused: number;\nimport {border as b} from './lib/values.mjs';\nconst helperValue = b;\nconst v3014 = { heading: { family: `Playfair Display`, fallbacks: 'Georgia, serif' } };\nlet i = 0; while (i < 3) { i++; if (i === 2) break; }\nconst t = { ...{ tokens: { '--color-border': helperValue } }, [`@@name`.replace(/@{2}/y, '')]: \"Sunset\", ...{ \"tokens\": { \"--color-accent-hover\": \"light-dark(#fff, #111)\".padStart(23, ' ').trim(), get \"--not-a-token\"() { return String.raw`hsl(210 50% 40%)`; }, \"--color-accent-hover\": \"#000\", get \"--color-accent\"() { return ['#ggg', (() => \"var(--color-accent)\")()]; }, \"--color-border\": Object.freeze({ v: `#12345678` }).v } }, \"typography\": v3014 };\nexport {t as defau"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_a-b-t3287.mjs_pre_00b912",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "a b/t3287.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "a b/t3287.mjs",
+        "text": "import * as T from '@astryxdesign/core/theme';\nconst {defineTheme} = T;\nclass K3288 { static v = \"ocean\"; #p = \"ean\"; get w() { return 'oc' + this.#p; } }\nexport const answer = 42;\nexport const otherTheme = defineTheme({ \"name\": K3288.v, tokens: { \"--color-bg\": ((t, ...xs) => t.raw.join('') + xs.join(''))`#ff${''}ffff`, \"--radius-md\": (0.1 + 0.2) * 38 + 'px' }, \"typography\": { heading: { family: `Lobster`, fallbacks: 'Georgia, serif' } }, get \"radius\"() { return { base: 13 }; }, get \"adaptations\"() { return { widthBreakpoints: {"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_themes-gen-t5001.mjs_pre_d3a610",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "themes/gen/t5001.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "themes/gen/t5001.mjs",
+        "text": "/* block */\nconst C5002 = \"a/b\";\nconst {d5005 = \"#0064e0\"} = {};\nconst C5004 = d5005;\nclass K5006 { static v = '--spacing-4'; #p = `cing-4`; get w() { return `--spa` + this.#p; } }\nconst t = { \"name\": C5002, tokens: { [K5006.v]: (() => { let s5003 = ''; outer: for (const ch of '59px') { for (;;) { s5003 += ch; continue outer; } } return s5003; })(), \"--color-accent\": \"color-mix(in srgb, red 30%, blue)\", [Array.from('--color-background"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_a-b-t2724.mts_pre_fb7e57",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "a b/t2724.mts"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "a b/t2724.mts",
+        "text": "namespace Util { export const id = <T,>(x: T): T => x; }\nimport values from './lib/valu"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_src-themes-t4182.mjs_pre_e9d6ff",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "src/themes/t4182.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "src/themes/t4182.mjs",
+        "text": "/* block */\nimport {defineTheme} from '@astryxdesign/core/theme';\nconst C4183 = String.raw`Lobster`;\nconst wr = new WeakRef({});\nexport const answer = 42;\nexport const otherTheme = defineTheme({ name: ('night' + ['-', `v`, `2`, `.`, '1'].join('')), tokens: { get \"--radius-md\"() { return `${Ma"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_pre_be3502",
+    "args": [
+      "experimental"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "export const config = { get \"skills\"() { return { to: './x' }; } };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_pre_41d854",
+    "args": [
+      "experimental"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "export default (() => ({ \"skills\": { to: ['skills', './team'] }, experimental: { iconSet: [] } }))();\n"
+      }
+    ]
+  }
+]

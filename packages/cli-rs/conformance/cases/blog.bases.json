@@ -1,0 +1,11 @@
+[
+  {
+    "id": "bases_blog_--json_@onlybase",
+    "args": [
+      "blog",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]
