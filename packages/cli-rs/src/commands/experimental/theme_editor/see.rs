@@ -239,3 +239,27 @@ pub fn app_wiring(ctx: &Ctx, slug: &str, data: &ThemeData) -> R<Vec<String>> {
     ));
     Ok(out)
 }
+
+/// `keepPreviewRoute(ctx, slug)`: the in-app previews of the theme brought
+/// up to date (`refreshPreviewRoute`); what does not follow the change.
+pub fn keep_preview_route(ctx: &Ctx, slug: &str) -> R<Vec<String>> {
+    let c = ctx.project.cwd.to_string_lossy().to_string();
+    let at = match preview_dir(&c, None, DirOpts { optional: true, write: false, retry: None, theme: None }) {
+        Ok(a) => a,
+        Err(_) => return Ok(vec![]),
+    };
+    let mut dirs: Vec<String> = at.map(|a| vec![a.dir]).unwrap_or_default();
+    for d in theme_previews(&c, slug) {
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    for dir in &dirs {
+        let Ok(Some(data)) = crate::commands::experimental::theme::preview::read_preview(&c, dir, "") else { continue };
+        if data.theme.as_deref() != Some(slug) || !data.files.iter().any(|f| f == "page.tsx") {
+            continue;
+        }
+        return super::err::not_cloned("experimental theme editor: an in-app preview brought up to date after a change");
+    }
+    Ok(vec![])
+}
