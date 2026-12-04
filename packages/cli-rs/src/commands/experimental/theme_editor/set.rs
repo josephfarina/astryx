@@ -501,9 +501,6 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
     }
     // (A set checks every saved font as it checks a typed one, the one it
     // replaces aside: storedProblems.)
-    if sub == "undo" && thing == "headings" {
-        return not_cloned("experimental theme editor: an undo of a headings half");
-    }
     if data.entry_notes.as_ref().map(|n| !n.is_empty()).unwrap_or(false) {
         return not_cloned("experimental theme editor: a change to a theme its loader read with notes");
     }
@@ -668,9 +665,36 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
     }
     if undo {
         if let Some(v) = typed {
+            // `headings weight|tracking` names a half, not a value; a
+            // headings word with a typo reads as the half its reading names.
+            let half = thing == "headings" && (norm(v) == "weight" || norm(v) == "tracking");
+            if thing == "headings" && !half {
+                let rungs = |k: &str| tables::data()[k].as_object().map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+                let mut words = rungs("headingWeights");
+                words.extend(rungs("headingTracking"));
+                let typed_word = norm(v);
+                if !words.contains(&typed_word) {
+                    let halves: Vec<&Setting> = data.settings.iter().filter(|x| x.str("thing") == Some("headings") && !super::compile::js::truthy(&x.fields, "on") && !super::compile::js::truthy(&x.fields, "when") && !super::compile::js::truthy(&x.fields, "state")).collect();
+                    let readings = super::names::closest_of(&typed_word, &words);
+                    let axis_of = |w: &str| if tables::data()["headingTracking"].get(w).is_some() { "tracking" } else { "weight" };
+                    let meant = if readings.len() == 1 { halves.iter().find(|x| x.str("axis").unwrap_or("weight") == axis_of(&readings[0])).copied() } else { None };
+                    let message = match meant {
+                        Some(m) => format!("\"{v}\" is no headings word; it reads as {}, and the theme sets {}.", readings[0], describe(&m.fields)),
+                        None => format!("The theme sets {}, not {v}.", if halves.is_empty() { "no headings".to_string() } else { halves.iter().map(|x| describe(&x.fields)).collect::<Vec<_>>().join(" and ") }),
+                    };
+                    let run: Vec<String> = match meant {
+                        Some(m) => vec![m],
+                        None => halves.clone(),
+                    }
+                    .iter()
+                    .map(|x| format!("{P} undo {slug} {}", super::damaged::set_args(&x.fields, &super::jsv::string(x.fields.get("value")))))
+                    .collect();
+                    return Err(super::err::refuse("ERR_THEME_NOT_SET", &message, super::err::Extra::run(run)));
+                }
+            }
             // undo <thing> <value> removes the setting only when that is
             // its value.
-            let held_all: Vec<&Setting> = data.settings.iter().filter(|x| key_of(&x.fields) == k).collect();
+            let held_all: Vec<&Setting> = if half { vec![] } else { data.settings.iter().filter(|x| key_of(&x.fields) == k).collect() };
             let holds = |held: &Setting| {
                 let hv = super::jsv::string(held.fields.get("value"));
                 norm(&hv) == norm(v) || norm(&hv) == norm(&super::jsv::string(new.fields.get("value"))) || same_color(&hv, v)

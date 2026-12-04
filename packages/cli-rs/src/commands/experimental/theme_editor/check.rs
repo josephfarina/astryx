@@ -169,6 +169,28 @@ fn check_typed_any(ctx: &super::context::Ctx, slug: &str, data: &super::types::T
     if thing.starts_with("--") {
         return super::check_token::check_token(ctx, slug, data, thing, value, flags, unset);
     }
+    if unset && thing == "headings" && flags.mode.is_none() && !flags.only {
+        // With no word, the one headings setting the theme has; a half or a
+        // rung word names its half.
+        let held: Vec<&super::types::Setting> = data.settings.iter().filter(|x| x.str("thing") == Some("headings")).collect();
+        let w = jsr::trim(value.unwrap_or("")).to_lowercase();
+        let has = |k: &str| tables::data()[k].get(w.as_str()).is_some();
+        let axis = if has("headingTracking") || w == "tracking" {
+            "tracking".to_string()
+        } else if has("headingWeights") || w == "weight" {
+            "weight".to_string()
+        } else if held.len() == 1 {
+            held[0].str("axis").unwrap_or("weight").to_string()
+        } else {
+            "weight".to_string()
+        };
+        let mut m = Map::new();
+        m.insert("thing".into(), Value::String(thing.into()));
+        m.insert("value".into(), Value::String(super::dials::dial_number(thing, &super::checkone::normal_value(thing, value.unwrap_or("")))));
+        m.insert("source".into(), Value::String("dial".into()));
+        m.insert("axis".into(), Value::String(axis));
+        return Ok(m);
+    }
     if unset && flags.mode.is_none() && !flags.only && thing != "headings" {
         // A whole-theme dial named as it is: the dial, with the value typed
         // (trimmed), or none.
