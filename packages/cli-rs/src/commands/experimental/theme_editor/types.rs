@@ -50,6 +50,11 @@ pub struct ThemeData {
     /// ENTRY_NOTES: the notes the loader keeps for this data object (Some
     /// only when it set one); a new data object (`{...data}`) has none.
     pub entry_notes: Option<Vec<String>>,
+    /// The JS object's own keys in order (the settings file keeps them in
+    /// that order); empty for the editor's own order.
+    pub order: Vec<String>,
+    /// Top fields the editor does not read, kept as the file holds them.
+    pub extra: Map<String, Value>,
 }
 
 /// What a run wrote (`ctx.wrote`): see `files::Wrote`.
@@ -70,6 +75,14 @@ pub struct Resolved {
 }
 
 impl ThemeData {
+    /// `data[key] = …` for a key the object may not hold yet: a new key
+    /// goes last, as JS adds it.
+    pub fn touch(&mut self, key: &str) {
+        if !self.order.is_empty() && !self.order.iter().any(|k| k == key) {
+            self.order.push(key.to_string());
+        }
+    }
+
     /// `modesOf(data)`: one mode for a one-mode theme, else light and dark.
     pub fn modes(&self) -> Vec<&'static str> {
         match self.mode.as_str() {

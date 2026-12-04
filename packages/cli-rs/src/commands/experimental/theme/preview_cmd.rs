@@ -657,13 +657,17 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
     }
     let project = crate::commands::experimental::theme_editor::cache::open_project(std::path::Path::new(cwd)).map_err(super::preview_app::api)?;
     let page_ids = |data: &crate::json::Map<String, Value>| -> Vec<String> { super::add_write::pages(data).iter().map(|p| super::add_write::page_field(p, "id")).collect() };
-    if worn.is_some() {
-        // TEMP: a preview that wears an editor theme needs the theme's
-        // settings loaded (its Colors page, its route's imports), which the
-        // editor's loader does not do yet.
-        return Err(ApiError::new("astryx-rs: not cloned yet: a theme preview that wears an editor theme", "ERR_UNKNOWN"));
-    }
-    let has_colors = page_ids(&data).iter().any(|id| id == "colors");
+    use crate::commands::experimental::theme_editor as ed;
+    let editor = ed::tables::P;
+    let cwd_path = std::path::Path::new(cwd);
+    let at_dir = std::path::PathBuf::from(&at.dir);
+    // The Colors page of the worn theme, and whether the theme has colors.
+    let colors_of = |slug: &str| -> Result<(String, bool), ApiError> { ed::colors_page::colors_page(cwd_path, &at_dir, slug).map_err(super::preview_app::api) };
+    let has_colors = page_ids(&data).iter().any(|id| id == "colors")
+        || match worn.as_deref() {
+            Some(t) if np::exists(&super::context::theme_files(cwd, t).dir) => colors_of(t)?.1,
+            _ => false,
+        };
     let default_page = |id: &str| -> Result<(String, String, String), ApiError> {
         Ok(if id == "overview" {
             (id.to_string(), "Overview".to_string(), super::pages::overview_page_source(&project, worn.as_deref(), has_colors))
@@ -684,6 +688,12 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
     if words.is_empty() && !explicit {
         add.push(default_page("overview")?);
         add.push(default_page("components")?);
+        if let Some(t) = worn.as_deref() {
+            let (source, colors) = colors_of(t)?;
+            if colors {
+                add.push(("colors".into(), "Colors".into(), source));
+            }
+        }
         if let Some(id) = &asked_id {
             let there = super::add_write::pages(&data).into_iter().find(|p| super::add_write::page_field(p, "id") == *id);
             if let Some(t) = there.filter(|t| np::exists(&np::join2(&at.dir, &format!("{}.tsx", super::add_write::page_field(t, "file"))))) {
@@ -696,11 +706,18 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
             }
             if !add.iter().any(|a| a.0 == *id) {
                 let message = if id == "colors" {
-                    "There is no Colors page to add: the preview wears the app's own theme, and the page shows an editor theme's colors.".to_string()
+                    match worn.as_deref() {
+                        Some(t) => format!("There is no Colors page to add: {t} has no generated colors yet."),
+                        None => "There is no Colors page to add: the preview wears the app's own theme, and the page shows an editor theme's colors.".to_string(),
+                    }
                 } else {
                     format!("The {id} page cannot be added here.")
                 };
-                return Err(refuse("ERR_NOT_FOUND", &message, Extra::run([format!("{PREVIEW} list{pf}")])));
+                let run = match worn.as_deref().filter(|_| id == "colors") {
+                    Some(t) => format!("{editor} set {t} accent \"#7c3aed\"  # then add it again"),
+                    None => format!("{PREVIEW} list{pf}"),
+                };
+                return Err(refuse("ERR_NOT_FOUND", &message, Extra::run([run])));
             }
             add.retain(|a| a.0 == *id);
         }
@@ -708,10 +725,15 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
         let flags = format!("{tf}{pf}");
         let data_now = data.clone();
         let dir_now = at.dir.clone();
+        let worn_colors = match worn.as_deref() {
+            Some(t) => colors_of(t)?.1,
+            None => false,
+        };
         let addable = move || -> Vec<String> {
             ["overview", "components"]
                 .iter()
                 .map(|s| s.to_string())
+                .chain(if worn_colors { Some("colors".to_string()) } else { None })
                 .filter(|id| {
                     !super::add_write::pages(&data_now)
                         .iter()
@@ -857,7 +879,7 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
             continue;
         }
         let files = super::add_write::strs(&data, "files");
-        if id == "colors" && files.contains(&rel) && gone.is_some() {
+        if id == "colors" && files.contains(&rel) && (worn.is_some() || gone.is_some()) {
             continue;
         }
         let text = if files.contains(&rel) {
@@ -909,11 +931,28 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
     if !super::add_write::strs(&data, "files").iter().any(|f| f == "page.tsx") {
         super::add_write::check_write(cwd, &at.dir, &data, "page.tsx", "\0", &elsewhere)?;
     }
-    // routeWrites: the route as the page list says now (the preview wears
-    // the app's own theme here).
+    // routeWrites: the Colors page as the theme says now, and the route as
+    // the page list says now.
+    let mut unbuilt = false;
+    let route_theme = match worn.as_deref() {
+        Some(t) => {
+            let (ti, stale) = ed::wear::route_theme(cwd_path, &at_dir, t).map_err(super::preview_app::api)?;
+            unbuilt = stale;
+            Some(super::pages::RouteTheme { name: t.to_string(), module: ti.module, css: ti.css, mode: Some(ti.mode) })
+        }
+        None => None,
+    };
+    let colors_rel = super::add_write::pages(&data).iter().find(|p| super::add_write::page_field(p, "id") == "colors").map(|p| format!("{}.tsx", super::add_write::page_field(p, "file")));
+    if let (Some(rel), Some(t)) = (colors_rel.filter(|r| super::add_write::strs(&data, "files").contains(r)), worn.as_deref()) {
+        let text = colors_of(t)?.0;
+        if !writes.iter().any(|w| w.rel == rel) {
+            super::add_write::check_write(cwd, &at.dir, &data, &rel, &text, &elsewhere)?;
+        }
+        set_write(&mut writes, super::add_write::Write { rel, text, keep_hash: false });
+    }
     let route_pages: Vec<(String, String, String)> =
         super::add_write::pages(&data).iter().map(|p| (super::add_write::page_field(p, "id"), super::add_write::page_field(p, "label"), super::add_write::page_field(p, "file"))).collect();
-    let route = super::pages::preview_route_source(&route_pages, None, &format!("{PREVIEW} add"));
+    let route = super::pages::preview_route_source(&route_pages, route_theme.as_ref(), &format!("{PREVIEW} add"));
     if !writes.iter().any(|w| w.rel == "page.tsx") {
         super::add_write::check_write(cwd, &at.dir, &data, "page.tsx", &route, &elsewhere)?;
     }
@@ -931,6 +970,9 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
             refreshed.push(id);
         }
     }
+    if let Some(t) = worn.as_deref().filter(|_| unbuilt) {
+        super::lock::with_lock(cwd, &format!("theme-{t}"), true, None, |_| ed::wear::build_worn(cwd_path, t, &mut notes).map_err(super::preview_app::api))?;
+    }
     super::add_write::commit_preview(cwd, &at.dir, &mut data, &writes, &moved.deletes, &retry(o.path.as_deref()))?;
     super::add_write::tidy_page_folders(&at.dir);
     if !moved.moved.is_empty() {
@@ -938,6 +980,10 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
     }
     if let Some(w) = wore.as_deref().filter(|w| Some(*w) != worn.as_deref()) {
         super::lock::with_lock(cwd, &format!("theme-{w}"), true, None, |_| super::add_write::record_preview(cwd, w, &at.dir, false))?;
+    }
+    if let Some(t) = worn.as_deref() {
+        super::lock::with_lock(cwd, &format!("theme-{t}"), true, None, |_| super::add_write::record_preview(cwd, t, &at.dir, true))?;
+        notes.extend(ed::wear::font_install_notes(cwd_path, t));
     }
     if again {
         let missing: Vec<&str> = DEFAULT_PAGE_IDS.iter().copied().filter(|id| !page_ids(&data).iter().any(|p| p == id)).collect();
@@ -951,7 +997,10 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
     }
     notes.extend(super::add_write::type_script_notes(cwd, &at.dir, &added));
     if asked_id.as_deref() == Some("colors") && !page_ids(&data).iter().any(|p| p == "colors") {
-        notes.push(format!("the Colors page shows a theme's generated colors, and the preview wears the app's own theme; it appears with an editor theme that has colors: {PREVIEW} add --theme <theme>"));
+        notes.push(match worn.as_deref() {
+            Some(t) => format!("the Colors page shows a theme's generated colors, and {t} has none yet; it appears once it does: {editor} set {t} accent <color>"),
+            None => format!("the Colors page shows a theme's generated colors, and the preview wears the app's own theme; it appears with an editor theme that has colors: {PREVIEW} add --theme <theme>"),
+        });
     }
     let ids = page_ids(&data);
     let list = |v: &[String]| Value::Array(v.iter().map(|s| Value::String(s.clone())).collect());

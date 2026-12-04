@@ -48,21 +48,32 @@ pub fn app_copy_stale(cwd: &Path, slug: &str) -> R<Map<String, Value>> {
 }
 
 /// `savedForm(data)`: the settings file's object, each setting less its
-/// notes. The fields go in the order the editor makes a theme's data
-/// (`name`, `like`, `mode`, `settings`, `lifted`, `palette`).
+/// notes, its fields in the order the data object holds them.
 pub fn saved_form(data: &ThemeData) -> R<Value> {
-    let mut m = Map::new();
-    m.insert("name".into(), Value::String(data.name.clone()));
+    let mut known = Map::new();
+    known.insert("name".into(), Value::String(data.name.clone()));
     if let Some(like) = &data.like {
-        m.insert("like".into(), Value::String(like.clone()));
+        known.insert("like".into(), Value::String(like.clone()));
     }
-    m.insert("mode".into(), Value::String(data.mode.clone()));
-    m.insert("settings".into(), Value::Array(super::compile::saved::saved_form(data).settings.into_iter().map(|s| Value::Object(s.fields)).collect()));
+    known.insert("mode".into(), Value::String(data.mode.clone()));
+    known.insert("settings".into(), Value::Array(super::compile::saved::saved_form(data).settings.into_iter().map(|s| Value::Object(s.fields)).collect()));
     if let Some(lifted) = &data.lifted {
-        m.insert("lifted".into(), Value::Array(lifted.iter().cloned().map(Value::String).collect()));
+        known.insert("lifted".into(), Value::Array(lifted.iter().cloned().map(Value::String).collect()));
     }
     if let Some(palette) = &data.palette {
-        m.insert("palette".into(), Value::String(palette.clone()));
+        known.insert("palette".into(), Value::String(palette.clone()));
+    }
+    // In the order the data object holds its keys.
+    let mut m = Map::new();
+    for k in &data.order {
+        if let Some(v) = known.get(k).or_else(|| data.extra.get(k)) {
+            m.insert(k.clone(), v.clone());
+        }
+    }
+    for (k, v) in known.iter().chain(data.extra.iter()) {
+        if !m.contains_key(k) {
+            m.insert(k.clone(), v.clone());
+        }
     }
     Ok(Value::Object(m))
 }

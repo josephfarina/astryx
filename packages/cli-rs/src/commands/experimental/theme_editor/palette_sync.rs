@@ -1033,6 +1033,9 @@ pub fn keep_shades_of(pal: Value, kept: Option<&Value>, base: &Value) -> Value {
 pub fn sync_palette(cwd: &Path, slug: &str, data: &mut ThemeData, base: &Base) -> R<Vec<String>> {
     let mut d = PData::of(data);
     let notes = sync_with(cwd, slug, &mut d, base)?;
+    if d.palette.is_some() {
+        data.touch("palette");
+    }
     data.palette = d.palette;
     Ok(notes)
 }
