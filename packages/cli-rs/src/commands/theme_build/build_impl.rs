@@ -117,6 +117,10 @@ pub struct Prepared {
     pub token_count: usize,
     pub component_count: usize,
     pub warnings: Vec<String>,
+    pub setting_issues: Vec<Value>,
+    /// The notes that stand in for a generated file's setting issues:
+    /// (file as the reader sees it, text).
+    pub setting_notices: Vec<(String, String)>,
     pub unloaded_fonts: Vec<String>,
 }
 
@@ -1111,7 +1115,9 @@ pub fn theme_build_internal(
     if !compact {
         log.log(&format!("\nBuilding theme from {rel_source}..."));
     }
-    let source = if compact { format!("{rel_source}: ") } else { String::new() };
+    // A compact report has no per-theme heading, and a family's warnings are
+    // read together, so each warning names its file.
+    let source = if compact || family.is_some() { format!("{rel_source}: ") } else { String::new() };
 
     let mut color_modes: Option<String> = None;
     let mut left_out: (Vec<String>, Vec<String>) = (vec![], vec![]);
@@ -1305,7 +1311,10 @@ pub fn theme_build_internal(
         None
     };
     let mut warnings: Vec<String> = Vec::new();
-    for w in super::validate::component_override_warnings(&theme, cli_root) {
+    // The style keys that build a selector nothing matches: no setting of
+    // theirs takes part in which shows.
+    let mut dead_keys = std::collections::HashSet::new();
+    for w in super::validate::component_override_warnings_with(&theme, cli_root, &mut dead_keys) {
         log.warn(&format!("  [warn] {source}{w}"));
         warnings.push(w);
     }
@@ -1729,6 +1738,25 @@ pub fn theme_build_internal(
         };
         Ok((css_parts, component, on_media, dropped_list, plan))
     })?;
+    // A setting the browser never shows as written: another rule of the
+    // theme layer reaching the same element sets the same property and wins
+    // there. Warned at its line, with the change that makes it show; a
+    // generated file's settings get one note for the file.
+    let settings = with_live(|s| super::setting_effects::theme_settings(s, &core.ns, &resolved_js, &component, &file_path, &before, &export_name, cwd, &dead_keys))
+        .map_err(|m| err(m, "ERR_THEME_INVALID"))?;
+    for &i in &settings.listed {
+        let w = settings.issues[i].warning();
+        log.warn(&format!("  [warn] {source}{w}"));
+        warnings.push(w);
+    }
+    for (_, text) in &settings.notes {
+        // A family prints the notes of all its members once, merged.
+        if family.is_none() {
+            log.log(&format!("  [note] {source}{text}"));
+        }
+    }
+    let setting_issues: Vec<Value> = settings.issues.iter().map(|p| p.json()).collect();
+    let setting_notices = settings.notes;
     let mut css_parts = css_parts;
     for m in dropped_list {
         let w = format!("Declaration {m}. The generated CSS omits it; fix the value in the theme source.");
@@ -1925,6 +1953,8 @@ pub fn theme_build_internal(
             token_count,
             component_count,
             warnings: warnings.clone(),
+            setting_issues: setting_issues.clone(),
+            setting_notices: setting_notices.clone(),
             unloaded_fonts: unloaded.clone(),
         });
         return Ok(None);
@@ -2054,6 +2084,13 @@ pub fn theme_build_internal(
         if !up_to_date {
             data.insert("code".into(), Value::String("ERR_THEME_STALE".into()));
         }
+        // A check reads the settings a build would warn about.
+        if !setting_issues.is_empty() {
+            data.insert("settingIssues".into(), Value::Array(setting_issues.clone()));
+        }
+        if !setting_notices.is_empty() {
+            data.insert("notices".into(), Value::Array(setting_notices.iter().map(|n| Value::String(n.1.clone())).collect()));
+        }
         return Ok(Some(serde_json::json!({"type": "theme.build.check", "data": Value::Object(data)})));
     }
     // A batch publishes every theme's outputs after all of them are built, so
@@ -2092,7 +2129,7 @@ pub fn theme_build_internal(
     let font_notice = |f: &str, recipe: &str| format!("Font \"{f}\" is named by this theme but not loaded; add a <link> or @font-face in your app (recipe: {recipe})");
     // The result names the recipe bare; the printed note as this project
     // runs the CLI.
-    let notice_messages: Vec<String> = unloaded.iter().map(|f| font_notice(f, "astryx docs typography")).collect();
+    let notice_messages: Vec<String> = setting_notices.iter().map(|n| n.1.clone()).chain(unloaded.iter().map(|f| font_notice(f, "astryx docs typography"))).collect();
     let shown_recipe = crate::discovery::package_manager::format_cli_command("docs typography", Some(cwd));
     let font_notices: Vec<String> = unloaded.iter().map(|f| font_notice(f, &shown_recipe)).collect();
     let trailer = Trailer {
@@ -2123,7 +2160,7 @@ pub fn theme_build_internal(
     data.insert("outputs".into(), Value::Object(outputs));
     data.insert("warnings".into(), Value::Array(warnings.into_iter().map(Value::String).collect()));
     data.insert("notices".into(), Value::Array(notice_messages.into_iter().map(Value::String).collect()));
-    data.insert("settingIssues".into(), Value::Array(vec![]));
+    data.insert("settingIssues".into(), Value::Array(setting_issues));
     let mut r = Map::new();
     r.insert("type".into(), Value::String("theme.build".into()));
     r.insert("data".into(), Value::Object(data));

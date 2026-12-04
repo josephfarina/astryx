@@ -479,6 +479,39 @@ pub fn theme_build_family(
             super::build_impl::confine_output_pub(&w.0, cwd, FAMILY_REMEDY, &w.0)?;
         }
     }
+    // Each member's settings that do not show as written, at the member's
+    // file when the member's own source writes them; a member that extends
+    // another reports the other's setting too, once.
+    let mut family_setting_issues: Vec<(String, Value)> = Vec::new();
+    for m in &members {
+        for issue in &m.p.setting_issues {
+            let mut issue = issue.clone();
+            if let Value::Object(o) = &mut issue {
+                if !matches!(o.get("file"), Some(Value::String(_))) {
+                    o.insert("file".into(), Value::String(nodepath::relative(cwd, cwd, &m.p.file_path)));
+                }
+            }
+            let key = json::stringify(&Value::Array(vec![issue["file"].clone(), issue["path"].clone(), issue["by"]["path"].clone(), issue["by"]["key"].clone()]), 0);
+            match family_setting_issues.iter_mut().find(|(k, _)| *k == key) {
+                Some(slot) => slot.1 = issue,
+                None => family_setting_issues.push((key, issue)),
+            }
+        }
+    }
+    let family_setting_issues: Vec<Value> = family_setting_issues.into_iter().map(|(_, v)| v).collect();
+    // One note per generated file the members read.
+    let mut family_setting_notices: Vec<(String, String)> = Vec::new();
+    for m in &members {
+        for (file, text) in &m.p.setting_notices {
+            if !family_setting_notices.iter().any(|(f, _)| f == file) {
+                family_setting_notices.push((file.clone(), text.clone()));
+            }
+        }
+    }
+    let family_setting_notices: Vec<String> = family_setting_notices.into_iter().map(|(_, t)| t).collect();
+    for text in &family_setting_notices {
+        log.log(&format!("  [note] {text}"));
+    }
     if check {
         let mut stale: Vec<Value> = Vec::new();
         for w in &writes {
@@ -539,6 +572,12 @@ pub fn theme_build_family(
         if !up {
             data.insert("code".into(), Value::String("ERR_THEME_STALE".into()));
         }
+        if !family_setting_issues.is_empty() {
+            data.insert("settingIssues".into(), Value::Array(family_setting_issues));
+        }
+        if !family_setting_notices.is_empty() {
+            data.insert("notices".into(), Value::Array(family_setting_notices.into_iter().map(Value::String).collect()));
+        }
         return Ok(serde_json::json!({"type": "theme.build.check", "data": Value::Object(data)}));
     }
     for w in &writes {
@@ -587,7 +626,7 @@ pub fn theme_build_family(
     // TEMP: replace with the next/font port (foundation/fonts/next-font.mjs);
     // until then every app reads as one without next/font.
     let notice = |f: &str, recipe: &str| format!("Font \"{f}\" is named by this theme family but not loaded; add a <link> or @font-face in your app (recipe: {recipe})");
-    let notices: Vec<String> = fonts.iter().map(|f| notice(f, "astryx docs typography")).collect();
+    let notices: Vec<String> = family_setting_notices.iter().cloned().chain(fonts.iter().map(|f| notice(f, "astryx docs typography"))).collect();
     let shown_recipe = crate::discovery::package_manager::format_cli_command("docs typography", Some(cwd));
     for f in &fonts {
         log.log(&format!("  note: {}", notice(f, &shown_recipe)));
@@ -603,7 +642,7 @@ pub fn theme_build_family(
             "outputs": Value::Object(outputs),
             "warnings": warnings,
             "notices": notices,
-            "settingIssues": [],
+            "settingIssues": family_setting_issues,
         }
     }))
 }
