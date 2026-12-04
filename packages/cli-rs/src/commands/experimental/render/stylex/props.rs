@@ -49,6 +49,8 @@ struct Pass<'s> {
     /// Constant style objects by name (a `createTheme` result).
     objects: &'s HashMap<String, Namespace>,
     marker_names: &'s [String],
+    /// The `sx` attributes compiled as props calls, whose values are read there.
+    sx_done: Vec<u32>,
     source: &'s str,
     ns: &'s [String],
     props_names: &'s [String],
@@ -409,7 +411,53 @@ fn collect_members<'a, 'b>(e: &'b Expression<'a>, out: &mut Vec<&'b Expression<'
 }
 
 impl<'a, 's> Visit<'a> for Pass<'s> {
+    fn visit_jsx_opening_element(&mut self, el: &oxc::ast::ast::JSXOpeningElement<'a>) {
+        // `sx={...}` on an HTML element is `{...stylex.props(...)}`
+        // (`sxPropName`), compiled as that call.
+        let lower = match &el.name {
+            oxc::ast::ast::JSXElementName::Identifier(i) => i.name.starts_with(|c: char| c.is_ascii_lowercase()),
+            _ => false,
+        };
+        if lower {
+            for attr in &el.attributes {
+                let JSXAttributeItem::Attribute(a) = attr else { continue };
+                let oxc::ast::ast::JSXAttributeName::Identifier(n) = &a.name else { continue };
+                if n.name != "sx" {
+                    continue;
+                }
+                let Some(oxc::ast::ast::JSXAttributeValue::ExpressionContainer(c)) = &a.value else { continue };
+                let Some(value) = c.expression.as_expression() else { continue };
+                let Some(ns) = self.ns.first() else { break };
+                self.sx_done.push(a.span.start);
+                let args: Vec<&Expression> = match strip_parens(value) {
+                    Expression::ArrayExpression(arr) => arr.elements.iter().filter_map(|e| e.as_expression()).collect(),
+                    other => vec![other],
+                };
+                match self.resolve_args(args.clone()) {
+                    Some(resolved) => {
+                        let (text, class) = Self::string_expression(&resolved);
+                        match class {
+                            Some(Some(class)) => self.edits.push((a.span.start, a.span.end, format!("className={}", quote(&class)))),
+                            _ => self.edits.push((a.span.start, a.span.end, format!("{{...{text}}}"))),
+                        }
+                    }
+                    None => {
+                        self.edits.push((a.span.start, a.span.end, format!("{{...{ns}.props({})}}", self.text(value))));
+                        let bail_at = self.first_bail(&args);
+                        self.keep_members(&[value], bail_at);
+                    }
+                }
+                break;
+            }
+        }
+        walk::walk_jsx_opening_element(self, el);
+    }
     fn visit_jsx_attribute_item(&mut self, item: &JSXAttributeItem<'a>) {
+        if let JSXAttributeItem::Attribute(a) = item {
+            if self.sx_done.contains(&a.span.start) {
+                return;
+            }
+        }
         if let JSXAttributeItem::SpreadAttribute(s) = item {
             if let Expression::CallExpression(c) = strip_parens(&s.argument) {
                 if self.is_props_call(c) {
@@ -454,7 +502,7 @@ impl<'a, 's> Visit<'a> for Pass<'s> {
 /// spans: what they hold is compiled, so nothing in them is read).
 #[allow(clippy::too_many_arguments)]
 pub fn run(program: &Program, source: &str, ns: &[String], props_names: &[String], vars: &HashMap<String, StyleVar>, skip: &[(u32, u32)], objects: &HashMap<String, Namespace>, marker_names: &[String]) -> PropsResult {
-    let mut pass = Pass { skip, objects, marker_names, source, ns, props_names, vars, edits: vec![], keep: vec![] };
+    let mut pass = Pass { skip, objects, marker_names, sx_done: vec![], source, ns, props_names, vars, edits: vec![], keep: vec![] };
     pass.visit_program(program);
     let _ = Argument::NullLiteral;
     PropsResult { edits: pass.edits, keep: pass.keep }

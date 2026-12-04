@@ -255,6 +255,9 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
                 let (text, rules) = super::vars::define_vars(&vars, &canonical, id.name.as_str()).map_err(|e| compile_err(e.0))?;
                 rules_cell.borrow_mut().extend(rules);
                 replacements.push((c.span.start, c.span.end, text));
+            } else if callee_is(&c.callee, "defineMarker") {
+                let marker = format!("{}{}", super::CLASS_NAME_PREFIX, super::hash(&format!("{canonical}//{}", id.name)));
+                replacements.push((c.span.start, c.span.end, format!("{{{}: {}, $$css: true}}", q(&marker), q(&marker))));
             } else if callee_is(&c.callee, "defineConsts") {
                 let arg = c.arguments.first().and_then(|a| a.as_expression()).ok_or_else(|| compile_err("defineConsts() should have 1 argument.".into()))?;
                 let Value::Object(values) = ev.eval(arg).map_err(compile_err)?.to_value() else { return Err(compile_err("defineConsts() can only accept an object.".into())) };
@@ -297,13 +300,36 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
     struct Finder<'s> {
         is_create: &'s dyn Fn(&Expression) -> bool,
         calls: Vec<(u32, u32, *const ObjectExpression<'static>)>,
+        /// The calls a statement inside another, or a function, holds:
+        /// StyleX hoists their result to the module (`isProgramLevel`).
+        nested: Vec<u32>,
+        statements: usize,
+        functions: usize,
         bad: Option<u32>,
     }
     impl<'a, 's> Visit<'a> for Finder<'s> {
+        fn visit_statement(&mut self, st: &oxc::ast::ast::Statement<'a>) {
+            self.statements += 1;
+            walk::walk_statement(self, st);
+            self.statements -= 1;
+        }
+        fn visit_function(&mut self, f: &oxc::ast::ast::Function<'a>, flags: oxc::semantic::ScopeFlags) {
+            self.functions += 1;
+            walk::walk_function(self, f, flags);
+            self.functions -= 1;
+        }
+        fn visit_arrow_function_expression(&mut self, f: &oxc::ast::ast::ArrowFunctionExpression<'a>) {
+            self.functions += 1;
+            walk::walk_arrow_function_expression(self, f);
+            self.functions -= 1;
+        }
         fn visit_call_expression(&mut self, c: &oxc::ast::ast::CallExpression<'a>) {
             if (self.is_create)(&c.callee) {
                 match c.arguments.first() {
                     Some(Argument::ObjectExpression(o)) if c.arguments.len() == 1 => {
+                        if self.functions > 0 || self.statements > 1 {
+                            self.nested.push(c.span.start);
+                        }
                         self.calls.push((c.span.start, c.span.end, (&**o) as *const ObjectExpression<'a> as *const ObjectExpression<'static>));
                     }
                     _ => self.bad = Some(c.span.start),
@@ -314,7 +340,7 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
         }
     }
     let is_create = |c: &Expression| callee_is(c, "create") || matches!(c, Expression::Identifier(id) if create_names.iter().any(|n| n == id.name.as_str()));
-    let mut f = Finder { is_create: &is_create, calls: vec![], bad: None };
+    let mut f = Finder { is_create: &is_create, calls: vec![], nested: vec![], statements: 0, functions: 0, bad: None };
     f.visit_program(program);
     if f.bad.is_some() {
         return Err(compile_err("create() can only accept an object.".into()));
@@ -449,10 +475,19 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
         }
         let mut hoisted: Vec<String> = vec![];
         let text = compiled_with_fns(&namespaces, &paths, &c.fns, &c.injected, &mut |obj: String| {
-            let name = uid(source, &mut used_uids);
+            let name = uid("temp", source, &mut used_uids);
             hoisted.push(format!("const {name} = {obj};"));
             name
         });
+        // A create inside a function or a nested statement is hoisted to
+        // the module, as StyleX's `pathReplaceHoisted` does.
+        let text = if f.nested.contains(&c.start) {
+            let name = uid("styles", source, &mut used_uids);
+            hoisted.push(format!("const {name} = {text};"));
+            name
+        } else {
+            text
+        };
         if !hoisted.is_empty() {
             let at = program.body.iter().map(|s| s.span()).find(|sp| sp.start <= c.start && c.end <= sp.end).map_or(c.start, |sp| sp.start);
             replacements.push((at, at, hoisted.join("\n") + "\n"));
@@ -596,12 +631,12 @@ fn theme_file(spec: &str, from: &str) -> Option<String> {
     cands.into_iter().map(|c| crate::discovery::nodepath::resolve(&[&dir, &c])).find(|p| crate::discovery::nodepath::is_file(p))
 }
 
-/// Babel's `scope.generateUidIdentifier()`: `_temp`, `_temp2`, ... a name
+/// Babel's `scope.generateUidIdentifier(base)`: `_temp`, `_temp2`, ... a name
 /// the module does not use yet.
-fn uid(source: &str, used: &mut Vec<String>) -> String {
+fn uid(base: &str, source: &str, used: &mut Vec<String>) -> String {
     let mut n = 1;
     loop {
-        let name = if n == 1 { "_temp".to_string() } else { format!("_temp{n}") };
+        let name = if n == 1 { format!("_{base}") } else { format!("_{base}{n}") };
         n += 1;
         let taken = used.contains(&name) || regress::Regex::new(&format!(r"(?<![\w$]){name}(?![\w$])")).unwrap().find(source).is_some();
         if !taken {

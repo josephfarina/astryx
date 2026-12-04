@@ -928,8 +928,8 @@ pub fn first_that_works(args: &[Value]) -> Value {
 }
 
 /// `stylex.when.*(pseudo)` with the default marker.
-pub fn when(kind: &str, pseudo: &str) -> Option<String> {
-    let m = format!("{CLASS_NAME_PREFIX}-default-marker");
+pub fn when(kind: &str, pseudo: &str, marker: Option<&str>) -> Option<String> {
+    let m = marker.map(String::from).unwrap_or_else(|| format!("{CLASS_NAME_PREFIX}-default-marker"));
     Some(match kind {
         "ancestor" => format!(":where(.{m}{pseudo} *)"),
         "descendant" => format!(":where(:has(.{m}{pseudo}))"),

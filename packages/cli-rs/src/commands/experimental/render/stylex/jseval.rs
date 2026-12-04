@@ -597,7 +597,17 @@ impl<'a, 'c> Evaluator<'a, 'c> {
             }
             "firstThatWorks" => from_value(&super::first_that_works(&a.iter().map(|v| v.to_value()).collect::<Vec<_>>())),
             "defaultMarker" => JV::Str(format!("{}-default-marker", super::CLASS_NAME_PREFIX)),
-            w if w.starts_with("when.") => JV::Str(super::when(&w[5..], &a.first()?.to_str())?),
+            w if w.starts_with("when.") => {
+                // `getDefaultMarkerClassName(options)`: a marker's class, or
+                // the default marker's.
+                let marker = match a.get(1) {
+                    Some(JV::Theme(file, export)) => Some(super::vars::var_group_hash(file, export)),
+                    Some(JV::Str(s)) => Some(s.clone()),
+                    Some(JV::Obj(o)) if o.iter().any(|(k, v)| k == "$$css" && matches!(v, JV::Bool(true))) => o.iter().map(|(k, _)| k.clone()).find(|k| k != "$$css"),
+                    _ => None,
+                };
+                JV::Str(super::when(&w[5..], &a.first()?.to_str(), marker.as_deref())?)
+            }
             "global.String" => JV::Str(a.first().map(|v| v.to_str()).unwrap_or_default()),
             "global.Number" => JV::Num(a.first().map(|v| v.to_num()).unwrap_or(0.0)),
             "Math.max" => JV::Num(a.iter().map(|v| v.to_num()).fold(f64::NEG_INFINITY, |m, x| if x.is_nan() || m.is_nan() { f64::NAN } else { m.max(x) })),
