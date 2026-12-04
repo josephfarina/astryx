@@ -122,7 +122,7 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
     // `paletteFiles(slug).palette`.
     let palette_file = cwd.join("themes").join(slug).join("tokens").join(format!("{slug}.palette.ts"));
     let palette_before = std::fs::read_to_string(&palette_file).ok();
-    let notes = files::track(&f.dir, wrote, || super::palette::sync_palette(ctx, &cwd, slug, data, &base))?;
+    let notes = files::track(&f.dir, wrote, || super::palette::sync_palette(&cwd, slug, data, &base))?;
     if std::fs::read_to_string(&palette_file).ok() != palette_before {
         ctx.run.borrow_mut().keep_stops = None;
     }
@@ -144,7 +144,7 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
         }
         let text = super::writer::settings_source(slug, data, &theme, &pal, &cwd, base_parts.as_ref())?;
         files::write_whole(&f.settings_ts, &text)?;
-        super::palette::sync_palette_refs(ctx, &cwd, slug, &std::fs::read_to_string(&f.settings_ts).unwrap_or_default(), &pal)
+        super::palette::sync_palette_refs(&cwd, slug, &std::fs::read_to_string(&f.settings_ts).unwrap_or_default(), &pal)
     })?;
     // The pictures of an older look the editor recorded writing go.
     let recorded = files::read_record_in(&f.dir, slug);
