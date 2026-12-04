@@ -79,7 +79,7 @@ fn tpl(v: Option<&Value>) -> String {
 }
 
 /// A whole-theme color-token setting (`wholeTheme` in `tokenWrites`).
-fn whole_theme_color(x: &Setting) -> bool {
+fn whole_theme_color(x: &Map<String, Value>) -> bool {
     x.get("source").and_then(|v| v.as_str()) == Some("token")
         && is_color_token(&tpl(x.get("thing")))
         && !jsv::truthy(x.get("on"))
@@ -96,9 +96,9 @@ pub struct TokenWrite {
 
 /// `tokenWrites(d)`.
 pub fn token_writes(settings: &[Setting]) -> Vec<TokenWrite> {
-    let own: std::collections::HashSet<String> = settings.iter().filter(|x| whole_theme_color(x)).map(|x| tpl(x.get("thing"))).collect();
+    let own: std::collections::HashSet<String> = settings.iter().map(|x| &x.fields).filter(|x| whole_theme_color(x)).map(|x| tpl(x.get("thing"))).collect();
     let mut out = vec![];
-    for x in settings.iter().filter(|x| whole_theme_color(x)) {
+    for x in settings.iter().map(|x| &x.fields).filter(|x| whole_theme_color(x)) {
         let modes: Vec<&'static str> = match x.get("mode").and_then(|v| v.as_str()) {
             Some("light") => vec!["light"],
             Some("dark") => vec!["dark"],
@@ -113,14 +113,25 @@ pub fn token_writes(settings: &[Setting]) -> Vec<TokenWrite> {
 }
 
 /// `savedSetting(s)`: a setting less its `note` and `stateNote`.
-pub fn saved_setting(s: &Setting) -> Setting {
+pub fn saved_setting(s: &Map<String, Value>) -> Map<String, Value> {
     s.iter().filter(|(k, _)| k.as_str() != "note" && k.as_str() != "stateNote").map(|(k, v)| (k.clone(), v.clone())).collect()
 }
 
 // TEMP: replace with compile::loaded_form and compile::saved_form (the
-// compile lane), which put back each state readSavedStates read.
+// compile lane).
+/// `savedForm(loadedForm(data)).settings`: each state readSavedStates read
+/// put back as loaded, less each setting's notes.
 fn saved_settings(data: &ThemeData) -> Vec<Value> {
-    data.settings.iter().map(|s| Value::Object(saved_setting(s))).collect()
+    data.settings
+        .iter()
+        .map(|s: &Setting| {
+            let mut f = s.fields.clone();
+            if let Some(state) = &s.loaded_state {
+                f.insert("state".into(), Value::String(state.clone()));
+            }
+            Value::Object(saved_setting(&f))
+        })
+        .collect()
 }
 
 /// `settingsStamp(data)`: the hash of the settings as the file keeps them,

@@ -83,7 +83,7 @@ pub fn theme_data(d: &Value) -> ThemeData {
         name: d["name"].as_str().unwrap_or_default().to_string(),
         like: d.get("like").and_then(|v| v.as_str()).map(String::from),
         mode: d.get("mode").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
-        settings: d["settings"].as_array().map(|a| a.iter().map(|s| s.as_object().cloned().unwrap_or_default() as Setting).collect()).unwrap_or_default(),
+        settings: d["settings"].as_array().map(|a| a.iter().map(|s| Setting::new(s.as_object().cloned().unwrap_or_default())).collect()).unwrap_or_default(),
         lifted: d.get("lifted").and_then(|v| v.as_array()).map(|a| a.iter().map(|x| x.as_str().unwrap_or_default().to_string()).collect()),
         palette: d.get("palette").and_then(|v| v.as_str()).map(String::from),
         ..Default::default()
