@@ -10,6 +10,7 @@ pub mod source;
 use super::context::Ctx;
 use super::err::R;
 use super::types::ThemeData;
+use crate::json::{Map, Value};
 use std::path::Path;
 
 pub use build::{outputs_drift, run_build};
@@ -31,19 +32,38 @@ pub fn app_copy_blocker(cwd: &Path, slug: &str) -> R<Option<String>> {
 
 /// `takeFirstAppCopy(cwd, slug)`: the app copy's files, the first time
 /// this process wrote it.
-pub fn take_first_app_copy(_cwd: &Path, _slug: &str) -> R<Option<Vec<String>>> {
-    not_cloned("experimental theme editor: takeFirstAppCopy")
+pub fn take_first_app_copy(cwd: &Path, slug: &str) -> R<Option<Vec<String>>> {
+    Ok(app_copy::take_first_app_copy(cwd, slug))
 }
 
 /// `appCopyStale(cwd, slug)`: `{appCopyStale}` when a file of yours kept
 /// the app copy from being written, else nothing.
-pub fn app_copy_stale(_cwd: &Path, _slug: &str) -> R<crate::json::Map<String, Value>> {
-    not_cloned("experimental theme editor: appCopyStale")
+pub fn app_copy_stale(cwd: &Path, slug: &str) -> R<Map<String, Value>> {
+    let mut m = Map::new();
+    if let Some(stale) = app_copy::app_copy_stale(cwd, slug) {
+        m.insert("appCopyStale".into(), Value::String(stale));
+    }
+    Ok(m)
 }
 
-/// `savedForm(data)`: the settings file's object.
-pub fn saved_form(_data: &ThemeData) -> R<Value> {
-    not_cloned("experimental theme editor: savedForm")
+/// `savedForm(data)`: the settings file's object, each setting less its
+/// notes. The fields go in the order the editor makes a theme's data
+/// (`name`, `like`, `mode`, `settings`, `lifted`, `palette`).
+pub fn saved_form(data: &ThemeData) -> R<Value> {
+    let mut m = Map::new();
+    m.insert("name".into(), Value::String(data.name.clone()));
+    if let Some(like) = &data.like {
+        m.insert("like".into(), Value::String(like.clone()));
+    }
+    m.insert("mode".into(), Value::String(data.mode.clone()));
+    m.insert("settings".into(), Value::Array(data.settings.iter().map(|s| Value::Object(source::saved_setting(&s.fields))).collect()));
+    if let Some(lifted) = &data.lifted {
+        m.insert("lifted".into(), Value::Array(lifted.iter().cloned().map(Value::String).collect()));
+    }
+    if let Some(palette) = &data.palette {
+        m.insert("palette".into(), Value::String(palette.clone()));
+    }
+    Ok(Value::Object(m))
 }
 
 #[cfg(test)]
