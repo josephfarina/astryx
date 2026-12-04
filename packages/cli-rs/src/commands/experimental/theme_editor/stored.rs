@@ -227,3 +227,12 @@ fn part_problems(ctx: &Ctx, slug: &str, data: &ThemeData, skip: &Skip, tokens: &
     }
     Ok(found)
 }
+
+/// `storedProblems(ctx, slug, data, skip).length === 0`.
+pub fn stored_none(ctx: &Ctx, slug: &str, data: &ThemeData, skip: Skip) -> R<bool> {
+    match stored_ok(ctx, slug, data, skip) {
+        Ok(()) => Ok(true),
+        Err(Fail::NotCloned(w)) if w.contains("a saved setting the editor no longer accepts (storedProblems)") => Ok(false),
+        Err(e) => Err(e),
+    }
+}

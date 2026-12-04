@@ -176,5 +176,54 @@ fn with_saved_repair(e: Fail, bad: Option<Obj>, slug: &str, cwd: &Path) -> R<Fai
     if a.suggestions.iter().any(|x| x.name.starts_with(&format!("{P} set {slug} "))) {
         return Ok(e);
     }
-    not_cloned("experimental theme editor: set's repair of a damaged saved value, offered once the stored checks pass (storedProblems)")
+    let Fail::A(mut a) = e else { return Ok(e) };
+    let list = a.suggestions.clone();
+    let at = list.iter().position(|x| x.name.starts_with(&format!("{P} undo {slug} ")));
+    let mut steps: Vec<crate::cli::command::Suggestion> = vec![];
+    for name in kept {
+        let read = read_set_line(name, slug);
+        let target: Option<Obj> = read.as_ref().map(|r| {
+            let mut t = Obj::new();
+            t.insert("thing".into(), Value::String(r.thing.clone()));
+            if r.thing == "headings" {
+                let tracking = super::tables::data()["headingTracking"].get(r.value.to_lowercase().as_str()).is_some();
+                t.insert("axis".into(), Value::String(if tracking { "tracking" } else { "weight" }.into()));
+            }
+            for (k, v) in [("on", &r.flags.on), ("when", &r.flags.when), ("state", &r.flags.state)] {
+                if let Some(v) = v {
+                    t.insert(k.into(), Value::String(v.clone()));
+                }
+            }
+            if let Some(m) = r.flags.mode.as_ref().filter(|m| *m == "light" || *m == "dark") {
+                t.insert("mode".into(), Value::String(m.clone()));
+            }
+            t
+        });
+        let (alone_ok, passes) = match &target {
+            Some(t) => {
+                let skip = Skip::Entry(t, false);
+                let alone = follow_change_line_skip("set", slug, name, cwd, &skip)?;
+                let passes = match loaded_for_check(cwd, slug, &skip)? {
+                    Some((d, c)) => super::stored::stored_none(&c, slug, &d, super::stored::Skip::Scoped(&super::types::Setting::new(t.clone())))?,
+                    None => false,
+                };
+                (alone.why.is_none() && alone.line == *name, passes)
+            }
+            None => (false, false),
+        };
+        let reason = if passes && alone_ok {
+            "or set the value it holds, as set reads it"
+        } else if at.is_some() {
+            "then this, once the undo above has removed that setting"
+        } else {
+            "then this, once that setting is removed"
+        };
+        steps.push(crate::cli::command::Suggestion { name: name.clone(), reason: Some(reason.into()) });
+    }
+    let cut = at.map(|i| i + 1).unwrap_or(0);
+    let mut out: Vec<crate::cli::command::Suggestion> = list[..cut].to_vec();
+    out.extend(steps);
+    out.extend(list[cut..].iter().cloned());
+    a.suggestions = out;
+    Ok(Fail::A(a))
 }

@@ -161,7 +161,7 @@ fn keep_typed_scope(mut e: super::err::AErr, ctx: &super::context::Ctx, slug: &s
 fn check_typed_any(ctx: &super::context::Ctx, slug: &str, data: &super::types::ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     // (A dial's value with a label, `dark: red` or `accent: red`, goes
     // through the label reads first; the font dial reads its own.)
-    let labeled_dial = !unset && thing != "font" && tables::dial(thing).is_some() && value.map(|v| jsr::test("[:=]", "", v)).unwrap_or(false);
+    let labeled_dial = !unset && tables::dial(thing).is_some() && value.map(|v| jsr::test(r#"[:=/,;(){}<>\[\]"'`\\]|\S\s+\S|(^|\s)#(\s|$)"#, "", v) || (thing == "font" && v.contains('|'))).unwrap_or(false);
     let scoped = flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || ((flags.mode.is_some() || flags.only) && tables::dial(thing).is_some()) || labeled_dial;
     if scoped || (!thing.starts_with("--") && tables::dial(thing).is_none()) {
         return super::check_part::check_part(ctx, slug, data, thing, value, flags, unset);
@@ -214,6 +214,12 @@ pub fn dial_data(ctx: &super::context::Ctx, data: &super::types::ThemeData) -> D
 
 /// `checkSetting(...)` for a whole-theme dial, against the dials so far.
 pub fn check_dial(slug: &str, data: &Data, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
+    check_dial_read(slug, data, thing, value, flags, unset, false)
+}
+
+/// The DIALS branch of `checkOne`; `read`: the value has been through
+/// `checkTyped` and `checkOne`'s prefix already (marks and words read).
+pub fn check_dial_read(slug: &str, data: &Data, thing: &str, value: Option<&str>, flags: &Flags, unset: bool, read: bool) -> R<Map<String, Value>> {
     if unset {
         return not_cloned("experimental theme editor: the checks of an undo");
     }
@@ -230,7 +236,7 @@ pub fn check_dial(slug: &str, data: &Data, thing: &str, value: Option<&str>, fla
         // A value with a label, a pair, a function, quotes or several words
         // (or, for a font, a list split by `|`) takes the readers this port
         // does not have yet.
-        if jsr::test(r#"[:=/,;(){}<>\[\]"'`\\]|\S\s+\S|(^|\s)#(\s|$)"#, "", v) || (thing == "font" && v.contains('|')) {
+        if !read && (jsr::test(r#"[:=/,;(){}<>\[\]"'`\\]|\S\s+\S|(^|\s)#(\s|$)"#, "", v) || (thing == "font" && v.contains('|'))) {
             return not_cloned("experimental theme editor: the checks of a value with marks or several words");
         }
         if jsr::test(r"\b(?:NaN|undefined)\b", "", v) {
@@ -244,38 +250,7 @@ pub fn check_dial(slug: &str, data: &Data, thing: &str, value: Option<&str>, fla
     if thing == "font" {
         if let Some(v) = value.as_deref().filter(|v| !jsr::trim(v).is_empty()) {
             let Some(project) = data.project.clone() else { return not_cloned("experimental theme editor: the font dial checked with no project") };
-            if let Some(lp) = super::font::font_list_problem(v, &project, true, &mut vec![]) {
-                let mut run: Vec<String> = vec![];
-                if !lp.families.is_empty() {
-                    run.push(format!("{P} set {slug} font {}", quote_command_argument(&lp.families)));
-                }
-                if let Some(t) = &lp.as_typed {
-                    run.push(format!("{P} set {slug} font {}", quote_command_argument(t)));
-                }
-                if let Some(r) = &lp.rung {
-                    run.push(format!("{P} set {slug} headings {r}"));
-                }
-                if let Some(px) = lp.text_size {
-                    run.push(format!("{P} set {slug} text-size {}", crate::json::js_number_to_string(px)));
-                }
-                if lp.families.is_empty() {
-                    run.push(format!("{P} how {}", quote_command_argument("font")));
-                }
-                let extra = if lp.size {
-                    "; a size is set with text-size or a --font-size-* token"
-                } else if lp.rung.is_some() {
-                    "; a weight is set with headings, font-weight or a --font-weight-* token"
-                } else if lp.style.is_some() {
-                    "; a style is set with font-style on a part"
-                } else {
-                    ""
-                };
-                return Err(refuse(
-                    "ERR_THEME_BAD_VALUE",
-                    &format!("\"{}\" {}. font takes the families{}{extra}.", jsr::trim(v), lp.why, if lp.families.is_empty() { String::new() } else { format!(" ({})", lp.families) }),
-                    Extra::run(run),
-                ));
-            }
+            font_list_refusal(slug, v, &project)?;
             let meant = jsr::trim(&jsr::replace(r"\s+", "g", &jsr::replace(r";+\s*$", "", &jsr::replace(r"\s*!\s*important\s*$", "i", &jsr::replace(r";+\s*$", "", &typed_plain(v), ""), ""), ""), " ")).to_string();
             if !meant.is_empty() && meant != jsr::trim(v) {
                 return not_cloned("experimental theme editor: a font typed with marks to read away");
@@ -1080,4 +1055,41 @@ fn font_note(slug: &str, value: &str, project: &super::cache::ThemeProject) -> O
             .collect::<Vec<_>>()
             .join("; "),
     )
+}
+
+/// `fontListProblem(value, ctx, true)` on the font dial: a weight or a size
+/// in the list, alone or after a family, refused with the lines it means.
+pub fn font_list_refusal(slug: &str, v: &str, project: &super::cache::ThemeProject) -> R<()> {
+    if let Some(lp) = super::font::font_list_problem(v, &project, true, &mut vec![]) {
+        let mut run: Vec<String> = vec![];
+        if !lp.families.is_empty() {
+            run.push(format!("{P} set {slug} font {}", quote_command_argument(&lp.families)));
+        }
+        if let Some(t) = &lp.as_typed {
+            run.push(format!("{P} set {slug} font {}", quote_command_argument(t)));
+        }
+        if let Some(r) = &lp.rung {
+            run.push(format!("{P} set {slug} headings {r}"));
+        }
+        if let Some(px) = lp.text_size {
+            run.push(format!("{P} set {slug} text-size {}", crate::json::js_number_to_string(px)));
+        }
+        if lp.families.is_empty() {
+            run.push(format!("{P} how {}", quote_command_argument("font")));
+        }
+        let extra = if lp.size {
+            "; a size is set with text-size or a --font-size-* token"
+        } else if lp.rung.is_some() {
+            "; a weight is set with headings, font-weight or a --font-weight-* token"
+        } else if lp.style.is_some() {
+            "; a style is set with font-style on a part"
+        } else {
+            ""
+        };
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            &format!("\"{}\" {}. font takes the families{}{extra}.", jsr::trim(v), lp.why, if lp.families.is_empty() { String::new() } else { format!(" ({})", lp.families) }),
+            Extra::run(run),
+        ));
+    }    Ok(())
 }

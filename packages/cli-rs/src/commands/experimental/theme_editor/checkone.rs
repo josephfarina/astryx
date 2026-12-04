@@ -119,6 +119,12 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
                 Extra::run([format!("{} {thing}", how())]),
             ));
         }
+        if thing == "font" {
+            super::check::font_list_refusal(slug, &v, &ctx.project)?;
+            if let Some((fixed, why)) = tv::font_list_meant(&v) {
+                return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{v}\" names a family that exists nowhere: {why}."), Extra::run([set_line(slug, thing, &fixed, &Scope::of_flags(flags), false)])));
+            }
+        }
         if thing == "font-family" || thing.starts_with("--font-family") {
             if let Some(lp) = super::font::font_list_problem(&v, &ctx.project, false, &mut vec![]) {
                 let on = flags.on.as_ref().map(|o| format!(" --on {o}")).unwrap_or_default();
@@ -214,8 +220,8 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
             super::labels::Labeled::Recheck(rest) => return super::check::check_setting(ctx, slug, data, thing, Some(&rest), flags, unset),
             super::labels::Labeled::Value(nv) => value = Some(nv),
         }
-        // A font token's value pasted with its property name.
-        if thing.starts_with("--") && ctx.c.type_of(thing) == "font" {
+        // A font's value pasted with its property name.
+        if thing == "font" || (thing.starts_with("--") && ctx.c.type_of(thing) == "font") {
             let v = value.clone().unwrap_or_default();
             match super::check::pasted_font(&v) {
                 Some(p) if p.is_empty() => {
@@ -223,25 +229,52 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
                     return Err(refuse(
                         "ERR_MISSING_ARGUMENT",
                         &format!("\"{}\" names a font property but gives no font. Give the family after the colon, or alone.", jsr::trim(&v)),
-                        Extra::run([format!("{P} set {slug} {thing} {}{on}", q("Inter, sans-serif"))]),
+                        Extra::run([format!("{P} set {slug} {thing} {}{on}", q(if thing == "font" { "inter" } else { "Inter, sans-serif" }))]),
                     ));
                 }
                 Some(p) => value = Some(p),
                 None => {}
             }
         }
-        // A whole-theme dial with no scope: its own checks.
-        if dial && flags.on.is_none() && flags.when.is_none() && flags.state.is_none() && flags.mode.is_none() && !flags.only {
-            return super::check::check_dial(slug, &super::check::dial_data(ctx, data), thing, value.as_deref(), flags, false);
+        // The font dial's value as pasted from a stylesheet (`Georgia,
+        // serif;`, a comment, !important): a refusal offers the font it
+        // names, when set takes that.
+        if thing == "font" {
+            let typed = value.clone().unwrap_or_default();
+            let meant = jsr::trim(&jsr::replace(r"\s+", "g", &jsr::replace(r";+\s*$", "", &jsr::replace(r"\s*!\s*important\s*$", "i", &jsr::replace(r";+\s*$", "", &super::check::typed_plain(&typed), ""), ""), ""), " ")).to_string();
+            if !meant.is_empty() && meant != jsr::trim(&typed) {
+                return match after_typed(ctx, slug, data, thing, Some(typed.clone()), flags, unset) {
+                    Err(Fail::A(mut e)) => {
+                        match after_typed(ctx, slug, data, thing, Some(meant.clone()), flags, unset) {
+                            Ok(_) => {}
+                            Err(Fail::A(_)) => return Err(Fail::A(e)),
+                            Err(other) => return Err(other),
+                        }
+                        e.suggestions = vec![crate::cli::command::Suggestion { name: format!("{P} set {slug} font {}{}", q(&meant), flags.on.as_ref().map(|o| format!(" --on {}", q(o))).unwrap_or_default()), reason: Some("do this instead".into()) }];
+                        Err(Fail::A(e))
+                    }
+                    other => other,
+                };
+            }
         }
     }
+    after_typed(ctx, slug, data, thing, value, flags, unset)
+}
+
+/// `checkSettingAsTyped(...)` and what `checkTyped` reads after it: the
+/// value's own problem, a var() fallback typo, a family near a known one.
+fn after_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option<String>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     let s = check_one(ctx, slug, data, thing, value.as_deref(), flags, unset)?;
     if !unset {
         if let Some(why) = super::compile::saved::value_problem(&s) {
             return Err(refuse(
                 "ERR_THEME_BAD_VALUE",
                 &if why.ends_with("cannot be a CSS value") { format!("{why}: it has a ; {{ }} < > or a newline, a comment, !important, or an unclosed bracket or quote, so the browser would drop it.") } else { format!("{why}.") },
-                Extra::run([format!("{} {}", how(), super::jsv::string(s.get("thing")))]),
+                Extra::run([if s.get("thing").and_then(|t| t.as_str()) == Some("font") {
+                    format!("{P} set {slug} font inter{}", s.get("on").and_then(|o| o.as_str()).map(|o| format!(" --on {o}")).unwrap_or_default())
+                } else {
+                    format!("{} {}", how(), super::jsv::string(s.get("thing")))
+                }]),
             ));
         }
     }
@@ -522,6 +555,10 @@ fn check_one(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option
         return not_cloned("experimental theme editor: a dial step word with a scope");
     }
     if tables::dial(thing).is_some() {
+        if flags.mode.is_none() && s.get("on").is_none() {
+            // (The dial reads its number from the value as typed.)
+            return super::check::check_dial_read(slug, &super::check::dial_data(ctx, data), thing, value, flags, false, true);
+        }
         return dial_with_mode(slug, thing, &v, s);
     }
     let step = v == "more" || v == "less";
