@@ -25,6 +25,7 @@ pub mod project;
 pub mod render;
 pub mod settings;
 pub mod tables;
+pub mod words;
 
 use crate::cli::command::{CmdResult, ErrorOpts, Exit, Invocation, OptValue, Out, Suggestion};
 use crate::cli::program::{self, Node};
@@ -834,25 +835,15 @@ pub fn new_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
             return Err(err::aerr(format!("unknown option '{stray}'."), vec![sugg(format!("{EDITOR} new --help"), "every option it takes")], "ERR_INVALID_OPTION"));
         }
         let extra = args;
-        {
-            let argv = &inv.argv;
-            let g = index_of(argv, "editor", 0).map(|i| i + 1).unwrap_or(0);
-            if let Some(from) = index_of(argv, "new", g) {
-                if let Some(at) = index_of(argv, &name, from + 1) {
-                    if extra.is_empty() && at > from + 2 {
-                        let before = &argv[at - 2];
-                        let dial = new_dial_flags(&d).into_iter().find(|(f, _)| format!("--{f}") == *before);
-                        if let Some((flag, key)) = dial {
-                            if !argv[from + 1..at].iter().any(|w| w == "--") && (!slug_ok(&name) || !dials::dial_value_fits(&flag, &opt_s(inv, &key).unwrap_or_default())) {
-                                return err::not_cloned("experimental theme editor: new with the name read as more of a dial's value");
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if !extra.is_empty() {
-            return err::not_cloned("experimental theme editor: new with words after the name");
+        let o = words::Given {
+            like: opt_s(inv, "like"),
+            png: inv.flag("png"),
+            dials: new_dial_flags(&d).into_iter().filter_map(|(_, key)| opt_s(inv, &key).map(|v| (key, vec![v]))).collect(),
+        };
+        if extra.is_empty() {
+            words::name_in_value(inv, &d, &name, &o)?;
+        } else {
+            words::words_after_name(inv, &d, &name, &o, &extra)?;
         }
         let settings = new_settings(inv, &d, &name)?;
         let like = opt_s(inv, "like");
