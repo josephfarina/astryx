@@ -52,6 +52,7 @@ pub struct Rendered {
     pub script_modules: usize,
     pub prop_names: Vec<(crate::commands::doctor::core_props::PropUse, (usize, usize))>,
     pub prop_values: Vec<super::prop_values::PropValue>,
+    pub literals: super::remote_literals::Literals,
 }
 
 /// `projectOf(dir)`: the nearest folder at or above `dir` with a
@@ -482,6 +483,9 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     if !message.css.is_empty() {
         first.extend(super::assets::remote_refs_in(&message.css, super::assets::Kind::Css, &dir, &site));
     }
+    if message.script.is_some() {
+        first.extend(message.literals.remote.iter().cloned());
+    }
     remote.get(&first);
     ctx.remote = Some(remote.results.clone());
     markup = super::assets::inline_assets(&markup, super::assets::Kind::Html, &mut ctx)?;
@@ -496,6 +500,45 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         ctx.warnings.push(Warning {
             code: "remote-asset",
             message: format!("The page renders a <{tag}> that loads {r}, which a sandboxed page cannot reach and which loads from outside the file; remove it from the page."),
+        });
+    }
+    // https images the page's files name as literals that the first paint
+    // may not show: the script draws them from the same carried data.
+    if message.script.is_some() {
+        let literals = &message.literals;
+        remote.get(&literals.remote);
+        ctx.remote = Some(remote.results.clone());
+        for url in &literals.remote {
+            let Some(super::assets::Fetched::Failed { reason, answered }) = remote.results.get(url) else { continue };
+            // An address that counts only by a name can be an API's or a
+            // player's: one whose server answers with another type is listed
+            // with no warning.
+            let named_only = literals.named_only.contains(url) && !literals.placed.contains(url);
+            if *answered && named_only {
+                continue;
+            }
+            let key = format!("remote:{url}");
+            if ctx.counted.contains(&key) {
+                continue;
+            }
+            ctx.counted.push(key);
+            ctx.warnings.push(Warning {
+                code: "remote-asset",
+                message: format!("{url}, which the page's code names as an image, is loaded from the network when the script draws it, which a sandboxed page cannot reach; save it beside the page and import it instead. The render could not fetch it: {reason}."),
+            });
+        }
+    }
+    let mut built_named: Vec<String> = vec![];
+    for (text, file, line) in &message.literals.built {
+        let where_ = format!("{}:{line}", np::relative(&dir, file));
+        let key = format!("{where_} {text}");
+        if built_named.contains(&key) {
+            continue;
+        }
+        built_named.push(key);
+        ctx.warnings.push(Warning {
+            code: "remote-asset",
+            message: format!("{text} ({where_}) builds an image address in code, so the render cannot carry it: the file asks the network for it when the script draws it. Write the address whole, or save the image beside the page and import it."),
         });
     }
     let used_list = css::classes_in(&markup);
@@ -938,6 +981,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         script_modules: message.script_modules,
         prop_names: message.prop_names.clone(),
         prop_values: message.prop_values.clone(),
+        literals: message.literals.clone(),
         remote_images: Some(remote.summary()).filter(|(f, x)| f.len() + x.len() > 0),
     })
 }

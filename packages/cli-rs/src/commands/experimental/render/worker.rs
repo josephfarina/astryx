@@ -81,6 +81,7 @@ pub struct Plan {
     /// where its element opens.
     pub prop_names: Vec<(crate::commands::doctor::core_props::PropUse, (usize, usize))>,
     pub prop_values: Vec<super::prop_values::PropValue>,
+    pub literals: super::remote_literals::Literals,
 }
 
 fn push_side(p: &mut Plan, owner: &str, f: String) {
@@ -136,6 +137,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         screen_queries: vec![],
         prop_names: vec![],
         prop_values: vec![],
+        literals: Default::default(),
     };
     let paths = super::ts_paths::read_paths_in(root).unwrap_or_default();
     let stubs = stub_dir();
@@ -175,6 +177,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         super::texts::collect(&source, &file, &mut p.texts, &mut p.fn_texts);
         p.screen_queries.extend(super::imports::screen_queries(&source, &file));
         p.prop_values.extend(super::prop_values::written_prop_values(&source, &file));
+        super::remote_literals::remote_literals(&source, &file, &mut p.literals);
         let other_runtime = regress::Regex::with_flags(r"@jsxImportSource\s+(?!react(?:\s|\*|$))\S|@jsx\s+(?!React\.createElement\b)[A-Za-z_$]", "m").unwrap();
         if other_runtime.find(&source).is_none() {
             for (component, from, prop, line, column, (el_line, el_column)) in crate::commands::doctor::core_props::scan_core_prop_uses(&source).unwrap_or_default() {
@@ -582,6 +585,7 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
         screen_queries: plan.screen_queries,
         prop_names: plan.prop_names,
         prop_values: plan.prop_values,
+        literals: plan.literals,
         texts: plan.texts,
         fn_texts: plan.fn_texts,
         logs,

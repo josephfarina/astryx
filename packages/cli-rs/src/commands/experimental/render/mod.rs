@@ -25,6 +25,7 @@ pub mod share_checks;
 pub mod srcset;
 pub mod render_page;
 pub mod remote;
+pub mod remote_literals;
 pub mod reverse;
 pub mod stylex;
 pub mod texts;

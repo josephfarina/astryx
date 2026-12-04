@@ -77,6 +77,7 @@ pub struct WorkerOut {
     pub screen_queries: Vec<String>,
     pub prop_names: Vec<(crate::commands::doctor::core_props::PropUse, (usize, usize))>,
     pub prop_values: Vec<super::prop_values::PropValue>,
+    pub literals: super::remote_literals::Literals,
 }
 
 #[derive(Debug, Clone)]
