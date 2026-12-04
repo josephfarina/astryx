@@ -95,6 +95,11 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   `for…in` stops at a last prototype with no enumerable own property
   (`Object.prototype`) without listing its keys.
 
+- `value/operations.rs`: string `+` concatenates through
+  `JsString::concat_strings` (a rope for long results, see boa_string);
+  `context/intrinsics.rs`, `builtins/object/for_in_iterator.rs`: every
+  `for…in` iterator shares one `next` function (no script can reach it).
+
 ## boa_ast 0.22.0
 
 Source: the `boa_ast` 0.22.0 crate as published (Unlicense OR MIT). Patches:
@@ -128,6 +133,17 @@ Patches (speed only; results unchanged):
   `analyze_module_scope` (and the script pair) split
   `parse_module_with_source` in two, so the parse can run on a worker
   thread.
+
+## boa_string 0.22.0
+
+Source: the `boa_string` 0.22.0 crate as published (Unlicense OR MIT). Patch:
+
+- `src/vtable/rope.rs` (new), `src/lib.rs`, `src/display.rs`: a rope string
+  kind. `JsString::concat_strings` returns one for a result of 256 code
+  units or more: the two halves are kept and copied into one flat string
+  when the characters are first read, then let go. Building a string piece
+  by piece (`s += part`, as React's server renderer does) copied the whole
+  string at each step. Dropping a long chain of ropes does not recurse.
 
 ## boa_gc 0.22.0
 

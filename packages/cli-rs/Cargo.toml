@@ -49,6 +49,7 @@ boa_ast = { path = "vendor/boa_ast" }
 boa_engine = { path = "vendor/boa_engine" }
 boa_gc = { path = "vendor/boa_gc" }
 boa_parser = { path = "vendor/boa_parser" }
+boa_string = { path = "vendor/boa_string" }
 
 [features]
 # Load timing and engine start-up phases on stderr (development only).

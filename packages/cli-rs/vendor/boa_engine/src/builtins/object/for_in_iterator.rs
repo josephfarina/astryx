@@ -64,11 +64,18 @@ impl ForInIterator {
         )
         .upcast();
 
-        let next_method =
-            FunctionObjectBuilder::new(context.realm(), NativeFunction::from_fn_ptr(Self::next))
-                .name(js_string!("next"))
-                .length(0)
-                .build();
+        let next_method = if let Some(next) = context.intrinsics().objects().for_in_next() {
+            next
+        } else {
+            let next: JsObject =
+                FunctionObjectBuilder::new(context.realm(), NativeFunction::from_fn_ptr(Self::next))
+                    .name(js_string!("next"))
+                    .length(0)
+                    .build()
+                    .into();
+            context.intrinsics().objects().set_for_in_next(next.clone());
+            next
+        };
 
         (iterator, next_method.into())
     }

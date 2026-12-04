@@ -1103,6 +1103,10 @@ pub struct IntrinsicObjects {
     /// Cached iterator prototypes.
     iterator_prototypes: IteratorPrototypes,
 
+    /// The `next` of `for…in` iterators. No script can reach it, so every
+    /// iterator shares one, made on first use.
+    for_in_next: boa_gc::GcRefCell<Option<JsObject>>,
+
     /// [`%GeneratorFunction.prototype.prototype%`](https://tc39.es/ecma262/#sec-properties-of-generator-prototype)
     generator: JsObject,
 
@@ -1156,6 +1160,16 @@ pub struct IntrinsicObjects {
 }
 
 impl IntrinsicObjects {
+    /// The shared `next` of `for…in` iterators, if made.
+    pub(crate) fn for_in_next(&self) -> Option<JsObject> {
+        self.for_in_next.borrow().clone()
+    }
+
+    /// Sets the shared `next` of `for…in` iterators.
+    pub(crate) fn set_for_in_next(&self, next: JsObject) {
+        *self.for_in_next.borrow_mut() = Some(next);
+    }
+
     /// Creates a new set of uninitialized intrinsic objects.
     ///
     /// Creates all the required empty objects for every intrinsic object in this realm.
@@ -1173,6 +1187,7 @@ impl IntrinsicObjects {
             array_prototype_values: JsFunction::empty_intrinsic_function(false),
             array_prototype_to_string: JsFunction::empty_intrinsic_function(false),
             iterator_prototypes: IteratorPrototypes::default(),
+            for_in_next: boa_gc::GcRefCell::new(None),
             generator: JsObject::with_null_proto(),
             async_generator: JsObject::with_null_proto(),
             atomics: JsObject::with_null_proto(),
