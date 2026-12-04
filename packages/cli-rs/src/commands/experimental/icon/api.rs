@@ -90,11 +90,13 @@ pub fn no_icon_set_next(discover_lists_packs: bool) -> String {
 
 /// `discoverListsIconSet(cwd)`: whether `astryx discover "icon set"` lists an
 /// icon set the project could add, read from the saved copies of its
-/// discover catalogs.
-// TEMP: replace with the discover command's `listsToAdd` once it reads the
-// saved catalogs without calling a source; until then nothing is listed.
-pub fn discover_lists_icon_set(_cwd: &str) -> bool {
-    false
+/// discover catalogs. No discover source is called, so before a discover run
+/// has saved a copy this is false.
+pub fn discover_lists_icon_set(cwd: &str) -> bool {
+    match crate::commands::discover::env_at(std::path::Path::new(cwd), &crate::cli::env::cli_root()) {
+        Ok(env) => crate::commands::discover::api::lists_to_add(&env, ICON_PACK_QUERY, "icon-set"),
+        Err(_) => false,
+    }
 }
 
 /// `coreComponentNames(cwd)`: the component names of the Core the project
