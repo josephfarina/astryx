@@ -293,18 +293,18 @@ pub fn font_packages(ctx: &Ctx, data: &ThemeData, for_new_app: bool) -> R<Vec<Fo
 pub fn font_packages_at(cwd: &Path, data: &ThemeData, for_new_app: bool) -> R<Vec<FontPackage>> {
     let mut out: Vec<FontPackage> = vec![];
     let is_installed = |pkg: &str| package_installed(cwd, pkg);
-    let loads = |pkg: &str| -> R<bool> { Ok(is_installed(pkg) || (for_new_app && shim::is_open_font_package(pkg)?)) };
+    let loads = |pkg: &str| -> R<bool> { Ok(is_installed(pkg) || (for_new_app && readers::is_open_font_package(pkg)?)) };
     let built = built_font_families(cwd, &data.name);
     for s in &data.settings {
         if s.str("thing") != Some("font") {
             continue;
         }
-        let (known, family) = shim::font_of(&super::super::jsv::string(s.fields.get("value")))?;
+        let (known, family) = readers::font_of(&super::super::jsv::string(s.fields.get("value")))?;
         let name = family.replace(['"', '\''], "");
         if built.as_ref().is_some_and(|b| !b.contains_key(&name.to_lowercase())) {
             continue;
         }
-        let own = shim::fontsource_package_of(&name)?;
+        let own = readers::fontsource_package_of(&name)?;
         let pkg = match known {
             Some(k) => Some(k),
             None => match own {
@@ -325,7 +325,7 @@ pub fn font_packages_at(cwd: &Path, data: &ThemeData, for_new_app: bool) -> R<Ve
         built.map(|b| b.into_values().collect()).unwrap_or_default()
     };
     for family in families {
-        let Some(pkg) = shim::fontsource_package_of(&family)? else { continue };
+        let Some(pkg) = readers::fontsource_package_of(&family)? else { continue };
         if out.iter().any(|x| x.pkg == pkg) || !loads(&pkg)? {
             continue;
         }
@@ -513,17 +513,21 @@ pub fn copy_fonts_css_at(cwd: &Path, slug: &str, data: &ThemeData) -> R<Vec<Stri
     Ok(theme_imports_at(cwd, slug, data, &from)?.css.into_iter().skip(1).collect())
 }
 
-// TEMP: replace with the compile lane's compile::font_of,
-// compile::fontsource_package_of and its open fonts table.
-mod shim {
-    use super::super::super::err::{not_cloned, R};
-    pub fn font_of(_value: &str) -> R<(Option<String>, String)> {
-        not_cloned("experimental theme editor: fontOf")
+/// The compile lane's font readers, as fontPackages reads them: a font
+/// value's package and family (`fontOf`), a family's Fontsource package
+/// (`fontsourcePackageOf`), and whether a package is an open font's
+/// (`OPEN_FONTS`).
+mod readers {
+    use super::super::super::compile::fonts;
+    use super::super::super::err::R;
+    pub fn font_of(value: &str) -> R<(Option<String>, String)> {
+        let f = fonts::font_of(value);
+        Ok((f.pkg, f.family))
     }
-    pub fn fontsource_package_of(_family: &str) -> R<Option<String>> {
-        not_cloned("experimental theme editor: fontsourcePackageOf")
+    pub fn fontsource_package_of(family: &str) -> R<Option<String>> {
+        Ok(fonts::fontsource_package_of(family))
     }
-    pub fn is_open_font_package(_pkg: &str) -> R<bool> {
-        not_cloned("experimental theme editor: OPEN_FONTS")
+    pub fn is_open_font_package(pkg: &str) -> R<bool> {
+        Ok(fonts::open_fonts().iter().any(|f| f.pkg.as_deref() == Some(pkg)))
     }
 }
