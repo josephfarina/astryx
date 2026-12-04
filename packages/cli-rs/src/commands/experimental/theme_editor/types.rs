@@ -5,10 +5,34 @@
 
 use crate::json::{Map, Value};
 
-/// `Setting`: `{thing, value, source, on?, when?, state?, mode?, only?,
-/// narrowed?, axis?, note?, stateNote?, sides?}`, in the JS object's key
-/// order.
-pub type Setting = Map<String, Value>;
+/// `Setting`: `fields` is the JS object (`{thing, value, source, on?,
+/// when?, state?, mode?, only?, narrowed?, axis?, note?, stateNote?,
+/// sides?}`, key order kept). The JS keeps two facts about a setting object
+/// in WeakMaps keyed by the object: those are `saved_state` (SAVED_STATE,
+/// the state as typed, set by loadTheme) and `loaded_state` (LOADED_STATE,
+/// the state as loaded, set by readSavedStates). A clone is the same object
+/// carried along (a JS filter or slice keeps it); `spread()` is a new
+/// object (`{...s}`), which the WeakMaps do not know.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Setting {
+    pub fields: Map<String, Value>,
+    pub saved_state: Option<String>,
+    pub loaded_state: Option<String>,
+}
+
+impl Setting {
+    pub fn new(fields: Map<String, Value>) -> Self {
+        Setting { fields, saved_state: None, loaded_state: None }
+    }
+    /// `{...s}`: the same fields in a new object.
+    pub fn spread(&self) -> Self {
+        Setting::new(self.fields.clone())
+    }
+    /// `s[key]` as a string, when it is one.
+    pub fn str(&self, key: &str) -> Option<&str> {
+        self.fields.get(key).and_then(|v| v.as_str())
+    }
+}
 
 /// `ThemeData`: the settings file.
 #[derive(Debug, Clone, Default)]
@@ -23,6 +47,9 @@ pub struct ThemeData {
     pub lifted: Option<Vec<String>>,
     /// The hash of the palette.config.json the editor last wrote.
     pub palette: Option<String>,
+    /// ENTRY_NOTES: the notes the loader keeps for this data object (Some
+    /// only when it set one); a new data object (`{...data}`) has none.
+    pub entry_notes: Option<Vec<String>>,
 }
 
 /// What a build step writes, recorded for a rollback (`ctx.wrote`): each

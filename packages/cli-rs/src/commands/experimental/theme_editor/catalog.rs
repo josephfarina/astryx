@@ -484,11 +484,59 @@ fn js(v: &str) -> String {
 /// `pageSource({items, imports, theme: null, layout})` for a page with no
 /// theme.
 pub fn page_source(items: &[Item], imports: &[(String, String)], layout: &str, title: &str, section: &str) -> String {
+    let items: Vec<Value> = items
+        .iter()
+        .map(|it| {
+            let mut m = Map::new();
+            m.insert("name".into(), s(&it.name));
+            m.insert("label".into(), s(&it.label));
+            m.insert("tree".into(), it.tree.clone());
+            Value::Object(m)
+        })
+        .collect();
+    let imports: Vec<(String, Binding)> = imports.iter().map(|(n, sp)| (n.clone(), Binding::Spec(sp.clone()))).collect();
+    page_source_of(&items, &imports, None, layout, title, section)
+}
+
+/// `Binding`: a module specifier bound to the export named like the
+/// element, or a module and the export it is.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Binding {
+    Spec(String),
+    Export { from: String, export: String },
+}
+
+impl Binding {
+    /// `bindingFrom(b)`.
+    pub fn from(&self) -> &str {
+        match self {
+            Binding::Spec(s) => s,
+            Binding::Export { from, .. } => from,
+        }
+    }
+}
+
+/// A page's theme: its module and css as import specifiers relative to the
+/// page, and its mode (`system`, `light` or `dark`).
+#[derive(Debug, Clone)]
+pub struct PageTheme {
+    pub module: String,
+    pub css: Vec<String>,
+    pub mode: String,
+}
+
+/// `pageSource({items, imports, theme, layout, title, section})`: each item
+/// as the JS object it is (`CatalogItem`, key order kept).
+pub fn page_source_of(items: &[Value], imports: &[(String, Binding)], theme: Option<&PageTheme>, layout: &str, title: &str, section: &str) -> String {
     let mut by_module: Vec<(String, Vec<(String, String)>)> = Vec::new();
-    for (name, spec) in imports {
-        match by_module.iter_mut().find(|(sp, _)| sp == spec) {
-            Some((_, l)) => l.push((name.clone(), name.clone())),
-            None => by_module.push((spec.clone(), vec![(name.clone(), name.clone())])),
+    for (name, b) in imports {
+        let exp = match b {
+            Binding::Spec(_) => name.clone(),
+            Binding::Export { export, .. } => export.clone(),
+        };
+        match by_module.iter_mut().find(|(sp, _)| sp == b.from()) {
+            Some((_, l)) => l.push((name.clone(), exp)),
+            None => by_module.push((b.from().to_string(), vec![(name.clone(), exp)])),
         }
     }
     let mut lines: Vec<String> = vec![
@@ -496,6 +544,13 @@ pub fn page_source(items: &[Item], imports: &[(String, String)], layout: &str, t
         "import * as React from 'react';".into(),
         "import {renderToStaticMarkup} from 'react-dom/server';".into(),
     ];
+    if let Some(t) = theme {
+        lines.push("import {Theme} from '@astryxdesign/core/theme';".into());
+        lines.push(format!("import * as ThemeModule from {};", js(&t.module)));
+        for c in &t.css {
+            lines.push(format!("import {};", js(c)));
+        }
+    }
     let mut entries = Vec::new();
     for (i, (spec, names)) in by_module.iter().enumerate() {
         lines.push(format!("import * as M{i} from {};", js(spec)));
@@ -512,19 +567,13 @@ pub fn page_source(items: &[Item], imports: &[(String, String)], layout: &str, t
     for l in PAGE_SAMPLE {
         lines.push(l.to_string());
     }
-    let items_json: Vec<Value> = items
-        .iter()
-        .map(|it| {
-            let mut m = Map::new();
-            m.insert("name".into(), s(&it.name));
-            m.insert("label".into(), s(&it.label));
-            m.insert("tree".into(), it.tree.clone());
-            Value::Object(m)
-        })
-        .collect();
-    lines.push(format!("const ITEMS = {};", crate::json::stringify(&json_view(&Value::Array(items_json)), 0)));
-    lines.push("const theme = null;".into());
-    lines.push(format!("const MODE = {};", js("light")));
+    lines.push(format!("const ITEMS = {};", crate::json::stringify(&json_view(&Value::Array(items.to_vec())), 0)));
+    lines.push(if theme.is_some() {
+        "const theme = Object.values(ThemeModule).find(v => v && typeof v === \"object\" && typeof v.name === \"string\");".into()
+    } else {
+        "const theme = null;".into()
+    });
+    lines.push(format!("const MODE = {};", js(theme.map(|t| t.mode.as_str()).unwrap_or("light"))));
     lines.push(PAGE_HTML.replace("__LAYER_GLOBAL__", &js(cat["layerGlobal"].as_str().unwrap())));
     lines.push(PAGE_MODES.into());
     lines.push(format!("const LAYOUT = {};", js(layout)));
