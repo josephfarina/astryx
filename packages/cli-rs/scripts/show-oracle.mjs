@@ -34,6 +34,10 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 await import(pathToFileURL(path.join(here, 'show-hook.mjs')).href);
 const {corpus} = await import('./editor-corpus.mjs');
+// The editor runs through its adapter (it finds the built-in themes), as the
+// CLI loads it: without it a theme does not load, and set's line checks
+// would stop there.
+await import(pathToFileURL(path.join(here, '..', '..', 'cli', 'api', 'theme-edit', '_adapter.mjs')).href);
 
 const crate = path.resolve(here, '..');
 const arg = (name, dflt) => {
