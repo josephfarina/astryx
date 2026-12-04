@@ -111,20 +111,53 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, png: bool, chec
         name = as_base;
     }
     if !slug_ok(&name) {
-        return not_cloned("experimental theme editor: new with a name that is not a theme name");
+        // A path, a file name, the app copy's export, camelCase or spaces
+        // name the theme they read as; the name typed as an option is that
+        // name.
+        let as_option = jsr::group(r"^--?(?:theme|name)=(.+)$", "i", &name, 1);
+        let typed = as_option.unwrap_or_else(|| name.clone());
+        let is_path = jsr::test(r"[\\/]", "", &typed);
+        let readings = super::names::theme_name_readings(&typed);
+        let present = readings.iter().find(|n| exists(&theme_files(cwd, n).settings)).cloned();
+        let fixed = present.clone().or_else(|| readings.first().cloned()).unwrap_or_else(|| super::names::slug_for(&if is_path { super::names::typed_theme_name(&typed) } else { typed.clone() }));
+        let here = present.is_some();
+        // A token's name typed for the theme's name is no theme to make.
+        let as_token = !here
+            && jsr::test("^[a-z][a-z0-9-]*$", "i", &typed)
+            && match super::context::context(cwd) {
+                Ok(ctx) => ctx.c.is_token(&format!("--{}", typed.to_lowercase())),
+                Err(Fail::NotCloned(n)) => return Err(Fail::NotCloned(n)),
+                Err(_) => false,
+            };
+        if !here && dial_settings_in_text(&typed).is_some() {
+            return not_cloned("experimental theme editor: dial settings typed where new's name goes");
+        }
+        let shown: String = name.chars().take(80).collect();
+        let message = format!(
+            "\"{shown}\" is not a theme name ({}){}.",
+            tables::name_rule(),
+            if here { format!("; {fixed} is a theme here already") } else { String::new() }
+        );
+        let run: Vec<Suggestion> = if here {
+            vec![sugg(format!("{P} show {fixed}"), "do this instead")]
+        } else {
+            let free = usable_new_name(cwd, if super::names::names_setting_as_typed(&typed) || as_token { "my-theme" } else { &fixed });
+            again_lines(&free, fixed_base)
+        };
+        return Err(super::err::refuse("ERR_INVALID_ARGUMENT", &message, super::err::Extra::run(run)));
     }
     if !theme_slug(&name) {
         let cleaned = jsr::replace("-+$", "", &jsr::replace("-{2,}", "g", &name, "-"), "");
-        return Err(aerr(
-            format!("\"{name}\" is not a theme name the theme commands take: a dash only between letters or digits (no two in a row, none at the end), so its app copy in src/themes/ would be skipped by theme add, theme list and doctor."),
-            again_lines(&usable_new_name(cwd, &cleaned), fixed_base),
+        return Err(super::err::refuse(
             "ERR_INVALID_ARGUMENT",
+            &format!("\"{name}\" is not a theme name the theme commands take: a dash only between letters or digits (no two in a row, none at the end), so its app copy in src/themes/ would be skipped by theme add, theme list and doctor."),
+            super::err::Extra::run(again_lines(&usable_new_name(cwd, &cleaned), fixed_base)),
         ));
     }
     if like_list.contains(&name) {
         let mine = if exists(&theme_files(cwd, &format!("my-{name}")).dir) { free_theme_name(cwd, &format!("my-{name}")) } else { format!("my-{name}") };
         let run = if like_fixed.is_some() { again_lines(&mine, fixed_base) } else { again_lines(&mine, Some(&name)) };
-        return Err(aerr(format!("{name} is a built-in theme; an editor theme needs a name of its own. To start from {name}, build on it."), run, "ERR_FILE_EXISTS"));
+        return Err(super::err::refuse("ERR_FILE_EXISTS", &format!("{name} is a built-in theme; an editor theme needs a name of its own. To start from {name}, build on it."), super::err::Extra::run(run)));
     }
     let f = theme_files(cwd, &name);
     if let Ok(st) = std::fs::symlink_metadata(&f.root) {
@@ -270,4 +303,41 @@ fn problem(ctx: &super::context::Ctx, base: Option<&str>) -> R<()> {
         super::base::base_check(&ctx.project, None)?;
     }
     Ok(())
+}
+
+/// `dialSettingsInText(text)`: dial settings typed as text (`accent: red`,
+/// `{"accent": "red"}`, `accent red, corners pill`), or None.
+pub fn dial_settings_in_text(text: &str) -> Option<Vec<(String, String)>> {
+    let t = jsr::trim(text).to_string();
+    if t.is_empty() {
+        return None;
+    }
+    let dial = |k: &str| -> Option<String> {
+        let w = jsr::trim(k).to_lowercase();
+        tables::dials().contains_key(&w).then_some(w)
+    };
+    if t.starts_with('{') {
+        let v = crate::js::jsonparse::parse(&t).ok()?;
+        let m = v.as_object()?;
+        if m.is_empty() || !m.keys().all(|k| dial(k).is_some()) {
+            return None;
+        }
+        return Some(m.iter().map(|(k, v)| (dial(k).unwrap(), super::jsv::string(Some(v)))).collect());
+    }
+    let pairs: Vec<Option<Vec<Option<String>>>> = jsr::split(r"\s*;\s*", "", &t).into_iter().filter(|x| !x.is_empty()).map(|x| jsr::exec(r"^([a-z-]+)\s*[=:]\s*(.+)$", "i", &x)).collect();
+    if !pairs.is_empty() && pairs.iter().all(|m| m.as_ref().map(|m| dial(m[1].as_deref().unwrap_or("")).is_some()).unwrap_or(false)) {
+        return Some(pairs.into_iter().map(|m| {
+            let m = m.unwrap();
+            (dial(m[1].as_deref().unwrap()).unwrap(), jsr::trim(m[2].as_deref().unwrap_or("")).to_string())
+        }).collect());
+    }
+    let items: Vec<Vec<String>> = jsr::split(r"\s*[,;]\s*", "", &t)
+        .into_iter()
+        .map(|x| jsr::split(r"\s+", "", jsr::trim(&x)))
+        .filter(|x| x.first().map(|w| !w.is_empty()).unwrap_or(false))
+        .collect();
+    if !items.is_empty() && items.iter().all(|x| x.len() > 1 && dial(&x[0]).is_some()) {
+        return Some(items.into_iter().map(|x| (dial(&x[0]).unwrap(), x[1..].join(" "))).collect());
+    }
+    None
 }
