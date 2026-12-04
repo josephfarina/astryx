@@ -1,7 +1,7 @@
 use super::{
     JsPrototype, ObjectStorage, PropertyDescriptor, PropertyKey,
     shape::{
-        ChangeTransitionAction, RootShape, Shape, UniqueShape,
+        ChangeTransitionAction, RootShape, Shape, UniqueShape, WeakShape,
         property_table::PropertyTableInner,
         shared_shape::TransitionKey,
         slot::{Slot, SlotAttributes},
@@ -655,7 +655,9 @@ impl PropertyMap {
             property_key: key.clone(),
             attributes,
         };
+        let from = self.shape.clone();
         self.shape = self.shape.insert_property_transition(transition_key);
+        remember_insert(&from, key, attributes, &self.shape);
 
         // Make Sure that if we are inserting, it has the correct slot index.
         debug_assert_eq!(
@@ -691,6 +693,43 @@ impl PropertyMap {
         }
 
         false
+    }
+
+    /// Adds a string-keyed data property the object does not have, through a
+    /// recently made insert transition of its (shared) shape: what
+    /// `insert_with_slot` does, without the shape lookups. Returns `false`,
+    /// changing nothing, when no such transition is remembered.
+    pub(crate) fn insert_new_remembered(
+        &mut self,
+        key: &PropertyKey,
+        value: &JsValue,
+        attributes: SlotAttributes,
+        out_slot: &mut Slot,
+    ) -> bool {
+        if attributes.is_accessor_descriptor() || self.shape.is_unique() {
+            return false;
+        }
+        let Some(index) = insert_index(&self.shape, key) else {
+            return false;
+        };
+        let Some(to) = INSERTS.with(|c| {
+            let c = c.borrow();
+            let e = c[index].as_ref()?;
+            if e.attributes != attributes || e.key != *key {
+                return None;
+            }
+            if e.from.upgrade()?.to_addr_usize() != self.shape.to_addr_usize() {
+                return None;
+            }
+            e.to.upgrade()
+        }) else {
+            return false;
+        };
+        self.shape = to;
+        out_slot.index = self.storage.len() as u32;
+        out_slot.attributes = (out_slot.attributes & SlotAttributes::INLINE_CACHE_BITS) | attributes;
+        self.storage.push(value.clone());
+        true
     }
 
     /// Remove the property with the given key from the [`PropertyMap`].
@@ -1059,4 +1098,59 @@ impl ExactSizeIterator for IndexPropertyValues<'_> {
             Self::SparseElement(map) => map.len(),
         }
     }
+}
+
+/// An insert transition made recently: adding `key` with `attributes` to an
+/// object of the shared shape `from` gives the shared shape `to`. Shared
+/// shapes never change, and an insert transition exists only for a key the
+/// shape lacks, so while both shapes live the entry stays true.
+struct InsertTransition {
+    from: WeakShape,
+    key: PropertyKey,
+    attributes: SlotAttributes,
+    to: WeakShape,
+}
+
+const INSERT_ENTRIES: usize = 1024;
+
+thread_local! {
+    /// Recent insert transitions, by `insert_index`. Building objects
+    /// (literals, constructors, `JSON.parse`) repeats the same transitions;
+    /// finding one here skips two shape lookups by key.
+    static INSERTS: std::cell::RefCell<Vec<Option<InsertTransition>>> =
+        std::cell::RefCell::new((0..INSERT_ENTRIES).map(|_| None).collect());
+}
+
+/// The entry for a shape and a string key (`None` for other keys).
+fn insert_index(shape: &Shape, key: &PropertyKey) -> Option<usize> {
+    let PropertyKey::String(s) = key else {
+        return None;
+    };
+    let s = s.as_str();
+    let mut h = s.len();
+    if let Some(c) = s.get(0) {
+        h = h.wrapping_mul(31).wrapping_add(usize::from(c));
+    }
+    if let Some(c) = s.get(s.len().wrapping_sub(1)) {
+        h = h.wrapping_mul(31).wrapping_add(usize::from(c));
+    }
+    let h = (shape.to_addr_usize() >> 4) ^ h.wrapping_mul(0x9E37_79B9);
+    Some(h % INSERT_ENTRIES)
+}
+
+fn remember_insert(from: &Shape, key: &PropertyKey, attributes: SlotAttributes, to: &Shape) {
+    if from.is_unique() || to.is_unique() || attributes.is_accessor_descriptor() {
+        return;
+    }
+    let Some(index) = insert_index(from, key) else {
+        return;
+    };
+    INSERTS.with(|c| {
+        c.borrow_mut()[index] = Some(InsertTransition {
+            from: from.into(),
+            key: key.clone(),
+            attributes,
+            to: to.into(),
+        });
+    });
 }

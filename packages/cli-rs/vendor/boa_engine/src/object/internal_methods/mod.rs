@@ -650,6 +650,29 @@ pub(crate) fn ordinary_define_own_property(
     desc: PropertyDescriptor,
     context: &mut InternalMethodPropertyContext<'_>,
 ) -> JsResult<bool> {
+    // A complete data descriptor for a property an ordinary, extensible
+    // object lacks: steps 1 to 3 add it, which a remembered transition of
+    // the object's shape does at once (see `insert_new_remembered`).
+    let ordinary = obj.vtable().__get_own_property__ as usize
+        == ORDINARY_INTERNAL_METHODS.__get_own_property__ as usize
+        && obj.vtable().__is_extensible__ as usize
+            == ORDINARY_INTERNAL_METHODS.__is_extensible__ as usize;
+    if ordinary
+        && let Some(value) = desc.value()
+        && desc.writable().is_some()
+        && desc.enumerable().is_some()
+        && desc.configurable().is_some()
+    {
+        let attributes = desc.to_slot_attributes();
+        let mut o = obj.borrow_mut();
+        if o.extensible
+            && o.properties
+                .insert_new_remembered(key, value, attributes, context.slot())
+        {
+            return Ok(true);
+        }
+    }
+
     // 1. Let current be ? O.[[GetOwnProperty]](P).
     let current = obj.__get_own_property__(key, context)?;
 

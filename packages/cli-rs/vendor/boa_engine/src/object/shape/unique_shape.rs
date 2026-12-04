@@ -229,6 +229,12 @@ impl UniqueShape {
     }
 
     /// Gets all keys first strings then symbols in creation order.
+    pub(crate) fn has_enumerable_string_key(&self) -> bool {
+        self.property_table().borrow().keys.iter().any(|(key, slot)| {
+            matches!(key, PropertyKey::String(_)) && slot.attributes.contains(super::slot::SlotAttributes::ENUMERABLE)
+        })
+    }
+
     pub(crate) fn keys(&self) -> Vec<PropertyKey> {
         self.property_table().borrow().keys()
     }

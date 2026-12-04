@@ -193,6 +193,15 @@ impl Shape {
         }
     }
 
+    /// Whether the shape has an enumerable string-keyed property (read off
+    /// the property table, without lookups).
+    pub(crate) fn has_enumerable_string_key(&self) -> bool {
+        match &self.inner {
+            Inner::Shared(shape) => shape.has_enumerable_string_key(),
+            Inner::Unique(shape) => shape.has_enumerable_string_key(),
+        }
+    }
+
     /// Returns the keys of the [`Shape`], in insertion order.
     #[inline]
     #[must_use]

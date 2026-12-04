@@ -305,6 +305,11 @@ impl NativeFunction {
         }
     }
 
+    /// Whether this native function is the function pointer `f`.
+    pub(crate) fn is_fn_ptr(&self, f: NativeFunctionPointer) -> bool {
+        matches!(self.inner, Inner::PointerFn(p) if p as usize == f as usize)
+    }
+
     /// Converts this `NativeFunction` into a `JsFunction` without setting its name or length.
     ///
     /// Useful to create functions that will only be used once, such as callbacks.

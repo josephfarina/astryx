@@ -389,8 +389,12 @@ pub struct IteratorRecord {
     /// Whether the iterator has been closed.
     done: bool,
 
-    /// The result of the last call to `next`.
-    last_result: IteratorResult,
+    /// The result of the last call to `next` (`None` before the first).
+    last_result: Option<IteratorResult>,
+
+    /// The value of the last step taken through a builtin `next` without
+    /// its result object (see `step`); `None` otherwise.
+    direct: Option<JsValue>,
 }
 
 impl IteratorRecord {
@@ -402,9 +406,23 @@ impl IteratorRecord {
             iterator,
             next_method,
             done: false,
-            last_result: IteratorResult {
-                object: JsObject::with_null_proto(),
-            },
+            last_result: None,
+            direct: None,
+        }
+    }
+
+    /// The step function of a builtin `next` whose result object nothing
+    /// can see (an array iterator, a `for…in` iterator): a step through it
+    /// does what calling `next` and reading the result does.
+    fn builtin_step(&self) -> Option<fn(&JsValue, &mut Context) -> JsResult<Option<JsValue>>> {
+        let next = self.next_method.as_object()?;
+        let f = next.downcast_ref::<crate::native_function::NativeFunctionObject>()?;
+        if f.f.is_fn_ptr(crate::builtins::array::ArrayIterator::next) {
+            Some(crate::builtins::array::ArrayIterator::step)
+        } else if f.f.is_fn_ptr(crate::builtins::object::for_in_iterator::ForInIterator::next) {
+            Some(crate::builtins::object::for_in_iterator::ForInIterator::step)
+        } else {
+            None
         }
     }
 
@@ -418,9 +436,24 @@ impl IteratorRecord {
         &self.next_method
     }
 
-    /// Gets the last result object of the iterator record.
-    pub(crate) const fn last_result(&self) -> &IteratorResult {
-        &self.last_result
+    /// Gets the last result object of the iterator record (made now for a
+    /// step that skipped it; an empty object before the first step).
+    pub(crate) fn last_result_object(&self, context: &mut Context) -> JsObject {
+        if let Some(value) = &self.direct {
+            return create_iter_result_object(value.clone(), false, context)
+                .as_object()
+                .expect("an iterator result is an object")
+                .clone();
+        }
+        if self.done && self.last_result.is_none() {
+            return create_iter_result_object(JsValue::undefined(), true, context)
+                .as_object()
+                .expect("an iterator result is an object")
+                .clone();
+        }
+        self.last_result
+            .as_ref()
+            .map_or_else(JsObject::with_null_proto, |r| r.object.clone())
     }
 
     /// Runs `f`, setting the `done` field of this `IteratorRecord` to `true` if `f` returns
@@ -438,7 +471,13 @@ impl IteratorRecord {
 
     /// Gets the current value of the `IteratorRecord`.
     pub(crate) fn value(&mut self, context: &mut Context) -> JsResult<JsValue> {
-        self.set_done_on_err(|iter| iter.last_result.value(context))
+        if let Some(value) = &self.direct {
+            return Ok(value.clone());
+        }
+        self.set_done_on_err(|iter| match &iter.last_result {
+            Some(result) => result.value(context),
+            None => Ok(JsValue::undefined()),
+        })
     }
 
     /// Get the `[[Done]]` field of the `IteratorRecord`.
@@ -462,7 +501,8 @@ impl IteratorRecord {
             // 3. If done is true, return false.
             iter.done = result.complete(context)?;
 
-            iter.last_result = result;
+            iter.last_result = Some(result);
+            iter.direct = None;
 
             Ok(())
         })
@@ -519,6 +559,20 @@ impl IteratorRecord {
     ///
     /// [spec]: https://tc39.es/ecma262/#sec-iteratorstep
     pub(crate) fn step(&mut self, context: &mut Context) -> JsResult<bool> {
+        if let Some(step) = self.builtin_step() {
+            return self.set_done_on_err(|iter| {
+                iter.direct = None;
+                iter.last_result = None;
+                match step(&iter.iterator.clone().into(), context)? {
+                    Some(value) => {
+                        iter.direct = Some(value);
+                        iter.done = false;
+                    }
+                    None => iter.done = true,
+                }
+                Ok(iter.done)
+            });
+        }
         self.set_done_on_err(|iter| {
             // 1. Let result be ? IteratorNext(iteratorRecord).
             let result = iter.next(None, context)?;
@@ -533,7 +587,8 @@ impl IteratorRecord {
             //     b. Return done.
             iter.done = result.complete(context)?;
 
-            iter.last_result = result;
+            iter.last_result = Some(result);
+            iter.direct = None;
 
             // 6. Return result.
             Ok(iter.done)

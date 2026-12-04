@@ -82,6 +82,15 @@ impl ForInIterator {
     ///
     /// [spec]: https://tc39.es/ecma262/#sec-%foriniteratorprototype%.next
     pub(crate) fn next(this: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+        Ok(match Self::step(this, context)? {
+            Some(key) => create_iter_result_object(key, false, context),
+            None => create_iter_result_object(JsValue::undefined(), true, context),
+        })
+    }
+
+    /// `next` without its result object: the next key, or `None` when done
+    /// (see `IteratorRecord::step`).
+    pub(crate) fn step(this: &JsValue, context: &mut Context) -> JsResult<Option<JsValue>> {
         let object = this.as_object();
         let mut iterator = object
             .as_ref()
@@ -114,25 +123,46 @@ impl ForInIterator {
                 {
                     iterator.visited_keys.insert(r.clone());
                     if desc.expect_enumerable() {
-                        return Ok(create_iter_result_object(JsValue::new(r), false, context));
+                        return Ok(Some(JsValue::new(r)));
                     }
                 }
             }
             let proto = object.prototype().clone();
             match proto {
+                Some(o) if ends_enumeration(&o) => {
+                    // The last object of the chain, with nothing to list
+                    // (most often `Object.prototype`): done, without listing
+                    // and checking each of its keys.
+                    iterator.object = JsValue::new(o);
+                    iterator.object_was_visited = true;
+                    return Ok(None);
+                }
                 Some(o) => {
                     object = o;
                 }
                 _ => {
-                    return Ok(create_iter_result_object(
-                        JsValue::undefined(),
-                        true,
-                        context,
-                    ));
+                    return Ok(None);
                 }
             }
             iterator.object = JsValue::new(object.clone());
             iterator.object_was_visited = false;
         }
     }
+}
+
+/// Whether `object` ends a `for…in` enumeration: an ordinary object with no
+/// prototype and no enumerable own property, so it can list nothing and
+/// hide nothing after it.
+fn ends_enumeration(object: &JsObject) -> bool {
+    use crate::object::internal_methods::ORDINARY_INTERNAL_METHODS;
+    let vtable = object.vtable();
+    if vtable.__own_property_keys__ as usize != ORDINARY_INTERNAL_METHODS.__own_property_keys__ as usize
+        || vtable.__get_own_property__ as usize != ORDINARY_INTERNAL_METHODS.__get_own_property__ as usize
+    {
+        return false;
+    }
+    let o = object.borrow();
+    o.prototype().is_none()
+        && o.properties().index_property_keys().next().is_none()
+        && !o.properties().shape.has_enumerable_string_key()
 }

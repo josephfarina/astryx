@@ -81,6 +81,20 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   block agrees. Class elements and `eval`/`Function` code still compile at
   once.
 
+- `object/property_map.rs`, `object/internal_methods/mod.rs`: recent
+  insert transitions of shared shapes are remembered (a small table by
+  shape and key); `OrdinaryDefineOwnProperty` of a complete data descriptor
+  for a property an ordinary extensible object lacks applies a remembered
+  transition directly, skipping three lookups by key.
+- `builtins/iterable/mod.rs`, `builtins/array/array_iterator.rs`,
+  `builtins/object/for_in_iterator.rs`, `native_function/mod.rs`,
+  `vm/opcode/iteration/iterator.rs`: an iterator record whose `next` is the
+  builtin array or `for…in` iterator step steps it directly, without making
+  the result object nobody can see (made on demand if bytecode asks for
+  it); a record no longer allocates a placeholder result object.
+  `for…in` stops at a last prototype with no enumerable own property
+  (`Object.prototype`) without listing its keys.
+
 ## boa_ast 0.22.0
 
 Source: the `boa_ast` 0.22.0 crate as published (Unlicense OR MIT). Patches:
