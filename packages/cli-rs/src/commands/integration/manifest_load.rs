@@ -21,6 +21,6 @@ pub fn load_manifest_labeled(file: &Path, label: &str) -> R<Value> {
 
 /// A module's default export through the real loader, or None.
 pub fn load_default(file: &Path) -> Option<Value> {
-    let ns = crate::js::import_module(file, &crate::js::ImportOptions { jsx: false, fresh: true }).ok()?;
+    let ns = crate::js::import_module(file, &crate::js::ImportOptions { jsx: false, fresh: true, ..Default::default() }).ok()?;
     ns.get("default").cloned()
 }

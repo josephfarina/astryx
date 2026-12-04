@@ -372,6 +372,10 @@ fn prepare(job: &Job) -> Option<Outcome> {
         let script = parse_script(&job.path, &text);
         return Some(Outcome { esm: false, text, parsed: None, script });
     }
+    // Node's own refusals of a TypeScript file are the engine's to raise.
+    if g.mode != Mode::Jiti && transform::is_typescript(&job.path) && super::engine::native_strip_check(&job.path, &job.original).is_err() {
+        return None;
+    }
     let text = if strips(&job.path, g.jsx) {
         transform::strip(&job.original, &job.path, g.jsx, g.jsx_auto).ok()?
     } else {

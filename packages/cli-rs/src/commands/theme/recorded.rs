@@ -58,7 +58,7 @@ fn import_artifact(specifier: &str, cwd: &str) -> Result<Option<Namespace>, JsEr
         source_overrides: stubs.into_iter().map(|(_, stub)| (stub, String::new())).collect(),
         ..Default::default()
     };
-    crate::js::import_module_jiti(Path::new(&target), &ImportOptions { jsx: true, fresh: true }, &jiti).map(Some)
+    crate::js::import_module_jiti(Path::new(&target), &ImportOptions { jsx: true, fresh: true, ..Default::default() }, &jiti).map(Some)
 }
 
 /// `withEmptyStylesheets` around the artifact's load: Node cannot load a

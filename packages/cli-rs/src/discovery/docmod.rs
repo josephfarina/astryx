@@ -109,7 +109,7 @@ pub fn import(file: &str, loader: Loader) -> Result<Namespace, JsError> {
     let jsx = loader == Loader::Template && file.ends_with(".ts");
     let key = (np::resolve1(file), jsx);
     if FRESH.with(|c| c.get()) {
-        let r = crate::js::import_module(Path::new(file), &ImportOptions { jsx, fresh: true });
+        let r = crate::js::import_module(Path::new(file), &ImportOptions { jsx, fresh: true, ..Default::default() });
         if let Ok(ns) = &r {
             REREAD.with(|m| m.borrow_mut().insert(key, ns.clone()));
         }
@@ -118,7 +118,7 @@ pub fn import(file: &str, loader: Loader) -> Result<Namespace, JsError> {
     if let Some(ns) = REREAD.with(|m| m.borrow().get(&key).cloned()) {
         return Ok(ns);
     }
-    crate::js::import_module(Path::new(file), &ImportOptions { jsx, fresh: false })
+    crate::js::import_module(Path::new(file), &ImportOptions { jsx, fresh: false, ..Default::default() })
 }
 
 /// Starts preparing doc modules the caller is about to `import` with
@@ -134,7 +134,7 @@ pub fn prefetch(files: &[String], loader: Loader) {
     }
     for (jsx, paths) in by_jsx.iter().enumerate() {
         if !paths.is_empty() {
-            crate::js::prefetch_modules(paths, &ImportOptions { jsx: jsx == 1, fresh: false });
+            crate::js::prefetch_modules(paths, &ImportOptions { jsx: jsx == 1, fresh: false, ..Default::default() });
         }
     }
 }

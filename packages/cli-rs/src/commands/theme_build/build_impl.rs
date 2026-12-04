@@ -772,7 +772,7 @@ fn load_theme_picked(
         ..Default::default()
     };
     let (ns, stylesheets) = crate::js::bundler_files::with_empty_stylesheets(true, || {
-        s.import_jiti(Path::new(file), &crate::js::ImportOptions { jsx: true, fresh }, &jiti)
+        s.import_jiti(Path::new(file), &crate::js::ImportOptions { jsx: true, fresh, ..Default::default() }, &jiti)
     });
     let ns = ns.map_err(LoadFailure::Thrown)?;
     let keys = own_keys(s, &ns);

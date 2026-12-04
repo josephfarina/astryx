@@ -321,6 +321,57 @@ fn is_esm_source(path: &Path, text: &str, context: &mut Context) -> bool {
     Module::parse(Source::from_bytes(text), None, context).is_ok()
 }
 
+/// Node's type stripping of a TypeScript file its own loader reads: the
+/// error it refuses the file with, as `(name, code, message)`.
+pub(super) fn native_strip_check(path: &Path, source: &str) -> Result<(), (&'static str, &'static str, String)> {
+    if path.components().any(|c| c.as_os_str() == "node_modules") {
+        return Err((
+            "Error",
+            "ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING",
+            format!("Stripping types is currently unsupported for files under node_modules, for \"{}\"", path.display()),
+        ));
+    }
+    match super::strip_types::check(source) {
+        Some(r) => Err(("SyntaxError", r.code, r.message)),
+        None => Ok(()),
+    }
+}
+
+thread_local! {
+    /// The package.json files Node has warned about once.
+    static TYPELESS_WARNED: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Node's warning when it reads a `.js` or `.ts` file whose package.json
+/// sets no `type` as an ES module (it tried CommonJS first), once per
+/// package.json, on stderr as Node's default warning handler writes it.
+fn typeless_warning(path: &Path) {
+    if !matches!(path.extension().and_then(|e| e.to_str()), Some("js" | "ts")) {
+        return;
+    }
+    let Some((pkg, pj)) = path.parent().and_then(resolve::nearest_package_json) else { return };
+    if pj.get("type").is_some() {
+        return;
+    }
+    let first = TYPELESS_WARNED.with(|w| {
+        let mut w = w.borrow_mut();
+        if w.contains(&pkg) {
+            false
+        } else {
+            w.push(pkg.clone());
+            true
+        }
+    });
+    if first {
+        eprint!(
+            "(node:{}) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://{} is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to {}.\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+            std::process::id(),
+            path.display(),
+            pkg.display()
+        );
+    }
+}
+
 /// A JS error value carrying Node's `code`.
 fn coded_error(kind: &str, code: &str, message: &str, context: &mut Context) -> boa_engine::JsError {
     let native = match kind {
@@ -441,6 +492,9 @@ impl Loader {
                     Some(done) => done,
                     None => (self.prepare(path, flavor, &original, context)?, None),
                 };
+                if prepared.esm && flavor.mode == Mode::Esm {
+                    typeless_warning(path);
+                }
                 if prepared.esm {
                     record_load(path);
                     let adopted = parsed.is_some();
@@ -510,6 +564,11 @@ impl Loader {
         if let Some((text, p)) = self.prepared.borrow().get(&key) {
             if **text == *original {
                 return Ok(p.clone());
+            }
+        }
+        if flavor.mode != Mode::Jiti && transform::is_typescript(path) {
+            if let Err((name, code, message)) = native_strip_check(path, original) {
+                return Err(coded_error(name, code, &message, context));
             }
         }
         let text = if Self::strips(path, flavor) {
@@ -608,6 +667,11 @@ impl Loader {
             None => {
                 let t = read_source(path, context)?;
                 if transform::is_typescript(path) {
+                    if !jiti {
+                        if let Err((name, code, message)) = native_strip_check(path, &t) {
+                            return Err(coded_error(name, code, &message, context));
+                        }
+                    }
                     transform::strip(&t, path, false, false)
                         .map_err(|m| coded_error("SyntaxError", "", &m, context))?
                 } else {
@@ -727,6 +791,11 @@ impl Loader {
                 }
                 let text = read_source(&path, context)?;
                 let text = if transform::is_typescript(&path) {
+                    if !jiti {
+                        if let Err((name, code, message)) = native_strip_check(&path, &text) {
+                            return Err(coded_error(name, code, &message, context));
+                        }
+                    }
                     transform::strip(&text, &path, false, false)
                         .map_err(|m| coded_error("SyntaxError", "", &m, context))?
                 } else {
@@ -1528,7 +1597,7 @@ impl Engine {
     }
 
     fn flavor_for(&self, abs: &Path, opts: &ImportOptions, jiti: &JitiOptions) -> Flavor {
-        let mode = if transform::is_typescript(abs) || jiti.force { Mode::Jiti } else { Mode::Esm };
+        let mode = if (transform::is_typescript(abs) && !opts.native_ts) || jiti.force { Mode::Jiti } else { Mode::Esm };
         let profile = self.loader.profile_index(&resolve::Profile {
             aliases: jiti.aliases.clone(),
             extensions: jiti.extensions.clone(),

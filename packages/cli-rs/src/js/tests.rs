@@ -102,7 +102,7 @@ fn real_files_match_node() {
             continue;
         }
         total += 1;
-        let opts = ImportOptions { jsx: file.starts_with("packages/themes/"), fresh: false };
+        let opts = ImportOptions { jsx: file.starts_with("packages/themes/"), fresh: false, ..Default::default() };
         let t0 = std::time::Instant::now();
         let got = match import_module(&repo.join(file), &opts) {
             Ok(ns) => Value::Object(ns),

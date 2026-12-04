@@ -1011,7 +1011,7 @@ fn validate_registry_graphs(imports: &[(String, String)], aggregate: &str) -> Re
     for (file, export) in runtime {
         let r = with_live_logger(|s| -> Result<bool, String> {
             let ns = s
-                .import(Path::new(&file), &crate::js::ImportOptions { jsx: false, fresh: true })
+                .import(Path::new(&file), &crate::js::ImportOptions { jsx: false, fresh: true, ..Default::default() })
                 .map_err(|e| e.message.clone())?;
             Ok(ns.has_property(boa_engine::JsString::from(export.as_str()), s.ctx()).unwrap_or(false))
         });

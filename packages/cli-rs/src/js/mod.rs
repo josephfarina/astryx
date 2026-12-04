@@ -72,6 +72,9 @@ pub struct ImportOptions {
     pub jsx: bool,
     /// Bypass the module cache (jiti `moduleCache: false`, fresh reads).
     pub fresh: bool,
+    /// Node's own `import()` of a TypeScript file: Node strips its types
+    /// (strip-only) and loads it as it loads JavaScript, with no jiti.
+    pub native_ts: bool,
 }
 
 /// jiti options some loaders pass (theme build). The default changes
