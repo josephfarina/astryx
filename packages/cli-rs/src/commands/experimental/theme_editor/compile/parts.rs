@@ -706,7 +706,7 @@ pub fn core_var_values(ctx: &Ctx, name: &str) -> Vec<String> {
     uniq(jsr::match_all(&format!(r"{esc}\s*:\s*([^;}}]+)"), "g", &css).into_iter().map(|m| m[1].clone().unwrap_or_default().trim().to_string()))
 }
 
-fn core_css(ctx: &Ctx) -> Rc<String> {
+pub fn core_css(ctx: &Ctx) -> Rc<String> {
     thread_local! {
         static CACHE: std::cell::RefCell<std::collections::HashMap<std::path::PathBuf, Rc<String>>> = Default::default();
     }

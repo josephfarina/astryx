@@ -6,7 +6,7 @@
 //! yet, and say so.
 
 use super::dials::dial_number;
-use super::err::{not_cloned, refuse, Extra, R};
+use super::err::{not_cloned, refuse, Extra, Fail, R};
 use super::jsr;
 use super::css_color::color_problem;
 use super::names::{closest_of, nearest};
@@ -74,6 +74,91 @@ pub struct Data {
 /// checked here; a token by `check_token`; a setting on a part (`--on`,
 /// `--when`, `--state`) and a part property by `check_part`.
 pub fn check_setting(ctx: &super::context::Ctx, slug: &str, data: &super::types::ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
+    match check_typed_any(ctx, slug, data, thing, value, flags, unset) {
+        Err(Fail::A(e)) => Err(keep_typed_scope(e, ctx, slug, data, flags)?),
+        other => other,
+    }
+}
+
+/// `keepTypedScope(e, ctx, slug, data, flags)`: every line a refusal
+/// offers keeps the --state, --when (on the same part) and --mode typed,
+/// where the command takes the line with them.
+fn keep_typed_scope(mut e: super::err::AErr, ctx: &super::context::Ctx, slug: &str, data: &super::types::ThemeData, flags: &Flags) -> R<Fail> {
+    let typed: Vec<&str> = [("state", &flags.state), ("when", &flags.when), ("mode", &flags.mode)].into_iter().filter(|(_, v)| v.as_ref().map(|v| !v.is_empty()).unwrap_or(false)).map(|(k, _)| k).collect();
+    if e.suggestions.is_empty() || typed.is_empty() {
+        return Ok(Fail::A(e));
+    }
+    let of = |f: &super::edit::Scope, k: &str| -> Option<String> {
+        match k {
+            "state" => f.state.clone(),
+            "when" => f.when.clone(),
+            _ => f.mode.clone(),
+        }
+    };
+    let typed_of = |k: &str| -> Option<String> {
+        match k {
+            "state" => flags.state.clone(),
+            "when" => flags.when.clone(),
+            _ => flags.mode.clone(),
+        }
+    };
+    let mut out = vec![];
+    for x in e.suggestions.clone() {
+        let undo_prefix = format!("{P} undo {slug} ");
+        let set_prefix = format!("{P} set {slug} ");
+        let sub = if x.name.starts_with(&undo_prefix) { Some("undo") } else if x.name.starts_with(&set_prefix) { Some("set") } else { None };
+        let line = sub.and_then(|sub| super::edit::read_set_line(&if sub == "undo" { x.name.replacen(&format!("{P} undo "), &format!("{P} set "), 1) } else { x.name.clone() }, slug));
+        let (Some(sub), Some(line)) = (sub, line) else {
+            out.push(x);
+            continue;
+        };
+        let missing: Vec<&str> = typed.iter().copied().filter(|k| of(&line.flags, k).is_none() && (*k == "mode" || line.flags.on == flags.on)).collect();
+        if missing.is_empty() {
+            out.push(x);
+            continue;
+        }
+        let to_flags = |sc: &super::edit::Scope| Flags { on: sc.on.clone(), when: sc.when.clone(), state: sc.state.clone(), mode: sc.mode.clone(), only: sc.only, ..Default::default() };
+        let with = |sc: &mut super::edit::Scope, k: &str| match k {
+            "state" => sc.state = typed_of(k),
+            "when" => sc.when = typed_of(k),
+            _ => sc.mode = typed_of(k),
+        };
+        let takes = |sc: &super::edit::Scope| -> R<bool> {
+            match check_typed_any(ctx, slug, data, &line.thing, Some(&line.value), &to_flags(sc), sub == "undo") {
+                Ok(_) => Ok(true),
+                Err(Fail::A(_)) => Ok(false),
+                Err(n) => Err(n),
+            }
+        };
+        let mut all = line.flags.clone();
+        for k in &missing {
+            with(&mut all, k);
+        }
+        let kept = if takes(&all)? {
+            Some(all)
+        } else {
+            let mut found = None;
+            for k in &missing {
+                let mut one = line.flags.clone();
+                with(&mut one, k);
+                if takes(&one)? {
+                    found = Some(one);
+                    break;
+                }
+            }
+            found
+        };
+        match kept {
+            None => out.push(x),
+            Some(k) => out.push(crate::cli::command::Suggestion { name: super::edit::set_line(slug, &line.thing, &line.value, &k, sub == "undo"), reason: x.reason.clone() }),
+        }
+    }
+    e.suggestions = out;
+    Ok(Fail::A(e))
+}
+
+/// `checkTyped` for any setting, with no scope pass on its refusals.
+fn check_typed_any(ctx: &super::context::Ctx, slug: &str, data: &super::types::ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     let scoped = flags.on.is_some() || flags.when.is_some() || flags.state.is_some();
     if scoped || (!thing.starts_with("--") && tables::dial(thing).is_none()) {
         return super::check_part::check_part(ctx, slug, data, thing, value, flags, unset);
