@@ -102,6 +102,17 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   now counts its in-place changes). The next read at that site whose
   chain has the same shapes at the same versions, all with ordinary
   lookups, gives `undefined` without searching.
+- `object/operations.rs`: `SetIntegrityLevel` (freeze, seal) of an
+  ordinary object without indexed properties sets the attributes on its
+  shape at once; `object/jsobject.rs`: `ToPropertyDescriptor` of a plain
+  descriptor object reads its fields off the shapes (a prototype without
+  the six fields is remembered by shape and version);
+  `object/internal_methods/mod.rs`: the remembered-insert path also takes
+  incomplete data descriptors, defaulted as step 2.c defaults them;
+  `vm/opcode/get/property.rs`: computed reads (`o[k]`) of string and
+  symbol keys, and named reads at megamorphic sites, read data properties
+  off the shapes down an all-ordinary chain. Each falls back to the general
+  path for accessors and exotic objects.
 - `value/operations.rs`: string `+` concatenates through
   `JsString::concat_strings` (a rope for long results, see boa_string);
   `context/intrinsics.rs`, `builtins/object/for_in_iterator.rs`: every

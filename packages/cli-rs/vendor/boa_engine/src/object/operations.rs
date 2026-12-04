@@ -543,6 +543,10 @@ impl JsObject {
         // 1. Assert: Type(O) is Object.
         // 2. Assert: level is either sealed or frozen.
 
+        if self.set_integrity_level_ordinary(level) {
+            return Ok(true);
+        }
+
         // 3. Let status be ? O.[[PreventExtensions]]().
         let status =
             self.__prevent_extensions__(&mut InternalMethodPropertyContext::new(context))?;
@@ -600,6 +604,48 @@ impl JsObject {
 
         // 8. Return true.
         Ok(true)
+    }
+
+    /// `SetIntegrityLevel` for an ordinary object with no indexed
+    /// properties, done on its shape at once: every step of the general
+    /// path (prevent extensions, then for each own key a define of
+    /// `{configurable: false}`, plus `{writable: false}` for a frozen data
+    /// property) is an ordinary operation that cannot fail or run script, and
+    /// together they change only the extensible flag and the attributes.
+    /// Returns `false`, changing nothing, for any other object.
+    fn set_integrity_level_ordinary(&self, level: IntegrityLevel) -> bool {
+        use crate::object::internal_methods::ORDINARY_INTERNAL_METHODS;
+        use crate::object::shape::{shared_shape::TransitionKey, slot::SlotAttributes};
+        let vtable = self.vtable();
+        let same = |a: usize, b: usize| a == b;
+        if !same(vtable.__prevent_extensions__ as usize, ORDINARY_INTERNAL_METHODS.__prevent_extensions__ as usize)
+            || !same(vtable.__own_property_keys__ as usize, ORDINARY_INTERNAL_METHODS.__own_property_keys__ as usize)
+            || !same(vtable.__get_own_property__ as usize, ORDINARY_INTERNAL_METHODS.__get_own_property__ as usize)
+            || !same(vtable.__define_own_property__ as usize, ORDINARY_INTERNAL_METHODS.__define_own_property__ as usize)
+        {
+            return false;
+        }
+        let mut o = self.borrow_mut();
+        if o.properties.index_property_keys().next().is_some() {
+            return false;
+        }
+        o.extensible = false;
+        for (key, slot) in o.properties.shape.keys_with_slots() {
+            let mut attributes = slot.attributes - SlotAttributes::CONFIGURABLE;
+            if level == IntegrityLevel::Frozen && !attributes.is_accessor_descriptor() {
+                attributes -= SlotAttributes::WRITABLE;
+            }
+            if attributes != slot.attributes {
+                // Data stays data and an accessor stays an accessor: the
+                // storage does not move.
+                let transition = o
+                    .properties
+                    .shape
+                    .change_attributes_transition(TransitionKey { property_key: key, attributes });
+                o.properties.shape = transition.shape;
+            }
+        }
+        true
     }
 
     /// Check if the object is [`sealed`][IntegrityLevel::Sealed] or [`frozen`][IntegrityLevel::Frozen].

@@ -71,6 +71,14 @@ fn get_by_name<const LENGTH: bool>(
         return Ok(());
     }
 
+    // A site that caches nothing more reads the plain way when it can.
+    if ic.megamorphic.get()
+        && let Some(value) = plain_get(&object, &ic.name.clone().into())
+    {
+        context.vm.set_register(dst.into(), value);
+        return Ok(());
+    }
+
     let key: PropertyKey = ic.name.clone().into();
 
     let context = &mut InternalMethodPropertyContext::new(context);
@@ -102,6 +110,36 @@ fn ordinary_lookup(object: &crate::JsObject) -> bool {
     vtable.__get__ as usize == ORDINARY_INTERNAL_METHODS.__get__ as usize
         && vtable.__get_own_property__ as usize
             == ORDINARY_INTERNAL_METHODS.__get_own_property__ as usize
+}
+
+/// `[[Get]]` of a string or symbol key read off the shapes, while every
+/// object down the chain has ordinary lookups and the property found (if
+/// any) is a data property: what `OrdinaryGet` returns then, without
+/// building descriptors. `None` (an accessor, an exotic object, an index
+/// key) leaves the read to the general path.
+fn plain_get(object: &crate::JsObject, key: &PropertyKey) -> Option<JsValue> {
+    if matches!(key, PropertyKey::Index(_)) {
+        return None;
+    }
+    let mut current = object.clone();
+    loop {
+        if !ordinary_lookup(&current) {
+            return None;
+        }
+        let next = {
+            let borrowed = current.borrow();
+            let properties = borrowed.properties();
+            match properties.shape.lookup(key) {
+                Some(slot) if slot.attributes.is_accessor_descriptor() => return None,
+                Some(slot) => return Some(properties.storage[slot.index as usize].clone()),
+                None => properties.shape.prototype(),
+            }
+        };
+        match next {
+            Some(prototype) => current = prototype,
+            None => return Some(JsValue::undefined()),
+        }
+    }
 }
 
 /// Whether the site's property is still absent from `object` and its
@@ -217,6 +255,14 @@ fn get_by_value<const PUSH_KEY: bool>(
             }
         }
         _ => {}
+    }
+
+    if let Some(value) = plain_get(&object, &key_value) {
+        if PUSH_KEY {
+            context.vm.set_register(key.into(), key_value.into());
+        }
+        context.vm.set_register(dst.into(), value);
+        return Ok(());
     }
 
     let receiver = context.vm.get_register(receiver.into());

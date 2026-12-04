@@ -259,6 +259,11 @@ impl UniqueShape {
         self.property_table().borrow().keys()
     }
 
+    pub(crate) fn keys_with_slots(&self) -> Vec<(PropertyKey, Slot)> {
+        let table = self.property_table().borrow();
+        table.keys_with_slots_n(table.keys.len() as u32)
+    }
+
     /// Return location in memory of the [`UniqueShape`].
     pub(crate) fn to_addr_usize(&self) -> usize {
         let ptr: *const _ = self.inner.as_ref();

@@ -657,13 +657,16 @@ pub(crate) fn ordinary_define_own_property(
         == ORDINARY_INTERNAL_METHODS.__get_own_property__ as usize
         && obj.vtable().__is_extensible__ as usize
             == ORDINARY_INTERNAL_METHODS.__is_extensible__ as usize;
-    if ordinary
-        && let Some(value) = desc.value()
-        && desc.writable().is_some()
-        && desc.enumerable().is_some()
-        && desc.configurable().is_some()
-    {
-        let attributes = desc.to_slot_attributes();
+    // A data or generic descriptor adds a data property, its absent fields
+    // defaulted (`false`, `undefined`), as step 2.c of
+    // ValidateAndApplyPropertyDescriptor does.
+    if ordinary && desc.get().is_none() && desc.set().is_none() {
+        let mut attributes = SlotAttributes::empty();
+        attributes.set(SlotAttributes::WRITABLE, desc.writable() == Some(true));
+        attributes.set(SlotAttributes::ENUMERABLE, desc.enumerable() == Some(true));
+        attributes.set(SlotAttributes::CONFIGURABLE, desc.configurable() == Some(true));
+        let undefined = JsValue::undefined();
+        let value = desc.value().unwrap_or(&undefined);
         let mut o = obj.borrow_mut();
         if o.extensible
             && o.properties

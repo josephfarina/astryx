@@ -212,6 +212,14 @@ impl Shape {
         }
     }
 
+    /// The keys with their slots, in the order of [`Shape::keys`].
+    pub(crate) fn keys_with_slots(&self) -> Vec<(PropertyKey, Slot)> {
+        match &self.inner {
+            Inner::Shared(shape) => shape.keys_with_slots(),
+            Inner::Unique(shape) => shape.keys_with_slots(),
+        }
+    }
+
     /// Returns the keys of the [`Shape`], in insertion order.
     #[inline]
     #[must_use]

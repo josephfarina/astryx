@@ -46,6 +46,19 @@ impl PropertyTableInner {
             .collect()
     }
 
+    /// The first `n` keys with their slots: strings, then symbols, each in
+    /// insertion order (the order of `keys_cloned_n`).
+    pub(crate) fn keys_with_slots_n(&self, n: u32) -> Vec<(PropertyKey, Slot)> {
+        let n = n as usize;
+        let first = self.keys.iter().take(n);
+        first
+            .clone()
+            .filter(|(key, _)| matches!(key, PropertyKey::String(_)))
+            .chain(first.filter(|(key, _)| matches!(key, PropertyKey::Symbol(_))))
+            .cloned()
+            .collect()
+    }
+
     /// Returns a new table with `n` cloned properties.
     pub(crate) fn clone_count(&self, n: u32) -> Self {
         let n = n as usize;

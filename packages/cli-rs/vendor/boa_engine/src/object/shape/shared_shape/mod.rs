@@ -462,6 +462,11 @@ impl SharedShape {
         property_table.keys_cloned_n(self.property_count())
     }
 
+    pub(crate) fn keys_with_slots(&self) -> Vec<(PropertyKey, super::slot::Slot)> {
+        let property_table = self.property_table().inner().borrow();
+        property_table.keys_with_slots_n(self.property_count())
+    }
+
     /// Returns a new [`UniqueShape`] with the properties of the [`SharedShape`].
     pub(crate) fn to_unique(&self) -> UniqueShape {
         UniqueShape::new(

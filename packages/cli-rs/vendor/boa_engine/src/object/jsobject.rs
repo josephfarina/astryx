@@ -678,6 +678,10 @@ impl JsObject {
     ///
     /// [spec]: https://tc39.es/ecma262/#sec-topropertydescriptor
     pub fn to_property_descriptor(&self, context: &mut Context) -> JsResult<PropertyDescriptor> {
+        if let Some(desc) = self.to_property_descriptor_plain() {
+            return Ok(desc);
+        }
+
         // 1 is implemented on the method `to_property_descriptor` of value
 
         // 2. Let desc be a new Property Descriptor that initially has no fields.
@@ -764,6 +768,85 @@ Cannot both specify accessors and a value or writable attribute",
 
         // 16. Return desc.
         Ok(desc.build())
+    }
+
+    /// `ToPropertyDescriptor` for a plain descriptor object, read off the
+    /// shapes: an ordinary object whose six fields are own data properties
+    /// or absent, with a prototype (if any) that is an ordinary object with
+    /// no prototype and the fields as data properties or absent. Every
+    /// `HasProperty`/`Get` of the general path is then an ordinary lookup
+    /// that runs no script, so the result is the same. `None` for anything
+    /// else (an accessor field, a non-callable `get`/`set`, an exotic object),
+    /// which the general path handles.
+    fn to_property_descriptor_plain(&self) -> Option<PropertyDescriptor> {
+        use crate::object::internal_methods::ORDINARY_INTERNAL_METHODS;
+        fn plain(o: &JsObject) -> bool {
+            let v = o.vtable();
+            v.__try_get__ as usize == ORDINARY_INTERNAL_METHODS.__try_get__ as usize
+                && v.__get_own_property__ as usize == ORDINARY_INTERNAL_METHODS.__get_own_property__ as usize
+                && v.__has_property__ as usize == ORDINARY_INTERNAL_METHODS.__has_property__ as usize
+                && v.__get__ as usize == ORDINARY_INTERNAL_METHODS.__get__ as usize
+        }
+        /// The field's own data value; `Some(None)` when absent, `None` for
+        /// an accessor.
+        fn own(o: &JsObject, key: &PropertyKey) -> Option<Option<JsValue>> {
+            let b = o.borrow();
+            match b.properties().shape.lookup(key) {
+                None => Some(None),
+                Some(slot) if slot.attributes.is_accessor_descriptor() => None,
+                Some(slot) => Some(Some(b.properties().storage[slot.index as usize].clone())),
+            }
+        }
+        if !plain(self) {
+            return None;
+        }
+        let proto = self.borrow().properties().shape.prototype();
+        if let Some(p) = &proto
+            && (!plain(p) || p.borrow().properties().shape.prototype().is_some())
+        {
+            return None;
+        }
+        let proto_lacks_fields = proto.as_ref().is_none_or(proto_lacks_descriptor_fields);
+        let field = |name: JsString| -> Option<Option<JsValue>> {
+            let key = PropertyKey::from(name);
+            match own(self, &key)? {
+                Some(v) => Some(Some(v)),
+                None => match &proto {
+                    Some(_) if proto_lacks_fields => Some(None),
+                    Some(p) => own(p, &key),
+                    None => Some(None),
+                },
+            }
+        };
+        let enumerable = field(js_string!("enumerable"))?;
+        let configurable = field(js_string!("configurable"))?;
+        let value = field(js_string!("value"))?;
+        let writable = field(js_string!("writable"))?;
+        let get = field(js_string!("get"))?;
+        let set = field(js_string!("set"))?;
+        let callable = |f: &Option<JsValue>| {
+            f.as_ref().is_none_or(|v| v.is_undefined() || v.as_object().is_some_and(|o| o.is_callable()))
+        };
+        if !callable(&get) || !callable(&set) {
+            return None;
+        }
+        if (get.is_some() || set.is_some()) && (value.is_some() || writable.is_some()) {
+            return None;
+        }
+        let mut desc = PropertyDescriptor::builder();
+        if let Some(v) = enumerable {
+            desc = desc.enumerable(v.to_boolean());
+        }
+        if let Some(v) = configurable {
+            desc = desc.configurable(v.to_boolean());
+        }
+        if let Some(v) = value {
+            desc = desc.value(v);
+        }
+        if let Some(v) = writable {
+            desc = desc.writable(v.to_boolean());
+        }
+        Some(desc.maybe_get(get).maybe_set(set).build())
     }
 
     // Allow lint, false positive.
@@ -1322,4 +1405,35 @@ impl<T: NativeObject> Debug for JsObject<T> {
             f.write_str("{ ... }")
         }
     }
+}
+
+const DESCRIPTOR_FIELDS: [&str; 6] = ["enumerable", "configurable", "value", "writable", "get", "set"];
+
+thread_local! {
+    /// The last prototype shape found to have none of the descriptor fields,
+    /// with its version (see `Shape::version`).
+    static FIELDLESS_PROTO: std::cell::RefCell<Option<(super::shape::Shape, u32)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Whether `proto` has none of the six descriptor fields as own properties
+/// (most often `Object.prototype`, read on every `defineProperty`).
+fn proto_lacks_descriptor_fields(proto: &JsObject) -> bool {
+    let b = proto.borrow();
+    let shape = &b.properties().shape;
+    let known = FIELDLESS_PROTO.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|(s, v)| s.to_addr_usize() == shape.to_addr_usize() && *v == shape.version())
+    });
+    if known {
+        return true;
+    }
+    let lacks = DESCRIPTOR_FIELDS
+        .iter()
+        .all(|f| shape.lookup(&PropertyKey::from(JsString::from(*f))).is_none());
+    if lacks {
+        FIELDLESS_PROTO.with(|c| *c.borrow_mut() = Some((shape.clone(), shape.version())));
+    }
+    lacks
 }
