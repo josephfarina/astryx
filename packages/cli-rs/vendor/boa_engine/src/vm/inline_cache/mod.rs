@@ -36,6 +36,19 @@ pub(crate) struct InlineCache {
     /// Whether this access site has seen too many shapes and should no longer be cached.
     #[unsafe_ignore_trace]
     pub(crate) megamorphic: Cell<bool>,
+
+    /// The last prototype chain this site found the property absent from.
+    pub(crate) absent: GcRefCell<Option<Vec<AbsentLink>>>,
+}
+
+/// One object of a prototype chain a property was found absent from: its
+/// shape and the shape's version. The same shapes and versions down a chain
+/// mean the same properties and prototypes, so the property is still absent.
+#[derive(Clone, Debug, Trace, Finalize)]
+pub(crate) struct AbsentLink {
+    pub(crate) shape: Shape,
+    #[unsafe_ignore_trace]
+    pub(crate) version: u32,
 }
 
 impl fmt::Display for InlineCache {
@@ -59,6 +72,7 @@ impl InlineCache {
             name,
             entries: GcRefCell::new(ArrayVec::new()),
             megamorphic: Cell::new(false),
+            absent: GcRefCell::new(None),
         }
     }
 

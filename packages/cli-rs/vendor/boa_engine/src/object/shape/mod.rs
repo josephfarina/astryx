@@ -193,6 +193,16 @@ impl Shape {
         }
     }
 
+    /// Changes made to the shape in place so far: always 0 for a shared
+    /// shape, which never changes. A shape (by address) and its version
+    /// identify one set of properties and one prototype.
+    pub(crate) fn version(&self) -> u32 {
+        match &self.inner {
+            Inner::Shared(_) => 0,
+            Inner::Unique(shape) => shape.version(),
+        }
+    }
+
     /// Whether the shape has an enumerable string-keyed property (read off
     /// the property table, without lookups).
     pub(crate) fn has_enumerable_string_key(&self) -> bool {

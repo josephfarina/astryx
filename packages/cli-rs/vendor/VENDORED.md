@@ -95,6 +95,13 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   `for…in` stops at a last prototype with no enumerable own property
   (`Object.prototype`) without listing its keys.
 
+- `vm/inline_cache/mod.rs`, `vm/opcode/get/property.rs`,
+  `object/shape/unique_shape.rs`, `object/shape/mod.rs`: a property-name
+  read that finds the property absent remembers the prototype chain it
+  searched (each object's shape and the shape's version; a unique shape
+  now counts its in-place changes). The next read at that site whose
+  chain has the same shapes at the same versions, all with ordinary
+  lookups, gives `undefined` without searching.
 - `value/operations.rs`: string `+` concatenates through
   `JsString::concat_strings` (a rope for long results, see boa_string);
   `context/intrinsics.rs`, `builtins/object/for_in_iterator.rs`: every

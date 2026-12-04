@@ -1,7 +1,7 @@
 use super::{
     JsPrototype, ObjectStorage, PropertyDescriptor, PropertyKey,
     shape::{
-        ChangeTransitionAction, RootShape, Shape, UniqueShape, WeakShape,
+        ChangeTransitionAction, RootShape, Shape, UniqueShape,
         property_table::PropertyTableInner,
         shared_shape::TransitionKey,
         slot::{Slot, SlotAttributes},
@@ -718,10 +718,10 @@ impl PropertyMap {
             if e.attributes != attributes || e.key != *key {
                 return None;
             }
-            if e.from.upgrade()?.to_addr_usize() != self.shape.to_addr_usize() {
+            if e.from.to_addr_usize() != self.shape.to_addr_usize() {
                 return None;
             }
-            e.to.upgrade()
+            Some(e.to.clone())
         }) else {
             return false;
         };
@@ -1103,12 +1103,13 @@ impl ExactSizeIterator for IndexPropertyValues<'_> {
 /// An insert transition made recently: adding `key` with `attributes` to an
 /// object of the shared shape `from` gives the shared shape `to`. Shared
 /// shapes never change, and an insert transition exists only for a key the
-/// shape lacks, so while both shapes live the entry stays true.
+/// shape lacks, so the entry stays true. The table holds both shapes (it is
+/// small, and a weak reference would cost an allocation per entry).
 struct InsertTransition {
-    from: WeakShape,
+    from: Shape,
     key: PropertyKey,
     attributes: SlotAttributes,
-    to: WeakShape,
+    to: Shape,
 }
 
 const INSERT_ENTRIES: usize = 1024;
@@ -1147,10 +1148,10 @@ fn remember_insert(from: &Shape, key: &PropertyKey, attributes: SlotAttributes, 
     };
     INSERTS.with(|c| {
         c.borrow_mut()[index] = Some(InsertTransition {
-            from: from.into(),
+            from: from.clone(),
             key: key.clone(),
             attributes,
-            to: to.into(),
+            to: to.clone(),
         });
     });
 }

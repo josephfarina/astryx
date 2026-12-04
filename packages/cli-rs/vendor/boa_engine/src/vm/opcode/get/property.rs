@@ -66,6 +66,11 @@ fn get_by_name<const LENGTH: bool>(
 
     drop(object_borrowed);
 
+    if still_absent(ic, &object) {
+        context.vm.set_register(dst.into(), JsValue::undefined());
+        return Ok(());
+    }
+
     let key: PropertyKey = ic.name.clone().into();
 
     let context = &mut InternalMethodPropertyContext::new(context);
@@ -73,6 +78,12 @@ fn get_by_name<const LENGTH: bool>(
 
     // Cache the property.
     let slot = *context.slot();
+    if result.is_undefined()
+        && !slot.attributes.contains(SlotAttributes::FOUND)
+        && matches!(key, PropertyKey::String(_))
+    {
+        remember_absent(&context.vm.frame().code_block.ic[usize::from(index)], &object);
+    }
     if slot.is_cacheable() {
         let ic = &context.vm.frame().code_block.ic[usize::from(index)];
         let object_borrowed = object.borrow();
@@ -82,6 +93,66 @@ fn get_by_name<const LENGTH: bool>(
 
     context.vm.set_register(dst.into(), result);
     Ok(())
+}
+
+/// Whether property lookups on `object` are the ordinary ones.
+fn ordinary_lookup(object: &crate::JsObject) -> bool {
+    use crate::object::internal_methods::ORDINARY_INTERNAL_METHODS;
+    let vtable = object.vtable();
+    vtable.__get__ as usize == ORDINARY_INTERNAL_METHODS.__get__ as usize
+        && vtable.__get_own_property__ as usize
+            == ORDINARY_INTERNAL_METHODS.__get_own_property__ as usize
+}
+
+/// Whether the site's property is still absent from `object` and its
+/// prototypes: the chain it was last found absent from, with the same
+/// shapes at the same versions, all with ordinary lookups.
+fn still_absent(ic: &crate::vm::InlineCache, object: &crate::JsObject) -> bool {
+    let absent = ic.absent.borrow();
+    let Some(links) = absent.as_ref() else {
+        return false;
+    };
+    let mut current = object.clone();
+    for (i, link) in links.iter().enumerate() {
+        if !ordinary_lookup(&current) {
+            return false;
+        }
+        let next = {
+            let borrowed = current.borrow();
+            let shape = borrowed.shape();
+            if shape.to_addr_usize() != link.shape.to_addr_usize() || shape.version() != link.version {
+                return false;
+            }
+            shape.prototype()
+        };
+        match next {
+            Some(prototype) => current = prototype,
+            None => return i + 1 == links.len(),
+        }
+    }
+    false
+}
+
+/// Remembers the chain from `object` its property was just found absent from.
+fn remember_absent(ic: &crate::vm::InlineCache, object: &crate::JsObject) {
+    let mut links = Vec::new();
+    let mut current = object.clone();
+    loop {
+        if !ordinary_lookup(&current) || links.len() == 8 {
+            return;
+        }
+        let next = {
+            let borrowed = current.borrow();
+            let shape = borrowed.shape();
+            links.push(crate::vm::inline_cache::AbsentLink { shape: shape.clone(), version: shape.version() });
+            shape.prototype()
+        };
+        match next {
+            Some(prototype) => current = prototype,
+            None => break,
+        }
+    }
+    *ic.absent.borrow_mut() = Some(links);
 }
 
 fn get_by_value<const PUSH_KEY: bool>(

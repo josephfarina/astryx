@@ -20,6 +20,11 @@ struct Inner {
 
     /// The prototype of the shape.
     prototype: GcRefCell<JsPrototype>,
+
+    /// Counts the changes made in place, so a cache of a lookup result
+    /// can tell the shape it saw from the shape now (see `version`).
+    #[unsafe_ignore_trace]
+    version: std::cell::Cell<u32>,
 }
 
 /// Represents a [`Shape`] that is not shared with any other object.
@@ -40,6 +45,7 @@ impl UniqueShape {
             inner: Gc::new(Inner {
                 property_table: RefCell::new(property_table),
                 prototype: GcRefCell::new(prototype),
+                version: std::cell::Cell::new(0),
             }),
         }
     }
@@ -49,8 +55,18 @@ impl UniqueShape {
         property_table: PropertyTableInner,
         prototype: JsPrototype,
     ) {
+        self.bump();
         *self.inner.property_table.borrow_mut() = property_table;
         *self.inner.prototype.borrow_mut() = prototype;
+    }
+
+    /// The number of in-place changes made to the shape so far.
+    pub(crate) fn version(&self) -> u32 {
+        self.inner.version.get()
+    }
+
+    fn bump(&self) {
+        self.inner.version.set(self.inner.version.get().wrapping_add(1));
     }
 
     /// Get the prototype of the [`UniqueShape`].
@@ -65,6 +81,7 @@ impl UniqueShape {
 
     /// Inserts a new property into the [`UniqueShape`].
     pub(crate) fn insert_property_transition(&self, key: TransitionKey) -> Self {
+        self.bump();
         let mut property_table = self.property_table().borrow_mut();
         property_table.insert(key.property_key, key.attributes);
         self.clone()
@@ -74,6 +91,7 @@ impl UniqueShape {
     ///
     /// This will cause the current shape to be invalidated, and a new [`UniqueShape`] will be returned.
     pub(crate) fn remove_property_transition(&self, key: &PropertyKey) -> Self {
+        self.bump();
         let mut property_table = self.property_table().borrow_mut();
         let Some((index, _attributes)) = property_table.map.remove(key) else {
             return self.clone();
@@ -136,6 +154,7 @@ impl UniqueShape {
         &self,
         key: &TransitionKey,
     ) -> ChangeTransition<Shape> {
+        self.bump();
         let mut property_table = self.property_table().borrow_mut();
         let Some((index, slot)) = property_table.map.get_mut(&key.property_key) else {
             unreachable!("Attribute change can only happen on existing property")
@@ -220,6 +239,7 @@ impl UniqueShape {
     ///
     /// This will cause the current shape to be invalidated, and a new [`UniqueShape`] will be returned.
     pub(crate) fn change_prototype_transition(&self, prototype: JsPrototype) -> Self {
+        self.bump();
         let mut property_table = self.inner.property_table.borrow_mut();
 
         // We need to create a new unique shape,
