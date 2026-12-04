@@ -456,8 +456,20 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         ));
     }
 
-    let mut ctx = Ctx { dir: dir.clone(), root: site.clone(), warnings, counted: vec![], local_assets: vec![] };
-    markup = inline_assets(&markup, true, &mut ctx)?;
+    let mut ctx = super::assets::AssetCtx {
+        dir: dir.clone(),
+        page_dir: dir.clone(),
+        root: site.clone(),
+        warnings,
+        counted: vec![],
+        local_assets: vec![],
+        leave_large_style_assets: false,
+        rewrites: indexmap::IndexMap::new(),
+        carried: Some(indexmap::IndexMap::new()),
+        srcsets: vec![],
+        remote: None,
+    };
+    markup = super::assets::inline_assets(&markup, super::assets::Kind::Html, &mut ctx)?;
     markup = regex_replace(r#"<link rel="preload"[^>]*\/?>"#, "g", &markup, |_, _| Ok(String::new()))?;
     if regress::Regex::with_flags(r"<script\b", "i").unwrap().find(&markup).is_some() {
         ctx.warnings.push(Warning {
@@ -522,7 +534,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     for (file, cut) in &parts {
         let text = if o.cut_font_faces { super::css::cut_font_faces_unported(cut) } else { cut.clone() };
         let saved = std::mem::replace(&mut ctx.dir, np::dirname(file));
-        let inlined = inline_assets(&text, false, &mut ctx);
+        let inlined = super::assets::inline_assets(&text, super::assets::Kind::Css, &mut ctx);
         ctx.dir = saved;
         css_out.push_str(&inlined.map_err(|e| e)?);
     }
@@ -532,7 +544,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         }
     }
     if !message.css.is_empty() {
-        css_out.push_str(&inline_assets(&message.css, false, &mut ctx)?);
+        css_out.push_str(&super::assets::inline_assets(&message.css, super::assets::Kind::Css, &mut ctx)?);
     }
     css_out = regex_replace(r"<\/style", "gi", &css_out, |_, _| Ok("<\\/style".into()))?;
 
@@ -745,7 +757,33 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
             image_bytes.push((sha256_hex(&bytes), bytes));
         }
     }
-    let page_script = script.as_ref().map(|s| {
+    // The script draws the page again with the paths the page wrote: a
+    // local path becomes its data, read from the first paint where it
+    // carries it.
+    let carried_marks = ctx.carried.clone().unwrap_or_default();
+    let local = super::carry_script::local_rewrites(&ctx.rewrites);
+    let mut sinks: Vec<(String, String)> = vec![];
+    let mut reads: Vec<super::carry_script::Read> = vec![];
+    let listed = super::carry_script::listed_candidates(&carried_marks, &ctx.srcsets, &ctx.rewrites);
+    for (url, fetched) in ctx.remote.iter().flatten() {
+        let super::assets::Fetched::Uri(uri) = fetched else { continue };
+        match super::carry_script::first_paint_read(url, &carried_marks, &listed) {
+            Some(read) => reads.push(read),
+            None => sinks.push((url.clone(), uri.clone())),
+        }
+    }
+    let drawn = script.as_ref().map(|s| {
+        let mut text = super::carry_script::with_carried_paths(s, &local, &carried_marks, &ctx.srcsets, &ctx.rewrites, script_is_module);
+        let prelude_text = super::carry_script::carried_prelude();
+        let mut prelude = if reads.is_empty() { String::new() } else { prelude_text.clone() };
+        if let Some(rest) = text.strip_prefix(prelude_text.as_str()) {
+            prelude = prelude_text.clone();
+            text = rest.to_string();
+        }
+        let sink_text = if sinks.len() + reads.len() > 0 { super::carry_script::image_sinks(&sinks, &reads) } else { String::new() };
+        format!("{prelude}{sink_text}{text}")
+    });
+    let page_script = drawn.as_ref().map(|s| {
         with_uncarried_images(s, &carried_sha, |sha, prefix| image_bytes.iter().find(|(h, _)| h == sha).map(|(_, b)| format!("{prefix},{}", base64(b))))
     });
     let script_tag = match &page_script {

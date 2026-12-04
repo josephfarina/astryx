@@ -3,7 +3,9 @@
 //! runs in-process (StyleX compiled natively, charts drawn in a native DOM),
 //! and `--reverse` restores or rebuilds the source.
 
+pub mod assets;
 pub mod browser;
+pub mod carry_script;
 pub mod charts;
 pub mod class_alias;
 pub mod css;

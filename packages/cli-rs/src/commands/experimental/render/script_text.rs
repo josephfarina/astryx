@@ -468,3 +468,35 @@ return (
 (attr === 'poster' && tag === 'video')
 );
 }))"###;
+
+/// `compactSource(parseSrcset)`: the srcset reader as the file's script runs it.
+pub const PARSE_SRCSET: &str = r###"function parseSrcset(value) {
+const candidates = [];
+const space = ( c) => /\s/.test(c);
+let i = 0;
+while (i < value.length) {
+while (i < value.length && (space(value[i]) || value[i] === ',')) i++;
+if (i >= value.length) break;
+const start = i;
+while (i < value.length && !space(value[i])) i++;
+let url = value.slice(start, i);
+let descriptor = '';
+if (url.endsWith(',')) {
+url = url.replace(/,+$/, '');
+} else {
+let depth = 0;
+const begin = i;
+while (i < value.length) {
+const c = value[i];
+if (c === '(') depth++;
+else if (c === ')') depth = Math.max(0, depth - 1);
+else if (c === ',' && depth === 0) break;
+i++;
+}
+descriptor = value.slice(begin, i).trim();
+if (value[i] === ',') i++;
+}
+if (url) candidates.push({url, descriptor});
+}
+return candidates;
+}"###;
