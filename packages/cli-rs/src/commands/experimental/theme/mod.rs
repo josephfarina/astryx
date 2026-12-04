@@ -6,6 +6,7 @@
 pub mod compile;
 pub mod context;
 pub mod folders;
+pub mod hashes;
 pub mod lock;
 pub mod next_config;
 pub mod normal;
