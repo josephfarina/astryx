@@ -3,6 +3,7 @@
 //! and their receipts (clients/cli/commands/experimental/theme.mjs).
 
 use super::context::{edited_themes, refuse, require_project, theme_files, Extra};
+use super::folders::shown;
 use super::options::{preview_flags_once, preview_options_read, Answer};
 use super::preview::*;
 use super::project::{flat_record, project};
@@ -583,7 +584,36 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
     if let Some(r) = recover_preview(cwd, &at.dir)? {
         notes.push(r);
     }
+    if let Some(u) = super::add_write::core_stylesheet_missing(cwd, &at) {
+        notes.push(u);
+    }
+    notes.extend(super::add_write::next_config_notes(cwd));
     let existing = read_preview(cwd, &at.dir, &pf)?;
+    let had_record = existing.is_some();
+    let mut data: crate::json::Map<String, Value> = match &existing {
+        Some(d) => d.raw.as_object().cloned().unwrap_or_default(),
+        None => {
+            let mut m = crate::json::Map::new();
+            m.insert("version".into(), Value::from(1));
+            m.insert("theme".into(), Value::Null);
+            m.insert("pages".into(), Value::Array(vec![]));
+            m.insert("files".into(), Value::Array(vec![]));
+            m
+        }
+    };
+    if !had_record {
+        // The folders over a new preview folder that are not there yet.
+        let top = at.app.clone().unwrap_or_else(|| cwd.to_string());
+        let mut made = 0;
+        let mut up = np::dirname(&at.dir);
+        while up.starts_with(&format!("{top}/")) && !np::exists(&up) {
+            made += 1;
+            up = np::dirname(&up);
+        }
+        if made > 0 {
+            data.insert("parents".into(), Value::from(made));
+        }
+    }
     let wore: Option<String> = existing.as_ref().and_then(|d| d.theme.clone());
     let again_with = |t: Option<&str>| {
         format!(
@@ -615,14 +645,332 @@ fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptio
     if let Some(t) = worn.as_deref() {
         super::preview_app::worn_theme(cwd, t, &again_with, &without)?;
     }
-    crate::commands::experimental::theme_editor::cache::open_project(std::path::Path::new(cwd)).map_err(super::preview_app::api)?;
-    if !words.is_empty() && named.is_none() {
-        let app_root = app_root_of(cwd, &at.dir);
-        super::ranking::ranked_pages(inv, &words, cwd, &mut notes, &format!("{tf}{pf}"), Some(&app_root), cut.as_ref())?;
+    data.insert("theme".into(), worn.clone().map(Value::String).unwrap_or(Value::Null));
+    let switched = had_record && wore != worn;
+    let gone = wore.as_deref().filter(|w| worn.is_none() && !np::exists(&super::context::theme_files(cwd, w).dir)).map(String::from);
+    if switched && gone.is_none() {
+        notes.push(format!(
+            "the preview now wears {} (was {}), so its pages are written again",
+            worn.clone().unwrap_or_else(|| "the app's own theme".into()),
+            wore.clone().unwrap_or_else(|| "the app's own theme".into())
+        ));
     }
-    // TEMP: the rest of addPreview (checking and writing the pages, the
-    // route and the record) is not ported yet.
-    Err(ApiError::new("astryx-rs: not cloned yet: writing the theme preview's pages", "ERR_UNKNOWN"))
+    let project = crate::commands::experimental::theme_editor::cache::open_project(std::path::Path::new(cwd)).map_err(super::preview_app::api)?;
+    let page_ids = |data: &crate::json::Map<String, Value>| -> Vec<String> { super::add_write::pages(data).iter().map(|p| super::add_write::page_field(p, "id")).collect() };
+    if worn.is_some() {
+        // TEMP: a preview that wears an editor theme needs the theme's
+        // settings loaded (its Colors page, its route's imports), which the
+        // editor's loader does not do yet.
+        return Err(ApiError::new("astryx-rs: not cloned yet: a theme preview that wears an editor theme", "ERR_UNKNOWN"));
+    }
+    let has_colors = page_ids(&data).iter().any(|id| id == "colors");
+    let default_page = |id: &str| -> Result<(String, String, String), ApiError> {
+        Ok(if id == "overview" {
+            (id.to_string(), "Overview".to_string(), super::pages::overview_page_source(&project, worn.as_deref(), has_colors))
+        } else {
+            let ctx = crate::commands::experimental::theme_editor::context::context(std::path::Path::new(cwd)).map_err(super::preview_app::api)?;
+            (id.to_string(), "Components".to_string(), super::pages::components_page_source(&project, worn.as_deref(), Some(&ctx.c)).map_err(super::preview_app::api)?)
+        })
+    };
+    let mut add: Vec<(String, String, String)> = Vec::new();
+    let mut skipped: Vec<Value> = Vec::new();
+    let mut matched: Vec<Value> = Vec::new();
+    let mut runs: Vec<String> = Vec::new();
+    let mut stylex_skipped = false;
+    let mut first_skipped = false;
+    let explicit = named.is_some();
+    let top: usize = o.top.as_deref().and_then(|t| t.parse().ok()).unwrap_or(1);
+    let app_root = app_root_of(cwd, &at.dir);
+    if words.is_empty() && !explicit {
+        add.push(default_page("overview")?);
+        add.push(default_page("components")?);
+        if let Some(id) = &asked_id {
+            let there = super::add_write::pages(&data).into_iter().find(|p| super::add_write::page_field(p, "id") == *id);
+            if let Some(t) = there.filter(|t| np::exists(&np::join2(&at.dir, &format!("{}.tsx", super::add_write::page_field(t, "file"))))) {
+                let _ = t;
+                return Err(refuse(
+                    "ERR_FILE_EXISTS",
+                    &format!("The {id} page is already in the preview; it is kept up to date as the theme changes."),
+                    Extra::run([format!("{PREVIEW} list{pf}")]),
+                ));
+            }
+            if !add.iter().any(|a| a.0 == *id) {
+                let message = if id == "colors" {
+                    "There is no Colors page to add: the preview wears the app's own theme, and the page shows an editor theme's colors.".to_string()
+                } else {
+                    format!("The {id} page cannot be added here.")
+                };
+                return Err(refuse("ERR_NOT_FOUND", &message, Extra::run([format!("{PREVIEW} list{pf}")])));
+            }
+            add.retain(|a| a.0 == *id);
+        }
+    } else {
+        let flags = format!("{tf}{pf}");
+        let data_now = data.clone();
+        let dir_now = at.dir.clone();
+        let addable = move || -> Vec<String> {
+            ["overview", "components"]
+                .iter()
+                .map(|s| s.to_string())
+                .filter(|id| {
+                    !super::add_write::pages(&data_now)
+                        .iter()
+                        .any(|p| super::add_write::page_field(p, "id") == *id && np::exists(&np::join2(&dir_now, &format!("{}.tsx", super::add_write::page_field(p, "file")))))
+                })
+                .collect()
+        };
+        let picks = match named.as_deref() {
+            Some(n) => vec![super::ranking::named_template(cwd, n, &flags, &addable, Some(&app_root))?],
+            None => super::ranking::ranked_pages(inv, &words, cwd, &mut notes, &flags, Some(&app_root), cut.as_ref())?,
+        };
+        for (i, pick) in picks.iter().enumerate() {
+            if add.len() >= if explicit { 1 } else { top } {
+                break;
+            }
+            let source = super::ranking::template_source(cwd, &pick.name)?;
+            let needs = super::ranking::page_needs(&app_root, &source);
+            if !needs.none() {
+                let reason = format!(
+                    "{}{}",
+                    super::ranking::skip_reason(&needs),
+                    if needs.no_command { " (the app has more than one lockfile, so install it with the package manager you use)" } else { "" }
+                );
+                let mut m = crate::json::Map::new();
+                m.insert("page".into(), Value::String(pick.name.clone()));
+                m.insert("reason".into(), Value::String(reason));
+                m.insert("installCommand".into(), needs.install_command.clone().map(Value::String).unwrap_or(Value::Null));
+                if let Some(g) = &needs.install_guidance {
+                    m.insert("installGuidance".into(), Value::String(g.clone()));
+                }
+                skipped.push(Value::Object(m));
+                if let Some(r) = needs.install_guidance.clone().or(needs.install_command.clone()) {
+                    runs.push(r);
+                }
+                if needs.stylex_compiler {
+                    stylex_skipped = true;
+                }
+                if i == 0 {
+                    first_skipped = true;
+                }
+                continue;
+            }
+            add.push((pick.name.clone(), pick.display_name.clone(), source));
+            let mut m = crate::json::Map::new();
+            m.insert("page".into(), Value::String(pick.name.clone()));
+            m.insert("why".into(), Value::String(pick.why.clone()));
+            matched.push(Value::Object(m));
+        }
+    }
+    let field = |v: &Value, k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    for sk in &skipped {
+        let run = sk.get("installGuidance").and_then(|g| g.as_str()).map(String::from).or_else(|| sk.get("installCommand").and_then(|c| c.as_str()).map(String::from));
+        notes.push(format!("the {} page was not added: it {}{}", field(sk, "page"), field(sk, "reason"), run.map(|r| format!("; {r}, then add it again")).unwrap_or_default()));
+    }
+    if first_skipped && !add.is_empty() && !explicit {
+        notes.push(format!("added {} in its place", add.iter().map(|a| a.0.clone()).collect::<Vec<_>>().join(", ")));
+    }
+    if add.is_empty() {
+        let mut run: Vec<String> = Vec::new();
+        for r in runs {
+            if !run.contains(&r) {
+                run.push(r);
+            }
+        }
+        if stylex_skipped {
+            run.push("astryx docs styling-overview  # how to add a StyleX compiler".into());
+        }
+        run.push(format!("{PREVIEW} add{tf}{pf}  # the default pages, which need nothing more"));
+        return Err(refuse(
+            "ERR_DEP_MISSING",
+            &format!(
+                "No page was added: {}.{}",
+                skipped.iter().map(|s| format!("the {} page {}", field(s, "page"), field(s, "reason"))).collect::<Vec<_>>().join("; "),
+                cut.as_ref().map(|c| format!(" {}, so the pages were picked from those: put the words that name the page first.", c.why)).unwrap_or_default()
+            ),
+            Extra::run(run),
+        ));
+    }
+    if switched {
+        for id in ["overview", "components"] {
+            if page_ids(&data).iter().any(|p| p == id) && !add.iter().any(|a| a.0 == id) {
+                add.push(default_page(id)?);
+            }
+        }
+    }
+    // The plan: every check below runs before the first write.
+    let free = {
+        let base = { let b = np::basename(&at.dir); if b.is_empty() { "theme-preview".to_string() } else { b } };
+        let parent = np::dirname(&at.dir);
+        let mut n = 2;
+        while np::exists(&np::join2(&parent, &format!("{base}-{n}"))) {
+            n += 1;
+        }
+        shown(cwd, &np::join2(&parent, &format!("{base}-{n}")))
+    };
+    let elsewhere = retry(Some(&free));
+    let moved = super::add_write::moved_pages(cwd, &at.dir, &mut data)?;
+    let mut writes: Vec<super::add_write::Write> = moved.writes.clone();
+    let set_write = |writes: &mut Vec<super::add_write::Write>, w: super::add_write::Write| match writes.iter_mut().find(|x| x.rel == w.rel) {
+        Some(x) => *x = w,
+        None => writes.push(w),
+    };
+    let mut added: Vec<String> = Vec::new();
+    let mut refreshed: Vec<String> = Vec::new();
+    for (id, label, text) in &add {
+        let rel = format!("{PAGES_DIR}/{id}.tsx");
+        if !moved.moved.contains(id) {
+            super::add_write::check_write(cwd, &at.dir, &data, &rel, text, &elsewhere)?;
+        }
+        set_write(&mut writes, super::add_write::Write { rel: rel.clone(), text: text.clone(), keep_hash: false });
+        let mut files = super::add_write::strs(&data, "files");
+        if !files.contains(&rel) {
+            files.push(rel.clone());
+            super::add_write::set_strs(&mut data, "files", &files);
+        }
+        let mut list = super::add_write::pages(&data);
+        let had = list.iter().position(|p| super::add_write::page_field(p, "id") == *id);
+        let on_disk = np::exists(&np::join2(&at.dir, &rel));
+        match had {
+            Some(i) => {
+                list[i].insert("label".into(), Value::String(label.clone()));
+                if on_disk { refreshed.push(id.clone()) } else { added.push(id.clone()) }
+            }
+            None => {
+                let mut m = crate::json::Map::new();
+                m.insert("id".into(), Value::String(id.clone()));
+                m.insert("label".into(), Value::String(label.clone()));
+                m.insert("file".into(), Value::String(format!("{PAGES_DIR}/{id}")));
+                list.push(m);
+                added.push(id.clone());
+            }
+        }
+        super::add_write::set_pages(&mut data, list);
+    }
+    // A recorded page whose file is gone is written again, or else left
+    // out of the nav.
+    let mut rewrote: Vec<String> = Vec::new();
+    let mut dropped: Vec<String> = Vec::new();
+    for p in super::add_write::pages(&data) {
+        let id = super::add_write::page_field(&p, "id");
+        let rel = format!("{}.tsx", super::add_write::page_field(&p, "file"));
+        if writes.iter().any(|w| w.rel == rel) || np::exists(&np::join2(&at.dir, &rel)) {
+            continue;
+        }
+        let files = super::add_write::strs(&data, "files");
+        if id == "colors" && files.contains(&rel) && gone.is_some() {
+            continue;
+        }
+        let text = if files.contains(&rel) {
+            if id == "overview" || id == "components" {
+                Some(default_page(&id)?.2)
+            } else {
+                super::ranking::template_source(cwd, &id).ok().filter(|src| super::ranking::page_needs(cwd, src).none())
+            }
+        } else {
+            None
+        };
+        let mut list = super::add_write::pages(&data);
+        match text {
+            Some(text) => {
+                let to = format!("{PAGES_DIR}/{id}.tsx");
+                super::add_write::check_write(cwd, &at.dir, &data, &to, &text, &elsewhere)?;
+                set_write(&mut writes, super::add_write::Write { rel: to.clone(), text, keep_hash: false });
+                let mut files: Vec<String> = files.into_iter().filter(|f| *f != rel).collect();
+                if !files.contains(&to) {
+                    files.push(to);
+                }
+                super::add_write::set_strs(&mut data, "files", &files);
+                if let Some(x) = list.iter_mut().find(|x| super::add_write::page_field(x, "id") == id) {
+                    x.insert("file".into(), Value::String(format!("{PAGES_DIR}/{id}")));
+                }
+                rewrote.push(id);
+            }
+            None => {
+                list.retain(|x| super::add_write::page_field(x, "id") != id);
+                let files: Vec<String> = files.into_iter().filter(|f| *f != rel).collect();
+                super::add_write::set_strs(&mut data, "files", &files);
+                dropped.push(id);
+            }
+        }
+        super::add_write::set_pages(&mut data, list);
+    }
+    let their = |n: usize| if n > 1 { "their files were" } else { "its file was" };
+    if !rewrote.is_empty() {
+        notes.push(format!("wrote {} again: {} gone", rewrote.join(", "), their(rewrote.len())));
+    }
+    if !dropped.is_empty() {
+        notes.push(format!(
+            "left {} out of the nav: {} gone, and the preview cannot write {} again",
+            dropped.join(", "),
+            their(dropped.len()),
+            if dropped.len() > 1 { "them" } else { "it" }
+        ));
+    }
+    if !super::add_write::strs(&data, "files").iter().any(|f| f == "page.tsx") {
+        super::add_write::check_write(cwd, &at.dir, &data, "page.tsx", "\0", &elsewhere)?;
+    }
+    // routeWrites: the route as the page list says now (the preview wears
+    // the app's own theme here).
+    let route_pages: Vec<(String, String, String)> =
+        super::add_write::pages(&data).iter().map(|p| (super::add_write::page_field(p, "id"), super::add_write::page_field(p, "label"), super::add_write::page_field(p, "file"))).collect();
+    let route = super::pages::preview_route_source(&route_pages, None, &format!("{PREVIEW} add"));
+    if !writes.iter().any(|w| w.rel == "page.tsx") {
+        super::add_write::check_write(cwd, &at.dir, &data, "page.tsx", &route, &elsewhere)?;
+    }
+    set_write(&mut writes, super::add_write::Write { rel: "page.tsx".into(), text: route, keep_hash: false });
+    let mut files = super::add_write::strs(&data, "files");
+    if !files.iter().any(|f| f == "page.tsx") {
+        files.push("page.tsx".into());
+        super::add_write::set_strs(&mut data, "files", &files);
+    }
+    for p in super::add_write::pages(&data) {
+        let id = super::add_write::page_field(&p, "id");
+        let rel = format!("{}.tsx", super::add_write::page_field(&p, "file"));
+        let Some(w) = writes.iter().find(|w| w.rel == rel) else { continue };
+        if !added.contains(&id) && !refreshed.contains(&id) && !rewrote.contains(&id) && np::exists(&np::join2(&at.dir, &rel)) && super::add_write::regular_text(&np::join2(&at.dir, &rel)).as_deref() != Some(w.text.as_str()) {
+            refreshed.push(id);
+        }
+    }
+    super::add_write::commit_preview(cwd, &at.dir, &mut data, &writes, &moved.deletes, &retry(o.path.as_deref()))?;
+    super::add_write::tidy_page_folders(&at.dir);
+    if !moved.moved.is_empty() {
+        notes.push(format!("moved {} from {LEGACY_PAGES_DIR}/ to {PAGES_DIR}/, a folder Next never serves as a route", moved.moved.join(", ")));
+    }
+    if let Some(w) = wore.as_deref().filter(|w| Some(*w) != worn.as_deref()) {
+        super::lock::with_lock(cwd, &format!("theme-{w}"), true, None, |_| super::add_write::record_preview(cwd, w, &at.dir, false))?;
+    }
+    if again {
+        let missing: Vec<&str> = DEFAULT_PAGE_IDS.iter().copied().filter(|id| !page_ids(&data).iter().any(|p| p == id)).collect();
+        if !missing.is_empty() {
+            notes.push(format!(
+                "only {} was added; {PREVIEW} add with no page brings back the other default pages that are missing ({})",
+                asked_id.clone().unwrap_or_default(),
+                missing.join(", ")
+            ));
+        }
+    }
+    notes.extend(super::add_write::type_script_notes(cwd, &at.dir, &added));
+    if asked_id.as_deref() == Some("colors") && !page_ids(&data).iter().any(|p| p == "colors") {
+        notes.push(format!("the Colors page shows a theme's generated colors, and the preview wears the app's own theme; it appears with an editor theme that has colors: {PREVIEW} add --theme <theme>"));
+    }
+    let ids = page_ids(&data);
+    let list = |v: &[String]| Value::Array(v.iter().map(|s| Value::String(s.clone())).collect());
+    let mut d = crate::json::Map::new();
+    d.insert("folder".into(), Value::String(shown_dir(cwd, &at.dir)));
+    d.insert("theme".into(), worn.clone().map(Value::String).unwrap_or(Value::Null));
+    d.insert("added".into(), list(&added));
+    d.insert("refreshed".into(), list(&refreshed));
+    d.insert("matched".into(), Value::Array(matched));
+    d.insert("skipped".into(), Value::Array(skipped));
+    d.insert("notes".into(), list(&notes));
+    d.insert("pages".into(), list(&ids));
+    d.insert("files".into(), Value::Array(super::add_write::strs(&data, "files").iter().map(|f| Value::String(shown(cwd, &np::join2(&at.dir, f)))).collect()));
+    d.insert("open".into(), Value::String(super::add_write::open_line(cwd, &at)));
+    d.insert("urls".into(), super::add_write::page_urls(cwd, &at, &ids));
+    let mut r = crate::json::Map::new();
+    r.insert("type".into(), Value::String("themeEdit.previewAdd".into()));
+    r.insert("data".into(), Value::Object(d));
+    Ok(Value::Object(r))
 }
 
 pub fn add_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {

@@ -3,6 +3,7 @@
 //! clients/cli/commands/experimental/theme.mjs (all but the `editor` group,
 //! whose commands live beside these).
 
+pub mod add_write;
 pub mod compile;
 pub mod context;
 pub mod folders;

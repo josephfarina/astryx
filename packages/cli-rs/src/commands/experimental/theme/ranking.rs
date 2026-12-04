@@ -306,7 +306,7 @@ pub fn ranked_pages(inv: &crate::cli::command::Invocation, words: &str, cwd: &st
         }
     }
     let mut names: Vec<String> = Vec::new();
-    let mut push = |n: String, names: &mut Vec<String>| {
+    let push = |n: String, names: &mut Vec<String>| {
         if !names.contains(&n) {
             names.push(n);
         }
