@@ -3,17 +3,31 @@
 //! clients/cli/commands/experimental/theme.mjs (all but the `editor` group,
 //! whose commands live beside these).
 
+pub mod compile;
 pub mod context;
 pub mod folders;
+pub mod lock;
 pub mod next_config;
 pub mod normal;
 pub mod options;
+pub mod preview;
+pub mod preview_cmd;
+pub mod project;
 
 use crate::cli::bases::{command_available, help_base};
 use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};
 use crate::cli::program::{self, Node};
 use crate::json::{Map, Value};
 use crate::text::levenshtein::levenshtein_distance;
+
+/// The words the experimental copies of the theme commands run with.
+pub static WORDS: crate::commands::theme::words::ThemeWords = crate::commands::theme::words::ThemeWords {
+    group: "experimental theme",
+    build: "compile",
+    explain: None,
+    template_editor_files_only: true,
+    missing_source: Some(compile::missing_source),
+};
 
 /// The group's command line start (`PREFIX`).
 pub const PREFIX: &str = "astryx experimental theme";

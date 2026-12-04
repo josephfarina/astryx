@@ -146,8 +146,15 @@ pub fn edited_themes(cwd: &str) -> Result<Vec<String>, ApiError> {
     if !np::exists(&root) {
         return Ok(Vec::new());
     }
-    if std::fs::symlink_metadata(&root).is_ok() && !is_folder_or_link_to_one(&root) {
-        return Err(ApiError::new("themes in this app is not a folder", "ERR_FILE_EXISTS"));
+    if let Ok(st) = std::fs::symlink_metadata(&root) {
+        if !is_folder_or_link_to_one(&root) {
+            let what = if st.file_type().is_symlink() { "a link that does not lead to a folder" } else { "a file, not a folder" };
+            return Err(refuse(
+                "ERR_FILE_EXISTS",
+                &format!("themes in this app is {what}, so no editor theme can be read or made: every theme goes in themes/<name>/. Rename or move it, then run the command again."),
+                Extra { run: vec!["ls -la themes".into()], ..Default::default() },
+            ));
+        }
     }
     let mut names: Vec<String> = np::list_dir(&root).unwrap_or_default().into_iter().filter(|d| np::exists(&theme_files(cwd, d).settings)).collect();
     names.sort();
@@ -158,4 +165,250 @@ pub fn edited_themes(cwd: &str) -> Result<Vec<String>, ApiError> {
 /// when the folder is in no app or its themes cannot be read.
 pub fn editor_themes_at(cwd: &str) -> Vec<String> {
     project_root(cwd).and_then(|root| edited_themes(&root)).unwrap_or_default()
+}
+
+/// `findDeclaredWorkspaceRoot(start)`: the nearest folder that declares a
+/// workspace (pnpm-workspace.yaml, or `workspaces` in package.json).
+pub fn find_declared_workspace_root(start: &str) -> Option<String> {
+    crate::discovery::paths::folders_up_from(start).into_iter().find(|dir| {
+        np::exists(&np::join2(dir, "pnpm-workspace.yaml"))
+            || crate::discovery::paths::read_package_json(dir).map_or(false, |p| p.get("workspaces").map_or(false, |w| !w.is_null()))
+    })
+}
+
+/// `plugAndPlayAbove(dir)`: a Yarn Plug'n'Play loader at `dir` or above it,
+/// up to its workspace root (or the repository root).
+fn plug_and_play_above(dir: &str) -> bool {
+    let root = find_declared_workspace_root(dir);
+    let mut d = np::resolve1(dir);
+    loop {
+        if np::exists(&np::join2(&d, ".pnp.cjs")) {
+            return true;
+        }
+        if root.as_deref() == Some(d.as_str()) || (root.is_none() && np::exists(&np::join2(&d, ".git"))) {
+            return false;
+        }
+        let up = np::dirname(&d);
+        if up == d {
+            return false;
+        }
+        d = up;
+    }
+}
+
+/// `refusePlugAndPlay(dir)`.
+pub fn refuse_plug_and_play(dir: &str) -> Result<(), ApiError> {
+    if !plug_and_play_above(dir) {
+        return Ok(());
+    }
+    Err(ApiError::with(
+        "This app uses Yarn Plug'n'Play, which astryx experimental theme does not support: it reads the installed Core from node_modules. Set `nodeLinker: node-modules` in .yarnrc.yml and run yarn install. Nothing was written.",
+        vec![crate::cli::command::Suggestion::new("yarn config set nodeLinker node-modules", "do this first, then yarn install")],
+        "ERR_PROJECT_REQUIRED",
+    ))
+}
+
+/// `nodeModulesRoot(dir)`: the nearest folder at or above `dir` with node_modules.
+fn node_modules_root(dir: &str) -> Option<String> {
+    let mut d = np::resolve1(dir);
+    loop {
+        if np::exists(&np::join2(&d, "node_modules")) {
+            return Some(d);
+        }
+        let up = np::dirname(&d);
+        if up == d {
+            return None;
+        }
+        d = up;
+    }
+}
+
+/// `themeCacheRoot(dir)`: the editor's cache folder, beside the Core it reads.
+pub fn theme_cache_root(dir: &str) -> Option<String> {
+    if plug_and_play_above(dir) {
+        return None;
+    }
+    let core = crate::discovery::paths::find_project_core_dir(dir)?;
+    let modules = np::dirname(&np::dirname(&core));
+    if np::basename(&np::dirname(&core)) == "@astryxdesign" && np::basename(&modules) == "node_modules" {
+        return Some(np::join(&[&modules, ".cache", "astryx-theme"]));
+    }
+    node_modules_root(dir).map(|own| np::join(&[&own, "node_modules", ".cache", "astryx-theme"]))
+}
+
+/// `packageManagerAddLine(cwd, packages)`.
+fn package_manager_add_line(cwd: &str, packages: &[String]) -> String {
+    let pm = crate::discovery::package_manager::detect_package_manager(Some(cwd));
+    let add = if pm == "npm" || pm == "npx" { "npm install".to_string() } else { format!("{pm} add") };
+    format!("{add} {}", packages.join(" "))
+}
+
+/// `installLine(cwd, packages)`: the integrations' install guidance, else
+/// the package manager's add line.
+pub fn install_line(cwd: &str, packages: &[String]) -> String {
+    crate::discovery::package_manager::install_guidance_for(packages, cwd).unwrap_or_else(|| package_manager_add_line(cwd, packages))
+}
+
+/// `installAll(dir)`: the command that installs an app's packages.
+fn install_all(dir: &str) -> String {
+    let pm = crate::discovery::package_manager::detect_package_manager(Some(dir));
+    if pm == "npm" || pm == "npx" {
+        "npm install".into()
+    } else {
+        format!("{pm} install")
+    }
+}
+
+/// `appsBelow(root)`: folders below a workspace root whose package.json
+/// lists Core.
+fn apps_below(root: &str) -> Vec<String> {
+    fn walk(dir: &str, depth: usize, out: &mut Vec<String>) {
+        if depth > 6 {
+            return;
+        }
+        let Some(entries) = np::read_dir(dir) else { return };
+        for e in entries {
+            if !e.is_dir || e.name == "node_modules" || e.name.starts_with('.') {
+                continue;
+            }
+            let sub = np::join2(dir, &e.name);
+            if uses_core(read_json(&np::join2(&sub, "package.json")).as_ref()) {
+                out.push(sub.clone());
+            }
+            walk(&sub, depth + 1, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, 1, &mut out);
+    out
+}
+
+/// `refuseNoApp(cwd)`: no app above lists Core.
+fn refuse_no_app(cwd: &str) -> ApiError {
+    use crate::cli::command::Suggestion;
+    let start = np::resolve1(cwd);
+    if let Some(home) = home_folder() {
+        if !np::relative(&home, &start).starts_with("..") && uses_core(read_json(&np::join2(&home, "package.json")).as_ref()) {
+            let rel = {
+                let r = np::relative(&start, &home);
+                if r.is_empty() { ".".to_string() } else { r }
+            };
+            return ApiError::with(
+                &format!("This folder is inside its own repository, below the app at {rel} (your home folder): the theme editor does not reach out of a repository into an app around it. Run the command from the app. Nothing was written."),
+                vec![Suggestion::new(format!("cd {}", quote_command_argument(&rel)), "run the command from the app")],
+                "ERR_PROJECT_REQUIRED",
+            );
+        }
+    }
+    let resolved = crate::discovery::paths::find_node_modules_package(&start, "@astryxdesign/core").map(|(dir, _)| dir);
+    let root = find_declared_workspace_root(&start);
+    let rel_or = |p: &str, dflt: &str| {
+        let r = np::relative(&start, p);
+        if r.is_empty() { dflt.to_string() } else { r }
+    };
+    let where_ = resolved
+        .as_ref()
+        .map(|r| format!(" @astryxdesign/core resolves from {}, but the theme editor needs the app's package.json to list it.", rel_or(r, ".")))
+        .unwrap_or_default();
+    if let Some(root) = root {
+        let mut apps: Vec<String> = apps_below(&root).iter().map(|a| rel_or(a, ".")).collect();
+        apps.sort();
+        let head = rel_or(&root, "This folder");
+        let not_app = if root == start { String::new() } else { format!(" ({} is not an app that uses @astryxdesign/core)", np::relative(&root, &start)) };
+        let listed = if apps.is_empty() { String::new() } else { format!(" The workspace's apps that use it: {}.", apps.join(", ")) };
+        return ApiError::with(
+            &format!("{head} is a workspace root{not_app}, not an app: a theme belongs in an app whose package.json lists @astryxdesign/core.{where_}{listed} Run the command from the app that uses it. Nothing was written."),
+            apps.iter()
+                .take(4)
+                .map(|a| Suggestion::new(format!("cd {}", quote_command_argument(&if a.starts_with('-') { format!("./{a}") } else { a.clone() })), "run the command from this app"))
+                .collect(),
+            "ERR_PROJECT_REQUIRED",
+        );
+    }
+    let has_pkg = np::exists(&np::join2(&start, "package.json"));
+    if has_pkg || resolved.is_some() {
+        let lead = if has_pkg {
+            "@astryxdesign/core is not installed in this app (package.json here does not use it)."
+        } else {
+            "No package.json at or above this folder lists @astryxdesign/core."
+        };
+        return ApiError::with(
+            &format!("{lead}{where_} astryx experimental theme checks every change against the installed Core: install it, or run the command from the package that uses it. Nothing was written."),
+            vec![Suggestion::new(install_line(&start, &["@astryxdesign/core".to_string()]), "do this first")],
+            "ERR_PROJECT_REQUIRED",
+        );
+    }
+    ApiError::with(
+        "No package.json found. astryx experimental theme works inside an app project, which it writes the theme into and whose installed Core it checks every change against. Nothing was written.",
+        vec![Suggestion::new("npm init -y", "make a package.json here, then install @astryxdesign/core")],
+        "ERR_PROJECT_REQUIRED",
+    )
+}
+
+/// `requireProject(cwd)`: an app that lists Core and has it installed.
+pub fn require_project(cwd: &str) -> Result<(), ApiError> {
+    let Some(app) = core_app(cwd) else { return Err(refuse_no_app(cwd)) };
+    refuse_plug_and_play(&app)?;
+    if crate::discovery::paths::find_node_modules_package(&app, "@astryxdesign/core").is_some() {
+        return Ok(());
+    }
+    let rel = {
+        let r = np::relative(&np::resolve1(cwd), &app);
+        if r.is_empty() { "This app".to_string() } else { r }
+    };
+    Err(ApiError::with(
+        &format!("{rel}'s package.json lists @astryxdesign/core, but it is not installed. astryx experimental theme checks every change against the installed Core: install the app's packages, then run the command again. Nothing was written."),
+        vec![crate::cli::command::Suggestion::new(install_all(&app), "do this first, in the app")],
+        "ERR_PROJECT_REQUIRED",
+    ))
+}
+
+/// What a refusal adds (`refuse(code, message, extra)` in _settings.mjs).
+#[derive(Default)]
+pub struct Extra {
+    pub run: Vec<String>,
+    pub fix: Option<String>,
+    pub also: Vec<String>,
+}
+
+/// `refuse(code, message, extra)`: the refusal, ending "Nothing was changed."
+pub fn refuse(code: &str, message: &str, extra: Extra) -> ApiError {
+    let mut suggestions = Vec::new();
+    for r in &extra.run {
+        // `/\s{2,}#\s*/`: a comment after the command says what it is for.
+        let (cmd, comment) = split_comment(r);
+        suggestions.push(crate::cli::command::Suggestion::new(
+            cmd.trim_matches(crate::cli::format::js_ws),
+            match comment {
+                Some(c) => format!("do this instead: {}", c.trim_matches(crate::cli::format::js_ws)),
+                None => "do this instead".to_string(),
+            },
+        ));
+    }
+    let mut tail: Vec<String> = Vec::new();
+    if let Some(f) = &extra.fix {
+        tail.push(format!("Fix: {f}."));
+    }
+    for a in &extra.also {
+        tail.push(format!("{}.", a.strip_suffix('.').unwrap_or(a)));
+    }
+    tail.push("Nothing was changed.".into());
+    ApiError::with(&format!("{message} {}", tail.join(" ")), suggestions, code)
+}
+
+/// `r.split(/\s{2,}#\s*/)`: the command and the comment after it.
+fn split_comment(r: &str) -> (String, Option<String>) {
+    let re = regress::Regex::new(r"\s{2,}#\s*").expect("pattern");
+    match re.find(r) {
+        Some(m) => {
+            let rest = &r[m.end()..];
+            // A second separator would split again; the comment stops there.
+            let comment = match re.find(rest) {
+                Some(m2) => &rest[..m2.start()],
+                None => rest,
+            };
+            (r[..m.start()].to_string(), Some(comment.to_string()))
+        }
+        None => (r.to_string(), None),
+    }
 }
