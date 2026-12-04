@@ -431,6 +431,10 @@ pub struct Reach {
     /// Alias imports no receiving alias names: the file comes back in the
     /// page's own layout, and the page needs the alias.
     pub unaliased: Vec<String>,
+    /// For each path in `aliased`, the alias imports that name it there.
+    pub via: indexmap::IndexMap<String, Vec<String>>,
+    /// For each of those alias imports, the tree paths of the files that make it.
+    pub by: indexmap::IndexMap<String, Vec<String>>,
 }
 
 /// `resolutionCandidates(spec)`: the tree paths a relative import may name,
@@ -441,6 +445,20 @@ fn resolution_candidates(spec: &str) -> Vec<String> {
     out.extend(RESOLVE_EXTENSIONS.iter().map(|x| format!("{spec}{x}")));
     out.extend(RESOLVE_EXTENSIONS.iter().map(|x| format!("{spec}/index{x}")));
     out
+}
+
+/// `relativeSpecifierBetween(fromFile, toFile)`: the relative import from
+/// one file to another, without a module extension.
+fn relative_specifier_between(from_file: &str, to_file: &str) -> String {
+    let rel = np::relative(&np::dirname(from_file), to_file);
+    let dts = regress::Regex::new(r"\.d\.[cm]?ts$").unwrap();
+    let ext = regress::Regex::new(r"\.(?:[cm]?[jt]sx?)$").unwrap();
+    let re = if dts.find(to_file).is_some() { dts } else { ext };
+    let rel = match re.find(&rel) {
+        Some(m) => format!("{}{}", &rel[..m.start()], &rel[m.end()..]),
+        None => rel,
+    };
+    if rel.starts_with('.') { rel } else { format!("./{rel}") }
 }
 
 /// `aliasEntry(spec, file, base)`: the `paths` entry that lets an alias
@@ -551,24 +569,37 @@ fn receiving_aliases(dir: &str) -> Vec<super::ts_paths::PathPattern> {
 
 /// `reachableFiles(files, {aliases})`: the reached files, and the missing
 /// ones (sorted).
-fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::PathPattern], recorded: Option<&Value>) -> (Vec<Reach>, Vec<String>) {
+fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::PathPattern], recorded: Option<&Value>, public_dir: Option<&str>, reused: &[String]) -> (Vec<Reach>, Vec<String>) {
     let has = |p: &str| files.iter().any(|f| f.0 == p);
-    let resolve_in = |c: &str| -> Option<String> {
-        if has(c) {
-            return Some(c.into());
-        }
-        for e in RESOLVE_EXTENSIONS {
-            if has(&format!("{c}{e}")) {
-                return Some(format!("{c}{e}"));
+    let resolve_in = |c: &str| -> Option<String> { resolution_candidates(c).into_iter().find(|p| has(p)) };
+    // Where a path from the site's root lies in the tree: under the
+    // `public/` folder the render recorded, else the nearest one at or above
+    // the page's folder (`publicPath`).
+    let holds = |dir: &str| files.iter().any(|f| f.0.starts_with(&format!("{dir}/")));
+    let public_path = |r: &str| -> Option<String> {
+        let under = |dir: &str| -> Option<String> {
+            let joined = posix_normalize(&format!("{dir}/{}", &r[1..]));
+            joined.starts_with(&format!("{dir}/")).then_some(joined)
+        };
+        if let Some(pd) = public_dir {
+            if !pd.is_empty() && !pd.starts_with('/') && posix_normalize(pd) == pd && !(pd == ".." || pd.starts_with("../")) && holds(pd) {
+                return under(pd);
             }
         }
-        for e in RESOLVE_EXTENSIONS {
-            if has(&format!("{c}/index{e}")) {
-                return Some(format!("{c}/index{e}"));
+        let page = files.first().map(|f| f.0.clone()).unwrap_or_default();
+        let mut d = posix_dirname(&page);
+        loop {
+            let dir = if d == "." { "public".to_string() } else { format!("{d}/public") };
+            if holds(&dir) {
+                return under(&dir);
             }
+            if d == "." || d == "/" || d.is_empty() {
+                return None;
+            }
+            d = posix_dirname(&d);
         }
-        None
     };
+    let mut queued: Vec<String> = vec![];
     let by_suffix = |rest: &str| -> Option<(String, String)> {
         let mut hits: Vec<(String, String)> = vec![];
         for f in files {
@@ -592,14 +623,21 @@ fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::Pa
         if let Some(i) = reached.iter().position(|r| r.path == p) {
             return (&mut reached[i], false);
         }
-        reached.push(Reach { path: p.to_string(), relative: false, aliased: vec![], unaliased: vec![] });
+        reached.push(Reach { path: p.to_string(), relative: false, aliased: vec![], unaliased: vec![], via: Default::default(), by: Default::default() });
         let n = reached.len() - 1;
         (&mut reached[n], true)
     }
     if let Some(f) = files.first() {
         reach(&mut reached, &f.0).0.relative = true;
+        queued.push(f.0.clone());
         queue.push(f.0.clone());
     }
+    let mut follow = |p: &str, queue: &mut Vec<String>| {
+        if !queued.iter().any(|q| q == p) {
+            queued.push(p.to_string());
+            queue.push(p.to_string());
+        }
+    };
     while !queue.is_empty() {
         let current = queue.remove(0);
         let ext = np::extname(&current).to_lowercase();
@@ -624,8 +662,15 @@ fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::Pa
             (imports, a)
         };
         for r in assets {
-            let joined = posix_normalize(&format!("{dir}/{r}"));
-            if joined.starts_with("..") {
+            let joined = if r.starts_with('/') {
+                match public_path(&r) {
+                    Some(j) => j,
+                    None => continue,
+                }
+            } else {
+                posix_normalize(&format!("{dir}/{r}"))
+            };
+            if joined == ".." || joined.starts_with("../") {
                 continue;
             }
             if !has(&joined) {
@@ -648,11 +693,8 @@ fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::Pa
                         }
                     }
                     Some(t) => {
-                        let (r, fresh) = reach(&mut reached, &t);
-                        r.relative = true;
-                        if fresh {
-                            queue.push(t);
-                        }
+                        reach(&mut reached, &t).0.relative = true;
+                        follow(&t, &mut queue);
                     }
                 }
                 continue;
@@ -671,14 +713,12 @@ fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::Pa
                     None => None,
                 };
                 if let Some(sent) = sent.filter(|s| has(s)) {
-                    let (r, fresh) = reach(&mut reached, &sent);
+                    let r = reach(&mut reached, &sent).0;
                     r.relative = true;
                     if !r.unaliased.contains(&bare) {
                         r.unaliased.push(bare.clone());
                     }
-                    if fresh {
-                        queue.push(sent);
-                    }
+                    follow(&sent, &mut queue);
                 }
                 continue;
             };
@@ -725,12 +765,20 @@ fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::Pa
                 }
             }
             if let Some((abs, hit, _)) = chosen {
-                let (r, fresh) = reach(&mut reached, &hit.0);
+                let r = reach(&mut reached, &hit.0).0;
                 if !r.aliased.contains(&abs) {
-                    r.aliased.push(abs);
+                    r.aliased.push(abs.clone());
                 }
-                if fresh {
-                    queue.push(hit.0.clone());
+                let names = r.via.entry(abs.clone()).or_default();
+                if !names.contains(&bare) {
+                    names.push(bare.clone());
+                }
+                let importers = r.by.entry(bare.clone()).or_default();
+                if !importers.contains(&current) {
+                    importers.push(current.clone());
+                }
+                if !reused.contains(&abs) {
+                    follow(&hit.0, &mut queue);
                 }
             }
         }
@@ -923,7 +971,8 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
             }
             let aliases = receiving_aliases(&np::dirname(&requested));
             let recorded = payload.get("aliases").filter(|a| a.is_object());
-            let (mut reached, unreached) = reachable(&files, &aliases, recorded);
+            let public_dir = payload.get("publicDir").and_then(|p| p.as_str());
+            let (mut reached, unreached) = reachable(&files, &aliases, recorded, public_dir, &[]);
             // A file the render could not carry is missing too.
             let recorded_out: Vec<String> = payload
                 .get("notCarried")
@@ -946,7 +995,7 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
                     continue;
                 }
                 if is_asset_bytes(&f.1) {
-                    reached.push(Reach { path: f.0.clone(), relative: true, aliased: vec![], unaliased: vec![] });
+                    reached.push(Reach { path: f.0.clone(), relative: true, aliased: vec![], unaliased: vec![], via: Default::default(), by: Default::default() });
                 }
             }
             let stray: Vec<String> = files.iter().filter(|f| !reached.iter().any(|r| r.path == f.0)).map(|f| f.0.clone()).collect();
@@ -984,42 +1033,146 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
                 }
             };
             let target = np::join2(&anchor, &np::basename(&requested));
-            let mut writes: Vec<(String, Vec<u8>)> = vec![];
-            let mut outside: Vec<String> = vec![];
-            let mut aliased_outside: Vec<String> = vec![];
-            for (i, f) in files.iter().enumerate() {
-                let r = reached.iter().find(|r| r.path == f.0).unwrap();
-                let mut places: Vec<(String, bool)> = vec![];
-                if i == 0 {
-                    places.push((target.clone(), false));
-                } else if r.relative {
-                    places.push((place_from(&f.0), false));
-                }
-                places.extend(r.aliased.iter().map(|a| (a.clone(), true)));
-                for (file, is_aliased) in places {
-                    if writes.iter().any(|w| w.0 == file) {
+            let carried = |p: &str| -> Vec<u8> { files.iter().find(|f| f.0 == p).map(|f| f.1.clone()).unwrap_or_default() };
+            let same_file = |file: &str, bytes: &[u8]| -> bool { std::fs::metadata(file).map_or(false, |m| m.is_file()) && std::fs::read(file).map_or(false, |b| b == bytes) };
+            // A file an alias leads to outside the new folder is used as the
+            // project has it only when it and every carried file it reaches,
+            // where the project would find each one, are byte for byte the
+            // page's copies.
+            let mut reused: Vec<String> = vec![];
+            let mut changed_below: indexmap::IndexMap<String, Vec<String>> = indexmap::IndexMap::new();
+            let empty_record = Value::Object(Map::new());
+            for r in &reached {
+                for abs in &r.aliased {
+                    if *abs == target || within(abs) || reused.contains(abs) || changed_below.contains_key(abs) || !same_file(abs, &carried(&r.path)) {
                         continue;
                     }
-                    if i > 0 && !within(&file) {
-                        if is_aliased {
-                            aliased_outside.push(file.clone());
-                        } else {
-                            outside.push(file.clone());
+                    let mut sub_files: Vec<(String, Vec<u8>, String)> = files.iter().filter(|f| f.0 == r.path).cloned().collect();
+                    sub_files.extend(files.iter().filter(|f| f.0 != r.path).cloned());
+                    let (sub, _) = reachable(&sub_files, &aliases, Some(&empty_record), public_dir, &[]);
+                    let mut changed: Vec<String> = vec![];
+                    for below in &sub {
+                        if below.path == r.path {
+                            continue;
+                        }
+                        let mut where_: Vec<String> = vec![];
+                        if below.relative {
+                            where_.push(np::resolve(&[&np::dirname(abs), &posix_relative(&posix_dirname(&r.path), &below.path)]));
+                        }
+                        where_.extend(below.aliased.iter().cloned());
+                        for file in where_ {
+                            if !same_file(&file, &carried(&below.path)) && !changed.contains(&file) {
+                                changed.push(file);
+                            }
                         }
                     }
-                    writes.push((file, f.1.clone()));
+                    if changed.is_empty() {
+                        reused.push(abs.clone());
+                    } else {
+                        let mut shown_changed: Vec<String> = changed.iter().map(|f| shown(cwd, f)).collect();
+                        shown_changed.sort_by(|a, b| crate::text::code_unit_cmp(a, b));
+                        changed_below.insert(abs.clone(), shown_changed);
+                    }
                 }
             }
-            if !aliased_outside.is_empty() {
-                return Err(err(
-                    format!(
-                        "{} imports {} through a path alias that points outside the folder the restore creates; nothing was written. A received page never adds files to your existing folders: change those imports to relative ones before rendering, or restore it in a project whose alias points somewhere new.",
-                        shown(cwd, input),
-                        aliased_outside.iter().map(|f| shown(cwd, f)).collect::<Vec<_>>().join(", ")
-                    ),
-                    vec![],
-                    "ERR_PATH_TRAVERSAL",
-                ));
+            // What the page reaches when those files are the project's: what
+            // they import is the project's too, so its copies are not written.
+            if !reused.is_empty() {
+                reached = reachable(&files, &aliases, recorded, public_dir, &reused).0;
+                for f in &files {
+                    if reached.iter().any(|r| r.path == f.0) || !is_asset_path(&f.0) {
+                        continue;
+                    }
+                    if is_asset_bytes(&f.1) {
+                        reached.push(Reach { path: f.0.clone(), relative: true, aliased: vec![], unaliased: vec![], via: Default::default(), by: Default::default() });
+                    }
+                }
+            }
+            let mut writes: Vec<(String, Vec<u8>)> = vec![];
+            let mut outside: Vec<String> = vec![];
+            let mut unaliased: Vec<(String, String)> = reached.iter().flat_map(|r| r.unaliased.iter().map(|spec| (spec.clone(), place_from(&r.path)))).collect();
+            let mut same_as_project: Vec<(String, String)> = vec![];
+            // Each differing alias import: its entry, the files that import
+            // it, and where the page's copy lands.
+            let mut differs: Vec<(Map<String, Value>, Vec<String>, String)> = vec![];
+            for (i, f) in files.iter().enumerate() {
+                let Some(r) = reached.iter().find(|r| r.path == f.0) else { continue };
+                let own = if i == 0 { target.clone() } else { place_from(&f.0) };
+                let mut place = |file: &str, writes: &mut Vec<(String, Vec<u8>)>, outside: &mut Vec<String>| {
+                    if writes.iter().any(|w| w.0 == file) {
+                        return;
+                    }
+                    if file != target && !within(file) {
+                        outside.push(file.to_string());
+                    }
+                    writes.push((file.to_string(), f.1.clone()));
+                };
+                if i == 0 || r.relative {
+                    place(&own, &mut writes, &mut outside);
+                }
+                for file in &r.aliased {
+                    let names = r.via.get(file).cloned().unwrap_or_default();
+                    if *file == target || within(file) {
+                        place(file, &mut writes, &mut outside);
+                        continue;
+                    }
+                    if reused.contains(file) {
+                        for name in &names {
+                            same_as_project.push((name.clone(), shown(cwd, file)));
+                        }
+                        continue;
+                    }
+                    let exists = std::fs::metadata(file).map_or(false, |m| m.is_file());
+                    let changed = changed_below.get(file).cloned();
+                    place(&own, &mut writes, &mut outside);
+                    for name in &names {
+                        unaliased.push((name.clone(), own.clone()));
+                        let mut entry = Map::new();
+                        entry.insert("import".into(), Value::String(name.clone()));
+                        entry.insert("project".into(), Value::String(shown(cwd, file)));
+                        entry.insert("exists".into(), Value::Bool(exists));
+                        entry.insert("file".into(), Value::String(shown(cwd, &own)));
+                        if let Some(c) = &changed {
+                            entry.insert("changed".into(), Value::Array(c.iter().cloned().map(Value::String).collect()));
+                        }
+                        entry.insert("projectWide".into(), Value::Bool(true));
+                        differs.push((entry, r.by.get(name).cloned().unwrap_or_default(), own.clone()));
+                    }
+                }
+            }
+            // The narrower fix than a `paths` entry: each restored file that
+            // makes the import imports the copy by a relative path.
+            let placed: Vec<String> = writes.iter().map(|w| w.0.clone()).collect();
+            let restored_at = |q: &str| -> Vec<String> {
+                if q == files[0].0 {
+                    return vec![target.clone()].into_iter().filter(|f| placed.contains(f)).collect();
+                }
+                let mut at = vec![place_from(q)];
+                at.extend(reached.iter().find(|r| r.path == q).map(|r| r.aliased.clone()).unwrap_or_default());
+                at.into_iter().filter(|f| placed.contains(f)).collect()
+            };
+            let mut differ_entries: Vec<Map<String, Value>> = vec![];
+            for (mut entry, importers, copy) in differs {
+                let mut froms: Vec<String> = vec![];
+                for q in &importers {
+                    for f in restored_at(q) {
+                        if !froms.contains(&f) {
+                            froms.push(f);
+                        }
+                    }
+                }
+                froms.sort_by(|a, b| crate::text::code_unit_cmp(a, b));
+                let instead: Vec<Value> = froms
+                    .iter()
+                    .map(|from| {
+                        let mut x = Map::new();
+                        x.insert("file".into(), Value::String(shown(cwd, from)));
+                        x.insert("import".into(), Value::String(relative_specifier_between(from, &copy)));
+                        Value::Object(x)
+                    })
+                    .collect();
+                entry.insert("instead".into(), Value::Array(instead));
+                differ_entries.push(entry);
             }
             if !outside.is_empty() {
                 let top = if entry_dir == "." { String::new() } else { format!("{entry_dir}/") };
@@ -1045,7 +1198,7 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
             }
             let names: Vec<String> = writes.iter().map(|w| w.0.clone()).collect();
             refuse_runnable(&names, cwd, input)?;
-            refuse_existing(&names)?;
+            refuse_existing(&names.iter().filter(|n| !within(n)).cloned().collect::<Vec<_>>())?;
             super::refuse_protected(&names, cwd)?;
             write_all(&writes, cwd)?;
             let mut m = Map::new();
@@ -1057,10 +1210,40 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
             if !missing.is_empty() {
                 m.insert("missing".into(), Value::Array(missing.into_iter().map(Value::String).collect()));
             }
-            let mut unaliased: Vec<(String, String)> = reached.iter().flat_map(|r| r.unaliased.iter().map(|spec| (spec.clone(), place_from(&r.path)))).collect();
             unaliased.sort_by(|a, b| crate::text::code_unit_cmp(&a.0, &b.0));
-            if !unaliased.is_empty() {
-                m.insert("aliased".into(), aliased_result(&unaliased, &requested, cwd));
+            if !unaliased.is_empty() || !same_as_project.is_empty() {
+                let mut a = if unaliased.is_empty() {
+                    let mut e = Map::new();
+                    e.insert("imports".into(), Value::Array(vec![]));
+                    e
+                } else {
+                    match aliased_result(&unaliased, &requested, cwd) {
+                        Value::Object(o) => o,
+                        _ => Map::new(),
+                    }
+                };
+                if !same_as_project.is_empty() {
+                    same_as_project.sort_by(|x, y| crate::text::code_unit_cmp(&x.0, &y.0));
+                    a.insert(
+                        "sameAsProject".into(),
+                        Value::Array(
+                            same_as_project
+                                .iter()
+                                .map(|(i, f)| {
+                                    let mut e = Map::new();
+                                    e.insert("import".into(), Value::String(i.clone()));
+                                    e.insert("file".into(), Value::String(f.clone()));
+                                    Value::Object(e)
+                                })
+                                .collect(),
+                        ),
+                    );
+                }
+                if !differ_entries.is_empty() {
+                    differ_entries.sort_by(|x, y| crate::text::code_unit_cmp(x["import"].as_str().unwrap_or(""), y["import"].as_str().unwrap_or("")));
+                    a.insert("differs".into(), Value::Array(differ_entries.into_iter().map(Value::Object).collect()));
+                }
+                m.insert("aliased".into(), Value::Object(a));
             }
             m.insert("format".into(), payload["version"].clone());
             if let Some(by) = rendered_by_of(&payload, &html) {
