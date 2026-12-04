@@ -1091,6 +1091,7 @@ for (const n of ['TextEncoder', 'TextDecoder']) lazy(n, group('text'));
 for (const n of ['MessagePort', 'MessageChannel']) lazy(n, group('message'));
 for (const n of ['structuredClone', '__astryx_revive']) lazy(n, group('clone'));
 lazy('performance', group('performance'));
+lazy('navigator', group('performance'));
 })();
 "#;
 
@@ -1257,8 +1258,8 @@ globalThis.MessagePort = MessagePort;
 globalThis.MessageChannel = MessageChannel;
 })();
 "#;
-/// Node's `performance`: a monotonic clock from the engine's start, and the
-/// user-timing calls, which record nothing.
+/// Node's `performance` (a monotonic clock from the engine's start, and the
+/// user-timing calls, which record nothing) and `navigator`.
 const GLOBALS_PERFORMANCE: &str = r#"(() => {
 const timeOrigin = Date.now();
 const performance = {
@@ -1274,6 +1275,14 @@ const performance = {
   toJSON: () => ({timeOrigin}),
 };
 globalThis.performance = performance;
+// Node's navigator, which a browser build reads at load.
+const language = new Intl.DateTimeFormat().resolvedOptions().locale;
+globalThis.navigator = {
+  userAgent: `Node.js/${String(process.versions.node).split('.')[0]}`,
+  language,
+  languages: [language],
+  platform: process.platform,
+};
 })();
 "#;
 const GLOBALS_CLONE: &str = r#"(() => {
