@@ -15,6 +15,7 @@ pub mod preview;
 pub mod preview_app;
 pub mod preview_cmd;
 pub mod project;
+pub mod ranking;
 
 use crate::cli::bases::{command_available, help_base};
 use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out, Suggestion};

@@ -397,6 +397,22 @@ pub fn remove_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
 
 // ---------------------------------------------------------------- add
 
+/// `MAX_WORDS`: the words of a description the ranking reads.
+const MAX_WORDS: usize = 40;
+
+/// `appRootOf(cwd, dir)`: the nearest folder over `dir` inside the
+/// project with a package.json, else the project.
+fn app_root_of(cwd: &str, dir: &str) -> String {
+    let mut at = dir.to_string();
+    while at.starts_with(&format!("{cwd}/")) {
+        if np::exists(&np::join2(&at, "package.json")) {
+            return at;
+        }
+        at = np::dirname(&at);
+    }
+    cwd.to_string()
+}
+
 const DEFAULT_PAGE_IDS: [&str; 3] = ["overview", "components", "colors"];
 
 /// `wholeNumberOf(text)`: a whole number as typed, or a number word.
@@ -436,7 +452,7 @@ struct AddOptions {
 
 /// `addPreview(description, options)` at the project root, up to where
 /// the pages are picked.
-fn add_api(cwd: &str, description: Option<String>, o: AddOptions) -> Result<Value, ApiError> {
+fn add_api(inv: &Invocation, cwd: &str, description: Option<String>, o: AddOptions) -> Result<Value, ApiError> {
     let theme = o.theme.as_deref().map(unlabeled_theme_name);
     if crate::discovery::release::is_outside_project(cwd) {
         let mut d = np::resolve1(cwd);
@@ -483,9 +499,30 @@ fn add_api(cwd: &str, description: Option<String>, o: AddOptions) -> Result<Valu
         ));
     }
     if !said.is_empty() && named.is_some() {
-        // TEMP: reading whether the named page and the description can be
-        // added (the page ranking) is not ported yet.
-        return Err(ApiError::new("astryx-rs: not cloned yet: preview add with a description and --template", "ERR_UNKNOWN"));
+        let named = named.as_deref().unwrap_or("");
+        // The page --template names is offered only when this app can add
+        // it now; the description alone only when it relates to a page.
+        let addable = is_default(Some(named)) || !super::ranking::showable_pages(cwd, cwd, &[named.to_string()], 1).is_empty();
+        let relates = super::ranking::ranked_pages(inv, &said, cwd, &mut Vec::new(), &format!("{tf}{pf}"), Some(cwd), None).map_or(false, |p| !p.is_empty());
+        let mut run = Vec::new();
+        if addable {
+            run.push(format!("{PREVIEW} add --template {}{tf}{pf}", quote_command_argument(named)));
+        }
+        if relates {
+            run.push(format!("{PREVIEW} add {}{tf}{pf}", quote_command_argument(&said)));
+        }
+        if !addable && !relates {
+            run.push(format!("{PREVIEW} add{tf}{pf}"));
+        }
+        return Err(refuse(
+            "ERR_INVALID_ARGUMENT",
+            &format!(
+                "--template names the page; a description asks the ranking to pick one, so drop one of them.{}{}",
+                if addable { String::new() } else { format!(" The {named} page cannot be added here as it is (a package it needs is missing, or no page template has that id).") },
+                if relates { String::new() } else { format!(" No page template relates to \"{said}\".") }
+            ),
+            Extra::run(run),
+        ));
     }
     if let Some(top) = o.top.as_deref() {
         let ok = top.len() == 1 && matches!(top, "1" | "2" | "3");
@@ -515,9 +552,76 @@ fn add_api(cwd: &str, description: Option<String>, o: AddOptions) -> Result<Valu
             p.map(|p| format!(" --path {}", quote_command_argument(p))).unwrap_or_default()
         )
     };
-    let _at = preview_dir(cwd, o.path.as_deref(), DirOpts { write: true, retry: Some(&retry), theme: theme.as_deref(), ..Default::default() })?;
-    // TEMP: the rest of addPreview (picking and writing the pages) is not
-    // ported yet.
+    let mut notes: Vec<String> = Vec::new();
+    let all_words: Vec<&str> = if said.is_empty() { vec![] } else { said.split(crate::cli::format::js_ws).filter(|w| !w.is_empty()).collect() };
+    let mut words = said.clone();
+    let mut cut: Option<super::ranking::Cut> = None;
+    if all_words.len() > MAX_WORDS {
+        let mut seen: Vec<String> = Vec::new();
+        let kept: Vec<&str> = all_words
+            .iter()
+            .filter(|w| {
+                let k = w.to_lowercase();
+                if seen.contains(&k) {
+                    return false;
+                }
+                seen.push(k);
+                true
+            })
+            .take(MAX_WORDS)
+            .copied()
+            .collect();
+        words = kept.join(" ");
+        notes.push(format!("the description has {} words; the first {MAX_WORDS} different ones picked the page", all_words.len()));
+        cut = Some(super::ranking::Cut {
+            typed: said.clone(),
+            why: format!("Only the first {MAX_WORDS} different words of a description are read, and this one has {}", all_words.len()),
+        });
+    }
+    let at = preview_dir(cwd, o.path.as_deref(), DirOpts { write: true, retry: Some(&retry), theme: theme.as_deref(), ..Default::default() })?;
+    let Some(at) = at else { return Err(ApiError::new("astryx-rs: not cloned yet: a preview folder that is not there", "ERR_UNKNOWN")) };
+    if let Some(r) = recover_preview(cwd, &at.dir)? {
+        notes.push(r);
+    }
+    let existing = read_preview(cwd, &at.dir, &pf)?;
+    let wore: Option<String> = existing.as_ref().and_then(|d| d.theme.clone());
+    let again_with = |t: Option<&str>| {
+        format!(
+            "{PREVIEW} add{said_arg}{}{}{pf}",
+            named.as_deref().map(|n| format!(" --template {}", quote_command_argument(n))).unwrap_or_default(),
+            t.map(|t| format!(" --theme {t}")).unwrap_or_default()
+        )
+    };
+    let themes = super::context::edited_themes(cwd)?;
+    let without = match wore.as_deref().filter(|t| np::exists(&super::context::theme_files(cwd, t).dir)) {
+        Some(t) => format!("leave out --theme and the preview keeps wearing {t}"),
+        None if themes.len() == 1 => format!("leave out --theme and the pages wear {}, the one theme under themes/", themes[0]),
+        None => "leave out --theme and the pages wear the app's own theme".to_string(),
+    };
+    let worn: Option<String> = if let Some(t) = theme.as_deref() {
+        super::preview_app::worn_theme(cwd, t, &again_with, &without)?;
+        Some(t.to_string())
+    } else if wore.as_deref().map_or(false, |t| !np::exists(&super::context::theme_files(cwd, t).dir)) {
+        // TEMP: a preview whose theme is gone (refuseThemeAway) is not ported yet.
+        return Err(ApiError::new("astryx-rs: not cloned yet: a preview whose theme is gone", "ERR_UNKNOWN"));
+    } else if wore.is_none() {
+        if themes.len() > 1 {
+            notes.push(format!("{} themes under themes/ ({}): the pages wear the app's own theme; pass --theme {} to wear one", themes.len(), themes.join(", "), themes[0]));
+        }
+        if themes.len() == 1 { Some(themes[0].clone()) } else { None }
+    } else {
+        wore.clone()
+    };
+    if let Some(t) = worn.as_deref() {
+        super::preview_app::worn_theme(cwd, t, &again_with, &without)?;
+    }
+    crate::commands::experimental::theme_editor::cache::open_project(std::path::Path::new(cwd)).map_err(super::preview_app::api)?;
+    if !words.is_empty() && named.is_none() {
+        let app_root = app_root_of(cwd, &at.dir);
+        super::ranking::ranked_pages(inv, &words, cwd, &mut notes, &format!("{tf}{pf}"), Some(&app_root), cut.as_ref())?;
+    }
+    // TEMP: the rest of addPreview (checking and writing the pages, the
+    // route and the record) is not ported yet.
     Err(ApiError::new("astryx-rs: not cloned yet: writing the theme preview's pages", "ERR_UNKNOWN"))
 }
 
@@ -537,7 +641,7 @@ pub fn add_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         path: inv.opt_str("path").map(String::from),
     };
     let path = o.path.clone();
-    let r = in_project(&cwd_of(inv), path.as_deref(), Some("preview"), |root, p, _| add_api(root, description, AddOptions { path: p.map(String::from), ..o }));
+    let r = in_project(&cwd_of(inv), path.as_deref(), Some("preview"), |root, p, _| add_api(inv, root, description, AddOptions { path: p.map(String::from), ..o }));
     let r = match r {
         Ok(r) => r,
         Err(e) => return fail(inv, out, e),
