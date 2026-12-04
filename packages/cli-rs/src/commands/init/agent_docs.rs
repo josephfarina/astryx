@@ -521,15 +521,18 @@ pub fn generate_compressed_index(version: &str, o: &IndexOptions) -> Result<Stri
     Ok(lines.join("\n"))
 }
 
-/// `getXdsVersion(coreDir)`: an unreadable package.json throws (Err).
+/// `getXdsVersion(coreDir)`: an unreadable package.json throws (Err). Core
+/// may sit in a Yarn PnP zip, so its files are read as Node's patched `fs`
+/// reads them.
 pub fn get_xds_version(core_dir: Option<&str>, cli_root: &str) -> Result<String, String> {
+    use crate::discovery::nodepath as np;
     let ver = |f: &str| -> Result<String, String> {
-        let v = crate::js::jsonparse::parse(&read(f).unwrap_or_default())?;
+        let v = crate::js::jsonparse::parse(&np::read_text(f).unwrap_or_default())?;
         Ok(v.get("version").map(crate::cli::format::js_string).unwrap_or_else(|| "undefined".into()))
     };
     if let Some(cd) = core_dir {
-        let f = p::join2(cd, "package.json");
-        if p::exists(&f) {
+        let f = np::join2(cd, "package.json");
+        if np::exists(&f) {
             return ver(&f);
         }
     }
