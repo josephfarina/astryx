@@ -39,7 +39,7 @@ pub struct CtxRun {
 }
 
 /// `isRenderFailure(e)`.
-fn is_render_failure(e: &super::err::Fail) -> bool {
+pub fn is_render_failure(e: &super::err::Fail) -> bool {
     matches!(e.code(), Some("ERR_RENDER_FAILED" | "ERR_RENDER_MISSING_DEPENDENCY" | "ERR_RENDER_ASSET_TOO_LARGE"))
 }
 

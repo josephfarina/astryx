@@ -35,3 +35,9 @@ pub fn after_build(_ctx: &Ctx, _slug: &str, _data: &ThemeData) -> R<()> {
 pub fn theme_imports(_ctx: &Ctx, _slug: &str, _data: &ThemeData, _from_dir: &Path) -> R<super::catalog::PageTheme> {
     not_cloned("experimental theme editor: themeImports")
 }
+
+/// `appCopyBlocker(cwd, slug)`: why the theme's app copy cannot be written
+/// (a file of yours in src/themes/<slug>/), or None.
+pub fn app_copy_blocker(_cwd: &Path, _slug: &str) -> R<Option<String>> {
+    not_cloned("experimental theme editor: appCopyBlocker")
+}
