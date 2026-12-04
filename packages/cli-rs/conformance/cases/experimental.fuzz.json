@@ -163,5 +163,14 @@
     "fixture": "integration-themes",
     "cwd": "integration-themes/renamed",
     "tty": true
+  },
+  {
+    "id": "fuzz_experimental_theme_targets@yarnpnpzip_9d1500",
+    "args": [
+      "experimental",
+      "theme",
+      "targets"
+    ],
+    "fixture": "yarnpnpzip"
   }
 ]
