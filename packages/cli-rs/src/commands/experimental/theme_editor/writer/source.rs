@@ -36,42 +36,6 @@ pub const FOLLOWS: &[(&str, &str)] = &[
     ("--color-border-control", "--color-border"),
 ];
 
-// TEMP: replace with the palette lane's LIFT_PARTS (mapping.mjs).
-/// The parts whose secondary text the official Neutral theme lifts, the
-/// block it lifts it in and what the text sits on (`LIFT_PARTS`).
-pub fn lift_parts() -> Vec<(&'static str, String, String)> {
-    let lifted: &[(&str, &str)] = &[
-        ("item", "selected"),
-        ("tree-list-item", "selected"),
-        ("file-input", "mode:dropzone"),
-        ("citation", "variant:number"),
-        ("segmented-control-item", "base"),
-        ("card", "variant:blue"),
-        ("card", "variant:cyan"),
-        ("card", "variant:green"),
-        ("card", "variant:orange"),
-        ("card", "variant:pink"),
-        ("card", "variant:purple"),
-        ("card", "variant:red"),
-        ("card", "variant:teal"),
-        ("card", "variant:yellow"),
-    ];
-    lifted
-        .iter()
-        .map(|(part, block)| {
-            let ground = if *part == "segmented-control-item" {
-                "--color-neutral".to_string()
-            } else {
-                match (*part == "card").then(|| jsr::group(r"^variant:([\w-]+)$", "", block, 1)).flatten() {
-                    Some(color) => format!("--color-background-{color}"),
-                    None => "--color-accent-muted".to_string(),
-                }
-            };
-            (*part, block.to_string(), ground)
-        })
-        .collect()
-}
-
 /// `String(v)` of a value read with optional chaining (`a?.b`): undefined
 /// when absent.
 fn tpl(v: Option<&Value>) -> String {
@@ -112,26 +76,11 @@ pub fn token_writes(settings: &[Setting]) -> Vec<TokenWrite> {
     out
 }
 
-/// `savedSetting(s)`: a setting less its `note` and `stateNote`.
-pub fn saved_setting(s: &Map<String, Value>) -> Map<String, Value> {
-    s.iter().filter(|(k, _)| k.as_str() != "note" && k.as_str() != "stateNote").map(|(k, v)| (k.clone(), v.clone())).collect()
-}
-
-// TEMP: replace with compile::loaded_form and compile::saved_form (the
-// compile lane).
 /// `savedForm(loadedForm(data)).settings`: each state readSavedStates read
 /// put back as loaded, less each setting's notes.
 fn saved_settings(data: &ThemeData) -> Vec<Value> {
-    data.settings
-        .iter()
-        .map(|s: &Setting| {
-            let mut f = s.fields.clone();
-            if let Some(state) = &s.loaded_state {
-                f.insert("state".into(), Value::String(state.clone()));
-            }
-            Value::Object(saved_setting(&f))
-        })
-        .collect()
+    use super::super::compile::saved::{loaded_form, saved_form};
+    saved_form(&loaded_form(data)).settings.into_iter().map(|s| Value::Object(s.fields)).collect()
 }
 
 /// `settingsStamp(data)`: the hash of the settings as the file keeps them,
@@ -332,7 +281,7 @@ pub fn settings_source(slug: &str, data: &ThemeData, theme: &Value, pal: &Value,
     }
     if pal_on && jsv::truthy(pal.get("lift")) && jsv::truthy(out.get("components")) {
         let mut comps = out.get("components").and_then(|c| c.as_object()).cloned().unwrap_or_default();
-        for (target, key, ground) in lift_parts() {
+        for (target, key, ground) in crate::commands::theme_build::palette::mapping::lift_parts() {
             let Some(lift) = pal.get("lift").and_then(|l| l.get(&ground)).filter(|l| jsv::truthy(Some(l))) else { continue };
             let literal = format!("light-dark({}, {})", tpl(lift.get("light").and_then(|x| x.get("color"))), tpl(lift.get("dark").and_then(|x| x.get("color"))));
             let one = |m: &str| -> R<String> {
@@ -340,14 +289,14 @@ pub fn settings_source(slug: &str, data: &ThemeData, theme: &Value, pal: &Value,
                 Ok(if r.get("family").and_then(|f| f.as_str()) == Some("literal") { tpl(r.get("color")) } else { ref_of("neutral", m, r) })
             };
             let refs = format!("light-dark({}, {})", one("light")?, one("dark")?);
-            let Some(block) = comps.get(target).and_then(|t| t.get(&key)).cloned() else { continue };
+            let Some(block) = comps.get(target).and_then(|t| t.get(key)).cloned() else { continue };
             if !strict_eq(block.get("--color-text-secondary"), Some(&Value::String(literal))) {
                 continue;
             }
             let mut t = comps.get(target).and_then(|t| t.as_object()).cloned().unwrap_or_default();
             let mut b = block.as_object().cloned().unwrap_or_default();
             b.insert("--color-text-secondary".into(), Value::String(refs));
-            t.insert(key.clone(), Value::Object(b));
+            t.insert(key.to_string(), Value::Object(b));
             comps.insert(target.to_string(), Value::Object(t));
         }
         out.insert("components".into(), Value::Object(comps));
@@ -392,7 +341,7 @@ pub fn settings_source(slug: &str, data: &ThemeData, theme: &Value, pal: &Value,
         lines.push(KEPT_PAIRS_LINE.to_string());
     }
     if cwd_on {
-        lines.push(format!("// Built with {slug}.theme.ts {}.", theme_source_hash(cwd, slug)));
+        lines.push(format!("// Built with {slug}.theme.ts {}.", super::super::compile::own_source::theme_source_hash(cwd, slug)));
     }
     if let (Some(like), true) = (like, cwd_on) {
         lines.push(format!("// Built on @astryxdesign/theme-{like} {}.", base_version_of(cwd, like).unwrap_or_else(|| "unknown".into())));
@@ -446,22 +395,3 @@ const BASE_IN_SOURCE: &[&str] = &[
     "  return value;",
     "};",
 ];
-
-// TEMP: replace with compile::theme_source_hash (the compile lane), which
-// follows every local module the source imports.
-fn theme_source_hash(cwd: &Path, slug: &str) -> String {
-    let f = super::super::settings::theme_files(cwd, slug);
-    let mut h = Sha256::new();
-    let name = format!("{slug}.theme.ts");
-    match std::fs::read(&f.ts) {
-        Err(_) => {
-            h.update(format!("{name}\0").as_bytes());
-            h.update(theme_module_source(slug).as_bytes());
-        }
-        Ok(bytes) => {
-            h.update(format!("{name}\0").as_bytes());
-            h.update(&bytes);
-        }
-    }
-    h.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect()
-}

@@ -4,6 +4,7 @@
 
 pub mod app_copy;
 pub mod build;
+pub mod font_notes;
 pub mod fonts;
 pub mod source;
 
@@ -56,7 +57,7 @@ pub fn saved_form(data: &ThemeData) -> R<Value> {
         m.insert("like".into(), Value::String(like.clone()));
     }
     m.insert("mode".into(), Value::String(data.mode.clone()));
-    m.insert("settings".into(), Value::Array(data.settings.iter().map(|s| Value::Object(source::saved_setting(&s.fields))).collect()));
+    m.insert("settings".into(), Value::Array(super::compile::saved::saved_form(data).settings.into_iter().map(|s| Value::Object(s.fields)).collect()));
     if let Some(lifted) = &data.lifted {
         m.insert("lifted".into(), Value::Array(lifted.iter().cloned().map(Value::String).collect()));
     }
