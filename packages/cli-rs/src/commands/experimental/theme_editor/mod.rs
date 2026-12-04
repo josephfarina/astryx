@@ -15,6 +15,7 @@ pub mod compiler;
 pub mod parts;
 pub mod preview;
 pub mod context;
+pub mod css;
 pub mod css_color;
 pub mod dials;
 pub mod edit;

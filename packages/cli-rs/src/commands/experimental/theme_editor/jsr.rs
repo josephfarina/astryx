@@ -209,3 +209,13 @@ pub fn exec_at(pattern: &str, flags: &str, s: &str) -> Option<(usize, String, St
     let g = |i: usize| m.group(i).map(|x| s[x].to_string()).unwrap_or_default();
     Some((m.start(), s[m.range()].to_string(), g(1), g(2)))
 }
+
+/// `s.search(re)`: where the first match starts (a byte index).
+pub fn search(pattern: &str, flags: &str, s: &str) -> Option<usize> {
+    re(pattern, flags).find(s).map(|m| m.start())
+}
+
+/// `[...s.matchAll(re)]` as (byte index, whole match).
+pub fn found_all(pattern: &str, flags: &str, s: &str) -> Vec<(usize, String)> {
+    re(pattern, flags).find_iter(s).map(|m| (m.start(), s[m.range()].to_string())).collect()
+}
