@@ -27,6 +27,12 @@ pub struct Flags {
     pub sides: bool,
     /// `{saved: true}`: a saved entry checked as storedProblems checks it.
     pub saved: bool,
+    /// `{reads}`: the custom properties the theme sets where the value is
+    /// read (a var() of one reads it).
+    pub reads: Option<Vec<String>>,
+    /// `{element}`: the custom properties set on the element the value is
+    /// set on, when that is not the theme's root (a surface's own).
+    pub element: Option<crate::json::Map<String, crate::json::Value>>,
 }
 
 fn how(thing: &str) -> String {

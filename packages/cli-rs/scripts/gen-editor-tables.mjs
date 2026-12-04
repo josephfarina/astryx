@@ -59,6 +59,7 @@ const mapping = await imp('api/theme/palette/generate/mapping.mjs');
 const check = await imp('api/theme-edit/_check.mjs');
 const palette = await imp('api/theme-edit/_palette.mjs');
 const fontWarning = await imp('api/theme/build/font-warning.mjs');
+const cssTreeRuntime = await imp('foundation/runtime/css-tree.mjs');
 
 const docNames = {
   editor: 'experimental-theme-editor',
@@ -164,6 +165,16 @@ const data = {
     dialValueWords: check.DIAL_VALUE_WORDS.map(x => ({...x, words: x.words.source})),
     density: tables.DENSITY,
     direct: tables.DIRECT,
+  },
+  // What the checks of a theme's own source read: the pseudo names browsers
+  // know (the editor's tables and MDN's selector data) and the vendor
+  // properties css-tree's data lists.
+  own: {
+    pseudoClasses: [...tables.CSS_PSEUDO_CLASSES],
+    pseudoElements: [...tables.CSS_PSEUDO_ELEMENTS],
+    oneColonPseudoElements: [...tables.ONE_COLON_PSEUDO_ELEMENTS],
+    mdnSelectors: Object.keys(cssTreeRuntime.mdnCssSelectors()),
+    vendorProperties: [...css.vendorProperties()],
   },
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   // The font dial's presets and the families the font readers know.

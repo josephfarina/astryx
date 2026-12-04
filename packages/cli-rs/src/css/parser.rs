@@ -210,6 +210,21 @@ pub fn parse_value(css: &str, positions: bool) -> Result<Node, ParseError> {
     Ok(node)
 }
 
+/// `cssTree.parse(css, {context: 'selectorList', positions})`: a
+/// `SelectorList` node, or the error css-tree throws.
+pub fn parse_selector_list(css: &str, positions: bool) -> Result<Node, ParseError> {
+    let mut p = Parser::new(css);
+    if positions {
+        p.positions = true;
+        p.compute_lines_and_columns();
+    }
+    let node = p.selector_list()?;
+    if !p.eof {
+        return Err(ParseError);
+    }
+    Ok(node)
+}
+
 impl Parser {
     fn new(css: &str) -> Parser {
         let s: Vec<u16> = css.encode_utf16().collect();
@@ -1030,11 +1045,12 @@ impl Parser {
     }
 
     fn selector(&mut self) -> R<Node> {
+        let start = self.token_start;
         let children = self.read_sequence(Scope::Selector)?;
         if children.is_empty() {
             return Err(ParseError);
         }
-        Ok(Node::from(NodeKind::Selector(children)))
+        Ok(self.located(NodeKind::Selector(children), start, self.token_start))
     }
 
     fn eat_identifier_or_asterisk(&mut self) -> R<()> {
@@ -1126,6 +1142,7 @@ impl Parser {
     }
 
     fn pseudo_selector(&mut self, element: bool) -> R<Node> {
+        let start = self.token_start;
         self.eat(t::COLON)?;
         if element {
             self.eat(t::COLON)?;
@@ -1154,7 +1171,8 @@ impl Parser {
         } else {
             name = self.consume(t::IDENT)?;
         }
-        Ok(if element { Node::from(NodeKind::PseudoElementSelector { name, children }) } else { Node::from(NodeKind::PseudoClassSelector { name, children }) })
+        let kind = if element { NodeKind::PseudoElementSelector { name, children } } else { NodeKind::PseudoClassSelector { name, children } };
+        Ok(self.located(kind, start, self.token_start))
     }
 
     fn language_range_list(&mut self) -> R<Vec<Node>> {

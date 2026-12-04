@@ -180,7 +180,7 @@ fn entries_not_read(field: &str, v: &JsValue, ctx: &mut Context) -> String {
 
 /// The custom properties a value's `var()`s read, with whether each gives a
 /// fallback (`VAR_REF`).
-fn var_refs(text: &str) -> Vec<(String, bool)> {
+pub fn var_refs(text: &str) -> Vec<(String, bool)> {
     let re = regress::Regex::with_flags(r"var\(\s*(--(?:[\w-]|[^\x00-\x7F])+)\s*(,)?", "giu").unwrap();
     re.find_iter(text).filter_map(|m| Some((text[m.group(1)?].to_string(), m.group(2).is_some()))).collect()
 }
@@ -273,7 +273,7 @@ fn token_value_problem(key: &str, v: &JsValue, reads: Option<&dyn Fn(&str) -> bo
 
 /// `customPropertyCycle(name, values)` over the var() names each custom
 /// property reads.
-fn custom_property_cycle(name: &str, values: &[(String, Vec<String>)]) -> Option<Vec<String>> {
+pub fn custom_property_cycle(name: &str, values: &[(String, Vec<String>)]) -> Option<Vec<String>> {
     fn walk(name: &str, at: &str, trail: Vec<String>, values: &[(String, Vec<String>)], seen: &mut Vec<String>) -> Option<Vec<String>> {
         let reads = values.iter().find(|(k, _)| k == at).map(|(_, r)| r.clone()).unwrap_or_default();
         for next in reads {
@@ -298,7 +298,7 @@ fn custom_property_cycle(name: &str, values: &[(String, Vec<String>)]) -> Option
 }
 
 /// `cycleProblem(name, values)`.
-fn cycle_problem(name: &str, values: &[(String, Vec<String>)]) -> Option<String> {
+pub fn cycle_problem(name: &str, values: &[(String, Vec<String>)]) -> Option<String> {
     let cycle = custom_property_cycle(name, values)?;
     Some(if cycle.len() == 2 {
         format!("{name} reads var({name}), itself, so it has no value at all (a var() fallback does not count) and the browser drops what reads it: give it a value, or read another token")

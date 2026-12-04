@@ -113,7 +113,7 @@ fn weight_text_problem(v: &Input) -> Option<String> {
 }
 
 /// `isHeadingLevel(key, levels)`.
-fn is_heading_level(key: &str, levels: &[String]) -> bool {
+pub fn is_heading_level(key: &str, levels: &[String]) -> bool {
     let t = js_trim(key);
     !t.is_empty() && levels.contains(&crate::json::js_number_to_string(crate::commands::build::js_to_number(t)))
 }
@@ -281,7 +281,7 @@ pub fn typography_value_problem(key: &str, value: &Input) -> Option<String> {
 }
 
 /// `missingScaleFieldWhy(field)`.
-fn missing_scale_field_why(field: &str) -> String {
+pub fn missing_scale_field_why(field: &str) -> String {
     format!(
         "the type scale is given no {field}, and Core reads the sizes from the base and the ratio together, so it builds every font size as NaNrem: add {}",
         if field == "base" { "the body size in pixels, such as scale: {base: 16, ratio: …}" } else { "the step between sizes, such as scale: {base: …, ratio: 1.2}" }
@@ -289,7 +289,7 @@ fn missing_scale_field_why(field: &str) -> String {
 }
 
 /// `levelDuplicates(role, weights, levels)`: (key, why).
-fn level_duplicates(role: &str, weights: &[(String, Input)], levels: &[String]) -> Vec<(String, String)> {
+pub fn level_duplicates(role: &str, weights: &[(String, Input)], levels: &[String]) -> Vec<(String, String)> {
     let mut at: Vec<(String, String)> = Vec::new();
     let mut out = Vec::new();
     for (level, _) in entries(weights) {
@@ -313,7 +313,7 @@ fn level_duplicates(role: &str, weights: &[(String, Input)], levels: &[String]) 
     out
 }
 
-fn role_weight_tokens(role: &str) -> String {
+pub fn role_weight_tokens(role: &str) -> String {
     if role == "heading" { "--text-heading-1-weight … --text-heading-6-weight".into() } else { format!("--text-{role}-weight") }
 }
 

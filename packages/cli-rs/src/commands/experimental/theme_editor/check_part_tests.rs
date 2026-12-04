@@ -18,7 +18,7 @@ use std::path::Path;
 fn flags_of(v: &Value) -> Flags {
     let s = |k: &str| v.get(k).and_then(|x| x.as_str()).map(String::from);
     let b = |k: &str| v.get(k).and_then(|x| x.as_bool()).unwrap_or(false);
-    Flags { on: s("on"), when: s("when"), state: s("state"), mode: s("mode"), only: b("only"), sides: b("sides"), saved: b("saved") }
+    Flags { on: s("on"), when: s("when"), state: s("state"), mode: s("mode"), only: b("only"), sides: b("sides"), saved: b("saved"), ..Default::default() }
 }
 
 /// The icon package the bases import, from this checkout's themes, or from

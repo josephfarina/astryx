@@ -236,6 +236,11 @@ struct Found {
     obj: Option<N>,
     scope: usize,
     member: bool,
+    /// The file it is in, and that file's code.
+    file: PathBuf,
+    code: std::rc::Rc<String>,
+    /// What a function's parameters are given, by name (`args`).
+    args: Vec<(String, N)>,
 }
 
 /// The extensions a theme's local module may have.
@@ -292,6 +297,7 @@ fn exported_value(f: &mut Forest, file: &Path, name: &str, hops: usize) -> Optio
     let (ast, program) = parse(&source, true)?;
     let a = f.add(ast);
     let program = (a, program);
+    let code = std::rc::Rc::new(source.clone());
     let dir = file.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut local: HashMap<String, Option<N>> = HashMap::new();
     let mut imports: HashMap<String, (String, String)> = HashMap::new();
@@ -325,7 +331,7 @@ fn exported_value(f: &mut Forest, file: &Path, name: &str, hops: usize) -> Optio
     }
     f.scopes.push(Scope { kind: Kind::Exported, map: local.clone() });
     let scope = f.scopes.len() - 1;
-    let found = |f: &Forest, node: Option<N>| Found { obj: f.unwrap(scope, node, 0), scope, member: false };
+    let found = |f: &Forest, node: Option<N>| Found { obj: f.unwrap(scope, node, 0), scope, member: false, file: file.to_path_buf(), code: code.clone(), args: vec![] };
     let bound = |f: &mut Forest, binding: &str| -> Option<Found> {
         if let Some(n) = local.get(binding) {
             return Some(found(f, *n));
@@ -442,17 +448,199 @@ pub struct TypographyEntry {
 /// The `typography` entries of `ownTokenEntries(cwd, slug)`: each field of
 /// the theme's own `typography`, as written, in source order.
 pub fn own_typography_entries(cwd: &Path, slug: &str) -> Vec<TypographyEntry> {
-    let mut out = vec![];
-    own_page_tokens_with(cwd, slug, Some(&mut out));
-    out
+    own_token_entries(cwd, slug).into_iter().filter(|e| e.kind == "typography").map(|e| TypographyEntry { key: e.key, block: e.block }).collect()
 }
 
-/// `ownPageTokens(cwd, slug, detail)`, the typography entries of the detail
-/// taken when asked.
-fn own_page_tokens_with(cwd: &Path, slug: &str, mut typography: Option<&mut Vec<TypographyEntry>>) -> IndexMap<String, Option<String>> {
+/// `OwnTokenEntry`: one entry of what a theme's own source writes, as
+/// `ownPageTokens` reads it, with the line (and the file, when not the
+/// theme's own source file) that writes it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OwnTokenEntry {
+    pub token: Option<String>,
+    pub key: String,
+    pub line: Option<u32>,
+    pub kind: &'static str,
+    pub scope: Option<String>,
+    pub theme: Option<String>,
+    /// The value as written; None when it is `undefined`.
+    pub value: Option<crate::json::Value>,
+    /// A pair's halves, each None when `undefined`.
+    pub halves: Option<Vec<Option<crate::json::Value>>>,
+    pub lines: Option<Vec<Option<u32>>>,
+    pub file: Option<PathBuf>,
+    pub overridden: bool,
+    pub expression: Option<bool>,
+    pub not_token: bool,
+    pub block: bool,
+}
+
+/// `ownTokenEntries(cwd, slug)`.
+pub fn own_token_entries(cwd: &Path, slug: &str) -> Vec<OwnTokenEntry> {
+    let mut detail: Vec<OwnTokenEntry> = vec![];
+    own_page_tokens_with(cwd, slug, Some(&mut detail));
+    if let Some((file, _)) = theme_source_file(cwd, slug) {
+        if file != theme_files(cwd, slug).ts {
+            for e in &mut detail {
+                if e.file.is_none() {
+                    e.file = Some(file.clone());
+                }
+            }
+        }
+    }
+    detail
+}
+
+/// Where a node of a file is read from: the scope that reads its names,
+/// the file (None for the theme's own source) and its code, and what a
+/// function's parameters are given there.
+#[derive(Clone)]
+struct At {
+    scope: usize,
+    file: Option<PathBuf>,
+    code: std::rc::Rc<String>,
+    args: Vec<(String, N)>,
+}
+
+impl At {
+    fn of(x: &Found) -> At {
+        At { scope: x.scope, file: Some(x.file.clone()), code: x.code.clone(), args: x.args.clone() }
+    }
+}
+
+impl Forest {
+    fn line(&self, n: Option<N>) -> Option<u32> {
+        let n = n?;
+        self.asts[n.0].nodes[n.1].loc.map(|l| l.start.line)
+    }
+    fn span(&self, n: N) -> Option<(usize, usize)> {
+        let node = &self.asts[n.0].nodes[n.1];
+        Some((node.start? as usize, node.end? as usize))
+    }
+}
+
+/// `importedValue(node)`: the value a node of the theme file reads from a
+/// file beside it, read in the file that holds it.
+fn imported_value(f: &mut Forest, page: usize, node: Option<N>, depth: usize, dir: &Path, imported: &dyn Fn(&mut Forest, &str, Option<&str>) -> Option<Found>) -> Option<Found> {
+    if depth > 12 {
+        return None;
+    }
+    let n = f.unwrap(page, node, 0)?;
+    let ty = f.ty(n).to_string();
+    if ty == "Identifier" {
+        let nm = f.str(n, "name").unwrap_or_default();
+        return imported(f, &nm, None);
+    }
+    if ty == "MemberExpression" || ty == "OptionalMemberExpression" {
+        let computed = f.flag(n, "computed");
+        let property = if computed { f.unwrap(page, f.get(n, "property"), 0) } else { f.get(n, "property") };
+        let key = if computed {
+            match property {
+                Some(p) if f.ty(p) == "NumericLiteral" => f.num(p, "value").map(crate::json::js_number_to_string),
+                p => f.text_of(p),
+            }
+        } else {
+            f.key_of(property)
+        };
+        let key = key?;
+        if let Some(o) = f.get(n, "object") {
+            if f.ty(o) == "Identifier" {
+                let nm = f.str(o, "name").unwrap_or_default();
+                if let Some(ns) = imported(f, &nm, Some(&key)) {
+                    if ns.member {
+                        return Some(ns);
+                    }
+                }
+            }
+        }
+        let loaded = f.unwrap(page, f.get(n, "object"), 0);
+        let dynamic = loaded.and_then(|l| {
+            if f.ty(l) != "AwaitExpression" {
+                return None;
+            }
+            let arg = f.get(l, "argument")?;
+            if f.ty(arg) != "CallExpression" || !f.is(f.get(arg, "callee"), "Import") {
+                return None;
+            }
+            f.text_of(f.list(arg, "arguments").first().copied().flatten())
+        });
+        if let Some(d) = dynamic {
+            let file = local_module_file(dir, &d)?;
+            return exported_value(f, &file, &key, 0);
+        }
+        let obj_node = f.get(n, "object");
+        let base = imported_value(f, page, obj_node, depth + 1, dir, imported);
+        let obj = base.as_ref().and_then(|b| b.obj);
+        let value = match obj {
+            Some(o) if f.ty(o) == "ObjectExpression" => f.nodes(o, "properties").into_iter().rev().find(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some(key.as_str())).and_then(|p| f.get(p, "value")),
+            Some(o) if f.ty(o) == "ArrayExpression" && jsr::test(r"^\d+$", "", &key) => f.list(o, "elements").get(key.parse::<usize>().unwrap_or(usize::MAX)).copied().flatten(),
+            _ => None,
+        };
+        return match (base, value) {
+            (Some(b), Some(v)) => Some(Found { obj: f.unwrap(b.scope, Some(v), 0), ..b }),
+            _ => None,
+        };
+    }
+    let through = |f: &mut Forest, parts: Vec<Option<N>>| -> Option<Found> {
+        for p in parts {
+            if let Some(x) = imported_value(f, page, p, depth + 1, dir, imported) {
+                return Some(x);
+            }
+        }
+        None
+    };
+    match ty.as_str() {
+        "TemplateLiteral" => {
+            let e = f.list(n, "expressions");
+            through(f, e)
+        }
+        "ConditionalExpression" => {
+            let p = vec![f.get(n, "consequent"), f.get(n, "alternate")];
+            through(f, p)
+        }
+        "LogicalExpression" => {
+            let p = vec![f.get(n, "left"), f.get(n, "right")];
+            through(f, p)
+        }
+        "CallExpression" => {
+            let callee = f.get(n, "callee");
+            let Some(func) = imported_value(f, page, callee, depth + 1, dir, imported) else {
+                let a = f.list(n, "arguments");
+                return through(f, a);
+            };
+            let fobj = func.obj.filter(|o| matches!(f.ty(*o), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration"));
+            let body = fobj.and_then(|o| f.get(o, "body"));
+            let returned = match body {
+                Some(b) if f.ty(b) == "BlockStatement" => f.nodes(b, "body").into_iter().rev().find(|st| f.ty(*st) == "ReturnStatement").and_then(|st| f.get(st, "argument")),
+                b => b,
+            };
+            let returned = returned?;
+            // A parameter the returned value holds is the argument the
+            // theme file passes.
+            let call_args = f.list(n, "arguments");
+            let mut args: Vec<(String, N)> = vec![];
+            if let Some(o) = fobj {
+                for (i, p) in f.list(o, "params").into_iter().enumerate() {
+                    let (Some(p), Some(Some(a))) = (p, call_args.get(i).copied()) else { continue };
+                    if f.ty(p) == "Identifier" {
+                        let nm = f.str(p, "name").unwrap_or_default();
+                        args.retain(|(k, _)| *k != nm);
+                        args.push((nm, a));
+                    }
+                }
+            }
+            Some(Found { obj: f.unwrap(func.scope, Some(returned), 0), args, ..func })
+        }
+        _ => None,
+    }
+}
+
+/// `ownPageTokens(cwd, slug, detail)`.
+fn own_page_tokens_with(cwd: &Path, slug: &str, mut detail: Option<&mut Vec<OwnTokenEntry>>) -> IndexMap<String, Option<String>> {
+    use crate::json::Value;
     let mut out = IndexMap::new();
     let Some((source_file, code)) = theme_source_file(cwd, slug) else { return out };
     let Some((ast, program)) = parse(&code, true) else { return out };
+    let code = std::rc::Rc::new(code);
     let mut f = Forest::default();
     let a = f.add(ast);
     let program = (a, program);
@@ -498,12 +686,34 @@ fn own_page_tokens_with(cwd: &Path, slug: &str, mut typography: Option<&mut Vec<
     let theme_name = format!("{}Theme", camel(slug));
     let chosen = named.or_else(|| calls.iter().find(|(_, o)| o.as_deref() == Some(theme_name.as_str()) || o.as_deref() == Some("default"))).or_else(|| if calls.len() == 1 { calls.first() } else { None }).cloned();
     let Some((call, _)) = chosen else { return out };
-    let dir = source_file.parent().map(Path::to_path_buf).unwrap_or_default();
-    let Some(def) = f.unwrap(page, arg0(&f, call), 0) else { return out };
-    if f.ty(def) != "ObjectExpression" {
-        return out;
+    // A property of a literal object, by its key.
+    let prop_of = |f: &Forest, obj: N, key: &str| f.nodes(obj, "properties").into_iter().find(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some(key));
+    // Every other theme the file defines, by its name: the line of its
+    // call and of each token its literal tokens map sets.
+    if let Some(detail) = detail.as_deref_mut() {
+        for (c, _) in &calls {
+            if *c == call {
+                continue;
+            }
+            let Some(other) = f.unwrap(page, arg0(&f, *c), 0).filter(|o| f.ty(*o) == "ObjectExpression") else { continue };
+            let Some(theme) = f.text_of(f.unwrap(page, prop_of(&f, other, "name").and_then(|p| f.get(p, "value")), 0)) else { continue };
+            detail.push(OwnTokenEntry { key: theme.clone(), kind: "chain", theme: Some(theme.clone()), line: f.line(Some(*c)), ..Default::default() });
+            let map = f.unwrap(page, prop_of(&f, other, "tokens").and_then(|p| f.get(p, "value")), 0);
+            for p in map.filter(|m| f.ty(*m) == "ObjectExpression").map(|m| f.nodes(m, "properties")).unwrap_or_default() {
+                let k = if f.ty(p) != "ObjectProperty" {
+                    None
+                } else if f.flag(p, "computed") {
+                    f.text_of(f.unwrap(page, f.get(p, "key"), 0))
+                } else {
+                    f.key_of(f.get(p, "key"))
+                };
+                if let Some(k) = k.filter(|k| k.starts_with("--")) {
+                    detail.push(OwnTokenEntry { token: Some(k.clone()), key: k, kind: "chain", theme: Some(theme.clone()), line: f.line(Some(p)), ..Default::default() });
+                }
+            }
+        }
     }
-    let tokens_props: Vec<N> = f.nodes(def, "properties").into_iter().filter(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some("tokens")).collect();
+    let dir = source_file.parent().map(Path::to_path_buf).unwrap_or_default();
     let program_body: Vec<N> = f.nodes(program, "body");
     // `imported(name, member)`.
     let imported = |f: &mut Forest, name: &str, member: Option<&str>| -> Option<Found> {
@@ -527,143 +737,231 @@ fn own_page_tokens_with(cwd: &Path, slug: &str, mut typography: Option<&mut Vec<
         }
         None
     };
-    // The typography fields, as written: one read from a file beside the
-    // theme (`typography: brandType`) is read in that file.
-    if let Some(entries) = typography.as_deref_mut() {
-        let typo = f.nodes(def, "properties").into_iter().find(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some("typography"));
+    let source_at = At { scope: page, file: None, code: code.clone(), args: vec![] };
+    // `importedValueAt(node, file)`: the file and line of a value read from
+    // a file beside the theme.
+    let imported_value_at = |f: &mut Forest, node: Option<N>, file: &Option<PathBuf>| -> (Option<PathBuf>, Option<u32>) {
+        if file.is_some() {
+            return (None, None);
+        }
+        match imported_value(f, page, node, 0, &dir, &imported) {
+            Some(from) => match f.line(from.obj) {
+                Some(line) => (Some(from.file.clone()), Some(line)),
+                None => (None, None),
+            },
+            None => (None, None),
+        }
+    };
+    // `placeOf(p, at)`: the line (and file) a property's value is written at.
+    let place_of = |f: &mut Forest, p: N, at: &At| -> (Option<u32>, Option<PathBuf>) {
+        let value = f.get(p, "value");
+        let arg = value.filter(|v| f.ty(*v) == "Identifier").and_then(|v| {
+            let nm = f.str(v, "name").unwrap_or_default();
+            at.args.iter().find(|(k, _)| *k == nm).map(|(_, a)| *a)
+        });
+        if let Some(arg) = arg {
+            let (file, line) = imported_value_at(f, Some(arg), &None);
+            return match line {
+                Some(l) => (Some(l), file),
+                None => (f.line(Some(arg)), None),
+            };
+        }
+        let (file, line) = imported_value_at(f, value, &at.file);
+        match line {
+            Some(l) => (Some(l), file),
+            None => (f.line(Some(p)), at.file.clone()),
+        }
+    };
+    // A theme the exported one extends that a file beside it defines: its
+    // call and each token its literal tokens map sets, with that file.
+    if let Some(detail) = detail.as_deref_mut() {
+        let mut here: Vec<String> = detail.iter().filter(|e| e.kind == "chain").filter_map(|e| e.theme.clone()).collect();
+        let imports_of = |f: &Forest, program: N, from_dir: &Path| -> Vec<PathBuf> {
+            f.nodes(program, "body")
+                .into_iter()
+                .filter(|st| f.ty(*st) == "ImportDeclaration")
+                .map(|st| f.get(st, "source").and_then(|s| f.str(s, "value")).unwrap_or_default())
+                .filter(|from| from.starts_with('.'))
+                .filter_map(|from| local_module_file(from_dir, &from))
+                .filter(|file| !file.to_string_lossy().ends_with(".json"))
+                .collect()
+        };
+        let mut queue: std::collections::VecDeque<PathBuf> = imports_of(&f, program, &dir).into();
+        let mut read: Vec<PathBuf> = vec![source_file.clone()];
+        while let Some(file) = queue.pop_front() {
+            if read.contains(&file) || read.len() > 50 {
+                continue;
+            }
+            read.push(file.clone());
+            let Ok(text) = std::fs::read_to_string(&file) else { continue };
+            let Some((ast, prog)) = parse(&text, true) else { continue };
+            let i = f.add(ast);
+            let prog = (i, prog);
+            let fdir = file.parent().map(Path::to_path_buf).unwrap_or_default();
+            queue.extend(imports_of(&f, prog, &fdir));
+            fn each(f: &Forest, node: N, file: &Path, here: &mut Vec<String>, detail: &mut Vec<OwnTokenEntry>) {
+                if f.ty(node) == "CallExpression" && f.get(node, "callee").map_or(false, |c| f.ty(c) == "Identifier" && f.str(c, "name").as_deref() == Some("defineTheme")) {
+                    if let Some(obj) = f.list(node, "arguments").first().copied().flatten().filter(|o| f.ty(*o) == "ObjectExpression") {
+                        let prop = |key: &str| f.nodes(obj, "properties").into_iter().find(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some(key));
+                        if let Some(theme) = f.text_of(prop("name").and_then(|p| f.get(p, "value"))).filter(|t| !t.is_empty() && !here.contains(t)) {
+                            here.push(theme.clone());
+                            detail.push(OwnTokenEntry { key: theme.clone(), kind: "chain", theme: Some(theme.clone()), file: Some(file.to_path_buf()), line: f.line(Some(node)), ..Default::default() });
+                            let map = prop("tokens").and_then(|p| f.get(p, "value"));
+                            for p in map.filter(|m| f.ty(*m) == "ObjectExpression").map(|m| f.nodes(m, "properties")).unwrap_or_default() {
+                                let k = if f.ty(p) == "ObjectProperty" { f.key_of(f.get(p, "key")) } else { None };
+                                if let Some(k) = k.filter(|k| k.starts_with("--")) {
+                                    detail.push(OwnTokenEntry { token: Some(k.clone()), key: k, kind: "chain", theme: Some(theme.clone()), file: Some(file.to_path_buf()), line: f.line(Some(p)), ..Default::default() });
+                                }
+                            }
+                        }
+                    }
+                }
+                for (_, cs) in f.children(node) {
+                    for c in cs {
+                        each(f, c, file, here, detail);
+                    }
+                }
+            }
+            each(&f, prog, &file, &mut here, detail);
+        }
+    }
+    let Some(def) = f.unwrap(page, arg0(&f, call), 0) else { return out };
+    if f.ty(def) != "ObjectExpression" {
+        return out;
+    }
+    if let Some(detail) = detail.as_deref_mut() {
+        for p in f.nodes(def, "properties") {
+            let k = if f.ty(p) == "ObjectProperty" && !f.flag(p, "computed") { f.key_of(f.get(p, "key")) } else { None };
+            if let Some(k) = k {
+                detail.push(OwnTokenEntry { key: k, kind: "field", scope: Some(String::new()), line: f.line(Some(p)), ..Default::default() });
+            }
+        }
+    }
+    let tokens_props: Vec<N> = f.nodes(def, "properties").into_iter().filter(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some("tokens")).collect();
+    if let Some(detail) = detail.as_deref_mut() {
+        if tokens_props.len() > 1 {
+            detail.push(OwnTokenEntry { key: "tokens".into(), kind: "duplicate", line: f.line(Some(tokens_props[0])), lines: Some(tokens_props.iter().map(|p| f.line(Some(*p))).collect()), ..Default::default() });
+        }
+    }
+    // `blockOf(node, src)`: a value as a block, one read from a file beside
+    // the theme read in that file.
+    let block_of = |f: &mut Forest, node: Option<N>, src: &At| -> (Option<N>, At) {
+        let from = if src.file.is_none() { imported_value(f, page, node, 0, &dir, &imported) } else { None };
+        if let Some(from) = from {
+            return (from.obj, At::of(&from));
+        }
+        let mut obj = f.unwrap(src.scope, node, 0);
+        if let Some(o) = obj.filter(|o| f.ty(*o) == "MemberExpression" && !f.flag(*o, "computed")) {
+            let read_key = f.get(o, "property").and_then(|p| f.str(p, "name"));
+            let base = f.unwrap(src.scope, f.get(o, "object"), 0);
+            let prop = base.filter(|b| f.ty(*b) == "ObjectExpression").and_then(|b| f.nodes(b, "properties").into_iter().find(|p| f.ty(*p) == "ObjectProperty" && f.key_of(f.get(*p, "key")) == read_key));
+            obj = prop.and_then(|p| f.unwrap(src.scope, f.get(p, "value"), 0));
+        }
+        (obj, src.clone())
+    };
+    // Tokens a scope sets, each with its scope path and line.
+    if let Some(detail) = detail.as_deref_mut() {
+        for p in f.nodes(def, "properties") {
+            let scope = if f.ty(p) == "ObjectProperty" && !f.flag(p, "computed") { f.key_of(f.get(p, "key")) } else { None };
+            let Some(scope) = scope.filter(|s| ["components", "onDark", "onLight", "adaptations", "localTokens"].contains(&s.as_str())) else { continue };
+            detail.push(OwnTokenEntry { key: scope.clone(), kind: "scope", line: f.line(Some(p)), ..Default::default() });
+            #[allow(clippy::too_many_arguments)]
+            fn walk(f: &mut Forest, node: Option<N>, at: Vec<String>, depth: usize, from: &At, block_of: &dyn Fn(&mut Forest, Option<N>, &At) -> (Option<N>, At), place_of: &dyn Fn(&mut Forest, N, &At) -> (Option<u32>, Option<PathBuf>), detail: &mut Vec<OwnTokenEntry>) {
+                if depth > 12 {
+                    return;
+                }
+                let (obj, src) = block_of(f, node, from);
+                let Some(obj) = obj else { return };
+                if f.ty(obj) == "ArrayExpression" {
+                    for (i, el) in f.list(obj, "elements").into_iter().enumerate() {
+                        let mut next = at.clone();
+                        next.push(i.to_string());
+                        walk(f, el, next, depth + 1, &src, block_of, place_of, detail);
+                    }
+                    return;
+                }
+                if f.ty(obj) != "ObjectExpression" {
+                    return;
+                }
+                for q in f.nodes(obj, "properties") {
+                    if f.ty(q) != "ObjectProperty" {
+                        continue;
+                    }
+                    let k = if f.flag(q, "computed") { f.text_of(f.unwrap(src.scope, f.get(q, "key"), 0)) } else { f.key_of(f.get(q, "key")) };
+                    let Some(k) = k.filter(|k| !k.is_empty()) else { continue };
+                    let value = f.get(q, "value");
+                    let leaf = block_of(f, value, &src).0;
+                    let blockish = leaf.map_or(false, |l| matches!(f.ty(l), "ObjectExpression" | "ArrayExpression"));
+                    if k.starts_with("--") || !blockish {
+                        let (line, file) = place_of(f, q, &src);
+                        detail.push(OwnTokenEntry { token: Some(k.clone()), key: k, kind: "scoped", scope: Some(at.join(".")), line, file, ..Default::default() });
+                    } else {
+                        detail.push(OwnTokenEntry { key: k.clone(), kind: "key", scope: Some(at.join(".")), line: f.line(Some(q)), file: src.file.clone(), ..Default::default() });
+                        let mut next = at.clone();
+                        next.push(k);
+                        walk(f, value, next, depth + 1, &src, block_of, place_of, detail);
+                    }
+                }
+            }
+            let value = f.get(p, "value");
+            walk(&mut f, value, vec![scope], 0, &source_at, &block_of, &place_of, detail);
+        }
+    }
+    // The typography fields, as written.
+    if let Some(detail) = detail.as_deref_mut() {
+        let typo = prop_of(&f, def, "typography");
         #[allow(clippy::too_many_arguments)]
-        fn walk(f: &mut Forest, node: Option<N>, at: &[String], scope: usize, in_source: bool, page: usize, dir: &Path, imported: &dyn Fn(&mut Forest, &str, Option<&str>) -> Option<Found>, entries: &mut Vec<TypographyEntry>) {
-            let from = if in_source { imported_value(f, page, node, 0, dir, imported) } else { None };
-            let (obj, scope, in_source) = match from {
-                Some(x) => (x.obj, x.scope, false),
-                None => (f.unwrap(scope, node, 0), scope, in_source),
+        fn walk(f: &mut Forest, node: Option<N>, at: &[String], in_file: &At, page: usize, dir: &Path, imported: &dyn Fn(&mut Forest, &str, Option<&str>) -> Option<Found>, imported_value_at: &dyn Fn(&mut Forest, Option<N>, &Option<PathBuf>) -> (Option<PathBuf>, Option<u32>), detail: &mut Vec<OwnTokenEntry>) {
+            let from = if in_file.file.is_none() { imported_value(f, page, node, 0, dir, imported) } else { None };
+            let (obj, src) = match &from {
+                Some(x) => (x.obj, At::of(x)),
+                None => (f.unwrap(in_file.scope, node, 0), in_file.clone()),
             };
             let Some(obj) = obj.filter(|o| f.ty(*o) == "ObjectExpression") else { return };
             for p in f.nodes(obj, "properties") {
                 if f.ty(p) != "ObjectProperty" || f.flag(p, "computed") {
                     continue;
                 }
-                let Some(k) = f.key_of(f.get(p, "key")) else { continue };
+                let Some(k) = f.key_of(f.get(p, "key")).filter(|k| !k.is_empty()) else { continue };
                 let value = f.get(p, "value");
-                let inner = if in_source { imported_value(f, page, value, 0, dir, imported) } else { None };
+                let inner = if src.file.is_none() { imported_value(f, page, value, 0, dir, imported) } else { None };
                 let v = match inner {
                     Some(x) => x.obj,
-                    None => f.unwrap(scope, value, 0),
+                    None => f.unwrap(src.scope, value, 0),
                 };
                 let mut key = at.to_vec();
                 key.push(k);
-                let block = v.is_some_and(|v| f.ty(v) == "ObjectExpression");
-                entries.push(TypographyEntry { key: key.join("."), block });
-                if block {
-                    walk(f, value, &key, scope, in_source, page, dir, imported, entries);
+                if v.is_some_and(|v| f.ty(v) == "ObjectExpression") {
+                    detail.push(OwnTokenEntry { key: key.join("."), kind: "typography", line: f.line(Some(p)), file: src.file.clone(), block: true, ..Default::default() });
+                    walk(f, value, &key, &src, page, dir, imported, imported_value_at, detail);
+                } else {
+                    let (ifile, iline) = imported_value_at(f, value, &src.file);
+                    let (line, file) = match iline {
+                        Some(l) => (Some(l), ifile),
+                        None => (f.line(Some(p)), src.file.clone()),
+                    };
+                    let text = f.text_of(v);
+                    let numeric = v.is_some_and(|v| f.ty(v) == "NumericLiteral");
+                    let negative = v.filter(|v| f.ty(*v) == "UnaryExpression").and_then(|u| {
+                        let arg = f.get(u, "argument").filter(|a| f.ty(*a) == "NumericLiteral")?;
+                        Some((f.str(u, "operator").unwrap_or_default(), f.num(arg, "value").unwrap_or(0.0)))
+                    });
+                    let value = match (&text, numeric, &negative) {
+                        (Some(t), _, _) => Some(Value::String(t.clone())),
+                        (None, true, _) => v.and_then(|v| f.num(v, "value")).map(crate::json::num),
+                        (None, false, Some((op, n))) if op == "-" => Some(crate::json::num(-n)),
+                        _ => None,
+                    };
+                    detail.push(OwnTokenEntry { key: key.join("."), kind: "typography", line, file, expression: Some(text.is_none() && !numeric && negative.is_none()), value, ..Default::default() });
                 }
             }
         }
         if let Some(t) = typo {
             let value = f.get(t, "value");
-            walk(&mut f, value, &[], page, true, page, &dir, &imported, entries);
+            walk(&mut f, value, &[], &source_at, page, &dir, &imported, &imported_value_at, detail);
         }
     }
     let Some(tokens_prop) = tokens_props.last().copied() else { return out };
-    fn imported_value(f: &mut Forest, page: usize, node: Option<N>, depth: usize, dir: &Path, imported: &dyn Fn(&mut Forest, &str, Option<&str>) -> Option<Found>) -> Option<Found> {
-        if depth > 12 {
-            return None;
-        }
-        let n = f.unwrap(page, node, 0)?;
-        let ty = f.ty(n).to_string();
-        if ty == "Identifier" {
-            let nm = f.str(n, "name").unwrap_or_default();
-            return imported(f, &nm, None);
-        }
-        if ty == "MemberExpression" || ty == "OptionalMemberExpression" {
-            let computed = f.flag(n, "computed");
-            let property = if computed { f.unwrap(page, f.get(n, "property"), 0) } else { f.get(n, "property") };
-            let key = if computed {
-                match property {
-                    Some(p) if f.ty(p) == "NumericLiteral" => f.num(p, "value").map(crate::json::js_number_to_string),
-                    p => f.text_of(p),
-                }
-            } else {
-                f.key_of(property)
-            };
-            let key = key?;
-            if let Some(o) = f.get(n, "object") {
-                if f.ty(o) == "Identifier" {
-                    let nm = f.str(o, "name").unwrap_or_default();
-                    if let Some(ns) = imported(f, &nm, Some(&key)) {
-                        if ns.member {
-                            return Some(ns);
-                        }
-                    }
-                }
-            }
-            let loaded = f.unwrap(page, f.get(n, "object"), 0);
-            let dynamic = loaded.and_then(|l| {
-                if f.ty(l) != "AwaitExpression" {
-                    return None;
-                }
-                let arg = f.get(l, "argument")?;
-                if f.ty(arg) != "CallExpression" || !f.is(f.get(arg, "callee"), "Import") {
-                    return None;
-                }
-                f.text_of(f.list(arg, "arguments").first().copied().flatten())
-            });
-            if let Some(d) = dynamic {
-                let file = local_module_file(dir, &d)?;
-                return exported_value(f, &file, &key, 0);
-            }
-            let obj_node = f.get(n, "object");
-            let base = imported_value(f, page, obj_node, depth + 1, dir, imported);
-            let obj = base.as_ref().and_then(|b| b.obj);
-            let value = match obj {
-                Some(o) if f.ty(o) == "ObjectExpression" => f.nodes(o, "properties").into_iter().rev().find(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some(key.as_str())).and_then(|p| f.get(p, "value")),
-                Some(o) if f.ty(o) == "ArrayExpression" && jsr::test(r"^\d+$", "", &key) => f.list(o, "elements").get(key.parse::<usize>().unwrap_or(usize::MAX)).copied().flatten(),
-                _ => None,
-            };
-            return match (base, value) {
-                (Some(b), Some(v)) => Some(Found { obj: f.unwrap(b.scope, Some(v), 0), ..b }),
-                _ => None,
-            };
-        }
-        let through = |f: &mut Forest, parts: Vec<Option<N>>| -> Option<Found> {
-            for p in parts {
-                if let Some(x) = imported_value(f, page, p, depth + 1, dir, imported) {
-                    return Some(x);
-                }
-            }
-            None
-        };
-        match ty.as_str() {
-            "TemplateLiteral" => {
-                let e = f.list(n, "expressions");
-                through(f, e)
-            }
-            "ConditionalExpression" => {
-                let p = vec![f.get(n, "consequent"), f.get(n, "alternate")];
-                through(f, p)
-            }
-            "LogicalExpression" => {
-                let p = vec![f.get(n, "left"), f.get(n, "right")];
-                through(f, p)
-            }
-            "CallExpression" => {
-                let callee = f.get(n, "callee");
-                let Some(func) = imported_value(f, page, callee, depth + 1, dir, imported) else {
-                    let a = f.list(n, "arguments");
-                    return through(f, a);
-                };
-                let fobj = func.obj;
-                let body = fobj.filter(|o| matches!(f.ty(*o), "ArrowFunctionExpression" | "FunctionExpression" | "FunctionDeclaration")).and_then(|o| f.get(o, "body"));
-                let returned = match body {
-                    Some(b) if f.ty(b) == "BlockStatement" => f.nodes(b, "body").into_iter().rev().find(|st| f.ty(*st) == "ReturnStatement").and_then(|st| f.get(st, "argument")),
-                    b => b,
-                };
-                let returned = returned?;
-                Some(Found { obj: f.unwrap(func.scope, Some(returned), 0), ..func })
-            }
-            _ => None,
-        }
-    }
     // `builtText(node)`: halves read by the theme file's own names.
     let built_text = |f: &Forest, node: Option<N>| -> Option<String> {
         if let Some(n) = node {
@@ -679,36 +977,113 @@ fn own_page_tokens_with(cwd: &Path, slug: &str, mut typography: Option<&mut Vec<
         }
         f.text_of(node)
     };
-    fn collect(f: &mut Forest, node: Option<N>, depth: usize, scope: usize, in_theme: bool, page: usize, dir: &Path, out: &mut IndexMap<String, Option<String>>, imported: &dyn Fn(&mut Forest, &str, Option<&str>) -> Option<Found>, built_text: &dyn Fn(&Forest, Option<N>) -> Option<String>) {
-        let obj = f.unwrap(scope, node, 0);
-        let from = if in_theme { imported_value(f, page, obj, 0, dir, imported) } else { None };
+    // `valueShape(node, unwrapIn)`: what a token's value is, as written.
+    let value_shape = |f: &Forest, node: Option<N>, scope: usize, e: &mut OwnTokenEntry| {
+        if let Some(t) = f.text_of(node) {
+            e.kind = "text";
+            e.value = Some(Value::String(t));
+            return;
+        }
+        match node.map(|n| (n, f.ty(n))) {
+            Some((n, "NumericLiteral")) => {
+                e.kind = "number";
+                e.value = f.num(n, "value").map(crate::json::num);
+            }
+            Some((n, "ArrayExpression")) => {
+                e.kind = "pair";
+                e.halves = Some(
+                    f.list(n, "elements")
+                        .into_iter()
+                        .map(|el| {
+                            let h = f.unwrap(scope, el, 0);
+                            f.text_of(h).map(Value::String).or_else(|| h.filter(|h| f.ty(*h) == "NumericLiteral").and_then(|h| f.num(h, "value")).map(crate::json::num))
+                        })
+                        .collect(),
+                );
+            }
+            Some((n, "ObjectExpression")) => {
+                e.kind = "object";
+                let mut m = crate::json::Map::new();
+                for p in f.nodes(n, "properties").into_iter().filter(|p| f.ty(*p) == "ObjectProperty") {
+                    let k = f.key_of(f.get(p, "key")).unwrap_or_else(|| "?".into());
+                    let v = f.text_of(f.unwrap(page, f.get(p, "value"), 0)).map(Value::String).unwrap_or(Value::Null);
+                    m.insert(k, v);
+                }
+                e.value = Some(Value::Object(m));
+            }
+            _ => e.kind = "other",
+        }
+    };
+    struct Run<'a> {
+        out: &'a mut IndexMap<String, Option<String>>,
+        detail: Option<&'a mut Vec<OwnTokenEntry>>,
+        unresolved: bool,
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn collect(f: &mut Forest, node: Option<N>, depth: usize, at: &At, run: &mut Run, page: usize, dir: &Path, imported: &dyn Fn(&mut Forest, &str, Option<&str>) -> Option<Found>, built_text: &dyn Fn(&Forest, Option<N>) -> Option<String>, place_of: &dyn Fn(&mut Forest, N, &At) -> (Option<u32>, Option<PathBuf>), value_shape: &dyn Fn(&Forest, Option<N>, usize, &mut OwnTokenEntry)) {
+        let obj = f.unwrap(at.scope, node, 0);
+        let from = if at.file.is_none() { imported_value(f, page, obj, 0, dir, imported) } else { None };
         if let Some(from) = from {
-            collect(f, from.obj, depth + 1, from.scope, false, page, dir, out, imported, built_text);
+            run.unresolved = true;
+            collect(f, from.obj, depth + 1, &At::of(&from), run, page, dir, imported, built_text, place_of, value_shape);
             return;
         }
-        let Some(obj) = obj else { return };
-        if f.ty(obj) != "ObjectExpression" || depth > 20 {
+        let Some(obj) = obj.filter(|o| f.ty(*o) == "ObjectExpression" && depth <= 20) else {
+            run.unresolved = true;
             return;
-        }
+        };
         for p in f.nodes(obj, "properties") {
             match f.ty(p) {
                 "SpreadElement" => {
                     let a = f.get(p, "argument");
-                    collect(f, a, depth + 1, scope, in_theme, page, dir, out, imported, built_text);
+                    collect(f, a, depth + 1, at, run, page, dir, imported, built_text, place_of, value_shape);
                 }
                 "ObjectProperty" => {
-                    let k = if f.flag(p, "computed") { f.text_of(f.unwrap(scope, f.get(p, "key"), 0)) } else { f.key_of(f.get(p, "key")) };
-                    if let Some(k) = k.filter(|k| k.starts_with("--")) {
-                        let v = f.unwrap(scope, f.get(p, "value"), 0);
-                        out.insert(k, built_text(f, v));
+                    let computed = f.flag(p, "computed");
+                    let k = if computed { f.text_of(f.unwrap(at.scope, f.get(p, "key"), 0)) } else { f.key_of(f.get(p, "key")) };
+                    let v = f.unwrap(at.scope, f.get(p, "value"), 0);
+                    match &k {
+                        Some(k) if k.starts_with("--") => {
+                            run.out.insert(k.clone(), built_text(f, v));
+                        }
+                        _ if computed => run.unresolved = true,
+                        _ => {}
+                    }
+                    if run.detail.is_some() && (k.is_some() || computed) {
+                        let key = f.get(p, "key").and_then(|kn| f.span(kn)).map(|(s, e)| at.code.get(s..e).unwrap_or("").to_string()).unwrap_or_default();
+                        let (line, file) = place_of(f, p, at);
+                        let mut e = OwnTokenEntry { token: k.clone().filter(|k| k.starts_with("--")), key, line, file, not_token: k.as_ref().map_or(false, |k| !k.starts_with("--")), ..Default::default() };
+                        value_shape(f, v, at.scope, &mut e);
+                        run.detail.as_deref_mut().unwrap().push(e);
                     }
                 }
-                _ => {}
+                _ => run.unresolved = true,
             }
         }
     }
     let tv = f.get(tokens_prop, "value");
-    collect(&mut f, tv, 0, page, true, page, &dir, &mut out, &imported, &built_text);
+    let tokens_line = f.line(Some(tokens_prop));
+    let mut run = Run { out: &mut out, detail: detail.as_deref_mut(), unresolved: false };
+    collect(&mut f, tv, 0, &source_at, &mut run, page, &dir, &imported, &built_text, &place_of, &value_shape);
+    let unresolved = run.unresolved;
+    if let Some(detail) = detail.as_deref_mut() {
+        // Only the last entry for a token is what the build writes.
+        let page_entry = |e: &OwnTokenEntry| e.token.is_some() && e.kind != "scoped" && e.kind != "chain";
+        let mut last: HashMap<String, usize> = HashMap::new();
+        for (i, e) in detail.iter().enumerate() {
+            if page_entry(e) {
+                last.insert(e.token.clone().unwrap(), i);
+            }
+        }
+        for i in 0..detail.len() {
+            if page_entry(&detail[i]) && last.get(detail[i].token.as_deref().unwrap()) != Some(&i) {
+                detail[i].overridden = true;
+            }
+        }
+        if unresolved {
+            detail.push(OwnTokenEntry { key: "tokens".into(), kind: "unresolved", line: tokens_line, ..Default::default() });
+        }
+    }
     out
 }
 

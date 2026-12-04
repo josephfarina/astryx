@@ -2757,6 +2757,57 @@ fn write_failed_fallback(inv: &Invocation, files: &[String]) -> Vec<super::Offer
     vec![super::build_without(&cwd, files, &super::BuildFlags::from(inv), &[], "run the same build again once the files can be written")]
 }
 
+/// `loadThemeInput(file, {cwd, name})`: the input the module gives
+/// `defineTheme()` for the theme a build of it reads, with the theme Core
+/// made of it and the inputs of the themes it extends (nearest first), each
+/// as the engine's marked JSON. When Core refuses the input, the input the
+/// module gave for the named theme (else its last) and Core's error. None
+/// when the module does not load at all.
+pub fn load_theme_input_full(s: &mut LiveSession, cwd: &str, cli_root: &str, file: &str, name: Option<&str>) -> Option<(Value, Option<Value>, Option<String>, Vec<Value>)> {
+    let core = select_core(s, cwd, cli_root).ok()?;
+    let log = s.new_array().as_object().map(|o| o.clone())?;
+    let inputs = s.new_array().as_object().map(|o| o.clone())?;
+    let real = s.get(&core.ns, "defineTheme").as_object().map(|o| o.clone())?;
+    let recorder = s.recorder_with_inputs(real, log.clone(), inputs.clone());
+    let wrapper = s.spread_with(&core.ns, "defineTheme", recorder.into());
+    let id = s.register_virtual(wrapper).ok()?;
+    let rec = FamilyLoad { virtual_id: id, log, prepared: None };
+    let file = nodepath::resolve(cwd, &[file]);
+    let chain_of = |s: &mut LiveSession, input: &JsValue| -> Vec<Value> {
+        let mut out: Vec<Value> = vec![];
+        let Some(input) = input.as_object().map(|o| o.clone()) else { return out };
+        let mut seen = vec![input.clone()];
+        let ext = s.get(&input, "extends");
+        let mut parent = ext.as_object().and_then(|e| super::interception::input_of_theme(s, &rec, &e.clone()));
+        while let Some(p) = parent {
+            if seen.iter().any(|x| JsObject::equals(x, &p)) {
+                break;
+            }
+            seen.push(p.clone());
+            out.push(s.to_value(&p.clone().into()).unwrap_or(Value::Null));
+            let ext = s.get(&p, "extends");
+            parent = ext.as_object().and_then(|e| super::interception::input_of_theme(s, &rec, &e.clone()));
+        }
+        out
+    };
+    match load_theme(s, &file, vec![], Some(id)) {
+        Ok(loaded) => {
+            let input: JsValue = super::interception::input_of_theme(s, &rec, &loaded.theme).map(JsValue::from).unwrap_or(JsValue::null());
+            let chain = chain_of(s, &input);
+            let theme = s.to_value(&loaded.theme.clone().into()).ok();
+            Some((s.to_value(&input).unwrap_or(Value::Null), theme, None, chain))
+        }
+        Err(f) => {
+            let given: Vec<JsValue> = (0..s.get(&inputs, "length").as_number().unwrap_or(0.0) as usize).map(|i| s.get(&inputs, &i.to_string())).collect();
+            let named = given.iter().rev().find(|x| x.as_object().map(|o| s.get(&o.clone(), "name").as_string().map(|n| Some(n.to_std_string_lossy()) == name.map(String::from)).unwrap_or(false)).unwrap_or(false)).cloned();
+            let input = named.or_else(|| given.last().cloned())?;
+            let message = format!("Failed to load theme from {file}: {}", theme_load_reason(&f));
+            let chain = chain_of(s, &input);
+            Some((s.to_value(&input).unwrap_or(Value::Null), None, Some(message), chain))
+        }
+    }
+}
+
 /// The settings module `loadThemeExport`'s `base` names: its file, its
 /// export, and the specifiers a theme module imports it by.
 pub struct ExportBase<'a> {

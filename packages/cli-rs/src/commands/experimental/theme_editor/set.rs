@@ -573,7 +573,7 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
     // (`seen.data`: a refusal from here on is vetted against it.)
     SEEN.with(|x| *x.borrow_mut() = Some((check_data.clone(), data.like.clone(), data.clone())));
     // `checkSetting(ctx, slug, data, thing, value, {...flags, sides: true}, undo)`.
-    let flags = super::check::Flags { on: sc.on.clone(), when: sc.when.clone(), state: sc.state.clone(), mode: sc.mode.clone(), only: sc.only, sides: !undo, saved: false };
+    let flags = super::check::Flags { on: sc.on.clone(), when: sc.when.clone(), state: sc.state.clone(), mode: sc.mode.clone(), only: sc.only, sides: !undo, saved: false, ..Default::default() };
     if part {
         // The saved entry named exactly as written, when the editor would
         // read it as another setting or refuse it, is the one changed.

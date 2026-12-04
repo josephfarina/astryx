@@ -178,6 +178,29 @@ impl LiveSession<'_> {
         .into()
     }
 
+    /// [`Self::recorder`] that also appends each input to `inputs` before
+    /// `real` runs (`interceptCore`'s `inputs`), so an input Core refuses
+    /// is kept too.
+    pub fn recorder_with_inputs(&mut self, real: JsObject, log: JsObject, inputs: JsObject) -> JsObject {
+        let inner = self.recorder(real, log);
+        boa_engine::object::FunctionObjectBuilder::new(
+            self.engine.ctx.realm(),
+            boa_engine::NativeFunction::from_copy_closure_with_captures(
+                |this, args, (inner, inputs): &(JsObject, JsObject), ctx| {
+                    let input = args.first().cloned().unwrap_or_default();
+                    let arr = boa_engine::object::builtins::JsArray::from_object(inputs.clone())?;
+                    arr.push(input, ctx)?;
+                    inner.call(this, args, ctx)
+                },
+                (inner, inputs),
+            ),
+        )
+        .name(boa_engine::js_string!("defineTheme"))
+        .length(1)
+        .build()
+        .into()
+    }
+
     /// `{...ns, [key]: value}`.
     pub fn spread_with(&mut self, ns: &JsObject, key: &str, value: JsValue) -> JsObject {
         let object = self.global("Object");
