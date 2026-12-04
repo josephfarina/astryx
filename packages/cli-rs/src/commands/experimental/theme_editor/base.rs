@@ -24,7 +24,7 @@ pub fn base_theme_file(project: &ThemeProject, like: &str) -> R<PathBuf> {
 
 /// A module of the app loaded as Node's `import()` loads it; its error as
 /// the plain error Node throws.
-fn import(file: &Path) -> R<boa_engine::JsObject> {
+pub fn import(file: &Path) -> R<boa_engine::JsObject> {
     crate::js::live::with_live(|s| s.import(file, &crate::js::ImportOptions::default())).map_err(|e| super::err::plain(e.message.clone()))
 }
 
