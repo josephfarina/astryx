@@ -134,9 +134,11 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   `context/intrinsics.rs`, `builtins/object/for_in_iterator.rs`: every
   `for…in` iterator shares one `next` function (no script can reach it).
 - `bytecompiler/expression/object_literal.rs`: in a literal that starts
-  with a spread, the getters and setters with literal names up to the first
-  computed name or spread are defined after the run's other properties, as
-  V8 defines them (so `Object.keys` lists them last in that run).
+  with a spread, for the properties with literal names up to the first
+  computed name or spread, as V8 defines them: one that a later property of
+  the same name overrides is not defined (its value is still evaluated), and
+  the getters and setters are defined after the run's other properties (so
+  `Object.keys` lists them last in that run).
 
 ## boa_ast 0.22.0
 

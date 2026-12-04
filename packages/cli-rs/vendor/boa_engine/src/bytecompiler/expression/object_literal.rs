@@ -11,11 +11,16 @@ impl ByteCompiler<'_> {
     pub(crate) fn compile_object_literal(&mut self, literal: &ObjectLiteral, dst: &Register) {
         self.bytecode.emit_store_empty_object(dst.variable());
 
-        // V8 (spec deviation the clone copies): in a literal that starts with
-        // a spread, the getters and setters with literal names that follow,
-        // up to the first computed name or spread, are defined after that
-        // run's other properties, one key at a time in first-seen order.
+        // V8 (spec deviations the clone copies), in a literal that starts
+        // with a spread, for the properties with literal names that follow
+        // it up to the first computed name or spread (the static run):
+        // - a property that a later one of the literal with the same name
+        //   overrides (`v8_emit_store`) is not defined; a data value is still
+        //   evaluated;
+        // - its getters and setters are defined after the run's other
+        //   properties, one key at a time in first-seen order.
         let leading_spread = matches!(literal.properties().first(), Some(PropertyDefinition::SpreadObject(_)));
+        let emit = if leading_spread { v8_emit_store(literal.properties()) } else { Vec::new() };
         let mut static_run = leading_spread;
         let mut deferred: Vec<(Sym, Option<&ObjectMethodDefinition>, Option<&ObjectMethodDefinition>)> = Vec::new();
         for (i, property) in literal.properties().iter().enumerate() {
@@ -29,6 +34,17 @@ impl ByteCompiler<'_> {
                 if computed {
                     static_run = false;
                     self.define_deferred_accessors(std::mem::take(&mut deferred), dst);
+                } else if !emit[i] {
+                    let value = self.register_allocator.alloc();
+                    match property {
+                        PropertyDefinition::IdentifierReference(ident) => {
+                            self.access_get(Access::Variable { name: *ident }, &value);
+                        }
+                        PropertyDefinition::Property(_, expr) => self.compile_expr(expr, &value),
+                        _ => {}
+                    }
+                    self.register_allocator.dealloc(value);
+                    continue;
                 } else if let PropertyDefinition::MethodDefinition(m) = property {
                     if let (PropertyName::Literal(name), MethodDefinitionKind::Get | MethodDefinitionKind::Set) = (m.name(), m.kind()) {
                         let key = name.sym();
@@ -230,4 +246,56 @@ impl ByteCompiler<'_> {
         self.register_allocator.dealloc(key);
         self.register_allocator.dealloc(method);
     }
+}
+
+/// V8's `ObjectLiteral::CalculateEmitStore`: for each property, whether it is
+/// stored. Of the properties with one literal name, only the last is, except
+/// that a getter and a setter of a later pair both are.
+fn v8_emit_store(properties: &[PropertyDefinition]) -> Vec<bool> {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Kind {
+        Data,
+        Get,
+        Set,
+    }
+    let mut emit = vec![true; properties.len()];
+    let mut later: std::collections::HashMap<Sym, Kind> = std::collections::HashMap::new();
+    for (i, property) in properties.iter().enumerate().rev() {
+        let (key, kind) = match property {
+            PropertyDefinition::IdentifierReference(ident) => (ident.sym(), Kind::Data),
+            PropertyDefinition::Property(PropertyName::Literal(name), _) => {
+                if name.sym() == Sym::__PROTO__ {
+                    continue;
+                }
+                (name.sym(), Kind::Data)
+            }
+            PropertyDefinition::MethodDefinition(m) => match m.name() {
+                PropertyName::Literal(name) => (
+                    name.sym(),
+                    match m.kind() {
+                        MethodDefinitionKind::Get => Kind::Get,
+                        MethodDefinitionKind::Set => Kind::Set,
+                        _ => Kind::Data,
+                    },
+                ),
+                PropertyName::Computed(_) => continue,
+            },
+            _ => continue,
+        };
+        match later.get(&key).copied() {
+            None => {
+                later.insert(key, kind);
+            }
+            Some(after) => {
+                let complementary = matches!((kind, after), (Kind::Get, Kind::Set) | (Kind::Set, Kind::Get));
+                if !complementary {
+                    emit[i] = false;
+                    if after != Kind::Data {
+                        later.insert(key, kind);
+                    }
+                }
+            }
+        }
+    }
+    emit
 }
