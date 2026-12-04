@@ -456,6 +456,27 @@ struct Server {
     batches: bool,
     running: Mutex<HashMap<String, Arc<Mutex<Running>>>>,
     output: Mutex<std::io::Stdout>,
+    input: Mutex<InputState>,
+    input_changed: std::sync::Condvar,
+}
+
+/// Where reading the input stands, for the replies that come later.
+///
+/// The JS server reads, in one turn of Node's event loop, everything its
+/// input already holds, its end included, before it learns that a command
+/// it started has finished; when the input ends, it stops every call still
+/// running and sends no reply for it. So here a call's reply waits until
+/// the reader has drained the input after the call came in and found it
+/// still open, as Node does before it turns to a finished command; a call
+/// that the end of input reaches first is stopped, whenever its command
+/// finished.
+#[derive(Default)]
+struct InputState {
+    /// How many reads have returned input.
+    reads: u64,
+    /// The read count when the reader last found no input waiting.
+    idle_after: Option<u64>,
+    closed: bool,
 }
 
 fn error_reply(id: Value, code: i64, message: &str) -> Value {
@@ -516,6 +537,21 @@ impl Reply {
 }
 
 impl Server {
+    /// Wait until the reader has drained the input after read `came_in` and
+    /// found it still open (true), or the input has ended (false).
+    fn open_after(&self, came_in: u64) -> bool {
+        let mut state = self.input.lock().unwrap();
+        loop {
+            if state.idle_after.map(|r| r >= came_in).unwrap_or(false) {
+                return true;
+            }
+            if state.closed {
+                return false;
+            }
+            state = self.input_changed.wait(state).unwrap();
+        }
+    }
+
     fn send(&self, message: &Value) {
         let mut out = self.output.lock().unwrap();
         let _ = writeln!(out, "{}", crate::json::stringify(message, 0));
@@ -544,13 +580,15 @@ impl Server {
             }
         };
         let running = Arc::new(Mutex::new(Running::default()));
+        let came_in = self.input.lock().unwrap().reads;
         let key = id_key(&id);
         self.running.lock().unwrap().insert(key.clone(), running.clone());
         let server = self.clone();
         Reply::Later(std::thread::spawn(move || {
             let outcome = run_command(&line, &running);
+            let open = server.open_after(came_in);
             server.running.lock().unwrap().remove(&key);
-            if running.lock().unwrap().aborted {
+            if !open || running.lock().unwrap().aborted {
                 return None;
             }
             Some(match outcome {
@@ -757,12 +795,16 @@ fn lines_of(text: &str) -> Vec<&str> {
 /// `serveMcp(...)`: answer each line of standard input until it closes,
 /// then stop the commands still running and wait for the rest.
 fn serve(server: Arc<Server>) {
-    let stdin = std::io::stdin();
-    let mut reader = stdin.lock();
+    let mut reader = std::io::BufReader::new(std::io::stdin());
     let mut pending: Vec<std::thread::JoinHandle<()>> = Vec::new();
     let mut carry = String::new();
     let mut buf = Vec::new();
     loop {
+        if reader.buffer().is_empty() && !stdin_ready() {
+            let mut state = server.input.lock().unwrap();
+            state.idle_after = Some(state.reads);
+            server.input_changed.notify_all();
+        }
         buf.clear();
         // Read up to a newline; a lone `\r` also ends a line, so split what
         // arrives the way readline does.
@@ -770,6 +812,7 @@ fn serve(server: Arc<Server>) {
             Ok(0) | Err(_) => break,
             Ok(_) => {}
         }
+        server.input.lock().unwrap().reads += 1;
         carry.push_str(&String::from_utf8_lossy(&buf));
         let ends_line = carry.ends_with('\n');
         let lines: Vec<String> = lines_of(&carry).into_iter().map(String::from).collect();
@@ -784,6 +827,11 @@ fn serve(server: Arc<Server>) {
             server.receive(line, &mut pending);
         }
     }
+    {
+        let mut state = server.input.lock().unwrap();
+        state.closed = true;
+        server.input_changed.notify_all();
+    }
     for running in server.running.lock().unwrap().values() {
         let mut r = running.lock().unwrap();
         r.aborted = true;
@@ -794,6 +842,15 @@ fn serve(server: Arc<Server>) {
     for p in pending {
         let _ = p.join();
     }
+}
+
+/// Whether standard input has something to read now: input, or its end.
+fn stdin_ready() -> bool {
+    let mut fds = libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 };
+    // SAFETY: one valid pollfd for the process's own standard input, and a
+    // zero timeout, so poll returns at once.
+    let n = unsafe { libc::poll(&mut fds, 1, 0) };
+    n > 0
 }
 
 fn split_last(mut lines: Vec<String>) -> (Vec<String>, String) {
@@ -820,6 +877,8 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
         batches: !docs_only,
         running: Mutex::new(HashMap::new()),
         output: Mutex::new(std::io::stdout()),
+        input: Mutex::new(InputState::default()),
+        input_changed: std::sync::Condvar::new(),
     });
     serve(server);
     Ok(())
