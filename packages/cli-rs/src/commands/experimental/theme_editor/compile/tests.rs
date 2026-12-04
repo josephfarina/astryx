@@ -113,5 +113,6 @@ pub(crate) fn theme_data(v: &Value) -> super::super::types::ThemeData {
         lifted: None,
         palette: None,
         entry_notes: None,
+        ..Default::default()
     }
 }
