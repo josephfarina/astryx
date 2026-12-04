@@ -256,6 +256,12 @@ fn quoted_name(message: &str) -> Option<String> {
 
 fn v8_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize, dialect: Dialect) -> String {
     let m = message;
+    if m.starts_with("Expected function body") {
+        // V8 stops at the token after the parameters, where the body's `{`
+        // belongs.
+        let (start, len) = labels.first().copied().unwrap_or((at, 0));
+        return unexpected(token_at(src, skip_trivia(src, start + len)), dialect);
+    }
     if m.starts_with("Unterminated string") {
         return if src[at..].starts_with('`') { "Unexpected end of input".into() } else { "Invalid or unexpected token".into() };
     }
@@ -611,6 +617,12 @@ fn scan_js(b: &[u8], mut i: usize, in_braces: bool, texts: &mut Vec<(usize, usiz
             // babel parses an expression container as JS; a closing tag in
             // it is that parser's error, not unterminated contents.
             b'<' if in_braces && b.get(i + 1) == Some(&b'/') && expr_start(prev) => return Err(None),
+            // `<T,>`: type parameters (a generic arrow), never a JSX tag.
+            b'<' if expr_start(prev) && type_parameter_list(b, i) => {
+                i += 1;
+                prev = b'<';
+                continue;
+            }
             b'<' if expr_start(prev) && b.get(i + 1).map(|d| d.is_ascii_alphabetic() || *d == b'>').unwrap_or(false) => {
                 i = jsx_element(b, i, texts)?;
                 prev = b'a';
@@ -653,6 +665,23 @@ fn scan_js(b: &[u8], mut i: usize, in_braces: bool, texts: &mut Vec<(usize, usiz
     } else {
         Ok(n)
     }
+}
+
+/// Does the `<` at `i` open a type parameter list that a comma follows
+/// the first name of (`<T,>`, `<K, V>`)?
+fn type_parameter_list(b: &[u8], i: usize) -> bool {
+    let mut j = i + 1;
+    let start = j;
+    while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_' || b[j] == b'$') {
+        j += 1;
+    }
+    if j == start || !b[start].is_ascii_alphabetic() {
+        return false;
+    }
+    while j < b.len() && b[j] == b' ' {
+        j += 1;
+    }
+    b.get(j) == Some(&b',')
 }
 
 /// A JSX element at `i` (its `<`): Ok(end) when it closes.
@@ -918,8 +947,10 @@ fn babel_at_eof(src: &str) -> Option<String> {
     let prev_ends_value = prev.is_some_and(|p| ends_value(p) && p != "}");
     match bracket {
         "{" => {
+            let before_prev = open.checked_sub(2).map(text);
             let list = match prev {
                 Some("export" | "import") => true,
+                Some("default") => before_prev == Some("export"),
                 Some(p) if p.starts_with(is_id_start) => matches!(p, "return" | "typeof" | "instanceof" | "in" | "of" | "delete" | "void" | "throw" | "case" | "yield" | "await"),
                 Some(p) => !matches!(p, ")" | "]" | "}" | "{" | ";" | "=>") && !p.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '\'' | '"' | '`')),
                 None => false,
@@ -987,6 +1018,11 @@ fn babel_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize)
     }
     if m.starts_with("Expected `") && matches!(src[at..].chars().next(), Some('\'' | '"')) && string_unterminated(src, at) {
         return ("Unterminated string constant.".into(), at);
+    }
+    if m.starts_with("Expected function body") {
+        // babel expects the body's `{` after the parameters.
+        let (start, len) = labels.first().copied().unwrap_or((at, 0));
+        return ("Unexpected token, expected \"{\"".into(), skip_trivia(src, start + len));
     }
     if m.starts_with("Logical expressions and coalesce expressions cannot be mixed") {
         let (start, len) = labels.first().copied().unwrap_or((at, 0));
