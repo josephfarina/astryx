@@ -171,6 +171,11 @@ pub fn nearest_package_json(dir: &Path) -> Option<(PathBuf, Rc<Value>)> {
 }
 
 /// Whether a `.js` file is an ES module by its package's `"type"`.
+/// The `type` field of the nearest package.json, when it sets one.
+pub fn package_type(file: &Path) -> Option<String> {
+    file.parent().and_then(nearest_package_json).and_then(|(_, v)| v.get("type").and_then(|t| t.as_str()).map(String::from))
+}
+
 pub fn package_type_is_module(file: &Path) -> bool {
     file.parent()
         .and_then(nearest_package_json)

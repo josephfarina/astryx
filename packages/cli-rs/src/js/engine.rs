@@ -915,7 +915,19 @@ fn syntax_failure(
     };
     let ts = transform::is_typescript(path);
     let jsx = flavor.jsx || transform::is_jsx(path);
-    match syntax_error(source, path, dialect, ts, jsx) {
+    let mut found = syntax_error(source, path, dialect, ts, jsx);
+    // Node reads a `.js` file no package.json `type` decides as CommonJS
+    // first, and again as an ES module when that fails on module syntax:
+    // the module's error is the one it reports.
+    let ambiguous = path.extension().and_then(|e| e.to_str()) == Some("js") && resolve::package_type(path).is_none();
+    if dialect == Dialect::V8Script && ambiguous {
+        if let Some((_, message)) = &found {
+            if matches!(message.as_str(), "Cannot use import statement outside a module" | "Unexpected token 'export'" | "Cannot use 'import.meta' outside a module") {
+                found = syntax_error(source, path, Dialect::V8Module, ts, jsx).or(found);
+            }
+        }
+    }
+    match found {
         Some((name, message)) => coded_error(&name, "", &message, context),
         None => boa,
     }

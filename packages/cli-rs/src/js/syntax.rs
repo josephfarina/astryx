@@ -256,6 +256,17 @@ fn quoted_name(message: &str) -> Option<String> {
 
 fn v8_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize, dialect: Dialect) -> String {
     let m = message;
+    if m.starts_with("Expected `;` but found") {
+        // `for (const x` with no `=`, `in` or `of` after the binding.
+        let tokens = lex(src, 0, at);
+        let n = tokens.len();
+        if n >= 4 {
+            let t = |k: usize| &src[tokens[k].0..tokens[k].1];
+            if t(n - 4) == "for" && t(n - 3) == "(" && t(n - 2) == "const" && t(n - 1).starts_with(is_id_start) {
+                return "Missing initializer in const declaration".into();
+            }
+        }
+    }
     if m.starts_with("Expected function body") {
         // V8 stops at the token after the parameters, where the body's `{`
         // belongs.
@@ -909,6 +920,64 @@ fn unsyntactic_jump_at_end(src: &str) -> Option<(String, usize)> {
     Some((format!("Unsyntactic {kw}."), tokens[last - 1].0))
 }
 
+/// babel's message where the source ends inside the `${}` of an
+/// unterminated template literal: after a complete expression it expects
+/// the `}`.
+fn template_expression_at_end(src: &str) -> Option<String> {
+    let tokens = lex(src, 0, src.len());
+    let &(start, _) = tokens.last()?;
+    let b = src.as_bytes();
+    if b[start] != b'`' {
+        return None;
+    }
+    // Where the last `${` of the template opens, if the source ends inside it.
+    let mut j = start + 1;
+    let mut open = None;
+    while j < b.len() {
+        match b[j] {
+            b'\\' => j += 2,
+            b'`' => return None,
+            b'$' if b.get(j + 1) == Some(&b'{') => {
+                let at = j + 2;
+                let mut depth = 1usize;
+                j = at;
+                while j < b.len() && depth > 0 {
+                    match b[j] {
+                        b'{' => depth += 1,
+                        b'}' => depth -= 1,
+                        b'\'' | b'"' => {
+                            j = skip_quoted(b, j);
+                            continue;
+                        }
+                        b'`' => {
+                            j = skip_template(b, j);
+                            continue;
+                        }
+                        _ => {}
+                    }
+                    j += 1;
+                }
+                if depth > 0 {
+                    open = Some(at);
+                }
+            }
+            _ => j += 1,
+        }
+    }
+    let at = open?;
+    let inner = lex(src, at, src.len());
+    let last = inner.last()?;
+    let mut depth = 0i32;
+    for (s, e) in &inner {
+        match &src[*s..*e] {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth -= 1,
+            _ => {}
+        }
+    }
+    Some(if depth == 0 && ends_value(&src[last.0..last.1]) { "Unexpected token, expected \"}\"".into() } else { "Unexpected token".into() })
+}
+
 /// Can the token `t` end an expression (so a list may go on after it)?
 fn ends_value(t: &str) -> bool {
     if t.starts_with(is_id_start) {
@@ -1047,7 +1116,13 @@ fn babel_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize)
     if m == "Unexpected token" && word_before(src, at) == "export" && matches!(token_at(src, at), Tok::Ident(_)) {
         return ("Unexpected token, expected \"{\"".into(), at);
     }
+    if m == "Expected `(` but found `EOF`" {
+        return ("Unexpected token, expected \"(\"".into(), at);
+    }
     if m.starts_with("Expected `") && m.ends_with("but found `EOF`") {
+        if let Some(msg) = template_expression_at_end(src) {
+            return (msg, at);
+        }
         // babel checks a `break` or `continue` label before it reaches the end.
         if let Some((msg, pos)) = unsyntactic_jump_at_end(src) {
             return (msg, pos);
