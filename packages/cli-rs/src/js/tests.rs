@@ -790,3 +790,36 @@ fn modules_load_from_zipped_and_virtual_pnp_paths() {
     assert_eq!(err.code.as_deref(), Some("ERR_MODULE_NOT_FOUND"));
     assert!(err.message.contains(&zip.join("node_modules/pkg/missing.js").display().to_string()), "{}", err.message);
 }
+
+/// Node's type stripping: every corpus answer Node 24 gives
+/// (testdata/strip_types.json) is the clone's answer.
+#[test]
+fn strip_types_match_node() {
+    use super::strip_types::{check, INVALID, UNSUPPORTED};
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let corpus: Value = serde_json::from_str(&fs::read_to_string(crate_dir.join("src/js/testdata/strip_types.json")).unwrap()).unwrap();
+    let mut bad = Vec::new();
+    let cases = corpus["cases"].as_array().unwrap();
+    for c in cases {
+        let source: String = match c.get("base").and_then(|b| b.as_str()) {
+            Some(base) => corpus["bases"][base].as_str().unwrap()[..c["cut"].as_u64().unwrap() as usize].to_string(),
+            None => c["source"].as_str().unwrap().to_string(),
+        };
+        let code = c["code"].as_str();
+        let want = match code {
+            Some(k) if k == INVALID || k == UNSUPPORTED => Some((k.to_string(), c["message"].as_str().unwrap().to_string())),
+            _ => None,
+        };
+        let got = check(&source).map(|r| (r.code.to_string(), r.message));
+        if got != want {
+            let tail: String = source.chars().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect::<String>().replace('\n', "⏎");
+            bad.push(format!("{} |{tail}|\n  got:  {got:?}\n  want: {want:?}", c["name"].as_str().unwrap()));
+        }
+    }
+    if std::env::var("STRIP_ALL").is_ok() {
+        for b in &bad {
+            eprintln!("{b}");
+        }
+    }
+    assert!(bad.is_empty(), "{}/{} strip answers differ from Node:\n{}", bad.len(), cases.len(), bad.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
+}

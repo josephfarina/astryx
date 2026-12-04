@@ -25,6 +25,8 @@ pub mod jsonparse;
 mod prefetch;
 pub mod syntax;
 pub mod resolve;
+pub mod strip_types;
+mod swc_parse;
 mod transform;
 pub mod vfs;
 
