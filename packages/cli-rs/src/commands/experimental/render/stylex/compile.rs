@@ -18,6 +18,40 @@ pub struct Inline {
     path: String,
     expr: String,
     unit: &'static str,
+    /// `isSafeToSkipNullCheck(expr)`: the value is never null.
+    safe: bool,
+    /// `hasExplicitNullishFallback(expr)`.
+    nullish_fallback: bool,
+}
+
+/// `isSafeToSkipNullCheck(expr)`.
+fn safe_to_skip_null_check(e: &Expression) -> bool {
+    match e {
+        Expression::ParenthesizedExpression(p) => safe_to_skip_null_check(&p.expression),
+        Expression::TemplateLiteral(_) | Expression::StringLiteral(_) | Expression::NumericLiteral(_) | Expression::BooleanLiteral(_) => true,
+        Expression::BinaryExpression(b) => ["+", "-", "*", "/", "%", "**"].contains(&b.operator.as_str()),
+        Expression::UnaryExpression(u) => ["-", "+"].contains(&u.operator.as_str()),
+        Expression::ConditionalExpression(c) => safe_to_skip_null_check(&c.consequent) && safe_to_skip_null_check(&c.alternate),
+        Expression::LogicalExpression(l) => match l.operator.as_str() {
+            "??" | "||" => safe_to_skip_null_check(&l.left) || safe_to_skip_null_check(&l.right),
+            "&&" => safe_to_skip_null_check(&l.left) && safe_to_skip_null_check(&l.right),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// `hasExplicitNullishFallback(expr)`.
+fn explicit_nullish_fallback(e: &Expression) -> bool {
+    match e {
+        Expression::ParenthesizedExpression(p) => explicit_nullish_fallback(&p.expression),
+        Expression::NullLiteral(_) => true,
+        Expression::Identifier(id) => id.name == "undefined",
+        Expression::UnaryExpression(u) => u.operator.as_str() == "void",
+        Expression::ConditionalExpression(c) => explicit_nullish_fallback(&c.consequent) || explicit_nullish_fallback(&c.alternate),
+        Expression::LogicalExpression(l) => explicit_nullish_fallback(&l.left) || explicit_nullish_fallback(&l.right),
+        _ => false,
+    }
 }
 
 /// One dynamic namespace: its parameter text and inline values.
@@ -65,7 +99,14 @@ fn partial_obj<'a>(o: &'a ObjectExpression<'a>, ev: &Evaluator<'a, '_>, src: &st
                 let timed = ["animationDelay", "animationDuration", "transitionDelay", "transitionDuration"].contains(&prop.as_str());
                 let unit = if timed || super::priorities_data::LENGTH_UNITS.contains(&prop.as_str()) { super::number_suffix_pub(&prop) } else { "" };
                 let sp = p.value.span();
-                inline.push(Inline { var_name, path: full.join("_"), expr: src[sp.start as usize..sp.end as usize].to_string(), unit });
+                inline.push(Inline {
+                    var_name,
+                    path: full.join("_"),
+                    expr: src[sp.start as usize..sp.end as usize].to_string(),
+                    unit,
+                    safe: safe_to_skip_null_check(&p.value),
+                    nullish_fallback: explicit_nullish_fallback(&p.value),
+                });
             }
         }
     }
@@ -247,11 +288,13 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
         return Ok(None);
     }
     let mut rules: Vec<Rule> = vec![];
+    let mut used_uids: Vec<String> = vec![];
     for (start, end, ptr) in &f.calls {
         // SAFETY: the node lives in `alloc`, which outlives this loop.
         let obj: &ObjectExpression = unsafe { &*(*ptr as *const ObjectExpression) };
         let (namespaces_obj, fns) = eval_create_arg(obj, &ev, source).map_err(compile_err)?;
         let (namespaces, injected, paths) = super::create_set_with_paths(&namespaces_obj).map_err(|e| compile_err(e.0))?;
+        let injected_rules = injected.clone();
         for r in injected {
             if !rules.iter().any(|x| x.class == r.class) {
                 rules.push(r);
@@ -267,7 +310,17 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
                 }
             }
         }
-        replacements.push((*start, *end, compiled_with_fns(&namespaces, &paths, &fns)));
+        let mut hoisted: Vec<String> = vec![];
+        let text = compiled_with_fns(&namespaces, &paths, &fns, &injected_rules, &mut |obj: String| {
+            let name = uid(source, &mut used_uids);
+            hoisted.push(format!("const {name} = {obj};"));
+            name
+        });
+        if !hoisted.is_empty() {
+            let at = program.body.iter().map(|s| s.span()).find(|sp| sp.start <= *start && *end <= sp.end).map_or(*start, |sp| sp.start);
+            replacements.push((at, at, hoisted.join("\n") + "\n"));
+        }
+        replacements.push((*start, *end, text));
     }
     let mut all_rules = rules_cell.borrow().clone();
     for r in rules {
@@ -297,7 +350,7 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
 /// The compiled namespaces, with each dynamic one as a function that
 /// returns its static classes, its value-dependent classes, and the
 /// inline variables.
-fn compiled_with_fns(namespaces: &super::Namespaces, paths: &[Vec<(String, String)>], fns: &[(String, DynFn)]) -> String {
+fn compiled_with_fns(namespaces: &super::Namespaces, paths: &[Vec<(String, String)>], fns: &[(String, DynFn)], injected: &[Rule], hoist: &mut dyn FnMut(String) -> String) -> String {
     let parts: Vec<String> = namespaces
         .iter()
         .zip(paths)
@@ -316,12 +369,27 @@ fn compiled_with_fns(namespaces: &super::Namespaces, paths: &[Vec<(String, Strin
                 for (i, cls) in classes.iter().enumerate() {
                     let with_space = if i == classes.len() - 1 { cls.to_string() } else { format!("{cls} ") };
                     let path = paths.iter().find(|(c, _)| c == cls).map(|(_, p)| p.as_str());
-                    match f.inline.iter().find(|d| Some(d.path.as_str()) == path) {
-                        Some(d) => {
+                    let mut found = f.inline.iter().find(|d| Some(d.path.as_str()) == path);
+                    if found.is_none() && f.inline.iter().any(|d| d.nullish_fallback) {
+                        // A class whose rule reads a variable an explicitly
+                        // nullable value sets.
+                        if let Some(rule) = injected.iter().find(|r| r.class == **cls) {
+                            let re = regress::Regex::new(r"var\((--x-[^,)]+)[^)]*\)").unwrap();
+                            for m in re.find_iter(&rule.ltr) {
+                                let var = &rule.ltr[m.group(1).unwrap()];
+                                if let Some(d) = f.inline.iter().find(|d| d.nullish_fallback && d.var_name == var) {
+                                    found = Some(d);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    match found {
+                        Some(d) if !d.safe => {
                             is_static = false;
                             exprs.push(format!("(({e}) != null ? {c} : ({e}))", e = d.expr, c = q(&with_space)));
                         }
-                        None => exprs.push(q(&with_space)),
+                        _ => exprs.push(q(&with_space)),
                     }
                 }
                 let joined = if exprs.is_empty() { "\"\"".to_string() } else { exprs.join(" + ") };
@@ -345,8 +413,8 @@ fn compiled_with_fns(namespaces: &super::Namespaces, paths: &[Vec<(String, Strin
                 .collect();
             let mut arr = vec![];
             if !statics.is_empty() {
-                statics.push("$$css: true".into());
-                arr.push(format!("{{{}}}", statics.join(", ")));
+                statics.push("\"$$css\": true".into());
+                arr.push(hoist(format!("{{{}}}", statics.join(", "))));
             }
             if !dynamics.is_empty() {
                 dynamics.push("$$css: true".into());
@@ -389,4 +457,19 @@ fn theme_file(spec: &str, from: &str) -> Option<String> {
     let mut cands = vec![spec.to_string()];
     cands.extend(EXT.iter().map(|e| format!("{base}{e}")));
     cands.into_iter().map(|c| crate::discovery::nodepath::resolve(&[&dir, &c])).find(|p| crate::discovery::nodepath::is_file(p))
+}
+
+/// Babel's `scope.generateUidIdentifier()`: `_temp`, `_temp2`, ... a name
+/// the module does not use yet.
+fn uid(source: &str, used: &mut Vec<String>) -> String {
+    let mut n = 1;
+    loop {
+        let name = if n == 1 { "_temp".to_string() } else { format!("_temp{n}") };
+        n += 1;
+        let taken = used.contains(&name) || regress::Regex::new(&format!(r"(?<![\w$]){name}(?![\w$])")).unwrap().find(source).is_some();
+        if !taken {
+            used.push(name.clone());
+            return name;
+        }
+    }
 }

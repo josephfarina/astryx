@@ -25,7 +25,7 @@ pub fn canonical_file_path(file: &str, root_dir: &str) -> String {
 }
 
 pub fn var_group_hash(file_name: &str, export_name: &str) -> String {
-    format!("x{}", hash(&format!("{file_name}//{export_name}")))
+    format!("{}{}", super::CLASS_NAME_PREFIX, hash(&format!("{file_name}//{export_name}")))
 }
 
 pub fn var_ref(file_name: &str, export_name: &str, key: &str) -> String {
@@ -83,7 +83,7 @@ pub fn define_vars(variables: &Map<String, Value>, file_name: &str, export_name:
     let mut by_at: Vec<(String, Vec<String>)> = vec![];
     let mut obj: Vec<(String, String)> = vec![];
     for (key, value) in variables {
-        let name_hash = if let Some(k) = key.strip_prefix("--") { k.to_string() } else { format!("x{}", hash(&format!("{export_id}.{key}"))) };
+        let name_hash = if let Some(k) = key.strip_prefix("--") { k.to_string() } else { format!("{}{}", super::CLASS_NAME_PREFIX, hash(&format!("{export_id}.{key}"))) };
         collect(&name_hash, value, &[], &mut by_at)?;
         obj.push((key.clone(), format!("var(--{name_hash})")));
     }

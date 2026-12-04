@@ -60,6 +60,11 @@ fn to_radix(mut n: u64, radix: u64, digits: &[u8]) -> String {
     String::from_utf8(out).unwrap()
 }
 
+/// The class-name prefix a render compiles the page's StyleX with
+/// (page-worker.mjs `PAGE_CLASS_PREFIX`), so the page's classes never meet
+/// the classes Core ships compiled.
+pub const CLASS_NAME_PREFIX: &str = "p";
+
 pub fn hash(s: &str) -> String {
     to_radix(murmurhash2_32_gc(s, 1) as u64, 36, b"0123456789abcdefghijklmnopqrstuvwxyz")
 }
@@ -599,7 +604,7 @@ fn convert_to_class(key: &str, raw: &[Raw], pseudos: &[String], at_rules: &[Stri
         Val::One(v) => v.clone(),
         Val::Many(v) => v.join(", "),
     };
-    let class = format!("x{}", hash(&format!("<>{dashed}{value_str}{modifier}")));
+    let class = format!("{CLASS_NAME_PREFIX}{}", hash(&format!("<>{dashed}{value_str}{modifier}")));
     let values: Vec<String> = match &value {
         Val::One(v) => vec![v.clone()],
         Val::Many(v) => v.clone(),
@@ -876,7 +881,7 @@ pub fn keyframes(frames: &Map<String, Value>) -> Result<(String, Rule), StylexEr
     }
     let ltr_s = ltr_frames.concat();
     let rtl_s = rtl_frames.concat();
-    let name = format!("x{}-B", hash(&format!("<>{ltr_s}")));
+    let name = format!("{CLASS_NAME_PREFIX}{}-B", hash(&format!("<>{ltr_s}")));
     let ltr = format!("@keyframes {name}{{{ltr_s}}}");
     let rtl = if ltr_s == rtl_s { None } else { Some(format!("@keyframes {name}{{{rtl_s}}}")) };
     Ok((name.clone(), Rule { class: name, ltr, rtl, priority: 0.0 }))
@@ -923,7 +928,7 @@ pub fn first_that_works(args: &[Value]) -> Value {
 
 /// `stylex.when.*(pseudo)` with the default marker.
 pub fn when(kind: &str, pseudo: &str) -> Option<String> {
-    let m = "x-default-marker";
+    let m = format!("{CLASS_NAME_PREFIX}-default-marker");
     Some(match kind {
         "ancestor" => format!(":where(.{m}{pseudo} *)"),
         "descendant" => format!(":where(:has(.{m}{pseudo}))"),

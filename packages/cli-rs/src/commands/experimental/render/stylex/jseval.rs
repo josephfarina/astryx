@@ -596,7 +596,7 @@ impl<'a, 'c> Evaluator<'a, 'c> {
                 JV::Str(n)
             }
             "firstThatWorks" => from_value(&super::first_that_works(&a.iter().map(|v| v.to_value()).collect::<Vec<_>>())),
-            "defaultMarker" => JV::Str("x-default-marker".into()),
+            "defaultMarker" => JV::Str(format!("{}-default-marker", super::CLASS_NAME_PREFIX)),
             w if w.starts_with("when.") => JV::Str(super::when(&w[5..], &a.first()?.to_str())?),
             "global.String" => JV::Str(a.first().map(|v| v.to_str()).unwrap_or_default()),
             "global.Number" => JV::Num(a.first().map(|v| v.to_num()).unwrap_or(0.0)),
