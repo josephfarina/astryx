@@ -9,6 +9,8 @@ pub mod part_values;
 pub mod sheet;
 pub mod text;
 pub mod unreached;
+#[cfg(test)]
+mod tests;
 
 use super::context::Ctx;
 use super::err::{not_cloned, refuse, Extra, Fail, R};
@@ -110,7 +112,7 @@ pub fn theme_edit_show(cwd: &Path, theme: &str, png: bool, section: Option<&str>
     let section = super::edit::check_section(section, theme, if png { " --png" } else { "" })?;
     let section = section.as_deref();
     let mut rebuilt_notes: Vec<String> = vec![];
-    let mut data = load_theme(cwd, theme).map_err(super::edit::saved_damage_refusal)?;
+    let mut data = load_theme(cwd, theme).map_err(|e| super::edit::saved_damage_refusal_at(e, theme, cwd))?;
     let ctx = super::context::context(cwd)?;
     {
         let mut run = ctx.run.borrow_mut();

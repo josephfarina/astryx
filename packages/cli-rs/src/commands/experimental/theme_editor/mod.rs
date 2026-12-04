@@ -50,6 +50,7 @@ mod palette_tests;
 pub mod project;
 pub mod render;
 pub mod resolved;
+pub mod saved_repair;
 pub mod see;
 pub mod settings;
 pub mod show;

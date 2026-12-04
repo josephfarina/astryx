@@ -165,9 +165,9 @@ pub struct Followed {
 
 /// `loadedForCheck(cwd, slug)`: the theme and its context with the base
 /// read, or None when the theme does not load (a refusal).
-fn loaded_for_check(cwd: &Path, slug: &str) -> R<Option<(super::types::ThemeData, super::context::Ctx)>> {
+pub(crate) fn loaded_for_check(cwd: &Path, slug: &str, skip: &super::load::Skip) -> R<Option<(super::types::ThemeData, super::context::Ctx)>> {
     let loaded = (|| -> R<(super::types::ThemeData, super::context::Ctx)> {
-        let data = load_theme(cwd, slug)?;
+        let data = super::settings::load_theme_skip(cwd, slug, skip)?;
         let ctx = super::context::context(cwd)?;
         let base = super::base::base_resolved(&ctx.project, data.like.as_deref())?;
         ctx.run.borrow_mut().base = Some(base);
@@ -182,7 +182,13 @@ fn loaded_for_check(cwd: &Path, slug: &str) -> R<Option<(super::types::ThemeData
 
 /// `followChangeLine(sub, slug, line, cwd)`.
 pub fn follow_change_line(sub: &str, slug: &str, line: &str, cwd: &Path) -> R<Followed> {
-    match loaded_for_check(cwd, slug)? {
+    follow_change_line_skip(sub, slug, line, cwd, &super::load::Skip::None)
+}
+
+/// `followChangeLine(sub, slug, line, cwd, skip)`: with the setting `skip`
+/// names left out as the theme is read.
+pub fn follow_change_line_skip(sub: &str, slug: &str, line: &str, cwd: &Path, skip: &super::load::Skip) -> R<Followed> {
+    match loaded_for_check(cwd, slug, skip)? {
         // A line for a theme this command never made cannot run; a theme
         // whose file does not read is checked by the command itself.
         None => Ok(Followed {
@@ -642,6 +648,12 @@ pub(crate) fn saved_damage_refusal(e: Fail) -> Fail {
         Fail::A(a) if a.code == "ERR_THEME_INVALID" => Fail::NotCloned("experimental theme editor: a damaged settings file's repair".into()),
         _ => e,
     }
+}
+
+/// `savedDamageRefusal(e, slug, cwd)` for a refusal of the theme's
+/// settings file as it loads (`saved_repair`).
+pub(crate) fn saved_damage_refusal_at(e: Fail, slug: &str, cwd: &Path) -> Fail {
+    super::saved_repair::saved_damage_refusal(e, slug, cwd)
 }
 
 /// `themeEditShow` with `--on`: one part's resolved values.
