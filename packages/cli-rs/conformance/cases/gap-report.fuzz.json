@@ -1,0 +1,15 @@
+[
+  {
+    "id": "fuzz_gap-report_pre_5569df",
+    "args": [
+      "gap-report"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "export default (() => ({ issuesUrl: (() => { let s2344 = ''; outer: for (const ch of `https://github.com/acme/kit/issues/new`) { for (;;) { s2344 += ch; continue outer; } } return s2344; })(), get \"skills\"() { return { to: ['skills', './team'] }; } }))();\n"
+      }
+    ]
+  }
+]

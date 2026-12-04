@@ -338,5 +338,20 @@
         "text": "\"use strict\";\nimport parent from './parent.ts';\nimport {border} from './lib/values';\nimport {defineTheme} from '@astryxdesign/core/theme';\nconst helperValue = border;\nclass K3328 { static v = '\"Inter\", system-ui, sans-serif'; #p = \"-ui, sans-serif\"; get w() { return '\"Inter\", system' + this.#"
       }
     ]
+  },
+  {
+    "id": "fuzz_theme_build_themes-gen-t2155.mjs_pre_aa4acf",
+    "args": [
+      "theme",
+      "build",
+      "themes/gen/t2155.mjs"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "themes/gen/t2155.mjs",
+        "text": "function f2156(x = 'Lobster') { switch (typeof x) { case 'string': return x; default: return String(x); } }\nfunction f2157(x = '#0064e0') { switch (typeof x) { case 'string': return x; default: return String(x); } }\nconst {d"
+      }
+    ]
   }
 ]

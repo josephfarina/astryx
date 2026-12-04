@@ -29,5 +29,14 @@
     ],
     "fixture": "bases",
     "cwd": "bases/withcore"
+  },
+  {
+    "id": "fuzz_template_--json@doctor-author2_e51be2",
+    "args": [
+      "template",
+      "--json"
+    ],
+    "fixture": "doctor-author2",
+    "cwd": "doctor-author2/kit"
   }
 ]

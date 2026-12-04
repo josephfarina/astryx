@@ -285,5 +285,19 @@
         "text": "export default { type: \"component\", \"name\": ({ get v() { return `Ü`; } }).v, category: (`NOPE`.toLowerCase() === `nope` && `NOPE` === 'NOPE' ? `Nope` : ''), \"usage\": { description: ({ get v() { return 'é ü 按钮'; } }).v }, get \"props\"() { return [{ name: 'title', type: `'a' | 'b'`, description: \"Heading text.\", required: true }]; } };\n"
       }
     ]
+  },
+  {
+    "id": "fuzz_integration_verify_pre_3ddab4",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.integration.mjs",
+        "text": "const manifest = { \"components\": './nope', templates: `./templates` };\nexport defa"
+      }
+    ]
   }
 ]

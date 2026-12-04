@@ -369,5 +369,31 @@
         "text": "/* block */\nimport {defineTheme} from '@astryxdesign/core/theme';\nconst C4183 = String.raw`Lobster`;\nconst wr = new WeakRef({});\nexport const answer = 42;\nexport const otherTheme = defineTheme({ name: ('night' + ['-', `v`, `2`, `.`, '1'].join('')), tokens: { get \"--radius-md\"() { return `${Ma"
       }
     ]
+  },
+  {
+    "id": "fuzz_experimental_pre_be3502",
+    "args": [
+      "experimental"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "export const config = { get \"skills\"() { return { to: './x' }; } };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_experimental_pre_41d854",
+    "args": [
+      "experimental"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "export default (() => ({ \"skills\": { to: ['skills', './team'] }, experimental: { iconSet: [] } }))();\n"
+      }
+    ]
   }
 ]

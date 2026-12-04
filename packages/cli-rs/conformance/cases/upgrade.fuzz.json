@@ -60,5 +60,36 @@
         "text": "export default { [(JSON.parse('\"ski\"') + \"lls\")]: { to: 'skills' } };\n"
       }
     ]
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.6.0_pre_d3ce05",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.6.0"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "export const config = {  };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.6.0_--json_pre_2c4613",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.6.0",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "export const config = { [[...(function* () { yield `integr`; yield 'ations'; })()].join('')]: [42], skills: { to: ['skills', './team'] }, \"hooks\": { postCodemod: [{ name: 'fmt', buildCommand: ({files}) => null }] } };\n"
+      }
+    ]
   }
 ]

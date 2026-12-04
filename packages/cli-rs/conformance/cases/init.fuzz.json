@@ -4,7 +4,7 @@
     "args": [
       "init",
       "--",
-      "--agent-docs-path=\u00fc.tsx",
+      "--agent-docs-path=ü.tsx",
       "--remove-agents"
     ],
     "fixture": "fuzzodd",
@@ -45,5 +45,18 @@
       "--all"
     ],
     "fixture": "yarnpnpzip"
+  },
+  {
+    "id": "fuzz_init_pre_a1358e",
+    "args": [
+      "init"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.js",
+        "text": "const config = { integrations: [\"@acme/kit\".padStart(12, ' ').trim()], \"skills\": { to: ['skills', './team'] }, \"experimental\": { iconSet: 'nope' }, \"hooks\": { postCodemod: [{ name: 'fmt', buildCommand: ({files}) => null }] } };\nexport default config;\n"
+      }
+    ]
   }
 ]
