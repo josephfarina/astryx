@@ -784,40 +784,4 @@ pub fn block_sides(get: &dyn Fn(&str) -> Option<String>, family: &str) -> [Optio
     [pick("top", "block-start", "block-start", "top"), pick("bottom", "block-end", "block-end", "bottom")]
 }
 
-/// `sidesOf(prop, v)` (`_css.mjs`).
-pub fn sides_of(prop: &str, v: &str) -> Option<IndexMap<String, String>> {
-    use crate::commands::theme_build::css_data::longhands_of;
-    let direct: Vec<String> = match jsr::exec(r"^(border-(?:block|inline))-(width|style|color)$", "", prop) {
-        Some(m) => {
-            let (a, b) = (m[1].clone().unwrap(), m[2].clone().unwrap());
-            vec![format!("{a}-start-{b}"), format!("{a}-end-{b}")]
-        }
-        None => longhands_of(prop).iter().filter(|p| longhands_of(p).is_empty()).cloned().collect(),
-    };
-    let w: Vec<String> = crate::commands::experimental::theme_editor::css_color::split_top(v.trim(), ' ').iter().map(|x| x.trim().to_string()).collect();
-    if w.is_empty() || jsr::test("!important", "i", v) {
-        return None;
-    }
-    let start = direct.iter().find(|p| jsr::test("-start(-|$)", "", p));
-    let end = direct.iter().find(|p| jsr::test("-end(-|$)", "", p));
-    if direct.len() == 2 && start.is_some() && end.is_some() && w.len() <= 2 {
-        let mut m = IndexMap::new();
-        m.insert(start.unwrap().clone(), w[0].clone());
-        m.insert(end.unwrap().clone(), w.get(1).unwrap_or(&w[0]).clone());
-        return Some(m);
-    }
-    let named: Vec<Option<&String>> = ["top", "right", "bottom", "left"].iter().map(|side| direct.iter().find(|p| jsr::test(&format!("-{side}(-|$)"), "", p))).collect();
-    if direct.len() != 4 || named.iter().any(|x| x.is_none()) || w.len() > 4 {
-        return None;
-    }
-    let t = w[0].clone();
-    let r = w.get(1).cloned().unwrap_or_else(|| t.clone());
-    let bo = w.get(2).cloned().unwrap_or_else(|| t.clone());
-    let l = w.get(3).cloned().unwrap_or_else(|| r.clone());
-    let vals = [t, r, bo, l];
-    let mut m = IndexMap::new();
-    for (i, p) in named.into_iter().enumerate() {
-        m.insert(p.unwrap().clone(), vals[i].clone());
-    }
-    Some(m)
-}
+pub use crate::commands::experimental::theme_editor::css::sides_of;
