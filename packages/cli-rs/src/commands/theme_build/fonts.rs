@@ -273,3 +273,14 @@ pub fn batch_font_loading_help(entries: &[(String, Vec<String>)], own_recipe: Op
     let recipe = own_recipe.map(String::from).unwrap_or_else(|| recipe(&fams, cwd));
     format!("\n[note] The built themes name fonts they do not load:\n{}\n{recipe}", named.join("\n"))
 }
+
+/// `SYSTEM_FONT_ALIASES`: each system family that replaced an older name,
+/// with those names (lower case).
+pub const SYSTEM_FONT_ALIASES: [(&str, &[&str]); 1] = [("Microsoft Sans Serif", &["ms sans serif"])];
+
+/// `systemFontSuccessor(family)`: the system family that replaced a
+/// family's older name, as the system names it.
+pub fn system_font_successor(family: &str) -> Option<&'static str> {
+    let low = family.trim_matches(crate::discovery::paths::js_ws).to_lowercase();
+    SYSTEM_FONT_ALIASES.iter().find(|(_, aliases)| aliases.contains(&low.as_str())).map(|(name, _)| *name)
+}
