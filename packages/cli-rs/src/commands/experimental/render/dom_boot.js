@@ -147,6 +147,81 @@
     return event;
   });
 
+  // Node.compareDocumentPosition, as linkedom answers it: by depth, then by
+  // place among this node's parent's children.
+  const depthOf = node => {
+    let count = 0;
+    for (let p = node.parentNode; p; p = p.parentNode) count++;
+    return count;
+  };
+  for (const [name, value] of Object.entries({
+    DOCUMENT_POSITION_DISCONNECTED: 0x01,
+    DOCUMENT_POSITION_PRECEDING: 0x02,
+    DOCUMENT_POSITION_FOLLOWING: 0x04,
+    DOCUMENT_POSITION_CONTAINS: 0x08,
+    DOCUMENT_POSITION_CONTAINED_BY: 0x10,
+    DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: 0x20,
+  }))
+    define(P.node, name, {value});
+  method(P.node, 'compareDocumentPosition', function (target) {
+    let result = 0;
+    if (this !== target) {
+      const self = depthOf(this);
+      const other = depthOf(target);
+      if (self < other) {
+        result += 0x04;
+        if (this.contains(target)) result += 0x10;
+      } else if (other < self) {
+        result += 0x02;
+        if (target.contains(this)) result += 0x08;
+      } else if (self && other) {
+        const {childNodes} = this.parentNode;
+        if (childNodes.indexOf(this) < childNodes.indexOf(target)) result += 0x04;
+        else result += 0x02;
+      }
+      if (!self || !other) {
+        result += 0x20;
+        result += 0x01;
+      }
+    }
+    return result;
+  });
+
+  // ParentNode and ChildNode: nodes and strings (as text) put in place.
+  const asNodes = (self, nodes) => nodes.map(n => (typeof n === 'string' ? (self.ownerDocument ?? doc).createTextNode(n) : n));
+  for (const proto of [P.element, P.document, P.fragment]) {
+    method(proto, 'append', function (...nodes) {
+      for (const n of asNodes(this, nodes)) this.appendChild(n);
+    });
+    method(proto, 'prepend', function (...nodes) {
+      const first = this.firstChild;
+      for (const n of asNodes(this, nodes)) this.insertBefore(n, first);
+    });
+    method(proto, 'replaceChildren', function (...nodes) {
+      while (this.firstChild) this.removeChild(this.firstChild);
+      this.append(...nodes);
+    });
+  }
+  for (const proto of [P.element, P.text, P.comment]) {
+    method(proto, 'before', function (...nodes) {
+      const parent = this.parentNode;
+      if (parent) for (const n of asNodes(this, nodes)) parent.insertBefore(n, this);
+    });
+    method(proto, 'after', function (...nodes) {
+      const parent = this.parentNode;
+      if (!parent) return;
+      const next = this.nextSibling;
+      for (const n of asNodes(this, nodes)) parent.insertBefore(n, next);
+    });
+    method(proto, 'replaceWith', function (...nodes) {
+      const parent = this.parentNode;
+      if (!parent) return;
+      const next = this.nextSibling;
+      this.remove();
+      for (const n of asNodes(this, nodes)) parent.insertBefore(n, next);
+    });
+  }
+
   // Attribute-backed properties (linkedom's shared/attributes.js).
   const booleanAttribute = (proto, prop, name = prop) =>
     define(proto, prop, {
