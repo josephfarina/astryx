@@ -38,8 +38,10 @@ impl ThemeProject {
     pub fn components(&self) -> &Map<String, Value> {
         self.docs["components"].as_object().expect("components")
     }
+    /// `project.target.get(key)`: a Map from the targets by key, so a key
+    /// two targets share is the later one's.
     pub fn target(&self, key: &str) -> Option<Value> {
-        self.targets.borrow().iter().find(|t| t["key"].as_str() == Some(key)).cloned()
+        self.targets.borrow().iter().rev().find(|t| t["key"].as_str() == Some(key)).cloned()
     }
 }
 

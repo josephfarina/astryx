@@ -49,7 +49,8 @@ pub fn has_target(ctx: &Ctx, t: &str) -> bool {
 
 /// The keys of `ctx.project.target`, in order.
 pub fn target_keys(ctx: &Ctx) -> Vec<String> {
-    ctx.project.targets.borrow().iter().filter_map(|x| x["key"].as_str().map(String::from)).collect()
+    // (A Map's keys: a key two targets share once, where it first came.)
+    uniq(ctx.project.targets.borrow().iter().filter_map(|x| x["key"].as_str().map(String::from)))
 }
 
 /// A target's states (`t.states ?? []`).

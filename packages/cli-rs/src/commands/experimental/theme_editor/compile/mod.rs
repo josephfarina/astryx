@@ -10,7 +10,7 @@ pub mod parts;
 pub mod reads;
 pub mod saved;
 pub mod sizes;
-mod theme;
+pub(crate) mod theme;
 
 #[cfg(test)]
 pub(crate) mod tests;

@@ -4,7 +4,7 @@
 //! and the finishing passes in the files beside).
 
 mod end;
-mod pad;
+pub(crate) mod pad;
 mod run;
 mod states;
 
