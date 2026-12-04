@@ -318,8 +318,10 @@ pub fn find_other_command(typed: &str, ctx: &HintContext) -> Option<Found> {
     // A name with a `/` can be only an integration template's full id or a
     // docs route, or, through `tail`, name a component or hook by its last part.
     let is_path = typed.contains('/');
-    let integrations: Vec<Record> = match &ctx.integrations {
-        Some(v) => v.clone(),
+    // Err: the project's integrations could not be read (its config does
+    // not load), and the lookups that need them are skipped.
+    let integrations: Result<Vec<Record>, ()> = match &ctx.integrations {
+        Some(v) => Ok(v.clone()),
         None => project_integrations(ctx.cwd),
     };
     let is_wanted_whole = |name: &str| fold_entry_name(name) == wanted;
@@ -329,52 +331,58 @@ pub fn find_other_command(typed: &str, ctx: &HintContext) -> Option<Found> {
         ctx.core_dir.clone().or_else(|| crate::discovery::paths::find_core_dir(&ctx.cwd.to_string_lossy()).map(PathBuf::from));
     let core_asked = core_dir.is_some() && (!is_path || !tail.is_empty());
 
-    let catalogs: [(Lookup, Box<dyn Fn() -> LookupNames + '_>); 5] = [
+    let integrations_ok = || integrations.as_ref().ok();
+    let catalogs: [(Lookup, Box<dyn Fn() -> Option<LookupNames> + '_>); 5] = [
         (
             Lookup::Component,
-            Box::new(|| LookupNames {
-                components: match (&core_dir, core_asked) {
-                    (Some(core), true) => core_component_names(core, &is_wanted),
-                    _ => Vec::new(),
-                },
-                ..Default::default()
+            Box::new(|| {
+                Some(LookupNames {
+                    components: match (&core_dir, core_asked) {
+                        (Some(core), true) => core_component_names(core, &is_wanted),
+                        _ => Vec::new(),
+                    },
+                    ..Default::default()
+                })
             }),
         ),
         (
             Lookup::Component,
-            Box::new(|| LookupNames {
+            Box::new(|| {
                 // `tail` reaches Core components only.
-                components: if is_path { Vec::new() } else { integration_component_names(&integrations, &wanted, &is_wanted_whole) },
-                ..Default::default()
+                let components = if is_path { Vec::new() } else { integration_component_names(integrations_ok()?, &wanted, &is_wanted_whole) };
+                Some(LookupNames { components, ..Default::default() })
             }),
         ),
         (
             Lookup::Hook,
-            Box::new(|| LookupNames {
-                hooks: match (&core_dir, core_asked) {
-                    (Some(core), true) => {
-                        crate::discovery::hook_discovery::get_all_hook_names(core.as_path()).into_iter().filter(|n| is_wanted_hook(n)).collect()
-                    }
-                    _ => Vec::new(),
-                },
-                ..Default::default()
+            Box::new(|| {
+                Some(LookupNames {
+                    hooks: match (&core_dir, core_asked) {
+                        (Some(core), true) => {
+                            crate::discovery::hook_discovery::get_all_hook_names(core.as_path()).into_iter().filter(|n| is_wanted_hook(n)).collect()
+                        }
+                        _ => Vec::new(),
+                    },
+                    ..Default::default()
+                })
             }),
         ),
-        (Lookup::Template, Box::new(|| LookupNames { templates: template_names(&integrations, &wanted), ..Default::default() })),
+        (Lookup::Template, Box::new(|| Some(LookupNames { templates: template_names(integrations_ok()?, &wanted), ..Default::default() }))),
         (
             Lookup::Docs,
             Box::new(|| {
+                let integrations = integrations_ok()?;
                 if !is_path {
-                    let roots = root_doc_names(&integrations, &wanted, &is_wanted);
+                    let roots = root_doc_names(integrations, &wanted, &is_wanted);
                     if !roots.is_empty() {
-                        return LookupNames { docs: roots, ..Default::default() };
+                        return Some(LookupNames { docs: roots, ..Default::default() });
                     }
                 }
                 let docs = match ctx.docs_routes {
-                    Some(routes) => routes(ctx.cwd, &integrations),
+                    Some(routes) => routes(ctx.cwd, integrations),
                     None => Vec::new(),
                 };
-                LookupNames { docs, ..Default::default() }
+                Some(LookupNames { docs, ..Default::default() })
             }),
         ),
     ];
@@ -384,7 +392,8 @@ pub fn find_other_command(typed: &str, ctx: &HintContext) -> Option<Found> {
         if Some(command) == ctx.from || (is_path && tail.is_empty() && command != Lookup::Template && command != Lookup::Docs) {
             continue;
         }
-        let entries = load();
+        // A lookup whose names cannot be read is skipped.
+        let Some(entries) = load() else { continue };
         if let Some((name, t)) = best_match(command, entries.of(command), typed, tail) {
             if t < best.as_ref().map_or(tier::WORDS, |b| b.tier) {
                 best = Some(hint_for(command, &name, ctx.from, t));
@@ -481,8 +490,12 @@ pub fn hook_by_stem(typed: &str, hooks: &[(String, Vec<String>)]) -> Option<(Str
 }
 
 /// `projectIntegrations(cwd)`: the integrations the project at `cwd` loads.
-fn project_integrations(cwd: &Path) -> Vec<Record> {
-    crate::discovery::project::Project::load(&cwd.to_string_lossy()).map(|p| p.loaded_integrations).unwrap_or_default()
+fn project_integrations(cwd: &Path) -> Result<Vec<Record>, ()> {
+    let cwd = cwd.to_string_lossy();
+    if !crate::discovery::may_have_integrations::may_have_integrations(&cwd) {
+        return Ok(Vec::new());
+    }
+    crate::discovery::project::Project::load(&cwd).map(|p| p.loaded_integrations).map_err(|_| ())
 }
 
 /// `coreComponentNames(...)`: the Core components the lookup opens whose
