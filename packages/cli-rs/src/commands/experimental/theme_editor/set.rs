@@ -1369,7 +1369,7 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
 
 /// A set of a whole-theme setting given --mode, as far as its checks: the
 /// refusal they give (noted and vetted as any), else not cloned yet.
-pub fn check_with_mode(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, mode: &str) -> R<Value> {
+pub fn check_with_mode(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, sc: &super::edit::Scope) -> R<Value> {
     let data = super::settings::load_theme(cwd, slug)?;
     if data.settings.iter().any(|x| !whole_dial(&x.fields)) {
         return not_cloned("experimental theme editor: a change to a theme holding settings other than whole-theme dials");
@@ -1378,8 +1378,8 @@ pub fn check_with_mode(cwd: &Path, slug: &str, thing: &str, value: Option<&str>,
     let check_data = super::check::dial_data(&ctx, &data);
     SEEN.with(|x| *x.borrow_mut() = Some((check_data, data.like.clone(), data.clone())));
     super::stored::stored_ok(&ctx, slug, &data, super::stored::Skip::Thing(thing))?;
-    super::check::check_setting(&ctx, slug, &data, thing, value, &super::check::Flags { mode: Some(mode.to_string()), sides: true, ..Default::default() }, false)?;
-    not_cloned("experimental theme editor: a set of a whole-theme setting for one mode")
+    super::check::check_setting(&ctx, slug, &data, thing, value, &super::check::Flags { mode: sc.mode.clone(), only: sc.only, sides: true, ..Default::default() }, false)?;
+    not_cloned("experimental theme editor: a set of a whole-theme setting with --only that its checks take")
 }
 
 /// Whether a set or undo on a saved theme comes here: a whole-theme dial
