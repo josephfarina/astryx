@@ -361,7 +361,40 @@ fn checked_option_lines(cwd: &Path, group: &str, sub: &str, line: &str) -> R<Vec
         return Ok(edit::checked_change_line(sub, line, root)?.map(|l| vec![sugg(cmd(cwd, &l), "do this instead")]).unwrap_or_default());
     }
     if group == "editor" && sub == "new" {
-        return err::not_cloned("experimental theme editor: the new line an option reading offers, checked");
+        // `checkedNewLines(line, name, {like, settings, png})`.
+        let words = edit::split_command(line.get(format!("{EDITOR} new ").len()..).unwrap_or("")).unwrap_or_default();
+        let name = words.first().cloned().unwrap_or_default();
+        let rest = words.get(1..).unwrap_or(&[]);
+        let mut like: Option<String> = None;
+        let mut png = false;
+        let mut settings = false;
+        let mut i = 0;
+        while i < rest.len() {
+            if let Some(m) = jsr::group("^--([a-z-]+)$", "", &rest[i], 1) {
+                if m == "png" {
+                    png = true;
+                } else if i + 1 < rest.len() {
+                    i += 1;
+                    if m == "like" {
+                        like = Some(rest[i].clone());
+                    } else {
+                        settings = true;
+                    }
+                }
+            }
+            i += 1;
+        }
+        if settings {
+            return err::not_cloned("experimental theme editor: the new line an option reading offers, checked");
+        }
+        let lines = match new::new_theme(cwd, &name, like.as_deref(), png, true) {
+            Ok(()) => vec![sugg(line.to_string(), "do this instead")],
+            Err(e) => match new::vet_new_lines(e, cwd, like.as_deref()) {
+                Fail::A(a) => a.suggestions,
+                other => return Err(other),
+            },
+        };
+        return Ok(lines.into_iter().map(|x| Suggestion { name: cmd(cwd, &x.name), reason: Some(x.reason.unwrap_or_else(|| "do this instead".into())) }).collect());
     }
     if group == "editor" && sub == "show" {
         return Ok(edit::checked_show_lines(line).into_iter().map(|x| Suggestion { name: cmd(cwd, &x.name), reason: Some(x.reason.unwrap_or_else(|| "do this instead".into())) }).collect());
