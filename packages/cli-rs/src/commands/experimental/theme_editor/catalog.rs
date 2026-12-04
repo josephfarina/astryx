@@ -439,7 +439,7 @@ pub fn element_names(v: &Value, out: &mut Vec<String>) {
 pub fn import_path_of(project: &ThemeProject, name: &str) -> Option<String> {
     let spec = match project.components().get(name).and_then(|c| present(c.get("importPath"))).and_then(|x| x.as_str()) {
         Some(sp) => sp.to_string(),
-        None => crate::discovery::component_discovery::resolve_import_path(&project.core_dir, name),
+        None => crate::discovery::component_discovery::resolve_import_path(project.core_dir.as_path(), name),
     };
     if spec.is_empty() || spec == "@astryxdesign/core" {
         None
