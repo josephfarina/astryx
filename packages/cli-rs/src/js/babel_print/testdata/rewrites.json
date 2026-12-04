@@ -1,0 +1,4 @@
+{
+  "edge-jsx.tsx": {"./star": "./star.tsx.js"},
+  "edge-ts.ts": {"./palette.js": "../palette.js", "./more": "./more.ts.js"}
+}
