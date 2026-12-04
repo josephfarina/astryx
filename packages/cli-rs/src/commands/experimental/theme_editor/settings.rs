@@ -99,12 +99,7 @@ pub fn read_names(dir: &Path) -> Vec<String> {
 
 /// `editedThemes(cwd)`, by name.
 pub fn edited_themes(cwd: &Path) -> R<Vec<String>> {
-    let root = cwd.join("themes");
-    if !exists(&root) {
-        return Ok(vec![]);
-    }
-    refuse_themes_not_folder(cwd)?;
-    Ok(read_names(&root).into_iter().filter(|d| exists(&theme_files(cwd, d).settings)).collect())
+    Ok(crate::commands::experimental::theme::context::edited_themes(&cwd.to_string_lossy())?)
 }
 
 /// `usableNewName(cwd, name)`.

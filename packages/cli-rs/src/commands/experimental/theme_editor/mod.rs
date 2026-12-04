@@ -21,7 +21,7 @@ pub mod render;
 pub mod settings;
 pub mod tables;
 
-use crate::cli::command::{CmdResult, EditorHooks, ErrorOpts, Exit, Invocation, OptValue, Out, Suggestion};
+use crate::cli::command::{CmdResult, ErrorOpts, Exit, Invocation, OptValue, Out, Suggestion};
 use crate::cli::program::{self, Node};
 use crate::discovery::package_manager::quote_command_argument;
 use err::{sugg, Fail, R};
@@ -34,7 +34,6 @@ const EDITOR: &str = "astryx experimental theme editor";
 const HOW: &str = "astryx experimental theme editor how";
 
 /// What the editor registers with the parse-error shim.
-pub const HOOKS: EditorHooks = EditorHooks { themes_here: project::editor_themes_at, free_argument, unknown_option_reader };
 
 /// `cmd(line)`: the commands in a line, with the run prefix this project uses.
 pub fn cmd(cwd: &Path, line: &str) -> String {
@@ -392,7 +391,7 @@ fn read_options_checked(inv: &Invocation, command: &str, d: &Doc) -> R<Option<Re
 }
 
 /// `unknownThemeOption(c, code)`, the reader the json shim asks.
-fn unknown_option_reader(node: &Node, code: &str, argv: &[String], cwd: &Path) -> Option<(String, Vec<Suggestion>)> {
+pub fn unknown_option_reader(node: &Node, code: &str, argv: &[String], cwd: &Path) -> Option<(String, Vec<Suggestion>)> {
     let group = crate::cli::stray::parent_of(node).map(|p| p.name.clone()).unwrap_or_default();
     let sub = node.name.as_str();
     if group != "editor" || !["new", "set", "show", "undo", "how"].contains(&sub) {
@@ -428,7 +427,7 @@ fn unknown_option_reader(node: &Node, code: &str, argv: &[String], cwd: &Path) -
 }
 
 /// The word a theme command missing its one argument is offered.
-fn free_argument(cwd: &Path, words: &str) -> Option<(String, String)> {
+pub fn free_argument(cwd: &Path, words: &str) -> Option<(String, String)> {
     if words == "experimental theme editor new" {
         return Some((settings::usable_new_name(cwd, "my-theme"), "a name for the new theme".into()));
     }
@@ -569,7 +568,8 @@ pub fn set(inv: &Invocation, out: &mut Out) -> CmdResult {
     }
     let o = change_options(inv);
     let joined = value.join(" ");
-    let result = adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, &adapter::Again::Unported, |root, _ro| edit::theme_edit_set(root, &name, &thing, &joined, &o));
+    let again = own_words(&edit::set_line(&name, &thing, &joined, &o.scope, false), o.png);
+    let result = adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, Some(&again), |root, _ro| edit::theme_edit_set(root, &name, &thing, &joined, &o));
     run(inv, out, result)
 }
 
@@ -615,14 +615,19 @@ pub fn show(inv: &Invocation, out: &mut Out) -> CmdResult {
         );
     }
     let result = match &on {
-        Some(on) => adapter::in_project(&inv.cwd, None, true, &adapter::Again::None, |root, _ro| edit::theme_edit_show_on(root, &name, on, png, section.as_deref())),
+        Some(on) => adapter::in_project(&inv.cwd, None, true, None, |root, _ro| edit::theme_edit_show_on(root, &name, on, png, section.as_deref())),
         None => {
-            let again = format!("{P} show {name}{}{}", section.as_ref().map(|s| format!(" --section {}", quote_command_argument(s))).unwrap_or_default(), if png { " --png" } else { "" });
-            let again = adapter::Again::Line(jsr::replace("^astryx ", "", &again, "").trim_end().to_string());
-            adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), true, &again, |root, _ro| edit::theme_edit_show(root, &name, png, section.as_deref()))
+            let again = own_words(&format!("{P} show {name}{}", section.as_ref().map(|s| format!(" --section {}", quote_command_argument(s))).unwrap_or_default()), png);
+            adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), true, Some(&again), |root, _ro| edit::theme_edit_show(root, &name, png, section.as_deref()))
         }
     };
     run(inv, out, result)
+}
+
+/// `words(line, o)`: a command's own words after the CLI name, as the
+/// editor writes one, with --png where given.
+fn own_words(line: &str, png: bool) -> String {
+    format!("{}{}", jsr::replace("^astryx ", "", line, "").trim_end_matches(crate::cli::format::js_ws), if png { " --png" } else { "" })
 }
 
 /// `showStray(name, rest, o)`.
@@ -677,7 +682,12 @@ pub fn undo(inv: &Invocation, out: &mut Out) -> CmdResult {
         thing: list.clone().or(thing.clone()),
         value: if list.is_some() { None } else { value },
     };
-    let result = adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, &adapter::Again::Unported, |root, _ro| edit::theme_edit_undo(root, &name, &o));
+    let line = match &o.thing {
+        Some(t) => edit::set_line(&name, t, o.value.as_deref().unwrap_or(""), &o.change.scope, true),
+        None => format!("{} undo {name}", tables::P),
+    };
+    let again = own_words(&line, o.change.png);
+    let result = adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, Some(&again), |root, _ro| edit::theme_edit_undo(root, &name, &o));
     run(inv, out, result)
 }
 
@@ -809,7 +819,8 @@ pub fn new_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         let settings = new_settings(inv, &d, &name)?;
         let like = opt_s(inv, "like");
         let png = inv.flag("png");
-        adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, &adapter::Again::Unported, |root, _ro| edit::theme_edit_new(root, &name, like.as_deref(), &settings, png))
+        let again = own_words(&format!("{} new {} {}", tables::P, quote_command_argument(&name), new_flag_list(like.as_deref(), &settings, png).join(" ")), false);
+        adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, Some(&again), |root, _ro| edit::theme_edit_new(root, &name, like.as_deref(), &settings, png))
     })();
     run(inv, out, result)
 }

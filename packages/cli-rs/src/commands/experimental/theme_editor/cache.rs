@@ -79,10 +79,6 @@ fn module_of_doc(core_dir: &Path, doc_file: &Path, name: &str) -> Option<String>
     }
 }
 
-fn obj(v: &Value) -> Option<&Map<String, Value>> {
-    v.as_object()
-}
-
 fn is_str(v: Option<&Value>) -> Option<&str> {
     v.and_then(|x| x.as_str())
 }

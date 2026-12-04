@@ -680,3 +680,22 @@ pub fn theme_edit_new(cwd: &Path, _name: &str, _like: Option<&str>, _settings: &
         Ok(()) => not_cloned("experimental theme editor: new in an app"),
     }
 }
+
+/// `setLine(slug, thing, value, s, unset)`: a `set` (or `undo`) command for
+/// a setting, with its scope, to suggest.
+pub fn set_line(slug: &str, thing: &str, value: &str, sc: &Scope, unset: bool) -> String {
+    let q = crate::discovery::package_manager::quote_command_argument;
+    let mut out = format!("{} {} {slug} {}", super::tables::P, if unset { "undo" } else { "set" }, q(thing));
+    if !value.is_empty() {
+        out.push_str(&format!(" {}", q(value)));
+    }
+    for (k, x) in [("on", &sc.on), ("when", &sc.when), ("state", &sc.state), ("mode", &sc.mode)] {
+        if let Some(x) = x.as_ref().filter(|x| !x.is_empty()) {
+            out.push_str(&format!(" --{k} {x}"));
+        }
+    }
+    if sc.only {
+        out.push_str(" --only");
+    }
+    out
+}

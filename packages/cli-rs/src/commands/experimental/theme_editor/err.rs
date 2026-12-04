@@ -4,11 +4,12 @@
 use crate::cli::command::Suggestion;
 
 /// `new AstryxError(message, suggestions, code)`.
-#[derive(Debug, Clone)]
-pub struct AErr {
-    pub message: String,
-    pub suggestions: Vec<Suggestion>,
-    pub code: String,
+pub use crate::commands::template::ApiError as AErr;
+
+impl From<AErr> for Fail {
+    fn from(e: AErr) -> Fail {
+        Fail::A(e)
+    }
 }
 
 /// Why an editor call did not return.
@@ -46,73 +47,9 @@ pub fn sugg(name: impl Into<String>, reason: impl Into<String>) -> Suggestion {
     Suggestion::new(name, reason)
 }
 
-/// One `run` entry of `refuse`: a line (with an optional `  # comment`), or
-/// a suggestion kept as it is.
-pub enum Run {
-    Line(String),
-    Sugg(Suggestion),
-}
+pub use crate::commands::experimental::theme::context::{Extra, Run};
 
-impl From<String> for Run {
-    fn from(s: String) -> Run {
-        Run::Line(s)
-    }
-}
-impl From<&str> for Run {
-    fn from(s: &str) -> Run {
-        Run::Line(s.to_string())
-    }
-}
-impl From<Suggestion> for Run {
-    fn from(s: Suggestion) -> Run {
-        Run::Sugg(s)
-    }
-}
-
-/// `refuse`'s extras.
-#[derive(Default)]
-pub struct Extra {
-    pub run: Vec<Run>,
-    pub did_you_mean: Vec<String>,
-    pub fix: Option<String>,
-    pub also: Vec<String>,
-}
-
-impl Extra {
-    pub fn run<I: IntoIterator<Item = T>, T: Into<Run>>(items: I) -> Extra {
-        Extra { run: items.into_iter().map(Into::into).collect(), ..Default::default() }
-    }
-}
-
-/// `refuse(code, message, extra)`: nothing was changed, and the
-/// suggestions lead with the command that does what the person wanted.
+/// `refuse(code, message, extra)`.
 pub fn refuse(code: &str, message: &str, extra: Extra) -> Fail {
-    let mut suggestions = Vec::new();
-    for r in extra.run {
-        match r {
-            Run::Sugg(s) => suggestions.push(s),
-            Run::Line(line) => {
-                let parts = super::jsr::split(r"\s{2,}#\s*", "", &line);
-                let cmd = parts[0].clone();
-                let reason = match parts.get(1) {
-                    Some(c) if !c.is_empty() => format!("do this instead: {}", super::jsr::trim(c)),
-                    _ => "do this instead".to_string(),
-                };
-                suggestions.push(Suggestion::new(super::jsr::trim(&cmd).to_string(), reason));
-            }
-        }
-    }
-    for d in extra.did_you_mean {
-        suggestions.push(Suggestion::new(d, "did you mean"));
-    }
-    let mut tail: Vec<String> = Vec::new();
-    if let Some(f) = extra.fix.filter(|f| !f.is_empty()) {
-        tail.push(format!("Fix: {f}."));
-    }
-    for a in extra.also {
-        tail.push(format!("{}.", a.strip_suffix('.').unwrap_or(&a)));
-    }
-    tail.push("Nothing was changed.".to_string());
-    let tail: Vec<String> = tail.into_iter().filter(|t| !t.is_empty()).collect();
-    aerr(format!("{message} {}", tail.join(" ")), suggestions, code)
+    Fail::A(crate::commands::experimental::theme::context::refuse(code, message, extra))
 }

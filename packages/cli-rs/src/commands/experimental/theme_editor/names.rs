@@ -46,57 +46,11 @@ pub fn camel(s: &str) -> String {
     jsr::replace_fn(r"-+([a-z0-9])?", "g", s, |g| g[1].map(|c| c.to_uppercase()).unwrap_or_default())
 }
 
-/// `typoLimit(typed)`.
-pub fn typo_limit(typed: &str) -> usize {
-    let n = jsr::len16(jsr::trim(typed).trim_start_matches('-'));
-    if n < 4 {
-        0
-    } else if n <= 5 {
-        1
-    } else {
-        2
-    }
-}
-
-/// `typoNear(typed, word)`.
-pub fn typo_near(typed: &str, word: &str) -> bool {
-    let t = jsr::trim(typed).to_lowercase();
-    let limit = typo_limit(&t);
-    levenshtein_within(&t, &jsr::trim(word).to_lowercase(), limit, true) <= limit
-}
-
-/// `typoOf(typed, word)`.
-pub fn typo_of(typed: &str, word: &str) -> bool {
-    let t = jsr::trim(typed).to_lowercase();
-    let w = jsr::trim(word).to_lowercase();
-    jsr::test(r"^[a-z][a-z-]{3,}$", "", &t) && jsr::test(r"^[a-z][a-z-]{3,}$", "", &w) && typo_near(&t, &w)
-}
+pub use crate::commands::experimental::theme::normal::{typo_limit, typo_near, typo_of};
 
 /// `booleanWord(word)` for a word typed (a string).
 pub fn boolean_word(word: &str) -> Option<bool> {
-    let w = jsr::trim(word).to_lowercase();
-    const YES: [&str; 5] = ["true", "yes", "y", "on", "1"];
-    const NO: [&str; 5] = ["false", "no", "n", "off", "0"];
-    if YES.contains(&w.as_str()) {
-        return Some(true);
-    }
-    if NO.contains(&w.as_str()) {
-        return Some(false);
-    }
-    let mut read: Vec<bool> = Vec::new();
-    for x in YES.iter().chain(NO.iter()) {
-        if x.len() > 3 && typo_near(&w, x) {
-            let yes = YES.contains(x);
-            if !read.contains(&yes) {
-                read.push(yes);
-            }
-        }
-    }
-    if read.len() == 1 {
-        Some(read[0])
-    } else {
-        None
-    }
+    crate::commands::experimental::theme::normal::boolean_word(Some(word))
 }
 
 /// `negates(x)`.
