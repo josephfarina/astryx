@@ -121,7 +121,7 @@ pub fn theme_edit_show(cwd: &Path, theme: &str, png: bool, section: Option<&str>
         run.takes_pictures = png.then(|| section.map(|g| format!("sheet-{g}")));
     }
     // A saved value or scope set refuses gets set's lines.
-    super::undo::stored_problems_check(&data)?;
+    super::stored::stored_ok(&ctx, theme, &data, super::stored::Skip::Thing(""))?;
     super::commit::own_token_check(&ctx, theme, &data)?;
     // Without React, show still lists the settings and builds the theme;
     // only the pages, pictures and the checks that render are skipped.

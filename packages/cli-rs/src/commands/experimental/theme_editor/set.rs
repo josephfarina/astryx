@@ -622,9 +622,6 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
         }
     }
     if part {
-        if new.str("source") == Some("dial") {
-            return not_cloned("experimental theme editor: a dial set on a part, on a saved theme");
-        }
     } else if !whole_dial(&new.fields) || !dial_ported(new.str("thing").unwrap_or("")) {
         return not_cloned("experimental theme editor: a dial the checks read as another setting");
     }

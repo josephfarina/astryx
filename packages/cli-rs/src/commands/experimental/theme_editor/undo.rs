@@ -303,16 +303,3 @@ fn refused_after(cwd: &Path, slug: &str, history: &Path) -> Option<String> {
     }
 }
 
-/// `storedProblems(ctx, theme, prev)` for the step an undo goes back to:
-/// a step of whole-theme dials holds none the checks refuse; any other
-/// setting is checked by readers not cloned yet.
-pub(crate) fn stored_problems_check(prev: &ThemeData) -> R<()> {
-    for x in &prev.settings {
-        let dial = x.str("source") == Some("dial") && !super::compile::js::truthy(&x.fields, "on") && !super::compile::js::truthy(&x.fields, "mode") && x.str("thing") != Some("font");
-        let clean = x.str("value").map(|v| super::normal::normal_value_text(v) == v).unwrap_or(true);
-        if !dial || !clean {
-            return not_cloned("experimental theme editor: the checks of a saved token, part property, font or scoped setting (storedProblems)");
-        }
-    }
-    Ok(())
-}

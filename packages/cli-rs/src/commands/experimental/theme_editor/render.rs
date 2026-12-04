@@ -377,9 +377,14 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
     let unchanged = notes.iter().any(|n| n.starts_with("no change: "));
     let drawn_already = notes.iter().any(|n| n.starts_with("no change: ") && n.contains(" already draws "));
     let mut setting = d.get("setting").and_then(|x| x.as_object()).cloned().unwrap_or_default();
-    if setting.get("source").and_then(|x| x.as_str()) == Some("dial") && super::jsv::truthy(setting.get("on")) {
-        return super::err::not_cloned("experimental theme editor: the receipt of a dial step on a part");
-    }
+    // A dial on a part (`corners large --on card`) says what it drew there,
+    // when that is a value or two.
+    let step_on = if !undo && setting.get("source").and_then(|x| x.as_str()) == Some("dial") { setting.get("on").and_then(|x| x.as_str()).map(String::from) } else { None };
+    let drawn_on: Vec<String> = match &step_on {
+        Some(on) => d.get("styled").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).filter_map(|x| x.strip_prefix(&format!("{on}: ")).map(String::from)).collect()).unwrap_or_default(),
+        None => vec![],
+    };
+    let drawn_as = if drawn_on.len() <= 2 { drawn_on } else { vec![] };
     if let Some(Value::String(val)) = setting.get("value").cloned() {
         let escaped = super::jsr::replace_with(r"[\u00A0\u00AB\u00BB\u2000-\u200B\u2018-\u201F\u2039\u203A\u202F\u3000\u300C-\u300F]", "g", &val, |m, _| {
             let c = m[0].unwrap_or("").chars().next().map(|c| c as u32).unwrap_or(0);
@@ -420,7 +425,7 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
     } else {
         match d.get("was").filter(|w| !w.is_null()) {
         Some(w) => format!("[ok] {theme}: {} {} -> {}", super::jsv::string(setting.get("thing")), super::jsv::string(Some(w)), super::jsv::string(setting.get("value"))),
-        None => format!("[ok] {theme}: {}", typed.clone().unwrap_or_else(|| super::compile::saved::describe(&setting))),
+        None => format!("[ok] {theme}: {}{}", typed.clone().unwrap_or_else(|| super::compile::saved::describe(&setting)), if drawn_as.is_empty() { String::new() } else { format!(" (drawn as {})", drawn_as.join(", ")) }),
     }
     };
     let arr = |k: &str| d.get(k).and_then(|x| x.as_array()).cloned().unwrap_or_default();
