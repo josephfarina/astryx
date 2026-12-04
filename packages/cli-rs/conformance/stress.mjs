@@ -12,7 +12,7 @@
 import {spawn, spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {caseEnv, ensureDirs, goldenPath, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
+import {caseEnv, cloneCliRoot, ensureDirs, goldenPath, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
 import {FIXTURES, setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
@@ -105,7 +105,7 @@ await pool(items, JOBS, async c => {
   const r = await runOnce(c);
   times.push(r.ms);
   const g = goldens.get(c.id);
-  const cli = path.resolve(bin, '../../../packages/cli');
+  const cli = cloneCliRoot(bin);
   const norm = s => s.split(cli).join('<cli>').split(fs.realpathSync(cli)).join('<cli>');
   if (r.stacks !== null) {
     hangs++;
