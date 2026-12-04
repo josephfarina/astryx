@@ -155,6 +155,21 @@ pub struct Module {
 }
 
 impl Module {
+    /// Replaces each symbol of the module with `f(symbol)`. A module parsed
+    /// with one interner moves to another this way, before its scope
+    /// analysis.
+    pub fn remap_symbols(&mut self, f: &mut dyn FnMut(Sym) -> Sym) {
+        struct Remap<'f>(&'f mut dyn FnMut(Sym) -> Sym);
+        impl<'ast> VisitorMut<'ast> for Remap<'_> {
+            type BreakTy = std::convert::Infallible;
+            fn visit_sym_mut(&mut self, node: &'ast mut Sym) -> ControlFlow<Self::BreakTy> {
+                *node = (self.0)(*node);
+                ControlFlow::Continue(())
+            }
+        }
+        let _ = self.items.visit_with_mut(&mut Remap(f));
+    }
+
     /// Creates a new `ModuleNode`.
     #[must_use]
     pub fn new(items: ModuleItemList) -> Self {

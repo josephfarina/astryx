@@ -270,6 +270,13 @@ impl std::fmt::Debug for SourceTextModule {
     }
 }
 
+impl SourceTextModule {
+    /// The module's static import requests, in source order.
+    pub(super) fn requests(&self) -> impl Iterator<Item = &super::ModuleRequest> {
+        self.code.requested_modules.iter()
+    }
+}
+
 #[derive(Debug)]
 struct ModuleCode {
     has_tla: bool,

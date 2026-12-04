@@ -214,6 +214,28 @@ impl<'a, R: ReadChar> Parser<'a, R> {
         Ok((module, source))
     }
 
+    /// Parses the full input as an [ECMAScript Module][spec], without the scope analysis.
+    ///
+    /// The parse needs only an interner, so it can run on any thread with an
+    /// interner of its own. [`analyze_module_scope`] finishes the work, with the
+    /// interner the module's symbols are remapped to.
+    ///
+    /// # Errors
+    ///
+    /// Will return `Err` on any parsing error, including invalid reads of the bytes being parsed.
+    ///
+    /// [spec]: https://tc39.es/ecma262/#prod-Module
+    pub fn parse_module_unanalyzed(
+        &mut self,
+        interner: &mut Interner,
+    ) -> ParseResult<ModuleParseOutput>
+    where
+        R: ReadChar,
+    {
+        self.cursor.set_goal(InputElement::HashbangOrRegExp);
+        ModuleParser.parse(&mut self.cursor, interner)
+    }
+
     /// [`19.2.1.1 PerformEval ( x, strictCaller, direct )`][spec]
     ///
     /// Parses the source text input of an `eval` call.
@@ -585,4 +607,20 @@ impl<T> OrAbrupt<T> for ParseResult<Option<T>> {
     fn or_abrupt(self) -> ParseResult<T> {
         self?.ok_or(Error::AbruptEnd)
     }
+}
+
+/// The scope analysis of a module parsed by [`Parser::parse_module_unanalyzed`]:
+/// together they do what [`Parser::parse_module_with_source`] does.
+///
+/// # Errors
+///
+/// Returns the scope analysis error, as `parse_module_with_source` does.
+pub fn analyze_module_scope(
+    module: &mut boa_ast::Module,
+    scope: &Scope,
+    interner: &Interner,
+) -> ParseResult<()> {
+    module
+        .analyze_scope(scope, interner)
+        .map_err(Error::scope_analysis)
 }

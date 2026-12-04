@@ -294,6 +294,8 @@ pub struct Loader {
     info: RefCell<HashMap<Module, ModInfo>>,
     /// CommonJS `module` objects by real path (Node's `require.cache`).
     cjs: RefCell<HashMap<(PathBuf, u32), JsObject>>,
+    /// Files handed to the preparation workers, not loaded yet.
+    prefetched: std::sync::Arc<super::prefetch::Queued>,
 }
 
 fn loader() -> Rc<Loader> {
@@ -303,27 +305,8 @@ fn loader() -> Rc<Loader> {
 /// Whether a JS source file is an ES module (else CommonJS), as Node
 /// decides: the extension, the package's `"type"`, then the syntax.
 fn is_esm_source(path: &Path, text: &str, context: &mut Context) -> bool {
-    match path.extension().and_then(|e| e.to_str()) {
-        Some("mjs" | "mts") => return true,
-        Some("cjs" | "cts") => return false,
-        _ => {}
-    }
-    if let Some((_, pj)) = path.parent().and_then(resolve::nearest_package_json) {
-        match pj.get("type").and_then(|t| t.as_str()) {
-            Some("module") => return true,
-            Some("commonjs") => return false,
-            _ => {}
-        }
-    }
-    // No "type": Node tries CommonJS and falls back to ESM on ESM syntax.
-    // A statement-start `import`/`export` is the only way ESM syntax shows.
-    let esm_like = text.lines().any(|l| {
-        let l = l.trim_start();
-        (l.starts_with("import") && !l.starts_with("import(")) || l.starts_with("export ")
-            || l.starts_with("export{") || l.starts_with("export*")
-    }) || text.contains("import.meta");
-    if !esm_like {
-        return false;
+    if let Some(esm) = super::prefetch::esm_without_parse(path, text) {
+        return esm;
     }
     let wrapped = format!("(function (exports, require, module, __filename, __dirname) {{{text}\n}})");
     if boa_engine::Script::parse(Source::from_bytes(wrapped.as_str()), None, context).is_ok() {
@@ -448,14 +431,27 @@ impl Loader {
                     return Err(unknown_extension(ext, path, context));
                 }
                 let original = ph("read", || read_source(path, context))?;
-                let prepared = self.prepare(path, flavor, &original, context)?;
+                let (prepared, parsed) = match self.take_prefetched(path, flavor, &original) {
+                    Some(done) => done,
+                    None => (self.prepare(path, flavor, &original, context)?, None),
+                };
                 if prepared.esm {
                     record_load(path);
-                    let m = ph("parse", || Module::parse(Source::from_bytes(prepared.text.as_bytes()).with_path(path), None, context))
-                        .map_err(|e| syntax_failure(&original, path, flavor, e, context))?;
+                    let adopted = parsed.is_some();
+                    let m = match parsed {
+                        Some(p) => ph("adopt", || {
+                            Module::from_unanalyzed((p.module, p.source), &p.interner, Some(path.to_path_buf()), None, context)
+                        }),
+                        None => ph("parse", || Module::parse(Source::from_bytes(prepared.text.as_bytes()).with_path(path), None, context)),
+                    }
+                    .map_err(|e| syntax_failure(&original, path, flavor, e, context))?;
                     self.info.borrow_mut().insert(m.clone(), ModInfo::new(flavor));
                     if cache {
                         self.files.borrow_mut().insert(key, m.clone());
+                    }
+                    // A worker queues the imports of a module it parsed.
+                    if !adopted {
+                        ph("prefetch", || self.prefetch_imports(&m, path, flavor));
                     }
                     return Ok(m);
                 } else {
@@ -510,8 +506,7 @@ impl Loader {
                 return Ok(p.clone());
             }
         }
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        let text = if transform::is_typescript(path) || flavor.jsx || ext == "jsx" {
+        let text = if Self::strips(path, flavor) {
             match ph("strip", || transform::strip(original, path, flavor.jsx, flavor.jsx_auto)) {
                 Ok(t) => t,
                 Err(m) => {
@@ -536,6 +531,45 @@ impl Loader {
         let p = Prepared { esm, text: text.into() };
         self.prepared.borrow_mut().insert(key, (original.into(), p.clone()));
         Ok(p)
+    }
+
+    /// Whether a file's preparation strips TypeScript or JSX.
+    fn strips(path: &Path, flavor: Flavor) -> bool {
+        super::prefetch::strips(path, flavor.jsx)
+    }
+
+    /// Queues the files `module`'s static imports resolve to (as
+    /// `load_imported_module` will resolve them) for the preparation
+    /// workers, so they are ready when the engine loads them.
+    fn prefetch_imports(&self, module: &Module, from: &Path, flavor: Flavor) {
+        let requests = module.requests();
+        if requests.is_empty() {
+            return;
+        }
+        let graph = super::prefetch::Graph {
+            mode: flavor.mode,
+            jsx: flavor.jsx,
+            jsx_auto: flavor.jsx_auto,
+            profile: std::sync::Arc::new(self.profile(flavor.profile)),
+            queued: std::sync::Arc::clone(&self.prefetched),
+        };
+        let specs: Vec<String> = requests.iter().map(|r| r.specifier().to_std_string_lossy()).collect();
+        super::prefetch::queue_imports(specs.iter().map(String::as_str), from, &graph);
+    }
+
+    /// A worker's preparation of `path`, when one was made for this text.
+    fn take_prefetched(&self, path: &Path, flavor: Flavor, original: &str) -> Option<(Prepared, Option<super::prefetch::Parsed>)> {
+        let key = super::prefetch::Key { path: path.to_path_buf(), mode: flavor.mode, jsx: flavor.jsx, jsx_auto: flavor.jsx_auto };
+        let slot = self.prefetched.get(&key)?;
+        let done = ph("wait", || slot.take())?;
+        if done.original != original {
+            return None;
+        }
+        let outcome = done.outcome?;
+        let p = Prepared { esm: outcome.esm, text: outcome.text.into() };
+        let key = PrepareKey { path: key.path, mode: key.mode, jsx: key.jsx, jsx_auto: key.jsx_auto };
+        self.prepared.borrow_mut().insert(key, (original.into(), p.clone()));
+        Some((p, outcome.parsed))
     }
 
     /// Run a CommonJS file (once) and return its `module.exports`.

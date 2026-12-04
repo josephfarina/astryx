@@ -101,6 +101,7 @@ impl<R: ReadChar> Cursor<R> {
     }
 
     /// Peeks the next UTF-8 character in u32 code point.
+    #[inline]
     pub(super) fn peek_char(&mut self) -> Result<Option<u32>, Error> {
         if let Some(c) = self.peeked[0] {
             return Ok(Some(c));
@@ -182,11 +183,23 @@ impl<R: ReadChar> Cursor<R> {
         }
     }
 
+    /// Drops the first peeked character. Most often it is the only one, so
+    /// the general shift (a rotate of the whole array) is skipped.
+    #[inline]
+    fn shift_peeked(&mut self) {
+        if self.peeked[1].is_none() {
+            self.peeked[0] = None;
+        } else {
+            let [_, a, b, c] = self.peeked;
+            self.peeked = [a, b, c, None];
+        }
+    }
+
     /// Retrieves the next UTF-8 character.
+    #[inline]
     pub(crate) fn next_char(&mut self) -> Result<Option<u32>, Error> {
         let ch = if let Some(c) = self.peeked[0] {
-            self.peeked[0] = None;
-            self.peeked.rotate_left(1);
+            self.shift_peeked();
             Some(c)
         } else {
             self.iter.next_char()?
@@ -201,8 +214,7 @@ impl<R: ReadChar> Cursor<R> {
                 // Try to take a newline if it's next, for windows "\r\n" newlines
                 // Otherwise, treat as a Mac OS9 bare '\r' newline
                 if self.peek_char()? == Some(0xA) {
-                    self.peeked[0] = None;
-                    self.peeked.rotate_left(1);
+                    self.shift_peeked();
                     self.source_collector.collect_code_point(0xA);
                 }
                 self.next_line();

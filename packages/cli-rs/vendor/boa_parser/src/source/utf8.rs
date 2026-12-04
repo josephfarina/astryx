@@ -1,31 +1,70 @@
 use super::ReadChar;
-use std::io::{self, Bytes, Read};
+use std::io::{self, Read};
+
+/// Bytes read from the input at a time.
+const CHUNK: usize = 8192;
 
 /// Input for UTF-8 encoded sources.
-#[derive(Debug)]
+///
+/// Reads the input in chunks: a one-byte read per character (`Read::bytes`)
+/// made the read itself a large part of lexing.
 pub struct UTF8Input<R> {
-    input: Bytes<R>,
+    input: R,
+    buf: Box<[u8; CHUNK]>,
+    pos: usize,
+    len: usize,
+}
+
+impl<R> std::fmt::Debug for UTF8Input<R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UTF8Input").field("pos", &self.pos).field("len", &self.len).finish_non_exhaustive()
+    }
 }
 
 impl<R: Read> UTF8Input<R> {
     /// Creates a new `UTF8Input` from a UTF-8 encoded source.
     pub(crate) fn new(iter: R) -> Self {
         Self {
-            #[allow(clippy::unbuffered_bytes)]
-            input: iter.bytes(),
+            input: iter,
+            buf: Box::new([0; CHUNK]),
+            pos: 0,
+            len: 0,
         }
     }
 }
 
 impl<R: Read> UTF8Input<R> {
     /// Retrieves the next byte
+    #[inline]
     fn next_byte(&mut self) -> io::Result<Option<u8>> {
-        self.input.next().transpose()
+        if self.pos < self.len {
+            let b = self.buf[self.pos];
+            self.pos += 1;
+            return Ok(Some(b));
+        }
+        self.refill()
+    }
+
+    #[cold]
+    fn refill(&mut self) -> io::Result<Option<u8>> {
+        loop {
+            match self.input.read(&mut self.buf[..]) {
+                Ok(0) => return Ok(None),
+                Ok(n) => {
+                    self.len = n;
+                    self.pos = 1;
+                    return Ok(Some(self.buf[0]));
+                }
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+        }
     }
 }
 
 impl<R: Read> ReadChar for UTF8Input<R> {
     /// Retrieves the next unchecked char in u32 code point.
+    #[inline]
     fn next_char(&mut self) -> io::Result<Option<u32>> {
         // Decode UTF-8
         let x = match self.next_byte()? {

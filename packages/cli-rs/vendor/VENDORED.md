@@ -63,9 +63,18 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   setPrototypeOf, class constructor call, weak keys, private members,
   defineProperty).
 
+- `module/mod.rs`: `Module::from_unanalyzed` makes a module from a parse
+  that ran on another thread with its own interner (its symbols move to the
+  context's interner, then the scope analysis runs), and `Module::requests`
+  lists a module's static import requests; `context/mod.rs`:
+  `next_parser_identifier` is public. Used by `src/js/prefetch.rs`.
+
 ## boa_ast 0.22.0
 
-Source: the `boa_ast` 0.22.0 crate as published (Unlicense OR MIT). Patch:
+Source: the `boa_ast` 0.22.0 crate as published (Unlicense OR MIT). Patches:
+
+- `src/source.rs`: `Module::remap_symbols` replaces every symbol of a module
+  (for `Module::from_unanalyzed`).
 
 - `src/scope.rs`: each scope keeps a name → position index of its bindings
   (`Inner::names`, kept in step with the append-only binding list), so
@@ -82,6 +91,23 @@ Patches (speed only; results unchanged):
 - `src/parser/expression/primary/mod.rs`: a parenthesized expression moves
   its inner expression instead of cloning it (deep clones of large function
   bodies in `(function () { … })` dominated parse time).
+- `src/source/utf8.rs`: the input is read in 8 KiB chunks, not one byte per
+  read; `src/lexer/cursor.rs`: dropping a peeked character skips the array
+  rotate when it is the only one.
+- `src/parser/mod.rs`: `Parser::parse_module_unanalyzed` and
+  `analyze_module_scope` split `parse_module_with_source` in two, so the
+  parse can run on a worker thread.
+
+## boa_gc 0.22.0
+
+Source: the `boa_gc` 0.22.0 crate as published (Unlicense OR MIT). Patch:
+
+- `src/lib.rs`: a collection starts when the heap reaches three times what
+  the last collection kept (it was 1.4 times). Each collection marks the
+  whole heap, so rarer collections cut the marking work per allocated byte
+  by more than half (the theme editor's catalog render spent a fifth of its
+  time collecting). Collection timing is not observable from scripts beyond
+  `WeakRef` and `FinalizationRegistry`, whose timing is unspecified.
 
 ## zlib (Node v24.22.1's bundled copy)
 

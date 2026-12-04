@@ -296,6 +296,61 @@ impl Module {
         })
     }
 
+    /// Makes a module from a parse that ran apart from the context:
+    /// `boa_parser::Parser::parse_module_unanalyzed` with `interner`, an
+    /// interner of its own (so the parse can run on another thread). The
+    /// module's symbols move to the context's interner, then the scope
+    /// analysis runs: the result is the module [`Module::parse`] makes of
+    /// the same source.
+    ///
+    /// # Errors
+    ///
+    /// Returns the scope analysis error `Module::parse` returns.
+    pub fn from_unanalyzed(
+        parsed: (boa_ast::Module, boa_ast::SourceText),
+        interner: &Interner,
+        path: Option<PathBuf>,
+        realm: Option<Realm>,
+        context: &mut Context,
+    ) -> JsResult<Self> {
+        let realm = realm.unwrap_or_else(|| context.realm().clone());
+        let (mut module, source) = parsed;
+        {
+            let target = context.interner_mut();
+            let mut map: Vec<Option<boa_interner::Sym>> = vec![None; interner.len() + 1];
+            module.remap_symbols(&mut |sym| {
+                let slot = &mut map[sym.get()];
+                *slot.get_or_insert_with(|| {
+                    target.get_or_intern(interner.resolve_expect(sym).utf16())
+                })
+            });
+        }
+        boa_parser::parser::analyze_module_scope(&mut module, realm.scope(), context.interner())?;
+
+        let source_text = SourceText::new(source);
+        let src = SourceTextModule::new(module, context.interner(), source_text, path.clone());
+
+        Ok(Self {
+            inner: Gc::new(ModuleRepr {
+                realm,
+                namespace: GcRefCell::default(),
+                kind: ModuleKind::SourceText(Box::new(src)),
+                host_defined: HostDefined::default(),
+                path,
+            }),
+        })
+    }
+
+    /// The module requests of a source text module's static imports and
+    /// re-exports, in source order (none for a synthetic module).
+    #[must_use]
+    pub fn requests(&self) -> Vec<ModuleRequest> {
+        match &self.inner.kind {
+            ModuleKind::SourceText(src) => src.requests().cloned().collect(),
+            ModuleKind::Synthetic(_) => Vec::new(),
+        }
+    }
+
     /// Abstract operation [`CreateSyntheticModule ( exportNames, evaluationSteps, realm )`][spec].
     ///
     /// Creates a new Synthetic Module from its list of exported names, its evaluation steps and
