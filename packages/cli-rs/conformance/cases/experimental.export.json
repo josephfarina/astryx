@@ -3938,5 +3938,75 @@
     "src/work-item-detail.tsx"
    ]
   ]
+ },
+ {
+  "id": "x_export_props_unknown_App",
+  "args": [
+   "experimental",
+   "export",
+   "unknown/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_unknown_Other",
+  "args": [
+   "experimental",
+   "export",
+   "unknown/src/Other.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_pass_App",
+  "args": [
+   "experimental",
+   "export",
+   "pass/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_runtime_App",
+  "args": [
+   "experimental",
+   "export",
+   "runtime/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_build_App",
+  "args": [
+   "experimental",
+   "export",
+   "build/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_notypes_App",
+  "args": [
+   "experimental",
+   "export",
+   "notypes/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
+ },
+ {
+  "id": "x_export_props_nocore_App",
+  "args": [
+   "experimental",
+   "export",
+   "nocore/src/App.tsx"
+  ],
+  "fixture": "doctor-props",
+  "timeoutMs": 180000
  }
 ]
