@@ -33,6 +33,7 @@ pub mod edit;
 pub mod how;
 pub mod err;
 pub mod files;
+pub mod follow;
 pub mod font;
 pub mod gate;
 pub mod jsr;

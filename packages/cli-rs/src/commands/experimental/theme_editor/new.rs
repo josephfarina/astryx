@@ -737,7 +737,7 @@ pub fn vet_suggestions(e: Fail, slug: &str, data: &super::check::Data) -> R<Fail
                 kept.push(Suggestion { name: now.clone(), reason: s.reason.clone() });
                 break;
             }
-            let next = err.suggestions.iter().find(|x| !tried.contains(&x.name) && repair_gate(slug, &s.name, &x.name)).map(|x| x.name.clone());
+            let next = err.suggestions.iter().find(|x| !tried.contains(&x.name) && super::follow::repair_gate("set", slug, &s.name, &x.name)).map(|x| x.name.clone());
             let Some(next) = next else { break };
             now = next;
             tried.push(now.clone());
@@ -748,19 +748,6 @@ pub fn vet_suggestions(e: Fail, slug: &str, data: &super::check::Data) -> R<Fail
     }
     a.suggestions = if kept.is_empty() { vec![sugg(format!("{P} set --help"), "see what set takes")] } else { kept };
     Ok(Fail::A(a))
-}
-
-/// `repairGate('set', slug, line, name)`.
-fn repair_gate(slug: &str, line: &str, name: &str) -> bool {
-    if !name.starts_with(&format!("{P} set {slug} ")) {
-        return false;
-    }
-    let (Some(was), Some(next)) = (super::edit::read_set_line(line, slug), super::edit::read_set_line(name, slug)) else { return true };
-    let scopes = [(&next.flags.on, &was.flags.on), (&next.flags.when, &was.flags.when), (&next.flags.state, &was.flags.state), (&next.flags.mode, &was.flags.mode)];
-    if scopes.iter().any(|(n, w)| n.is_some() && w.is_none()) {
-        return false;
-    }
-    next.value == was.value || super::gate::allowed_line(&super::gate::Line { offered: &next.value, typed: &was.value, thing: &next.thing, ..Default::default() })
 }
 
 /// `asNewRefusal(e, slug, settings, like, png, at)`: a refusal from a

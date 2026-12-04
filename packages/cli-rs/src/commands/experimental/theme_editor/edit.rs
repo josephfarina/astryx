@@ -163,25 +163,34 @@ pub struct Followed {
     pub next: Vec<Suggestion>,
 }
 
-/// `loadedForCheck(cwd, slug)`: None when the theme does not load (a
-/// refusal); a theme that loads is not cloned yet.
-fn loaded_for_check(cwd: &Path, slug: &str) -> R<Option<()>> {
-    match load_theme(cwd, slug) {
-        Ok(_) => not_cloned("experimental theme editor: checking a line against a theme that loads"),
+/// `loadedForCheck(cwd, slug)`: the theme and its context with the base
+/// read, or None when the theme does not load (a refusal).
+fn loaded_for_check(cwd: &Path, slug: &str) -> R<Option<(super::types::ThemeData, super::context::Ctx)>> {
+    let loaded = (|| -> R<(super::types::ThemeData, super::context::Ctx)> {
+        let data = load_theme(cwd, slug)?;
+        let ctx = super::context::context(cwd)?;
+        let base = super::base::base_resolved(&ctx.project, data.like.as_deref())?;
+        ctx.run.borrow_mut().base = Some(base);
+        Ok((data, ctx))
+    })();
+    match loaded {
+        Ok(x) => Ok(Some(x)),
         Err(Fail::A(_)) => Ok(None),
         Err(e) => Err(e),
     }
 }
 
 /// `followChangeLine(sub, slug, line, cwd)`.
-pub fn follow_change_line(_sub: &str, slug: &str, line: &str, cwd: &Path) -> R<Followed> {
+pub fn follow_change_line(sub: &str, slug: &str, line: &str, cwd: &Path) -> R<Followed> {
     match loaded_for_check(cwd, slug)? {
+        // A line for a theme this command never made cannot run; a theme
+        // whose file does not read is checked by the command itself.
         None => Ok(Followed {
             line: line.to_string(),
             why: if slug_ok(slug) && exists(&theme_files(cwd, slug).settings) { None } else { Some(format!("there is no theme \"{slug}\" made by this command")) },
             next: vec![],
         }),
-        Some(()) => not_cloned("experimental theme editor: following a line"),
+        Some((data, ctx)) => super::follow::follow_line(line, |now| super::follow::change_line_refusal(sub, slug, now, &ctx, &data, cwd), |name| super::follow::repair_gate(sub, slug, line, name)),
     }
 }
 
