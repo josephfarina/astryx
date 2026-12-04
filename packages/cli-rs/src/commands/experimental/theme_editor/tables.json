@@ -1175,5 +1175,740 @@
     }
    ]
   }
+ },
+ "catalog": {
+  "samplePage": {
+   "__element": "AppShell",
+   "props": {
+    "height": "auto",
+    "contentPadding": 4,
+    "topNav": {
+     "__element": "TopNav",
+     "props": {
+      "label": "Main",
+      "heading": {
+       "__element": "Text",
+       "props": {
+        "weight": "bold"
+       },
+       "children": [
+        "Open Items"
+       ]
+      },
+      "startContent": {
+       "__element": "HStack",
+       "props": {
+        "gap": 1
+       },
+       "children": [
+        {
+         "__element": "TopNavItem",
+         "props": {
+          "label": "Inbox",
+          "href": "#",
+          "isSelected": true
+         }
+        },
+        {
+         "__element": "TopNavItem",
+         "props": {
+          "label": "Projects",
+          "href": "#"
+         }
+        },
+        {
+         "__element": "TopNavItem",
+         "props": {
+          "label": "Reports",
+          "href": "#"
+         }
+        }
+       ]
+      },
+      "endContent": {
+       "__element": "Button",
+       "props": {
+        "label": "New item",
+        "variant": "primary",
+        "size": "sm"
+       }
+      }
+     }
+    },
+    "sideNav": {
+     "__element": "SideNav",
+     "props": {
+      "label": "Sections"
+     },
+     "children": [
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "My tasks",
+        "href": "#",
+        "isSelected": true
+       }
+      },
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "Team",
+        "href": "#"
+       }
+      },
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "Archive",
+        "href": "#"
+       }
+      }
+     ]
+    }
+   },
+   "children": [
+    {
+     "__element": "VStack",
+     "props": {
+      "gap": 4
+     },
+     "children": [
+      {
+       "__element": "VStack",
+       "props": {
+        "gap": 1
+       },
+       "children": [
+        {
+         "__element": "Heading",
+         "props": {
+          "level": 1,
+          "type": "display-2"
+         },
+         "children": [
+          "Plan the week ahead"
+         ]
+        },
+        {
+         "__element": "Text",
+         "props": {
+          "type": "supporting"
+         },
+         "children": [
+          "Everything your team is working on, in one place. ",
+          {
+           "__element": "Link",
+           "props": {
+            "href": "#"
+           },
+           "children": [
+            "See the plan"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "__element": "Heading",
+       "props": {
+        "level": 2
+       },
+       "children": [
+        "My tasks"
+       ]
+      },
+      {
+       "__element": "Banner",
+       "props": {
+        "status": "info",
+        "title": "Weekly sync moved to Thursday",
+        "description": "The agenda doc is updated.",
+        "collapsible": false
+       }
+      },
+      {
+       "__element": "TabList",
+       "props": {
+        "value": "open"
+       },
+       "children": [
+        {
+         "__element": "Tab",
+         "props": {
+          "value": "open",
+          "label": "Open"
+         }
+        },
+        {
+         "__element": "Tab",
+         "props": {
+          "value": "done",
+          "label": "Done"
+         }
+        },
+        {
+         "__element": "Tab",
+         "props": {
+          "value": "all",
+          "label": "All"
+         }
+        }
+       ]
+      },
+      {
+       "__element": "HStack",
+       "props": {
+        "gap": 4,
+        "align": "start"
+       },
+       "children": [
+        {
+         "__element": "Card",
+         "props": {
+          "width": 340
+         },
+         "children": [
+          {
+           "__element": "VStack",
+           "props": {
+            "gap": 3
+           },
+           "children": [
+            {
+             "__element": "HStack",
+             "props": {
+              "gap": 2,
+              "align": "center"
+             },
+             "children": [
+              {
+               "__element": "Heading",
+               "props": {
+                "level": 3
+               },
+               "children": [
+                "New task"
+               ]
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "info",
+                "label": "Draft"
+               }
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "neutral",
+                "label": "Personal"
+               }
+              }
+             ]
+            },
+            {
+             "__element": "Text",
+             "props": {
+              "type": "body"
+             },
+             "children": [
+              "Shared with your team. ",
+              {
+               "__element": "Link",
+               "props": {
+                "href": "#"
+               },
+               "children": [
+                "Change who sees it"
+               ]
+              }
+             ]
+            },
+            {
+             "__element": "TextInput",
+             "props": {
+              "label": "Title",
+              "value": "Prepare launch notes"
+             }
+            },
+            {
+             "__element": "Switch",
+             "props": {
+              "label": "Notify my team",
+              "value": true
+             }
+            },
+            {
+             "__element": "CheckboxInput",
+             "props": {
+              "label": "Add to calendar",
+              "value": true
+             }
+            },
+            {
+             "__element": "ProgressBar",
+             "props": {
+              "label": "Progress",
+              "value": 60,
+              "hasValueLabel": true
+             }
+            },
+            {
+             "__element": "HStack",
+             "props": {
+              "gap": 2,
+              "wrap": "wrap"
+             },
+             "children": [
+              {
+               "__element": "Button",
+               "props": {
+                "label": "Save",
+                "variant": "primary"
+               }
+              },
+              {
+               "__element": "Button",
+               "props": {
+                "label": "Preview",
+                "variant": "secondary"
+               }
+              },
+              {
+               "__element": "Button",
+               "props": {
+                "label": "Cancel",
+                "variant": "ghost"
+               }
+              },
+              {
+               "__element": "Button",
+               "props": {
+                "label": "Delete",
+                "variant": "destructive"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "__element": "Card",
+         "props": {
+          "width": 400
+         },
+         "children": [
+          {
+           "__element": "VStack",
+           "props": {
+            "gap": 3
+           },
+           "children": [
+            {
+             "__element": "Heading",
+             "props": {
+              "level": 3
+             },
+             "children": [
+              "This week"
+             ]
+            },
+            {
+             "__element": "Table",
+             "props": {
+              "data": [
+               {
+                "id": 1,
+                "task": "Review Q4 roadmap",
+                "owner": "Alex",
+                "status": "In progress"
+               },
+               {
+                "id": 2,
+                "task": "Ship onboarding flow",
+                "owner": "Sam",
+                "status": "Done"
+               },
+               {
+                "id": 3,
+                "task": "Fix login timeout",
+                "owner": "Riley",
+                "status": "Blocked"
+               }
+              ],
+              "idKey": "id",
+              "isStriped": true,
+              "columns": [
+               {
+                "key": "task",
+                "header": "Task"
+               },
+               {
+                "key": "owner",
+                "header": "Owner"
+               },
+               {
+                "key": "status",
+                "header": "Status"
+               }
+              ]
+             }
+            },
+            {
+             "__element": "HStack",
+             "props": {
+              "gap": 2,
+              "align": "center"
+             },
+             "children": [
+              {
+               "__element": "StatusDot",
+               "props": {
+                "variant": "success",
+                "label": "ok"
+               }
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "success",
+                "label": "2 done"
+               }
+              },
+              {
+               "__element": "StatusDot",
+               "props": {
+                "variant": "warning",
+                "label": "risk"
+               }
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "warning",
+                "label": "1 at risk"
+               }
+              },
+              {
+               "__element": "StatusDot",
+               "props": {
+                "variant": "error",
+                "label": "blocked"
+               }
+              },
+              {
+               "__element": "Badge",
+               "props": {
+                "variant": "error",
+                "label": "1 blocked"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "sampleSearchItems": [
+   {
+    "id": "design",
+    "label": "Design"
+   },
+   {
+    "id": "engineering",
+    "label": "Engineering"
+   },
+   {
+    "id": "research",
+    "label": "Research"
+   },
+   {
+    "id": "marketing",
+    "label": "Marketing"
+   }
+  ],
+  "openScenes": [
+   {
+    "name": "DropdownMenu",
+    "label": "submenu",
+    "openable": true,
+    "tree": {
+     "__element": "DropdownMenu",
+     "props": {
+      "button": {
+       "label": "Move"
+      },
+      "items": [
+       {
+        "label": "Rename"
+       },
+       {
+        "label": "Move to",
+        "items": [
+         {
+          "label": "Inbox"
+         },
+         {
+          "label": "Archive"
+         },
+         {
+          "label": "Trash"
+         }
+        ]
+       },
+       {
+        "label": "Delete"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "Popover",
+    "label": "form",
+    "open": true,
+    "anchored": true,
+    "tree": {
+     "__element": "Popover",
+     "props": {
+      "isOpen": true,
+      "label": "Filter tasks",
+      "hasAutoFocus": false,
+      "content": {
+       "__element": "VStack",
+       "props": {
+        "gap": 3
+       },
+       "children": [
+        {
+         "__element": "TextInput",
+         "props": {
+          "label": "Owner",
+          "value": "Alex"
+         }
+        },
+        {
+         "__element": "CheckboxInput",
+         "props": {
+          "label": "Only open items",
+          "value": true
+         }
+        },
+        {
+         "__element": "HStack",
+         "props": {
+          "gap": 2
+         },
+         "children": [
+          {
+           "__element": "Button",
+           "props": {
+            "label": "Apply",
+            "variant": "primary"
+           }
+          },
+          {
+           "__element": "Button",
+           "props": {
+            "label": "Reset",
+            "variant": "ghost"
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "children": {
+       "__element": "Button",
+       "props": {
+        "label": "Filter",
+        "variant": "secondary"
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "DateTimeInput",
+    "label": "time list",
+    "openable": true,
+    "tree": {
+     "__element": "DateTimeInput",
+     "props": {
+      "label": "Starts",
+      "value": "2026-11-16T09:30",
+      "timeOptionInterval": 30
+     }
+    }
+   },
+   {
+    "name": "Table",
+    "label": "selected and sorted",
+    "mounted": true,
+    "tree": {
+     "__element": "Table",
+     "props": {
+      "idKey": "id",
+      "data": [
+       {
+        "id": "1",
+        "name": "Alice",
+        "role": "Engineer",
+        "status": "Active"
+       },
+       {
+        "id": "2",
+        "name": "Bob",
+        "role": "Designer",
+        "status": "Away"
+       },
+       {
+        "id": "3",
+        "name": "Charlie",
+        "role": "Manager",
+        "status": "Active"
+       }
+      ],
+      "columns": [
+       {
+        "key": "name",
+        "header": "Name",
+        "sortable": true
+       },
+       {
+        "key": "role",
+        "header": "Role",
+        "sortable": true
+       },
+       {
+        "key": "status",
+        "header": "Status"
+       }
+      ],
+      "plugins": {
+       "selection": {
+        "__plugin": "useTableSelection",
+        "selected": [
+         "2"
+        ]
+       },
+       "sortable": {
+        "__plugin": "useTableSortable",
+        "sort": [
+         {
+          "sortKey": "name",
+          "direction": "ascending"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "CommandPalette",
+    "label": "highlighted",
+    "mounted": true,
+    "tree": {
+     "__element": "CommandPalette",
+     "props": {
+      "isOpen": true,
+      "isInline": true,
+      "searchSource": {
+       "__code": "SAMPLE_SOURCE"
+      },
+      "value": "engineering"
+     }
+    }
+   },
+   {
+    "name": "MobileNav",
+    "label": "open",
+    "open": true,
+    "tree": {
+     "__element": "MobileNav",
+     "props": {
+      "isOpen": true,
+      "header": "Navigation"
+     },
+     "children": [
+      {
+       "__element": "SideNavSection",
+       "props": {
+        "title": "Main"
+       },
+       "children": [
+        {
+         "__element": "SideNavItem",
+         "props": {
+          "label": "Inbox",
+          "href": "#",
+          "isSelected": true
+         }
+        },
+        {
+         "__element": "SideNavItem",
+         "props": {
+          "label": "Projects",
+          "href": "#"
+         }
+        },
+        {
+         "__element": "SideNavItem",
+         "props": {
+          "label": "Reports",
+          "href": "#"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "sheetCss": "body{margin:0}.cs-bar{position:sticky;top:0;z-index:100;display:flex;gap:14px;align-items:center;padding:8px 14px;font:12px ui-monospace,monospace;background:Canvas;color:CanvasText;border-bottom:1px solid #8884}body:has(#cs-light:checked),body:has(#cs-light:checked) [data-astryx-theme]{color-scheme:light!important}body:has(#cs-dark:checked),body:has(#cs-dark:checked) [data-astryx-theme]{color-scheme:dark!important}.cs-dark{display:none}@media (prefers-color-scheme:dark){.cs-light{display:none}.cs-dark{display:block}}body:has(#cs-light:checked) .cs-light,body:has(#cs-dark:checked) .cs-dark{display:block!important}body:has(#cs-light:checked) .cs-dark,body:has(#cs-dark:checked) .cs-light{display:none!important}.cs-group-name{font:600 14px ui-monospace,monospace;margin:16px 14px 0;opacity:.75}.cs-sheet{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px;padding:14px}.cs-sheet>.cs-cell{flex:1 1 360px;min-width:min-content;max-width:100%;box-sizing:border-box}.cs-pages{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}.cs-cell{border:1px dashed #8885;padding:10px;overflow:clip;overflow-clip-margin:8px}.cs-pages .cs-cell{max-height:none}.cs-open-group .cs-cell dialog{max-height:calc((860px - (var(--cs-examples, 1) - 1) * 34px) / var(--cs-examples, 1))!important}.cs-name{font:600 12px ui-monospace,monospace;opacity:.6;margin-bottom:8px}.cs-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}.cs-label{font:10px ui-monospace,monospace;opacity:.5}.cs-item{max-width:100%;position:relative;flex:1 1 200px;min-width:min-content}.cs-sheet>.cs-cell:has(table,pre,.astryx-app-shell){flex-basis:100%}.cs-sheet>.cs-cell:has(table,pre,.astryx-app-shell)>.cs-row>.cs-item{flex-basis:100%}.cs-sheet .cs-item .astryx-app-shell{height:360px!important;min-height:0!important}.cs-item .astryx-aspect-ratio{outline:1px dashed #8888}.cs-item:has([role=\"separator\"][aria-orientation=\"vertical\"]) [data-astryx-theme]{display:flex;height:64px}.cs-strip{padding:16px 14px;border-top:1px dashed #8885}.cs-strip-name{font:600 12px ui-monospace,monospace;opacity:.6;margin-bottom:8px}.cs-strip-row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}.cs-strip-item{max-width:300px;position:relative}.cs-strip [popover][data-astryx-layer-root]{display:block!important;position:relative!important;inset:auto!important;margin:8px 0 0!important;translate:none!important;transform:none!important}.cs-cell [popover][data-astryx-layer-root]{display:block!important;position:relative!important;inset:auto!important;margin:8px 0 0!important;translate:none!important;transform:none!important;box-sizing:border-box!important}.cs-cell [data-astryx-layer-nest]{display:flex;align-items:flex-start;gap:4px}.cs-cell [data-astryx-layer-nest] > [data-astryx-layer-root]{margin-top:8px!important}.cs-cell:has(.cs-open):not(:has(.cs-open [data-astryx-layer-root])){display:none}.cs-section-overlays .cs-open-group .cs-sheet>.cs-cell{flex-basis:200px}.cs-section-overlays .cs-open-group .cs-sheet>.cs-cell:has(dialog){flex-basis:240px}.cs-section-overlays .cs-open-group .cs-sheet>.cs-cell:has(table,pre,.astryx-app-shell){flex-basis:100%}.cs-section-overlays .cs-open-group .cs-cell dialog{max-height:260px!important}.cs-states-grid{display:grid;gap:10px;padding:14px}.cs-states-row{display:grid;grid-template-columns:160px repeat(4,minmax(0,1fr));gap:14px;align-items:center}.cs-states-cell{min-width:0;overflow:clip;overflow-clip-margin:8px;padding:6px}.cs-cell dialog > *{max-width:100%!important;position:relative!important;inset:auto!important}.cs-cell dialog{display:block!important;position:relative!important;inset:auto!important;margin:0!important;max-width:100%!important;max-height:300px!important;translate:none!important;transform:none!important}.cs-sheet>.cs-cell:has(dialog),.cs-cell:has(dialog) .cs-item{min-width:0}",
+  "sheetOrder": [
+   "Heading",
+   "Text",
+   "Button",
+   "Badge",
+   "Banner",
+   "Card",
+   "TextInput",
+   "TextArea",
+   "NumberInput",
+   "Selector",
+   "CheckboxInput",
+   "Switch",
+   "ProgressBar",
+   "TabList",
+   "SegmentedControl",
+   "TopNav",
+   "SideNav",
+   "Table",
+   "StatusDot"
+  ],
+  "topBarComponents": [
+   "TopNav",
+   "TopNavHeading",
+   "SegmentedControl",
+   "SegmentedControlItem"
+  ],
+  "pageFunctions": [
+   "function openGroupOf(section) {\n  return section && section !== 'overlays' ? section + ', open' : 'overlays';\n}",
+   "function sheetGroups(drawn, openGroup) {\n  /** @type {Array<{name: string, cells: Array<{name: string, list: any[]}>}>} */\n  const groups = [];\n  const small = (/** @type {any} */ it) =>\n    it.opened || (it.open && it.anchored);\n  const ordered =\n    openGroup === 'overlays'\n      ? [...drawn.filter(small), ...drawn.filter(it => !small(it))]\n      : [...drawn.filter(it => !it.opened), ...drawn.filter(it => it.opened)];\n  for (const it of ordered) {\n    let g = groups.find((/** @type {any} */ x) => x.name === (it.group ?? ''));\n    if (!g) {\n      g = {name: it.group ?? '', cells: []};\n      groups.push(g);\n    }\n    let c = g.cells.find((/** @type {any} */ x) => x.name === it.name);\n    if (!c) {\n      c = {name: it.name, list: []};\n      g.cells.push(c);\n    }\n    if (!c.list.some((/** @type {any} */ x) => x.label === it.label))\n      c.list.push(it);\n  }\n  return groups;\n}",
+   "function sheetSectionClass(name, openGroup) {\n  return (\n    (name === openGroup ? 'cs-group cs-open-group' : 'cs-group') +\n    ' cs-family-' +\n    name.replace(/[^a-z0-9]+/g, '-')\n  );\n}"
+  ],
+  "layerGlobal": "__astryxRenderLayer",
+  "pageBody": "const h = React.createElement;\nexport function openLayerElements() {\n  return ITEMS.map(it => { const node = el(it.tree); return theme ? h(Theme, {theme, mode: MODE === 'system' ? 'light' : MODE}, node) : node; });\n}\nexport default function Page() {\n  if (LAYOUT === 'catalog') {\n    return h('div', null, ITEMS.map((it, i) => {\n      const markup = html(it.tree);\n      return markup == null ? null : h('section', {key: i, 'data-cat': it.name, dangerouslySetInnerHTML: {__html: markup}});\n    }));\n  }\n  const rendered = ITEMS.map(it => ({...it, markup: modes(it.tree, it.mounted ? 'mounted' : it.open)})).filter(it => it.markup != null);\n  // A part only in this page for its open look (the overlays section alone)\n  // is not shown closed.\n  const done = rendered.filter(it => !it.onlyOpen);\n  // A part with a closed control that opens a popup (a dropdown's menu\n  // button, a selector's field: the controls the drawing presses), or with\n  // a layer's marker and no such control (a context menu's area, which a\n  // right click opens), is shown open too, with the overlays, so a look's\n  // menus and lists show in the pictures.\n  // On one family's own page its parts drawn open follow the family, named\n  // for it; on the whole sheet they join the overlays.\n  const OPEN_GROUP = openGroupOf(SECTION);\n  const opensPopup = html => html.includes('<template></template>') || (html.match(/<[^>]*\\baria-expanded=\"false\"[^>]*>/g) ?? []).some(tag => /\\baria-haspopup=|\\brole=\"combobox\"/.test(tag));\n  for (const it of rendered) {\n    const m = it.markup;\n    if (!it.openable || !opensPopup(m.one ?? m.light)) continue;\n    const open = modes(it.openTree ?? it.tree, 'ifOpen');\n    if (open) done.push({...it, group: OPEN_GROUP, label: it.label || 'open', markup: open, opened: true});\n  }\n  // A control of the sample page drawn in each state a person puts it in:\n  // the render's stylesheet applies a state's rules to what is marked with\n  // it (render-page.mjs), so a picture shows hover, keyboard focus and a\n  // press with no pointer or keyboard. Hover and press reach the control\n  // and all it holds, as a pointer over it does; focus reaches the first\n  // element that takes it, as a Tab does.\n  const FOCUSABLE = /<(?:button|input|select|textarea)\\b|<a\\b(?=[^>]*\\shref=)|<[a-z][\\w-]*\\b(?=[^>]*\\stabindex=\"0\")/;\n  const inState = (html, state) => {\n    if (state === 'focus') { const m = FOCUSABLE.exec(html); return m ? html.slice(0, m.index) + m[0] + ' data-astryx-state=\"focus\"' + html.slice(m.index + m[0].length) : html; }\n    return '<div data-astryx-state=\"' + state + '\">' + html + '</div>';\n  };\n  const STATES = [['rest', null], ['hover', 'hover'], ['focus-visible', 'focus'], ['pressed', 'hover active']];\n  const stated = [];\n  for (const it of done.filter(x => x.states)) {\n    const m = it.markup;\n    if (!FOCUSABLE.test(m.one ?? m.light)) continue;\n    const each = f => m.one != null ? {one: f(m.one)} : {light: f(m.light), dark: f(m.dark)};\n    stated.push({...it, rows: STATES.map(([label, s]) => ({label, markup: s ? each(html => inState(html, s)) : m}))});\n  }\n  const drawn = done.filter(x => !x.states);\n  const part = (m, key) => m.one != null\n    ? h('div', {key, dangerouslySetInnerHTML: {__html: m.one}})\n    : h(React.Fragment, {key}, h('div', {className: 'cs-light', dangerouslySetInnerHTML: {__html: m.light}}), h('div', {className: 'cs-dark', dangerouslySetInnerHTML: {__html: m.dark}}));\n  const bar = MODE === 'system'\n    ? h('div', {className: 'cs-bar'}, h('strong', null, TITLE),\n        ['auto', 'light', 'dark'].map(m => h('label', {key: m}, h('input', {type: 'radio', name: 'cs-mode', id: 'cs-' + m, defaultChecked: m === 'auto'}), ' ' + m)))\n    : h('div', {className: 'cs-bar'}, h('strong', null, TITLE), h('span', null, MODE + ' only'));\n  let body;\n  if (LAYOUT === 'page') {\n    // The page, then the overlays drawn open in a strip below it.\n    const strip = drawn.filter(it => it.strip || it.opened);\n    body = [\n      ...drawn.filter(it => !it.strip && !it.opened).map((it, i) => part(it.markup, i)),\n      strip.length\n        ? h('section', {key: 'strip', className: 'cs-strip'},\n            h('div', {className: 'cs-strip-name'}, 'open overlays'),\n            h('div', {className: 'cs-strip-row'}, strip.map((it, i) => h('div', {key: i, className: 'cs-strip-item'},\n              h('div', {className: 'cs-label'}, it.name),\n              part(it.markup)))))\n        : null,\n    ];\n  } else {\n    const groups = sheetGroups(drawn, OPEN_GROUP);\n    body = groups.map(g => h('section', {key: g.name, className: sheetSectionClass(g.name, OPEN_GROUP)},\n      g.name ? h('h2', {className: 'cs-group-name'}, g.name) : null,\n      h('div', {className: g.name === 'pages' ? 'cs-pages' : 'cs-sheet'}, g.cells.map(c => h('div', {key: c.name, className: 'cs-cell', style: {'--cs-examples': c.list.length}},\n        h('div', {className: 'cs-name'}, c.name),\n        h('div', {className: 'cs-row'}, c.list.map((x, j) => h('div', {key: j, className: 'cs-item'},\n          x.label ? h('div', {className: 'cs-label'}, x.label) : null,\n          x.opened ? h('div', {className: 'cs-open'}, part(x.markup)) : part(x.markup)))))))));\n    // On the overlays section's own page the states come first, so its\n    // picture shows them in its first screen.\n    if (stated.length)\n      body[SECTION === 'overlays' ? 'unshift' : 'push'](h('section', {key: 'states', className: 'cs-group cs-states cs-family-states'},\n        h('h2', {className: 'cs-group-name'}, 'states'),\n        h('div', {className: 'cs-states-grid'},\n          h('div', {className: 'cs-states-row cs-states-head'}, h('div', null), STATES.map(([label]) => h('div', {key: label, className: 'cs-label'}, label))),\n          stated.map((it, i) => h('div', {key: i, className: 'cs-states-row'},\n            h('div', {className: 'cs-name'}, it.name + (it.label ? ' ' + it.label : '')),\n            it.rows.map((r, j) => h('div', {key: j, className: 'cs-states-cell'}, part(r.markup))))))));\n  }\n  const page = h('div', {className: SECTION ? 'cs-page cs-section-' + SECTION : 'cs-page', style: {background: 'var(--color-background-body)', color: 'var(--color-text-primary)', minHeight: '100vh'}}, bar, body);\n  return h('main', null, h('style', {dangerouslySetInnerHTML: {__html: SHEET_CSS}}), theme ? h(Theme, {theme, mode: MODE}, page) : page);\n}"
  }
 }

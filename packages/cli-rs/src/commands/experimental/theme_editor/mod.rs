@@ -4,6 +4,7 @@
 
 pub mod adapter;
 pub mod cache;
+pub mod catalog;
 pub mod context;
 pub mod css_color;
 pub mod dials;
@@ -11,6 +12,7 @@ pub mod edit;
 pub mod how;
 pub mod err;
 pub mod jsr;
+pub mod jsv;
 pub mod names;
 pub mod normal;
 pub mod project;
@@ -813,6 +815,15 @@ pub fn new_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
 
 /// `experimental theme editor how [words...]`.
 pub fn how(inv: &Invocation, out: &mut Out) -> CmdResult {
+    if let Ok(f) = std::env::var("EDPROBE") {
+        let t = std::time::Instant::now();
+        let r = crate::commands::experimental::render::worker::run_worker(&f, "/tmp/edref/app", None, 600_000);
+        match r {
+            Ok(w) => { eprintln!("ok in {:?}: {:?}", t.elapsed(), w.markup.len()); std::fs::write("/tmp/edrs/markup.html", &w.markup).unwrap(); }
+            Err(e) => eprintln!("err in {:?}: {} {}", t.elapsed(), e.code, e.message),
+        }
+        return Ok(());
+    }
     let words = inv.arg_list(0);
     let list_flag = inv.flag("list");
     let at = inv.opt_list("at").unwrap_or_default();
@@ -878,3 +889,4 @@ pub fn how(inv: &Invocation, out: &mut Out) -> CmdResult {
     let o = how::HowOptions { at: at.clone(), words: Some(rest.clone()), theme: theme.clone(), ..Default::default() };
     run_with(inv, out, how::theme_edit_how(&inv.cwd, &rest.join(" "), &o), render)
 }
+

@@ -6,6 +6,7 @@
 use super::adapter::{node_modules_root, theme_cache_root};
 use super::err::{aerr, sugg, R};
 use super::jsr;
+use super::jsv::{as_obj, json_view, present};
 use super::project::{install_line, plug_and_play_above, s};
 use crate::json::{Map, Value};
 use std::cell::RefCell;
@@ -104,10 +105,7 @@ fn read_components(core_dir: &Path, docs: &[(PathBuf, Option<Value>)]) -> Map<St
             Some(Value::Array(_)) => doc.get("props"),
             _ => mine.and_then(|m| m.get("props")),
         };
-        let pg: Option<&Value> = match doc.get("playground") {
-            Some(v) if !v.is_null() => Some(v),
-            _ => mine.and_then(|m| m.get("playground")).filter(|v| !v.is_null()),
-        };
+        let pg: Option<&Value> = present(doc.get("playground")).or_else(|| present(mine.and_then(|m| m.get("playground"))));
         let mut props: Map<String, Value> = Map::new();
         if let Some(Value::Array(list)) = own {
             for p in list {
@@ -128,14 +126,14 @@ fn read_components(core_dir: &Path, docs: &[(PathBuf, Option<Value>)]) -> Map<St
         c.insert("importPath".into(), Value::String(import));
         c.insert("category".into(), Value::String(is_str(doc.get("category")).unwrap_or("").to_string()));
         c.insert("description".into(), Value::String(is_str(doc.get("description")).unwrap_or("").to_string()));
-        c.insert("defaults".into(), pg.and_then(|p| p.get("defaults")).filter(|v| !v.is_null()).cloned().unwrap_or(Value::Null));
-        let mobile = pg.and_then(|p| p.get("mobile")).filter(|m| m.is_object()).cloned().unwrap_or(Value::Null);
+        c.insert("defaults".into(), present(pg.and_then(|p| p.get("defaults"))).cloned().unwrap_or(Value::Null));
+        let mobile = as_obj(pg.and_then(|p| p.get("mobile"))).map(|m| Value::Object(m.clone())).unwrap_or(Value::Null);
         c.insert("mobile".into(), mobile);
         let wrapper = match pg.and_then(|p| p.get("wrapper")) {
-            Some(w) if w.get("component").map(|x| x.is_string()).unwrap_or(false) => {
+            Some(w) if as_obj(Some(w)).is_some() && w.get("component").map(|x| x.is_string()).unwrap_or(false) => {
                 let mut m = Map::new();
                 m.insert("component".into(), w["component"].clone());
-                m.insert("props".into(), w.get("props").filter(|x| !x.is_null()).cloned().unwrap_or_else(|| Value::Object(Map::new())));
+                m.insert("props".into(), present(w.get("props")).cloned().unwrap_or_else(|| Value::Object(Map::new())));
                 Value::Object(m)
             }
             _ => Value::Null,
@@ -143,7 +141,7 @@ fn read_components(core_dir: &Path, docs: &[(PathBuf, Option<Value>)]) -> Map<St
         c.insert("wrapper".into(), wrapper);
         let overlay = pg.and_then(|p| p.get("overlay")) == Some(&Value::Bool(true));
         c.insert("overlay".into(), Value::Bool(overlay));
-        c.insert("deprecated".into(), Value::Bool(crate::discovery::paths::js_truthy(doc.get("deprecated"))));
+        c.insert("deprecated".into(), Value::Bool(super::jsv::truthy(doc.get("deprecated"))));
         let has_is_open = |d: &Value| matches!(d.get("props"), Some(Value::Array(ps)) if ps.iter().any(|p| p.get("name").and_then(|n| n.as_str()) == Some("isOpen")));
         let opens = doc.get("category").and_then(|c| c.as_str()) == Some("Overlay") && !overlay && (has_is_open(doc) || comps.iter().any(|d| has_is_open(d)));
         c.insert("opens".into(), Value::Bool(opens));
@@ -158,9 +156,9 @@ fn read_components(core_dir: &Path, docs: &[(PathBuf, Option<Value>)]) -> Map<St
         let mut pm = Map::new();
         for (n, p) in &props {
             let mut e = Map::new();
-            let t = match p.get("type") {
-                None | Some(Value::Null) => String::new(),
-                Some(x) => crate::cli::format::js_string(x),
+            let t = match present(p.get("type")) {
+                None => String::new(),
+                Some(x) => super::jsv::string(Some(x)),
             };
             e.insert("type".into(), Value::String(t));
             e.insert("required".into(), Value::Bool(p.get("required") == Some(&Value::Bool(true))));
@@ -195,9 +193,9 @@ fn read_components(core_dir: &Path, docs: &[(PathBuf, Option<Value>)]) -> Map<St
                     let key = crate::cli::format::js_string(&v);
                     let vals: Vec<String> = match props.get(&key) {
                         Some(p) => {
-                            let ty = match p.get("type") {
-                                None | Some(Value::Null) => String::new(),
-                                Some(x) => crate::cli::format::js_string(x),
+                            let ty = match present(p.get("type")) {
+                                None => String::new(),
+                                Some(x) => super::jsv::string(Some(x)),
                             };
                             let lit = literals(&ty);
                             if !lit.is_empty() {
@@ -252,26 +250,12 @@ fn theming_vars(docs: &[(PathBuf, Option<Value>)]) -> Vec<Value> {
     vars.into_iter().map(|(_, v)| v).collect()
 }
 
-/// A loaded doc value with each `undefined` left out, as reading a key that
-/// holds one gives nothing.
-fn without_undefined(v: &Value) -> Value {
-    match v {
-        Value::Object(m) => Value::Object(m.iter().filter(|(_, x)| !is_undefined(x)).map(|(k, x)| (k.clone(), without_undefined(x))).collect()),
-        Value::Array(a) => Value::Array(a.iter().map(without_undefined).collect()),
-        other => other.clone(),
-    }
-}
-
-fn is_undefined(v: &Value) -> bool {
-    v.as_object().map(|m| m.get("__js").and_then(|k| k.as_str()) == Some("undefined")).unwrap_or(false)
-}
-
 /// The docs `openProject` caches, built from Core's source.
 fn build_docs(core_dir: &Path) -> Value {
     let src = core_dir.join("src");
     let docs: Vec<(PathBuf, Option<Value>)> = if src.exists() {
         crate::discovery::theming_targets::doc_files(&src).into_iter().map(|f| {
-            let d = crate::discovery::theming_targets::load_doc(&f).map(|d| without_undefined(&d));
+            let d = crate::discovery::theming_targets::load_doc(&f);
             (f, d)
         }).collect()
     } else {
@@ -294,8 +278,7 @@ fn build_docs(core_dir: &Path) -> Value {
     d.insert("targets".into(), Value::Array(targets));
     d.insert("vars".into(), Value::Array(theming_vars(&docs)));
     d.insert("components".into(), Value::Object(read_components(core_dir, &docs)));
-    // As the cache holds them: what JSON cannot hold (a function) is left out.
-    crate::json::js_json_value(&Value::Object(d)).unwrap_or(Value::Null)
+    Value::Object(d)
 }
 
 /// `openProject(cwd)`.
@@ -335,7 +318,7 @@ pub fn open_project(cwd: &Path) -> R<Rc<ThemeProject>> {
             let d = build_docs(&core_dir);
             if let (Some(dir), Some(file)) = (&cache_dir, &docs_file) {
                 if std::fs::create_dir_all(dir).is_ok() {
-                    let _ = std::fs::write(file, crate::json::stringify(&d, 0));
+                    let _ = std::fs::write(file, crate::json::stringify(&json_view(&d), 0));
                 }
             }
             d

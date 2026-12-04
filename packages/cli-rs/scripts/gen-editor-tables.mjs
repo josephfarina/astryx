@@ -26,6 +26,8 @@ const imp = rel => import(path.join(cliRoot, rel));
 const tables = await imp('api/theme-edit/_tables.mjs');
 const css = await imp('api/theme-edit/_css.mjs');
 const {NAME_RULE} = await imp('api/theme-edit/_name-rule.mjs');
+const catalog = await imp('api/theme-edit/_catalog.mjs');
+const layers = await imp('foundation/render/layers.mjs');
 
 const docNames = {
   editor: 'experimental-theme-editor',
@@ -71,6 +73,23 @@ const data = {
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   cssProperties: [...css.cssProperties()],
   docs,
+  // The pages the editor renders: their sample trees and the sheet's own
+  // CSS and grouping functions, which the generated page holds as text.
+  catalog: {
+    samplePage: catalog.SAMPLE_PAGE,
+    sampleSearchItems: catalog.SAMPLE_SEARCH_ITEMS,
+    openScenes: catalog.OPEN_SCENES,
+    sheetCss: catalog.SHEET_CSS,
+    sheetOrder: catalog.SHEET_ORDER,
+    topBarComponents: catalog.TOP_BAR_COMPONENTS,
+    pageFunctions: [String(catalog.openGroupOf), String(catalog.sheetGroups), String(catalog.sheetSectionClass)],
+    layerGlobal: layers.LAYER_GLOBAL,
+    // The page module's closing part, as pageSource writes it.
+    pageBody: (() => {
+      const src = catalog.pageSource({items: [], imports: {}, theme: null, layout: 'catalog'});
+      return src.slice(src.indexOf('const h = React.createElement;'), -1);
+    })(),
+  },
 };
 
 const text = `${JSON.stringify(data, null, 1)}\n`;
