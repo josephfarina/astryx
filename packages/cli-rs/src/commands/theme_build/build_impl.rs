@@ -741,16 +741,25 @@ fn own_keys(s: &mut LiveSession, o: &JsObject) -> Vec<String> {
 }
 
 /// `importThemeModule` + `extractThemeDefinition`: load the module and pick
-/// its theme export.
-fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::PathBuf)>, virtual_id: Option<u64>) -> Result<Loaded, LoadFailure> {
+/// its theme export. `raw_default`: the family loader's jiti
+/// `interopDefault: false`.
+fn load_theme(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::PathBuf)>, virtual_id: Option<u64>, raw_default: bool) -> Result<Loaded, LoadFailure> {
     let virtuals = virtual_id.map(|id| vec![("@astryxdesign/core/theme".to_string(), id)]).unwrap_or_default();
-    load_theme_picked(s, file, aliases, virtuals, virtual_id.is_none(), None)
+    load_theme_picked(s, file, aliases, virtuals, virtual_id.is_none(), None, raw_default)
 }
 
 /// `importThemeModule(filePath, interception, loader, pick)`: the module
 /// loaded with these synthetic modules, and the export `pick` names read
 /// first when it is a theme.
-fn load_theme_picked(s: &mut LiveSession, file: &str, aliases: Vec<(String, std::path::PathBuf)>, virtuals: Vec<(String, u64)>, fresh: bool, pick: Option<&str>) -> Result<Loaded, LoadFailure> {
+fn load_theme_picked(
+    s: &mut LiveSession,
+    file: &str,
+    aliases: Vec<(String, std::path::PathBuf)>,
+    virtuals: Vec<(String, u64)>,
+    fresh: bool,
+    pick: Option<&str>,
+    raw_default: bool,
+) -> Result<Loaded, LoadFailure> {
     if doc_file_stem(file).is_some() {
         return Err(theme_doc_error(file, true));
     }
@@ -759,6 +768,7 @@ fn load_theme_picked(s: &mut LiveSession, file: &str, aliases: Vec<(String, std:
         aliases,
         virtual_modules: virtuals,
         extensions: Some(THEME_MODULE_EXTENSIONS.iter().map(|e| e.to_string()).collect()),
+        raw_default,
         ..Default::default()
     };
     let (ns, stylesheets) = crate::js::bundler_files::with_empty_stylesheets(true, || {
@@ -1275,7 +1285,7 @@ pub fn theme_build_internal(
     }
     let virtual_id = family.as_ref().map(|f| f.virtual_id).or(local.as_ref().map(|l| l.virtual_id));
     let failed = |message: String, doc_source: Option<String>, missing: Option<String>| Refusal::Load { message, doc_source, missing };
-    let loaded = match load_theme(s, &file_path, aliases, virtual_id) {
+    let loaded = match load_theme(s, &file_path, aliases, virtual_id, family.is_some()) {
         Ok(l) => l,
         Err(f) => {
             let doc_source = match &f {
@@ -2726,7 +2736,7 @@ pub fn validate_private_inputs(entry: &str, cwd: &str, cli_root: &str) -> Result
         let wrapper = s.spread_with(&ns, "defineTheme", recorder.into());
         let id = s.register_virtual(wrapper)?;
         let rec = FamilyLoad { virtual_id: id, log: log_obj, prepared: None };
-        let loaded = load_theme(s, &file_path, vec![], Some(id)).map_err(|f| format!("Failed to load theme from {file_path}: {}", theme_load_reason(&f)))?;
+        let loaded = load_theme(s, &file_path, vec![], Some(id), false).map_err(|f| format!("Failed to load theme from {file_path}: {}", theme_load_reason(&f)))?;
         let theme_js: JsValue = loaded.theme.clone().into();
         let mut errors: Vec<String> = Vec::new();
         for input in super::interception::lineage_of(s, &rec, &theme_js) {
@@ -2763,7 +2773,7 @@ pub fn load_theme_export(s: &mut LiveSession, cwd: &str, cli_root: &str, file: &
     let core = select_core(s, cwd, cli_root).map_err(|e| e.message)?;
     let fail = |path: &str, f: LoadFailure| format!("Failed to load theme from {path}: {}", theme_load_reason(&f));
     let file = nodepath::resolve(cwd, &[file]);
-    let loaded = load_theme(s, &file, vec![], None).map_err(|f| fail(&file, f))?;
+    let loaded = load_theme(s, &file, vec![], None, false).map_err(|f| fail(&file, f))?;
     let Some(base) = base else { return Ok((loaded.theme, loaded.export_name, None)) };
     let log = s.new_array().as_object().map(|o| o.clone()).ok_or("loader setup failed")?;
     let real = s.get(&core.ns, "defineTheme").as_object().map(|o| o.clone()).ok_or("loader setup failed")?;
@@ -2773,13 +2783,13 @@ pub fn load_theme_export(s: &mut LiveSession, cwd: &str, cli_root: &str, file: &
     let rec = FamilyLoad { virtual_id: id, log, prepared: None };
     let core_virtual = vec![("@astryxdesign/core/theme".to_string(), id)];
     let base_file = nodepath::resolve(cwd, &[base.file]);
-    let shared = load_theme_picked(s, &base_file, vec![], core_virtual.clone(), false, Some(base.export_name)).map_err(|f| fail(&base_file, f))?.theme;
+    let shared = load_theme_picked(s, &base_file, vec![], core_virtual.clone(), false, Some(base.export_name), false).map_err(|f| fail(&base_file, f))?.theme;
     let module = boa_engine::object::ObjectInitializer::new(s.ctx()).build();
     let _ = module.set(boa_engine::JsString::from(base.export_name), JsValue::from(shared.clone()), false, s.ctx());
     let base_id = s.register_virtual(module)?;
     let mut virtuals = core_virtual;
     virtuals.extend(base.specifiers.iter().map(|sp| (sp.clone(), base_id)));
-    let again = load_theme_picked(s, &file, vec![], virtuals, false, Some(&loaded.export_name)).map_err(|f| fail(&file, f))?;
+    let again = load_theme_picked(s, &file, vec![], virtuals, false, Some(&loaded.export_name), false).map_err(|f| fail(&file, f))?;
     // `recorder.parentOf(theme)`: the `extends` of the input that made it,
     // else its own `extends`.
     let parent_of = |s: &mut LiveSession, t: &JsObject| -> Option<JsObject> {
@@ -2820,7 +2830,7 @@ pub fn load_theme_input(s: &mut LiveSession, cwd: &str, cli_root: &str, file: &s
     let wrapper = s.spread_with(&core.ns, "defineTheme", recorder.into());
     let id = s.register_virtual(wrapper)?;
     let rec = FamilyLoad { virtual_id: id, log, prepared: None };
-    let loaded = load_theme(s, file, vec![], Some(id)).map_err(|f| theme_load_reason(&f))?;
+    let loaded = load_theme(s, file, vec![], Some(id), false).map_err(|f| theme_load_reason(&f))?;
     let mut chain: Vec<JsObject> = Vec::new();
     if let Some(input) = super::interception::input_of_theme(s, &rec, &loaded.theme) {
         let mut seen = vec![input.clone()];
