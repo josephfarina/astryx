@@ -125,10 +125,24 @@ pub fn write_whole(file: &Path, text: impl AsRef<[u8]>) -> R<()> {
     if let Some(dir) = file.parent() {
         sweep_temps(dir);
     }
+    refuse_if_lock_lost()?;
     let tmp = temp_for(file);
     let r = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, file));
     let _ = std::fs::remove_file(&tmp);
     r.map_err(|e| io_fail(&e, file))
+}
+
+/// `refuseIfLockLost()`: a command stopped long enough for another to take
+/// its lock writes nothing more. Called right before each write.
+pub fn refuse_if_lock_lost() -> R<()> {
+    if crate::commands::experimental::theme::lock::still_holds() {
+        return Ok(());
+    }
+    Err(aerr(
+        "Another command took over the theme's lock while this one was stopped (Ctrl-Z, a sleeping computer, a debugger). This command's change was not applied, and it touched nothing more: the files stay as the other command left them. Run it again if you still want it.",
+        vec![Suggestion { name: format!("{} how --list dials", super::tables::P), reason: Some("what you can set".into()) }],
+        "ERR_THEME_BUSY",
+    ))
 }
 
 /// A write that failed, with the error code Node gives it (`ENOSPC`, …).

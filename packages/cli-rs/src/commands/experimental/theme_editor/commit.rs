@@ -122,6 +122,7 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
     // `paletteFiles(slug).palette`.
     let palette_file = cwd.join("themes").join(slug).join("tokens").join(format!("{slug}.palette.ts"));
     let palette_before = std::fs::read_to_string(&palette_file).ok();
+    files::refuse_if_lock_lost()?;
     let notes = files::track(&f.dir, wrote, || super::palette::sync_palette(&cwd, slug, data, &base))?;
     if std::fs::read_to_string(&palette_file).ok() != palette_before {
         ctx.run.borrow_mut().keep_stops = None;
@@ -139,6 +140,7 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
         return not_cloned("experimental theme editor: a settings module kept as saved");
     }
     let base_parts = base.get("components").filter(|v| !v.is_null()).cloned();
+    files::refuse_if_lock_lost()?;
     files::track(&f.dir, wrote, || {
         if !f.ts.exists() {
             files::write_whole(&f.ts, super::writer::theme_module_source(slug))?;
@@ -158,10 +160,12 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
     if !pictures.is_empty() {
         return not_cloned("experimental theme editor: the pictures of an older look removed after a build");
     }
+    files::refuse_if_lock_lost()?;
     files::track(&f.dir, wrote, || {
         let _ = std::fs::remove_file(f.dir.join(format!("{slug}.variants.d.ts")));
         Ok(())
     })?;
+    files::refuse_if_lock_lost()?;
     let receipt = files::track(&f.dir, wrote, || super::writer::run_build(ctx, slug, data))?;
     // A plain part setting a more specific rule of the built stylesheet
     // beats is repeated on that rule, and the theme built again.
