@@ -8,11 +8,13 @@ pub mod browser;
 pub mod carry_script;
 pub mod charts;
 pub mod class_alias;
+pub mod core_types;
 pub mod color_mode;
 pub mod css;
 pub mod dom;
 pub mod esbuild;
 pub mod page;
+pub mod prop_values;
 pub mod file_header;
 pub mod html_reader;
 pub mod imports;
@@ -256,6 +258,8 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
     for (i, w) in output_warnings.into_iter().enumerate() {
         rendered.warnings.insert(at + i, w);
     }
+    let values = prop_value_warnings(&rendered.prop_values, input);
+    rendered.warnings.extend(values);
     rendered.warnings.extend(named.0);
     if !elsewhere {
         refuse_protected(&[output.to_string()], cwd)?;
@@ -340,6 +344,177 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
         d.insert("remoteImages".into(), Value::Object(r));
     }
     Ok(Value::Object(d))
+}
+
+/// The documented props of each Core component, as `astryx component
+/// <Name> --package @astryxdesign/core --props` reads them from the Core of a
+/// folder (`coreDocsReader`).
+fn core_docs(names: &[String], dir: &str) -> std::collections::HashMap<String, Vec<crate::json::Value>> {
+    use crate::commands::component::api;
+    let mut documented = std::collections::HashMap::new();
+    for batch in names.chunks(api::COMPONENT_BATCH_SELECTOR_LIMIT) {
+        let options = api::Options {
+            cwd: std::path::PathBuf::from(dir),
+            cli_root: crate::cli::env::cli_root(),
+            package: Some("@astryxdesign/core".to_string()),
+            props: true,
+            ..Default::default()
+        };
+        let Ok(read) = api::component(&api::Name::Many(batch.to_vec()), &options) else { continue };
+        let read = read.to_json();
+        for each in read.get("data").and_then(|d| d.get("results")).and_then(|r| r.as_array()).cloned().unwrap_or_default() {
+            if each.get("status").and_then(|s| s.as_str()) != Some("found") {
+                continue;
+            }
+            let (Some(crate::json::Value::Array(props)), Some(selector)) = (each.get("result").and_then(|r| r.get("data")), each.get("selector").and_then(|s| s.as_str())) else { continue };
+            documented.insert(selector.to_string(), props.clone());
+        }
+    }
+    documented
+}
+
+/// How a warning names each kind of value.
+fn kind_words(kind: &str) -> &'static str {
+    match kind {
+        "string" => "a string",
+        "number" => "a number",
+        "boolean" => "true or false",
+        "object" => "an object",
+        "array" => "an array",
+        "Date" => "a Date",
+        _ => "a function",
+    }
+}
+
+/// `docTypeTakes(docType, kinds)`.
+fn doc_type_takes(doc_type: Option<&str>, kinds: &[&str]) -> bool {
+    let Some(t) = doc_type else { return false };
+    let t = crate::commands::gap_report::api::js_trim(t);
+    let string_type = regress::Regex::new(r"^\s*(?:string|'[^']*'(?:\s*\|\s*'[^']*')*)\s*$").unwrap();
+    kinds.iter().all(|k| match *k {
+        "string" => string_type.find(t).is_some(),
+        "number" => t == "number",
+        "boolean" => t == "boolean",
+        _ => false,
+    })
+}
+
+/// `propValueWarnings(values, page, docsOf)`: a warning for each value a
+/// page certainly gives a Core component's prop that the prop does not take.
+fn prop_value_warnings(values: &[prop_values::PropValue], page: &str) -> Vec<page::Warning> {
+    if values.is_empty() {
+        return vec![];
+    }
+    let dir = np::dirname(page);
+    let mut names: Vec<String> = vec![];
+    for v in values {
+        if !names.contains(&v.component) {
+            names.push(v.component.clone());
+        }
+    }
+    let docs = core_docs(&names, &dir);
+    let prop_doc = |component: &str, prop: &str| -> Option<crate::json::Value> { docs.get(component)?.iter().find(|p| p.get("name").and_then(|n| n.as_str()) == Some(prop)).cloned() };
+    let core_dir = crate::discovery::paths::find_core_dir(&dir).map(|d| np::realpath(&d).unwrap_or(d));
+    let mut warnings: Vec<page::Warning> = vec![];
+    let mut seen: Vec<String> = vec![];
+    let mut added: Option<crate::commands::doctor::core_augmentation::Augmentations> = None;
+    let mut declared_kinds: std::collections::HashMap<String, Option<core_types::PropKinds>> = std::collections::HashMap::new();
+    // The same wrong kind for one prop on several lines of a file is one
+    // warning that names every line.
+    let mut kind_groups: Vec<(String, String, String, Vec<usize>, usize)> = vec![];
+    let file_of = |v: &prop_values::PropValue| np::relative(&dir, &v.file);
+    let closed_union = regress::Regex::new(r"^\s*'[^']*'(?:\s*\|\s*'[^']*')*\s*$").unwrap();
+    for v in values {
+        let file = file_of(v);
+        let doc = prop_doc(&v.component, &v.prop);
+        let doc_type = doc.as_ref().and_then(|d| d.get("type")).and_then(|t| t.as_str()).map(String::from);
+        let kind_key = format!("{}.{}", v.component, v.prop);
+        if !declared_kinds.contains_key(&kind_key) && !doc_type_takes(doc_type.as_deref(), &v.kinds) {
+            declared_kinds.insert(kind_key.clone(), core_types::prop_value_kinds(core_dir.as_deref(), &v.component, &v.prop));
+        }
+        let declared = declared_kinds.get(&kind_key).cloned().flatten();
+        let wrong = declared.as_ref().and_then(|d| core_types::unaccepted_kind(&v.kinds, d));
+        if let (Some(declared), Some(wrong)) = (&declared, wrong) {
+            let fields = declared.named_fields().map(|f| format!(" {{{}}}", f.join(", "))).unwrap_or_default();
+            let numbers = if !declared.any_number && !declared.numbers.is_empty() {
+                Some(format!("one of {}", declared.numbers.iter().map(|n| crate::json::js_number_to_string(*n)).collect::<Vec<_>>().join(", ")))
+            } else {
+                None
+            };
+            let expected: Vec<String> = declared
+                .kinds
+                .iter()
+                .map(|k| match (*k, &numbers) {
+                    ("object", _) => format!("{}{fields}", kind_words("object")),
+                    ("number", Some(n)) => n.clone(),
+                    (other, _) => kind_words(other).to_string(),
+                })
+                .collect();
+            let said = format!("{} {} expects {}; got {}", v.component, v.prop, expected.join(" or "), kind_words(wrong));
+            let key = format!("{file}\0{said}");
+            match kind_groups.iter_mut().find(|g| g.0 == key) {
+                Some(g) => {
+                    if !g.3.contains(&v.line) {
+                        g.3.push(v.line);
+                    }
+                }
+                None => {
+                    kind_groups.push((key, file.clone(), said, vec![v.line], warnings.len()));
+                    warnings.push(page::Warning { code: "unknown-prop-value", message: String::new() });
+                }
+            }
+            continue;
+        }
+        let Some(strings) = v.strings.as_ref().filter(|s| !s.is_empty()) else { continue };
+        let Some(t) = doc_type.as_deref().filter(|t| closed_union.find(t).is_some()) else { continue };
+        let quoted = regress::Regex::new("'([^']*)'").unwrap();
+        let mut allowed: Vec<String> = quoted.find_iter(t).map(|m| t[m.group(1).unwrap()].to_string()).collect();
+        let unknown: Vec<&String> = strings.iter().filter(|s| !allowed.contains(s)).collect();
+        if unknown.is_empty() {
+            continue;
+        }
+        let Some(widening) = core_types::prop_widening_interfaces(core_dir.as_deref(), &v.component, &v.prop) else { continue };
+        if !widening.is_empty() {
+            if added.is_none() {
+                let project = crate::discovery::paths::find_package_root(&dir).unwrap_or_else(|| dir.clone());
+                added = Some(crate::commands::doctor::core_augmentation::project_augmentations(&project, page));
+            }
+            let read = added.as_ref().unwrap();
+            if !read.complete {
+                continue;
+            }
+            for name in &widening {
+                for key in read.keys.get(name).cloned().unwrap_or_default() {
+                    if !allowed.contains(&key) {
+                        allowed.push(key);
+                    }
+                }
+            }
+        }
+        let kinds = if v.prop.ends_with('s') { format!("{} values", v.prop) } else { format!("{}s", v.prop) };
+        for value in unknown {
+            if allowed.contains(value) {
+                continue;
+            }
+            let key = format!("{file}:{}:{}:{}:{value}", v.line, v.component, v.prop);
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            warnings.push(page::Warning {
+                code: "unknown-prop-value",
+                message: format!("{file}:{}: {} has no {} \"{value}\"; its {kinds} are {}.", v.line, v.component, v.prop, allowed.join(", ")),
+            });
+        }
+    }
+    for (_, file, said, lines, at) in kind_groups {
+        warnings[at].message = if lines.len() == 1 {
+            format!("{file}:{}: {said}.", lines[0])
+        } else {
+            format!("{file}: {said} on {} lines ({}).", lines.len(), lines.iter().map(|l| l.to_string()).collect::<Vec<_>>().join(", "))
+        };
+    }
+    warnings
 }
 
 /// `propNameWarnings(names, page, docsOf)`: a warning for each Core

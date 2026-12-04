@@ -51,6 +51,7 @@ pub struct Rendered {
     pub script_bytes: Option<usize>,
     pub script_modules: usize,
     pub prop_names: Vec<(crate::commands::doctor::core_props::PropUse, (usize, usize))>,
+    pub prop_values: Vec<super::prop_values::PropValue>,
 }
 
 /// `projectOf(dir)`: the nearest folder at or above `dir` with a
@@ -936,6 +937,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         script_bytes: page_script.as_ref().filter(|p| !p.is_empty()).map(|p| p.len()),
         script_modules: message.script_modules,
         prop_names: message.prop_names.clone(),
+        prop_values: message.prop_values.clone(),
         remote_images: Some(remote.summary()).filter(|(f, x)| f.len() + x.len() > 0),
     })
 }
