@@ -280,6 +280,14 @@ pub fn jiti_import_reads(source: &str) -> Option<String> {
             }
         }
     }
+    // A dynamic import() hands its module back through the interop too, as
+    // jiti's own import does.
+    for node in nodes.iter() {
+        if let AstKind::ImportExpression(e) = node.kind() {
+            edits.push((e.span.start, e.span.start, "(".into()));
+            edits.push((e.span.end, e.span.end, ").then(m => __astryx_jiti(m, import.meta))".into()));
+        }
+    }
     if edits.is_empty() {
         return None;
     }
@@ -313,5 +321,9 @@ mod jiti_tests {
             "import * as __jiti_raw_1 from './x'; var n = __astryx_jiti(__jiti_raw_1, import.meta); export default n;"
         );
         assert_eq!(jiti_import_reads("import './x'; import type {T} from './t';"), None);
+        assert_eq!(
+            jiti_import_reads("export const f = () => import('./x');").unwrap(),
+            "export const f = () => (import('./x')).then(m => __astryx_jiti(m, import.meta));"
+        );
     }
 }

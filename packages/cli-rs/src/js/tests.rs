@@ -699,7 +699,9 @@ fn call_scope_keeps_overrides_for_dynamic_imports() {
         ..Default::default()
     };
     let r = call_export(&d.join("root.ts"), &["run"], &[], &opts).unwrap();
-    assert_eq!(r.value, serde_json::json!([true, true, 42]));
+    // jiti hands back each import through its interop, a new wrapper each
+    // time (Node gives [false, false, 1] without the override).
+    assert_eq!(r.value, serde_json::json!([false, false, 42]));
 }
 
 #[test]
