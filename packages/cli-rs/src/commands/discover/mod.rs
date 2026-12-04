@@ -74,8 +74,17 @@ fn is_scoped_name(word: &str) -> bool {
 
 /// What discover reads from the environment, through the discovery lane.
 fn build_env(inv: &Invocation, out: &mut Out) -> Result<Env, String> {
+    let cwd_s = inv.cwd.to_string_lossy().to_string();
+    if let Ok(p) = &crate::discovery::project::Project::load(&cwd_s) {
+        crate::discovery::integration_warnings::warn_on_integration_issues(p, inv.json(), out);
+    }
+    env_at(&inv.cwd, &inv.cli_root)
+}
+
+/// What discover reads from the environment in a folder.
+pub fn env_at(cwd: &std::path::Path, cli_root: &std::path::Path) -> Result<Env, String> {
     use crate::discovery::{package_manager, release};
-    let cwd = inv.cwd.clone();
+    let cwd = cwd.to_path_buf();
     let cwd_s = cwd.to_string_lossy().to_string();
     let add_verb = match package_manager::detect_package_manager(Some(&cwd_s)).as_str() {
         "pnpm" => "pnpm add",
@@ -85,14 +94,10 @@ fn build_env(inv: &Invocation, out: &mut Out) -> Result<Env, String> {
     }
     .to_string();
     let outside = release::is_outside_project(&cwd_s);
-    let loaded = crate::discovery::project::Project::load(&cwd_s);
-    if let Ok(p) = &loaded {
-        crate::discovery::integration_warnings::warn_on_integration_issues(p, inv.json(), out);
-    }
-    let project = project::from_project(loaded?);
+    let project = project::from_project(crate::discovery::project::Project::load(&cwd_s)?);
     Ok(Env {
         cwd: cwd.clone(),
-        cli_root: inv.cli_root.clone(),
+        cli_root: cli_root.to_path_buf(),
         run: package_manager::get_cli_invocation(Some(&cwd_s)),
         add_verb: add_verb.clone(),
         outside_project: outside,

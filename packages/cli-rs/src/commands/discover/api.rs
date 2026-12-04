@@ -5,7 +5,7 @@
 use super::env::{nearest_manifest, Env};
 use super::search::{search, SearchItem};
 use super::model::*;
-use super::sources::{call_sources, has_sources, official_list, opted_into_icon_sets, read_kinds, OfficialList, Request, DEPENDENCY_FIELDS};
+use super::sources::{call_sources, has_sources, official_list, opted_into_icon_sets, read_kinds, saved_catalog, OfficialList, Request, DEPENDENCY_FIELDS};
 use super::util::{js_sort_by, levenshtein, locale_compare, lower, ord_to_num};
 use crate::json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -516,6 +516,27 @@ pub fn discover(env: &Env, query: Option<&str>, options: &Options) -> DResult<An
             err
         }
     })
+}
+
+/// `listsToAdd(project, query, kind)`: whether `astryx discover <query>`
+/// lists an item of `kind` the project could add, answered by discover's own
+/// search over the saved copies of the discover sources' catalogs. No source
+/// is called, so before a discover run has saved a copy the answer is false.
+pub fn lists_to_add(env: &Env, query: &str, kind: &str) -> bool {
+    let official = official_list(env);
+    let Ok(Some(saved)) = saved_catalog(env, &official) else { return false };
+    let catalog = CatalogResult { sources: vec![], packages: saved };
+    let declarations = official_declarations(env, &official.packages);
+    let (integrations, _) = describe_installed(env);
+    if integrations.is_empty() && !has_sources(env) {
+        return false;
+    }
+    let packages = with_declared_official(env, &integrations, &catalog, &declarations, &official.packages);
+    let items = search_items(&packages, &catalog, &declared_dependencies(env), Some(&declarations.any));
+    let Ok(data) = search(&packages, query, items, None, None, Some(DEFAULT_LIMIT)) else { return false };
+    data["data"]["matches"]
+        .as_array()
+        .is_some_and(|m| m.iter().any(|each| each.get("kind").and_then(|k| k.as_str()) == Some(kind) && each.get("installed") != Some(&Value::Bool(true))))
 }
 
 /// `withCoreMatch(err, query, cwd)`: the not-found error with Core's match

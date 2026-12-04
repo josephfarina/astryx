@@ -22,6 +22,8 @@ pub const ICON_MODULE_NOT_PUBLIC: &str = "icon_module_not_public";
 pub const ICON_EXPORT_NAME: &str = "icon_export_name";
 pub const ICON_NOT_COMPONENT: &str = "icon_not_component";
 pub const ICON_DEFINITION_SHADOWED: &str = "icon_definition_shadowed";
+/// A `map` key that names a definition another definition replaced.
+pub const ICON_DEFINITION_REPLACED: &str = "icon_definition_replaced";
 pub const ICON_DEFINITION_UNUSED: &str = "icon_definition_unused";
 pub const ICON_SOURCE_VERSION_DRIFT: &str = "icon_source_version_drift";
 pub const ICON_LICENSE_NOTICE_MISSING: &str = "icon_license_notice_missing";
@@ -276,6 +278,16 @@ fn check_definitions(set: &DiscoveredIconSet) -> Vec<Value> {
                 doc.name,
                 set.name,
                 find_hint(set, doc)
+            ),
+        ));
+    }
+    for (key, definition) in &set.replaced_keys {
+        let id = set.data.get("map").and_then(|m| m.get(definition)).map(crate::cli::format::js_string).unwrap_or_else(|| "undefined".into());
+        issues.push(warn(
+            ICON_DEFINITION_REPLACED,
+            format!(
+                "{label} maps \"{key}\", an icon meaning that \"{definition}\" replaced, so the entry maps \"{definition}\". Rename the key in {}.icons.json to \"{definition}\": `astryx experimental icon map {definition} {id} --set {}` writes the data file with it.",
+                set.name, set.name
             ),
         ));
     }

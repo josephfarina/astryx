@@ -449,6 +449,71 @@ fn call_own_sources(env: &Env, request: &Request) -> CatalogResult {
     result
 }
 
+/// `savedCatalog(project, {official})`: the packages of the saved copies of
+/// the project's own discover sources' catalogs, then the official ones they
+/// do not cover; no source is called. None when no source has a saved copy;
+/// Err when a saved copy does not read.
+pub fn saved_catalog(env: &Env, official: &OfficialList) -> Result<Option<Vec<CatalogPackage>>, String> {
+    let Some(project) = &env.project else { return Ok(None) };
+    let mut origins: Vec<(String, &dyn super::env::Source)> = vec![];
+    if let Some(s) = &project.config_discover {
+        let root = crate::discovery::nodepath::real_or_resolve(&project.root.to_string_lossy());
+        origins.push((format!("astryx.config\n{root}"), s.as_ref()));
+    }
+    for i in &project.integrations {
+        if i.discover_error.is_none() {
+            if let Some(s) = &i.discover {
+                origins.push((i.name.clone(), s.as_ref()));
+            }
+        }
+    }
+    let mut read: HashSet<usize> = HashSet::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut packages: Vec<CatalogPackage> = vec![];
+    let mut saved = false;
+    for (key, source) in origins {
+        if !read.insert(source.id()) {
+            continue;
+        }
+        let file = saved_copy_path(env, &key, &Request::default());
+        if !file.exists() {
+            continue;
+        }
+        let text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+        let copy: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        let catalog = parse_catalog(copy.get("catalog").unwrap_or(&Value::Null), "a saved discover catalog", project.icon_sets)?;
+        saved = true;
+        for mut pkg in catalog.packages {
+            if !seen.insert(pkg.package.clone()) {
+                continue;
+            }
+            pkg.source = catalog.name.clone();
+            packages.push(pkg);
+        }
+    }
+    if !saved {
+        return Ok(None);
+    }
+    // `officialNotCovered(packages, official)`.
+    let mut covered: HashSet<String> = HashSet::new();
+    for p in &packages {
+        covered.insert(p.package.clone());
+        covered.insert(p.integration.clone());
+        covered.extend(p.aliases.iter().cloned());
+    }
+    for pkg in &official.packages {
+        if covered.contains(&pkg.package) {
+            continue;
+        }
+        let mut p = pkg.clone();
+        p.pin = None;
+        p.source = OFFICIAL_SOURCE_NAME.into();
+        p.official = true;
+        packages.push(p);
+    }
+    Ok(Some(packages))
+}
+
 pub struct ParsedCatalog {
     pub name: String,
     pub generated_at: String,
