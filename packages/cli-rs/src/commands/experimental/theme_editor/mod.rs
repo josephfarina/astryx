@@ -10,6 +10,13 @@ pub mod cache;
 pub mod catalog;
 pub mod check;
 pub mod check_part;
+pub mod check_words;
+#[cfg(test)]
+mod check_part_tests;
+pub mod part_refusals;
+pub mod part_scope;
+pub mod part_value;
+pub mod prop_problem;
 pub mod check_token;
 pub mod checkone;
 pub mod typed_value;
