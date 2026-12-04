@@ -166,6 +166,32 @@ impl Dom {
             _ => String::new(),
         }
     }
+    /// The style text, `key:value` joined by `;` (linkedom's `cssText`).
+    fn css_text(&mut self, id: usize) -> String {
+        self.sync_style(id);
+        match &self.nodes[id].kind {
+            Kind::Element { style, .. } => style.iter().map(|(k, v)| format!("{k}:{v}")).collect::<Vec<_>>().join(";"),
+            _ => String::new(),
+        }
+    }
+
+    /// A custom property's declarations kept under the name as written
+    /// (charts.mjs `keepCustomPropertyNames`): the style text without the
+    /// name, then the name and its value, written back as the text.
+    fn custom_property_set(&mut self, id: usize, name: &str, value: Option<String>) {
+        let text = self.css_text(id);
+        let mut rules: Vec<String> = text.split(';').filter(|r| !r.trim().is_empty() && r[..r.find(':').unwrap_or(r.len())].trim() != name).map(String::from).collect();
+        if let Some(v) = value.filter(|v| !v.is_empty()) {
+            rules.push(format!("{name}:{v}"));
+        }
+        self.set_attr(id, "style", &rules.join(";"));
+    }
+
+    fn custom_property_get(&mut self, id: usize, name: &str) -> String {
+        let text = self.css_text(id);
+        text.split(';').find(|r| r[..r.find(':').unwrap_or(r.len())].trim() == name).map(|r| r[r.find(':').map(|i| i + 1).unwrap_or(r.len())..].trim().to_string()).unwrap_or_default()
+    }
+
     pub fn style_set(&mut self, id: usize, name: &str, value: Option<String>) {
         let had = self.sync_style(id);
         let key = uhyphen(name);
@@ -358,6 +384,8 @@ thread_local! {
     /// What `window` answers before falling back to the global object.
     static EXTRAS: RefCell<Option<JsObject>> = const { RefCell::new(None) };
     static WINDOW: RefCell<Option<JsObject>> = const { RefCell::new(None) };
+    /// The prototypes of the tags with a class of their own (dom_boot.js).
+    static TAG_PROTOS: RefCell<std::collections::HashMap<String, JsObject>> = RefCell::new(std::collections::HashMap::new());
 }
 
 fn err(msg: &str) -> boa_engine::JsError {
@@ -393,7 +421,7 @@ fn obj(id: usize, ctx: &mut Context) -> JsValue {
     let proto = with_dom(|d| match &d.nodes[id].kind {
         Kind::Element { svg: true, .. } => protos.svg.clone(),
         Kind::Element { local, .. } if local == "iframe" => protos.iframe.clone(),
-        Kind::Element { .. } => protos.html.clone(),
+        Kind::Element { local, .. } => TAG_PROTOS.with(|t| t.borrow().get(local.as_str()).cloned()).unwrap_or_else(|| protos.html.clone()),
         Kind::Text(_) | Kind::Raw(_) => protos.text.clone(),
         Kind::Comment(_) => protos.comment.clone(),
         Kind::Document => protos.document.clone(),
@@ -713,137 +741,25 @@ where
     }
 }
 
-// ---- selectors (what page code and the chart pass ask for) ----
+// ---- selectors (selector.rs) ----
 
-#[derive(Debug, Default)]
-struct Compound {
-    tag: Option<String>,
-    id: Option<String>,
-    classes: Vec<String>,
-    attrs: Vec<(String, Option<String>)>,
-    scope: bool,
-}
-
-fn parse_selector(sel: &str) -> Vec<Vec<(char, Compound)>> {
-    sel.split(',')
-        .map(|part| {
-            let mut out: Vec<(char, Compound)> = vec![];
-            let mut comb = ' ';
-            for tok in part.split_whitespace() {
-                if tok == ">" || tok == "+" || tok == "~" {
-                    comb = tok.chars().next().unwrap();
-                    continue;
-                }
-                let mut c = Compound::default();
-                let cs: Vec<char> = tok.chars().collect();
-                let mut i = 0;
-                let read = |i: &mut usize| {
-                    let st = *i;
-                    while *i < cs.len() && !matches!(cs[*i], '.' | '#' | '[' | ':') {
-                        *i += 1;
-                    }
-                    cs[st..*i].iter().collect::<String>()
-                };
-                if i < cs.len() && !matches!(cs[i], '.' | '#' | '[' | ':') {
-                    let t = read(&mut i);
-                    if t != "*" {
-                        c.tag = Some(t);
-                    }
-                }
-                while i < cs.len() {
-                    match cs[i] {
-                        '.' => {
-                            i += 1;
-                            c.classes.push(read(&mut i));
-                        }
-                        '#' => {
-                            i += 1;
-                            c.id = Some(read(&mut i));
-                        }
-                        '[' => {
-                            let st = i + 1;
-                            while i < cs.len() && cs[i] != ']' {
-                                i += 1;
-                            }
-                            let inner: String = cs[st..i.min(cs.len())].iter().collect();
-                            i += 1;
-                            match inner.split_once('=') {
-                                Some((k, v)) => c.attrs.push((k.trim().to_string(), Some(v.trim().trim_matches(|q| q == '"' || q == '\'').to_string()))),
-                                None => c.attrs.push((inner.trim().to_string(), None)),
-                            }
-                        }
-                        ':' => {
-                            i += 1;
-                            let p = read(&mut i);
-                            if p == "scope" {
-                                c.scope = true;
-                            }
-                        }
-                        _ => i += 1,
-                    }
-                }
-                out.push((comb, c));
-                comb = ' ';
-            }
-            out
-        })
-        .collect()
-}
-
-fn matches_compound(d: &Dom, id: usize, c: &Compound, scope: usize) -> bool {
-    if c.scope {
-        return id == scope;
-    }
-    let Some(local) = d.local(id) else { return false };
-    if let Some(t) = &c.tag {
-        if !t.eq_ignore_ascii_case(local) {
-            return false;
-        }
-    }
-    if let Some(i) = &c.id {
-        if d.attr(id, "id").as_deref() != Some(i.as_str()) {
-            return false;
-        }
-    }
-    let classes = d.classes(id);
-    if !c.classes.iter().all(|k| classes.contains(k)) {
-        return false;
-    }
-    c.attrs.iter().all(|(k, v)| match (d.attr(id, k), v) {
-        (Some(_), None) => true,
-        (Some(a), Some(v)) => a == *v,
-        _ => false,
-    })
-}
-
-fn matches_chain(d: &Dom, id: usize, chain: &[(char, Compound)], scope: usize) -> bool {
-    let Some(((comb, last), rest)) = chain.split_last() else { return true };
-    if !matches_compound(d, id, last, scope) {
-        return false;
-    }
-    if rest.is_empty() {
-        return true;
-    }
-    match comb {
-        '>' => d.nodes[id].parent.is_some_and(|p| matches_chain(d, p, rest, scope)),
-        _ => {
-            let mut cur = d.nodes[id].parent;
-            while let Some(p) = cur {
-                if matches_chain(d, p, rest, scope) {
-                    return true;
-                }
-                cur = d.nodes[p].parent;
-            }
-            false
-        }
-    }
-}
-
+/// The elements below `root` that `sel` matches; none for a selector that
+/// does not parse.
 pub fn query_all(d: &Dom, root: usize, sel: &str) -> Vec<usize> {
-    let chains = parse_selector(sel);
-    let mut all = vec![];
-    d.descendants(root, &mut all);
-    all.into_iter().filter(|id| chains.iter().any(|c| matches_chain(d, *id, c, root))).collect()
+    match super::selector::parse(sel) {
+        Ok(list) => super::selector::query_all(d, root, &list, sel.contains(":scope").then_some(root)),
+        Err(_) => vec![],
+    }
+}
+
+/// A selector list, or the error css-select throws for it.
+fn parse_js(sel: &str) -> JsResult<super::selector::List> {
+    super::selector::parse(sel).map_err(|m| JsNativeError::error().with_message(m).into())
+}
+
+fn query_js(id: usize, sel: &str) -> JsResult<Vec<usize>> {
+    let list = parse_js(sel)?;
+    Ok(with_dom(|d| super::selector::query_all(d, id, &list, sel.contains(":scope").then_some(id))))
 }
 
 fn install_element(ctx: &mut Context, p: &JsObject) {
@@ -892,10 +808,7 @@ fn install_element(ctx: &mut Context, p: &JsObject) {
             for c in std::mem::take(&mut d.nodes[id].children) {
                 d.nodes[c].parent = None;
             }
-            if !html.is_empty() {
-                let r = d.add(Kind::Raw(html));
-                d.insert(id, r, None);
-            }
+            d.parse_into(id, &html);
         });
         Ok(JsValue::undefined())
     }));
@@ -915,7 +828,19 @@ fn install_element(ctx: &mut Context, p: &JsObject) {
     method(ctx, p, "getAttribute", 1, |t, args, ctx| {
         let id = nid(t)?;
         let n = arg_str(args, 0, ctx)?;
+        // linkedom reads `class` through className: a string always.
+        if n == "class" {
+            return Ok(s(&with_dom(|d| d.attr(id, "class")).unwrap_or_default()));
+        }
         Ok(with_dom(|d| d.attr(id, &n)).map(|v| s(&v)).unwrap_or(JsValue::null()))
+    });
+    method(ctx, p, "getAttributeNames", 0, |t, _, ctx| {
+        let id = nid(t)?;
+        let names: Vec<JsValue> = with_dom(|d| match &d.nodes[id].kind {
+            Kind::Element { attrs, .. } => attrs.iter().rev().map(|(n, _)| s(n)).collect(),
+            _ => vec![],
+        });
+        Ok(JsArray::from_iter(names, ctx).into())
     });
     method(ctx, p, "hasAttribute", 1, |t, args, ctx| {
         let id = nid(t)?;
@@ -948,14 +873,14 @@ fn install_element(ctx: &mut Context, p: &JsObject) {
     method(ctx, p, "querySelectorAll", 1, |t, args, ctx| {
         let id = nid(t)?;
         let sel = arg_str(args, 0, ctx)?;
-        let ids = with_dom(|d| query_all(d, id, &sel));
+        let ids = query_js(id, &sel)?;
         let vals: Vec<JsValue> = ids.into_iter().map(|i| obj(i, ctx)).collect();
         Ok(JsArray::from_iter(vals, ctx).into())
     });
     method(ctx, p, "querySelector", 1, |t, args, ctx| {
         let id = nid(t)?;
         let sel = arg_str(args, 0, ctx)?;
-        let first = with_dom(|d| query_all(d, id, &sel).first().copied());
+        let first = query_js(id, &sel)?.first().copied();
         Ok(opt_obj(first, ctx))
     });
     method(ctx, p, "getElementsByTagName", 1, |t, args, ctx| {
@@ -983,16 +908,19 @@ fn install_element(ctx: &mut Context, p: &JsObject) {
     method(ctx, p, "matches", 1, |t, args, ctx| {
         let id = nid(t)?;
         let sel = arg_str(args, 0, ctx)?;
-        Ok(with_dom(|d| parse_selector(&sel).iter().any(|c| matches_chain(d, id, c, usize::MAX))).into())
+        let list = parse_js(&sel)?;
+        let scope = sel.contains(":scope").then_some(id);
+        Ok(with_dom(|d| super::selector::matches_list(d, id, &list, scope)).into())
     });
     method(ctx, p, "closest", 1, |t, args, ctx| {
         let id = nid(t)?;
         let sel = arg_str(args, 0, ctx)?;
+        let list = parse_js(&sel)?;
+        let scope = sel.contains(":scope").then_some(id);
         let found = with_dom(|d| {
-            let chains = parse_selector(&sel);
             let mut cur = Some(id);
             while let Some(c) = cur {
-                if matches!(d.nodes[c].kind, Kind::Element { .. }) && chains.iter().any(|ch| matches_chain(d, c, ch, usize::MAX)) {
+                if matches!(d.nodes[c].kind, Kind::Element { .. }) && super::selector::matches_list(d, c, &list, scope) {
                     return Some(c);
                 }
                 cur = d.nodes[c].parent;
@@ -1130,7 +1058,22 @@ fn style_obj(id: usize, ctx: &mut Context) -> JsResult<JsValue> {
             // Methods on the prototype first, as linkedom's `name in prototype`.
             let pkey = boa_engine::property::PropertyKey::from(JsString::from(name.as_str()));
             if target.has_property(pkey.clone(), ctx)? {
-                return target.get(pkey, ctx);
+                let v = target.get(pkey, ctx)?;
+                // A method read through the proxy acts on the element (the
+                // proxy itself is no node).
+                if let Some(f) = v.as_object().filter(|o| o.is_callable()) {
+                    let t: JsValue = target.clone().into();
+                    let f = f.clone();
+                    let bound = FunctionObjectBuilder::new(
+                        ctx.realm(),
+                        NativeFunction::from_copy_closure_with_captures(|_, args, (f, t), ctx| f.call(t, args, ctx), (f, t)),
+                    )
+                    .name(JsString::from(name.as_str()))
+                    .length(1)
+                    .build();
+                    return Ok(bound.into());
+                }
+                return Ok(v);
             }
             Ok(with_dom(|d| {
                 if name == "length" {
@@ -1172,21 +1115,30 @@ fn install_style_proto(ctx: &mut Context, p: &JsObject) {
     method(ctx, p, "getPropertyValue", 1, |t, args, ctx| {
         let id = nid(t)?;
         let n = arg_str(args, 0, ctx)?;
-        Ok(s(&with_dom(|d| d.style_get(id, &n))))
+        Ok(s(&with_dom(|d| if n.starts_with("--") { d.custom_property_get(id, &n) } else { d.style_get(id, &n) })))
     });
     method(ctx, p, "setProperty", 2, |t, args, ctx| {
         let id = nid(t)?;
         let n = arg_str(args, 0, ctx)?;
         let v = args.get(1).cloned().unwrap_or_default();
         let value = if v.is_null_or_undefined() { None } else { Some(v.to_string(ctx)?.to_std_string_lossy()) };
-        with_dom(|d| d.style_set(id, &n, value));
+        with_dom(|d| if n.starts_with("--") { d.custom_property_set(id, &n, value) } else { d.style_set(id, &n, value) });
         Ok(JsValue::undefined())
     });
     method(ctx, p, "removeProperty", 1, |t, args, ctx| {
         let id = nid(t)?;
         let n = arg_str(args, 0, ctx)?;
-        with_dom(|d| d.style_set(id, &n, None));
-        Ok(JsValue::undefined())
+        let was = with_dom(|d| {
+            if n.starts_with("--") {
+                let was = d.custom_property_get(id, &n);
+                d.custom_property_set(id, &n, None);
+                was
+            } else {
+                d.style_set(id, &n, None);
+                String::new()
+            }
+        });
+        Ok(s(&was))
     });
     accessor(ctx, p, "cssText", |t, _, _| {
         let id = nid(t)?;
@@ -1255,14 +1207,14 @@ fn install_document(ctx: &mut Context, p: &JsObject) {
     method(ctx, p, "querySelectorAll", 1, |t, args, ctx| {
         let id = nid(t)?;
         let sel = arg_str(args, 0, ctx)?;
-        let ids = with_dom(|d| query_all(d, id, &sel));
+        let ids = query_js(id, &sel)?;
         let vals: Vec<JsValue> = ids.into_iter().map(|i| obj(i, ctx)).collect();
         Ok(JsArray::from_iter(vals, ctx).into())
     });
     method(ctx, p, "querySelector", 1, |t, args, ctx| {
         let id = nid(t)?;
         let sel = arg_str(args, 0, ctx)?;
-        let first = with_dom(|d| query_all(d, id, &sel).first().copied());
+        let first = query_js(id, &sel)?.first().copied();
         Ok(opt_obj(first, ctx))
     });
     let find_tag = |tag: &'static str| move |id: usize| with_dom(|d| {
@@ -1307,9 +1259,8 @@ fn ctor(ctx: &mut Context, global: &JsObject, name: &str, proto: &JsObject) {
 /// Make a fresh document and point `window` and `document` at it, with the
 /// DOM classes on `window`. Returns the window object.
 pub fn install(ctx: &mut Context) -> JsResult<JsObject> {
-    DOM.with(|d| *d.borrow_mut() = Dom::default());
-    OBJS.with(|o| o.borrow_mut().clear());
-    STYLES.with(|o| o.borrow_mut().clear());
+    // A new document beside any made before (as linkedom makes one per
+    // parse): nodes of an earlier document stay valid.
     let node = new_proto(ctx, None);
     install_node(ctx, &node);
     let element = new_proto(ctx, Some(&node));
@@ -1371,7 +1322,24 @@ pub fn install(ctx: &mut Context) -> JsResult<JsObject> {
         ctor(ctx, &window, name, proto);
     }
     let docv = obj(doc, ctx);
-    window.set(js_string!("document"), docv, false, ctx)?;
+    window.set(js_string!("document"), docv.clone(), false, ctx)?;
+    // The classes and events linkedom gives (dom_boot.js).
+    TAG_PROTOS.with(|t| t.borrow_mut().clear());
+    let boot = ctx.eval(boa_engine::Source::from_bytes(include_str!("dom_boot.js")))?;
+    let protos_obj = JsObject::with_object_proto(ctx.intrinsics());
+    for (name, proto) in [("node", &node), ("element", &element), ("html", &html), ("svg", &svg), ("text", &text), ("comment", &comment), ("document", &document), ("fragment", &fragment)] {
+        protos_obj.set(JsString::from(name), proto.clone(), false, ctx)?;
+    }
+    let register = func(ctx, "registerTag", 2, |_, args, ctx| {
+        let name = arg_str(args, 0, ctx)?;
+        if let Some(p) = args.get(1).and_then(|v| v.as_object()) {
+            TAG_PROTOS.with(|t| t.borrow_mut().insert(name, p.clone()));
+        }
+        Ok(JsValue::undefined())
+    });
+    if let Some(f) = boot.as_callable() {
+        f.call(&JsValue::undefined(), &[window.clone().into(), docv, protos_obj.into(), register.into()], ctx)?;
+    }
     let navigator = JsObject::with_object_proto(ctx.intrinsics());
     navigator.set(js_string!("userAgent"), s("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.150 Safari/537.36"), false, ctx)?;
     window.set(js_string!("navigator"), navigator, false, ctx)?;
@@ -1436,7 +1404,275 @@ pub fn install_hooks() {
             let vals: Vec<JsValue> = pics.iter().map(|p| s(p)).collect();
             Ok(JsArray::from_iter(vals, ctx).into())
         });
+        method(ctx, &hooks, "desktopMatches", 1, |_, args, ctx| {
+            let q = arg_str(args, 0, ctx)?;
+            Ok(super::media::desktop_matches(&q, false).into())
+        });
         let global = ctx.global_object();
         let _ = global.set(js_string!("__astryxDom"), hooks, false, ctx);
     });
+}
+
+// ---- parsing (what `innerHTML = markup` builds, as linkedom builds it
+// through htmlparser2 in HTML mode) ----
+
+const FORM_TAGS: [&str; 7] = ["input", "option", "optgroup", "select", "button", "datalist", "textarea"];
+
+/// htmlparser2's `openImpliesClose`: the open elements a new tag closes.
+fn implies_close(name: &str) -> &'static [&'static str] {
+    const P: &[&str] = &["p"];
+    match name {
+        "tr" => &["tr", "th", "td"],
+        "th" => &["th"],
+        "td" => &["thead", "th", "td"],
+        "body" => &["head", "link", "script"],
+        "li" => &["li"],
+        "p" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "address" | "article" | "aside" | "blockquote" | "details" | "div" | "dl" | "fieldset" | "figcaption" | "figure" | "footer" | "form"
+        | "header" | "hr" | "main" | "nav" | "ol" | "pre" | "section" | "table" | "ul" => P,
+        "select" | "input" | "output" | "button" | "datalist" | "textarea" => &FORM_TAGS,
+        "option" => &["option"],
+        "optgroup" => &["optgroup", "option"],
+        "dd" | "dt" => &["dd", "dt"],
+        "rt" | "rp" => &["rt", "rp"],
+        "tbody" | "tfoot" => &["thead", "tbody"],
+        _ => &[],
+    }
+}
+
+/// htmlparser2's void elements.
+fn parser_void(name: &str) -> bool {
+    matches!(name, "area" | "base" | "basefont" | "br" | "col" | "command" | "embed" | "frame" | "hr" | "img" | "input" | "isindex" | "keygen" | "link" | "meta" | "param" | "source" | "track" | "wbr")
+}
+
+/// Text and attribute values with their character references decoded.
+fn decode_entities(raw: &str) -> String {
+    if !raw.contains('&') {
+        return raw.to_string();
+    }
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let end = rest[1..].find(';').map(|e| e + 1);
+        let decoded = end.and_then(|e| {
+            let name = &rest[1..e];
+            if let Some(num) = name.strip_prefix('#') {
+                let cp = if let Some(h) = num.strip_prefix('x').or_else(|| num.strip_prefix('X')) { u32::from_str_radix(h, 16).ok() } else { num.parse::<u32>().ok() };
+                cp.and_then(char::from_u32).map(|c| (c.to_string(), e + 1))
+            } else if !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()) {
+                let d = crate::js::babel_print::jsx_entities::decode(&format!("&{name};"));
+                (d != format!("&{name};")).then_some((d, e + 1))
+            } else {
+                None
+            }
+        });
+        match decoded {
+            Some((text, len)) => {
+                out.push_str(&text);
+                rest = &rest[len..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+impl Dom {
+    fn element(&mut self, local: &str, svg: bool) -> usize {
+        self.add(Kind::Element { local: local.to_string(), svg, attrs: vec![], style: vec![], style_synced: true })
+    }
+
+    /// Parse markup into `parent`'s children, as linkedom's
+    /// `parseFromString` does: attributes in source order, text decoded.
+    pub fn parse_into(&mut self, parent: usize, html: &str) {
+        let b = html.as_bytes();
+        let mut node = parent;
+        // The open elements, innermost first, as the parser's stack.
+        let mut stack: Vec<String> = vec![];
+        let mut foreign: Vec<bool> = vec![];
+        let mut svg_root: Option<usize> = None;
+        let mut i = 0;
+        let mut text_start = 0;
+        let flush_text = |d: &mut Dom, node: usize, s: &str| {
+            if !s.is_empty() {
+                let t = d.add(Kind::Text(decode_entities(s)));
+                d.insert(node, t, None);
+            }
+        };
+        while i < b.len() {
+            if b[i] != b'<' {
+                i += 1;
+                continue;
+            }
+            let rest = &html[i..];
+            if rest.starts_with("<!--") {
+                flush_text(self, node, &html[text_start..i]);
+                let end = rest[4..].find("-->").map(|e| e + 4).unwrap_or(rest.len());
+                let c = self.add(Kind::Comment(rest[4..end].to_string()));
+                self.insert(node, c, None);
+                i += (end + 3).min(rest.len());
+                text_start = i;
+                continue;
+            }
+            if rest.starts_with("</") {
+                let name_end = rest[2..].find(|c: char| c == '>' || c.is_whitespace()).map(|e| e + 2).unwrap_or(rest.len());
+                let name = rest[2..name_end].to_ascii_lowercase();
+                if name.is_empty() || !name.as_bytes()[0].is_ascii_alphabetic() {
+                    i += 1;
+                    continue;
+                }
+                flush_text(self, node, &html[text_start..i]);
+                let close = rest.find('>').unwrap_or(rest.len());
+                i += (close + 1).min(rest.len());
+                text_start = i;
+                if name == "svg" || name == "math" || matches!(name.as_str(), "mi" | "mo" | "mn" | "ms" | "mtext" | "annotation-xml" | "foreignobject" | "desc" | "title") {
+                    foreign.pop();
+                }
+                if !parser_void(&name) {
+                    if let Some(pos) = stack.iter().rposition(|s| *s == name) {
+                        let n = stack.len() - pos;
+                        for _ in 0..n {
+                            stack.pop();
+                            if svg_root == Some(node) {
+                                svg_root = None;
+                            }
+                            node = self.nodes[node].parent.unwrap_or(parent);
+                        }
+                    }
+                }
+                continue;
+            }
+            // An open tag.
+            let name_end = rest[1..].find(|c: char| c == '>' || c == '/' || c.is_whitespace()).map(|e| e + 1).unwrap_or(rest.len());
+            let raw_name = &rest[1..name_end];
+            if raw_name.is_empty() || !raw_name.as_bytes()[0].is_ascii_alphabetic() {
+                i += 1;
+                continue;
+            }
+            flush_text(self, node, &html[text_start..i]);
+            let name = raw_name.to_ascii_lowercase();
+            // Attributes.
+            let mut j = name_end;
+            let rb = rest.as_bytes();
+            let mut attrs: Vec<(String, String)> = vec![];
+            let mut self_closing = false;
+            loop {
+                while j < rb.len() && (rb[j] as char).is_whitespace() {
+                    j += 1;
+                }
+                if j >= rb.len() {
+                    break;
+                }
+                if rb[j] == b'>' {
+                    j += 1;
+                    break;
+                }
+                if rb[j] == b'/' {
+                    if rb.get(j + 1) == Some(&b'>') {
+                        self_closing = true;
+                        j += 2;
+                        break;
+                    }
+                    j += 1;
+                    continue;
+                }
+                let an_start = j;
+                while j < rb.len() && !(rb[j] as char).is_whitespace() && rb[j] != b'=' && rb[j] != b'>' && rb[j] != b'/' {
+                    j += 1;
+                }
+                let an = rest[an_start..j].to_string();
+                while j < rb.len() && (rb[j] as char).is_whitespace() {
+                    j += 1;
+                }
+                let mut value = String::new();
+                if j < rb.len() && rb[j] == b'=' {
+                    j += 1;
+                    while j < rb.len() && (rb[j] as char).is_whitespace() {
+                        j += 1;
+                    }
+                    if j < rb.len() && (rb[j] == b'"' || rb[j] == b'\'') {
+                        let q = rb[j];
+                        let vs = j + 1;
+                        let ve = rest[vs..].find(q as char).map(|e| e + vs).unwrap_or(rest.len());
+                        value = decode_entities(&rest[vs..ve]);
+                        j = (ve + 1).min(rest.len());
+                    } else {
+                        let vs = j;
+                        while j < rb.len() && !(rb[j] as char).is_whitespace() && rb[j] != b'>' {
+                            j += 1;
+                        }
+                        value = decode_entities(&rest[vs..j]);
+                    }
+                }
+                if !an.is_empty() && !attrs.iter().any(|(n, _)| *n == an) {
+                    attrs.push((an, value));
+                }
+            }
+            i += j;
+            text_start = i;
+            let closes = implies_close(&name);
+            while let Some(top) = stack.last() {
+                if closes.contains(&top.as_str()) {
+                    stack.pop();
+                    if svg_root == Some(node) {
+                        svg_root = None;
+                    }
+                    node = self.nodes[node].parent.unwrap_or(parent);
+                } else {
+                    break;
+                }
+            }
+            let in_svg = svg_root.is_some() || name == "svg";
+            let el = self.element(&name, in_svg);
+            if name == "svg" && svg_root.is_none() {
+                svg_root = Some(el);
+            }
+            self.insert(node, el, None);
+            // linkedom keeps the parsed attributes in source order; this
+            // tree keeps them oldest first and serializes them newest first.
+            for (n, v) in attrs.into_iter().rev() {
+                let v = if n == "class" { normalize_class(&v) } else { v };
+                if let Kind::Element { attrs, .. } = &mut self.nodes[el].kind {
+                    attrs.push((n, v));
+                }
+            }
+            if parser_void(&name) {
+                continue;
+            }
+            stack.push(name.clone());
+            if name == "svg" || name == "math" {
+                foreign.push(true);
+            } else if matches!(name.as_str(), "mi" | "mo" | "mn" | "ms" | "mtext" | "annotation-xml" | "foreignobject" | "desc" | "title") {
+                foreign.push(false);
+            }
+            node = el;
+            if self_closing && foreign.last() == Some(&true) {
+                stack.pop();
+                if svg_root == Some(node) {
+                    svg_root = None;
+                    foreign.pop();
+                }
+                node = self.nodes[node].parent.unwrap_or(parent);
+                continue;
+            }
+            // Raw text: the element's text runs to its closing tag.
+            if matches!(name.as_str(), "script" | "style" | "textarea" | "title" | "xmp" | "iframe" | "noembed" | "noframes" | "noscript") && svg_root.is_none() {
+                let close = format!("</{name}");
+                let end = html[i..].to_ascii_lowercase().find(&close).map(|e| e + i).unwrap_or(html.len());
+                let text = &html[i..end];
+                if !text.is_empty() {
+                    let t = self.add(Kind::Text(if name == "script" || name == "style" { text.to_string() } else { decode_entities(text) }));
+                    self.insert(node, t, None);
+                }
+                i = end;
+                text_start = i;
+            }
+        }
+        flush_text(self, node, &html[text_start..]);
+    }
 }

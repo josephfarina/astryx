@@ -375,7 +375,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
 
 const GLUE: &str = r#"const logs = [];
 const msg = e => String(e && e.message !== undefined ? e.message : e);
-export async function run(entry, reactSpec, serverSpec) {
+export async function run(entry, reactSpec, serverSpec, openLayers) {
   let mod;
   try { mod = await import(entry); } catch (e) { return {stage: 'import', error: msg(e), name: e && e.name, code: e && e.code, logs}; }
   const Page = mod && mod.default !== undefined ? mod.default : (typeof mod === 'function' ? mod : undefined);
@@ -383,8 +383,12 @@ export async function run(entry, reactSpec, serverSpec) {
   let React, server;
   try { const r = await import(reactSpec); React = r.default || r; const s = await import(serverSpec); server = s.default || s; }
   catch (e) { return {stage: 'react', error: msg(e), name: e && e.name, code: e && e.code, logs}; }
-  try { return {markup: server.renderToStaticMarkup(React.createElement(Page)), logs}; }
+  let markup;
+  try { markup = server.renderToStaticMarkup(React.createElement(Page)); }
   catch (e) { return {stage: 'render', error: msg(e), name: e && e.name, code: e && e.code, logs}; }
+  try { markup = await drawAllLayers(markup, {mod, React, server, client: layerClient, flushSync: layerFlushSync, openLayers}); }
+  catch (e) { return {stage: 'render', error: msg(e), name: e && e.name, code: e && e.code, logs}; }
+  return {markup, logs};
 }
 "#;
 
@@ -439,6 +443,12 @@ pub struct ScriptBuild<'a> {
 }
 
 pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: u64, build: Option<&ScriptBuild>) -> Result<WorkerOut, RenderError> {
+    run_worker_with(entry, root, served, timeout_ms, build, false)
+}
+
+/// `run_worker`, drawing the overlays the page's parts show or open after
+/// its markup when `open_layers` (render-page's `openLayers`).
+pub fn run_worker_with(entry: &str, root: &str, served: Option<&Served>, timeout_ms: u64, build: Option<&ScriptBuild>, open_layers: bool) -> Result<WorkerOut, RenderError> {
     let served = served.filter(|_| crate::discovery::paths::find_node_modules_package(&np::dirname(entry), "@astryxdesign/core").is_none());
     {
         // Every package the page's modules import that is not installed, in
@@ -477,14 +487,29 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
     let glue = stubs.join(if plan.has_charts { "glue.ts" } else { "glue.mjs" });
     // Source overrides apply to the graph a call loads, not to a later
     // dynamic import: a page with compiled StyleX is imported statically.
+    let q = |p: &str| {
+        let mut o = String::new();
+        crate::json::quote(&mut o, p);
+        o
+    };
+    let spec_of = |name: &str| plan.aliases.iter().find(|(s, _)| s == name).map(|(_, f)| f.to_string_lossy().to_string()).or_else(|| resolve_file(name, entry)).unwrap_or_else(|| name.to_string());
+    let pre = stubs.join("layer-pre.mjs");
+    let post = stubs.join("layer-post.mjs");
+    std::fs::write(&pre, super::layers::LAYER_PRE).map_err(|e| rerr("ERR_RENDER_FAILED", format!("The page could not be rendered: {e}")))?;
+    std::fs::write(&post, super::layers::LAYER_POST).map_err(|e| rerr("ERR_RENDER_FAILED", format!("The page could not be rendered: {e}")))?;
+    // React DOM's client loads first, in a document of its own (the layer
+    // modules around it); the overlays are drawn with it after the render.
+    let preamble = format!(
+        "import {};\nimport * as layerClient from {};\nimport {};\nimport {{flushSync as layerFlushSync}} from {};\n",
+        q(&pre.to_string_lossy()),
+        q(&spec_of("react-dom/client")),
+        q(&post.to_string_lossy()),
+        q(&spec_of("react-dom")),
+    );
+    let layer_code = format!("{}\n{}\n", if plan.has_charts { "" } else { super::charts::CHART_DRAW }, super::layers::LAYER_DRAW);
     let glue_text = if plan.overrides.is_empty() {
-        GLUE.to_string()
+        format!("{preamble}{layer_code}{GLUE}")
     } else {
-        let q = |p: &str| {
-            let mut o = String::new();
-            crate::json::quote(&mut o, p);
-            o
-        };
         let react = plan.aliases.iter().find(|(s, _)| s == "react").map(|(_, f)| f.to_string_lossy().to_string()).or_else(|| resolve_file("react", entry)).unwrap_or_else(|| "react".into());
         let server = plan.aliases.iter().find(|(s, _)| s == "react-dom/server.browser").map(|(_, f)| f.to_string_lossy().to_string()).or_else(|| resolve_file("react-dom/server.browser", entry)).unwrap_or_else(|| "react-dom/server.browser".into());
         if plan.has_charts {
@@ -492,7 +517,7 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
             std::fs::write(&setup, super::charts::CHART_SETUP).map_err(|e| rerr("ERR_RENDER_FAILED", format!("The page could not be rendered: {e}")))?;
             let spec = |name: &str| plan.aliases.iter().find(|(s, _)| s == name).map(|(_, f)| f.to_string_lossy().to_string()).or_else(|| resolve_file(name, entry)).unwrap_or_else(|| name.to_string());
             format!(
-                "import {};\nimport * as mod from {};\nimport * as r from {};\nimport * as s from {};\nimport {{flushSync as chartFlushSync}} from {};\nconst logs = [];\nconst msg = e => String(e && e.message !== undefined ? e.message : e);\n{}\nexport async function run() {{\n  const Page = mod && mod.default !== undefined ? mod.default : undefined;\n  if (typeof Page !== 'function' && typeof (Page && Page.$$typeof) !== 'symbol') return {{noDefault: true, logs}};\n  const React = r.default || r; const server = s.default || s;\n  const st = globalThis.__astryxChartState; st.React = React; st.InChart = React.createContext(false);\n  let markup, chartsFailed = 0, chartsAlone = false;\n  try {{\n    markup = server.renderToStaticMarkup(React.createElement(Page));\n    if (st.charts.length > 0) {{\n      const c = globalThis.console; const keys = ['log', 'info', 'warn', 'error', 'debug', 'trace', 'dir', 'table']; const saved = keys.map(k => c[k]);\n      for (const k of keys) c[k] = () => {{}};\n      try {{ ({{markup, failed: chartsFailed, alone: chartsAlone}} = await drawCharts(markup, Page, {{client: {}, flushSync: chartFlushSync}})); }}\n      finally {{ keys.forEach((k, i) => {{ c[k] = saved[i]; }}); }}\n    }}\n  }} catch (e) {{ return {{stage: 'render', error: msg(e), name: e && e.name, code: e && e.code, logs}}; }}\n  return {{markup, logs, chartsFailed, chartsAlone}};\n}}\n",
+                "{preamble}{layer_code}import {};\nimport * as mod from {};\nimport * as r from {};\nimport * as s from {};\nimport {{flushSync as chartFlushSync}} from {};\nconst logs = [];\nconst msg = e => String(e && e.message !== undefined ? e.message : e);\n{}\nexport async function run(_entry, _react, _server, openLayers) {{\n  const Page = mod && mod.default !== undefined ? mod.default : undefined;\n  if (typeof Page !== 'function' && typeof (Page && Page.$$typeof) !== 'symbol') return {{noDefault: true, logs}};\n  const React = r.default || r; const server = s.default || s;\n  const st = globalThis.__astryxChartState; st.React = React; st.InChart = React.createContext(false);\n  let markup, chartsFailed = 0, chartsAlone = false;\n  try {{\n    markup = server.renderToStaticMarkup(React.createElement(Page));\n    if (st.charts.length > 0) {{\n      const c = globalThis.console; const keys = ['log', 'info', 'warn', 'error', 'debug', 'trace', 'dir', 'table']; const saved = keys.map(k => c[k]);\n      for (const k of keys) c[k] = () => {{}};\n      try {{ ({{markup, failed: chartsFailed, alone: chartsAlone}} = await drawCharts(markup, Page, {{client: {}, flushSync: chartFlushSync}})); }}\n      finally {{ keys.forEach((k, i) => {{ c[k] = saved[i]; }}); }}\n    }}\n    markup = await drawAllLayers(markup, {{mod, React, server, client: layerClient, flushSync: layerFlushSync, openLayers}});\n  }} catch (e) {{ return {{stage: 'render', error: msg(e), name: e && e.name, code: e && e.code, logs}}; }}\n  return {{markup, logs, chartsFailed, chartsAlone}};\n}}\n",
                 q(&setup.to_string_lossy()),
                 q(entry),
                 q(&react),
@@ -503,7 +528,7 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
             )
         } else {
         format!(
-            "import * as mod from {};\nimport * as r from {};\nimport * as s from {};\nconst logs = [];\nconst msg = e => String(e && e.message !== undefined ? e.message : e);\nexport async function run() {{\n  const Page = mod && mod.default !== undefined ? mod.default : undefined;\n  if (typeof Page !== 'function' && typeof (Page && Page.$$typeof) !== 'symbol') return {{noDefault: true, logs}};\n  const React = r.default || r; const server = s.default || s;\n  try {{ return {{markup: server.renderToStaticMarkup(React.createElement(Page)), logs}}; }}\n  catch (e) {{ return {{stage: 'render', error: msg(e), name: e && e.name, code: e && e.code, logs}}; }}\n}}\n",
+            "{preamble}{layer_code}import * as mod from {};\nimport * as r from {};\nimport * as s from {};\nconst logs = [];\nconst msg = e => String(e && e.message !== undefined ? e.message : e);\nexport async function run(_entry, _react, _server, openLayers) {{\n  const Page = mod && mod.default !== undefined ? mod.default : undefined;\n  if (typeof Page !== 'function' && typeof (Page && Page.$$typeof) !== 'symbol') return {{noDefault: true, logs}};\n  const React = r.default || r; const server = s.default || s;\n  try {{ let markup = server.renderToStaticMarkup(React.createElement(Page)); markup = await drawAllLayers(markup, {{mod, React, server, client: layerClient, flushSync: layerFlushSync, openLayers}}); return {{markup, logs}}; }}\n  catch (e) {{ return {{stage: 'render', error: msg(e), name: e && e.name, code: e && e.code, logs}}; }}\n}}\n",
             q(entry),
             q(&react),
             q(&server)
@@ -529,10 +554,9 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
         crate::json::Value::String(entry.to_string()),
         crate::json::Value::String(target_of("react")),
         crate::json::Value::String(target_of("react-dom/server.browser")),
+        crate::json::Value::Bool(open_layers),
     ];
-    if plan.has_charts {
-        super::dom::install_hooks();
-    }
+    super::dom::install_hooks();
     crate::js::capture_console(true);
     crate::js::record_loads(true);
     let r = crate::js::call_export(&glue, &["run"], &args, &opts);
