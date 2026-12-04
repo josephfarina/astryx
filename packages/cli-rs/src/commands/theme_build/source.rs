@@ -306,12 +306,18 @@ pub struct Shape {
 
 /// `buildSuggestion(source, mode, cwd, undefined, shape)`, under `theme build`.
 pub fn build_suggestion(sources: &[String], mode: &BuildMode, cwd: &str, shape: &Shape) -> String {
+    build_suggestion_in(&crate::commands::theme::words::THEME_WORDS, sources, mode, cwd, shape)
+}
+
+/// `buildSuggestion(source, mode, cwd, words, shape)`: under the group that
+/// runs the build.
+pub fn build_suggestion_in(words: &crate::commands::theme::words::ThemeWords, sources: &[String], mode: &BuildMode, cwd: &str, shape: &Shape) -> String {
     let src = sources
         .iter()
         .map(|one| if shape.glob { one.replace(['\'', '"'], "") } else { quote_command_argument(one) })
         .collect::<Vec<_>>()
         .join(" ");
-    let mut parts: Vec<String> = vec!["theme".into(), "build".into()];
+    let mut parts: Vec<String> = words.group.split(' ').chain(std::iter::once(words.build)).map(quote_command_argument).collect();
     if shape.family || shape.family_key.is_some() {
         parts.push("--family".into());
     }

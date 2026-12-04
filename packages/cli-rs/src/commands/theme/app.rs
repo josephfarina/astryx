@@ -772,30 +772,40 @@ fn print_app(out: &mut Out, r: &AppResult, cwd: &Path) {
     let _ = cwd;
 }
 
-fn fail(out: &mut Out, e: ApiError) -> CmdResult {
-    super::fail(out, e)
+fn fail(inv: &Invocation, out: &mut Out, e: ApiError) -> CmdResult {
+    super::fail(inv, out, e)
 }
 
 /// `themeError(err, words, fallback)`: a refusal that names no command gets
 /// the fallback.
-fn fail_with(out: &mut Out, mut e: ApiError, fallback: Vec<Suggestion>) -> CmdResult {
+fn fail_with(inv: &Invocation, out: &mut Out, mut e: ApiError, fallback: Vec<Suggestion>) -> CmdResult {
     if e.suggestions.is_empty() {
         e.suggestions = fallback;
     }
-    super::fail(out, e)
+    super::fail(inv, out, e)
 }
 
 /// `themeCommand(words, sub, [], reason)`.
 fn theme_command(inv: &Invocation, sub: &str, reason: &str) -> Suggestion {
-    Suggestion::new(format!("{} theme {sub}", crate::cli::env::cli_invocation(&inv.cwd)), reason)
+    super::words::theme_command(inv, sub, &[], reason)
 }
 
 fn finish_app(inv: &Invocation, out: &mut Out, r: Result<AppResult, ApiError>, fallback_reason: &str) -> CmdResult {
     let r = match r {
         Ok(r) => r,
-        Err(e) => return fail_with(out, e, vec![theme_command(inv, "list", fallback_reason)]),
+        Err(e) => return fail_with(inv, out, e, vec![theme_command(inv, "list", fallback_reason)]),
     };
     super::warn_theme_integration_issues(inv, out);
+    // `inGroupNotes(result, words)`: the notes in the words of the group.
+    let mut r = r;
+    let words = super::words::words_of(inv);
+    if let Some(Value::Array(notes)) = r.data.get_mut("notes") {
+        for n in notes.iter_mut() {
+            if let Value::String(t) = n {
+                *t = super::words::in_group_words(t, words, &inv.argv);
+            }
+        }
+    }
     if inv.json() {
         out.json_out("theme.app", r.package.as_deref().map(sv), Value::Object(r.data.clone()), None);
     } else {
@@ -885,11 +895,12 @@ fn list_block(themes: &[Theme]) -> Block {
 }
 
 fn next_steps(inv: &Invocation, run: &str) -> String {
-    let fork = format!("Fork source: {run} theme eject <slug> [target-path]");
+    let group = super::words::words_of(inv).group;
+    let fork = format!("Fork source: {run} {group} eject <slug> [target-path]");
     if crate::discovery::release::is_outside_project(&fsutil::path_str(&inv.cwd)) {
         fork
     } else {
-        format!("Import one: {run} theme add <slug> [--package <package>]\n{fork}")
+        format!("Import one: {run} {group} add <slug> [--package <package>]\n{fork}")
     }
 }
 
@@ -901,7 +912,7 @@ pub fn list_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         Err(_) => None,
         Ok(_) => match state::read(&cwd) {
             Ok(s) => Some(s),
-            Err(e) => return fail(out, theme_err(e)),
+            Err(e) => return fail(inv, out, theme_err(e)),
         },
     };
     let project_dir = st.as_ref().map(|s| s.project_dir.clone()).unwrap_or_else(|| fsutil::normalize(&cwd));

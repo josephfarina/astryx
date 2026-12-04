@@ -26,10 +26,10 @@ pub fn collect(core_src: &str) -> Vec<Target> {
 pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let filter = inv.arg(0).map(String::from);
     let cwd = fsutil::path_str(&inv.cwd);
-    let fallback = || Suggestion::new(format!("{} theme targets", crate::cli::env::cli_invocation(&inv.cwd)), "every theming target");
+    let fallback = || super::words::theme_command(inv, "targets", &[], "every theming target");
     let core = match crate::discovery::paths::require_core_dir(&cwd) {
         Ok(d) => d,
-        Err(e) => return super::fail(out, ApiError::with(&e.message, vec![fallback()], e.code)),
+        Err(e) => return super::fail(inv, out, ApiError::with(&e.message, vec![fallback()], e.code)),
     };
     let all = collect(&fsutil::join(&core, "src"));
     let needle = normalize_filter(filter.as_deref());
@@ -62,7 +62,7 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
                     .map(|n| Suggestion::new(crate::cli::env::format_cli_command_at(&inv.cwd, &format!("theme targets {n}")), "has theming targets"))
                     .collect()
             };
-            return super::fail(out, ApiError::with(
+            return super::fail(inv, out, ApiError::with(
                 &format!(
                     "No theming target matches \"{}\". Run `{list_all}` with no filter for the whole list.",
                     filter.as_deref().unwrap_or("")

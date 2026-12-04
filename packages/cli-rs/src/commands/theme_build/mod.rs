@@ -83,11 +83,14 @@ pub struct BuildFlags {
     pub icons_specifier: Option<String>,
     pub family: bool,
     pub family_key: Option<String>,
+    /// The words of the group that runs the build.
+    pub words: &'static crate::commands::theme::words::ThemeWords,
 }
 
 impl BuildFlags {
     pub(crate) fn from(inv: &Invocation) -> BuildFlags {
         BuildFlags {
+            words: crate::commands::theme::words::words_of(inv),
             out: inv.opt_str("out").map(String::from),
             watch: inv.flag("watch"),
             check: inv.flag("check"),
@@ -114,8 +117,8 @@ impl BuildFlags {
 
 /// `themeCommand(words, sub, args, reason)`: a command of this CLI as this
 /// project runs it, each argument quoted for the shell.
-pub fn theme_command(cwd: &str, sub: &str, args: &[String], reason: &str) -> Suggestion {
-    let mut parts = vec![get_cli_invocation(Some(cwd)), "theme".to_string(), sub.to_string()];
+pub fn theme_command(words: &crate::commands::theme::words::ThemeWords, cwd: &str, sub: &str, args: &[String], reason: &str) -> Suggestion {
+    let mut parts = vec![get_cli_invocation(Some(cwd)), words.group.to_string(), sub.to_string()];
     parts.extend(args.iter().map(|a| quote_command_argument(a)));
     Suggestion::new(parts.join(" "), reason)
 }
@@ -172,7 +175,7 @@ pub fn build_without(cwd: &str, files: &[String], o: &BuildFlags, drop: &[&str],
         args.push("--icons-specifier".into());
         args.push(v.into());
     }
-    theme_command(cwd, "build", &args, reason)
+    theme_command(o.words, cwd, o.words.build, &args, reason)
 }
 
 /// `globSources(pattern)`: the theme sources a glob matches.
@@ -203,9 +206,9 @@ fn glob_suggestions(pattern: &str, o: &BuildFlags, cwd: &str) -> Vec<Suggestion>
             return vec![];
         }
         let shape = source::Shape { family: true, family_key: o.key_t().map(String::from), ..Default::default() };
-        return vec![Suggestion::new(source::build_suggestion(&sources, &mode, cwd, &shape), reason)];
+        return vec![Suggestion::new(source::build_suggestion_in(o.words, &sources, &mode, cwd, &shape), reason)];
     }
-    sources.iter().map(|s| Suggestion::new(source::build_one(s, &mode, cwd), reason.clone())).collect()
+    sources.iter().map(|s| Suggestion::new(source::build_suggestion_in(o.words, &[s.clone()], &mode, cwd, &source::Shape::default()), reason.clone())).collect()
 }
 
 /// `theme build <files...>` (the build action of `clients/cli/commands/theme.mjs`).
@@ -223,7 +226,9 @@ pub fn build(inv: &Invocation, out: &mut Out) -> CmdResult {
         }
         let globby = file.chars().any(|c| matches!(c, '*' | '?' | '[' | ']' | '{' | '}'));
         let guesses = if globby { vec![] } else { source::theme_source_guesses(file, &cwd) };
-        let by = if globby || !guesses.is_empty() { None } else { source::generated_source_command(&file_path) };
+        // An editor theme's own source, deleted by hand: the group writes it again.
+        let rewrite = if globby { None } else { o.words.missing_source.and_then(|f| f(file, &cwd)) };
+        let by = if rewrite.is_some() || globby || !guesses.is_empty() { None } else { source::generated_source_command(&file_path) };
         if let Some(by) = by {
             let suggestions = match by.strip_prefix("astryx") {
                 Some(rest) if rest.is_empty() || rest.starts_with(char::is_whitespace) => vec![Suggestion::new(
@@ -239,12 +244,14 @@ pub fn build(inv: &Invocation, out: &mut Out) -> CmdResult {
                 suggestions,
             );
         }
-        let suggestions = if globby {
+        let suggestions = if let Some(r) = rewrite {
+            vec![r]
+        } else if globby {
             glob_suggestions(file, &o, &cwd)
         } else if !guesses.is_empty() {
-            guesses.iter().map(|g| Suggestion::new(source::build_one(g, &o.mode(), &cwd), "a theme source that exists")).collect()
+            guesses.iter().map(|g| Suggestion::new(source::build_suggestion_in(o.words, &[g.clone()], &o.mode(), &cwd, &source::Shape::default()), "a theme source that exists")).collect()
         } else {
-            vec![theme_command(&cwd, "template", &["theme.template.ts".into()], "start a theme source from the annotated template")]
+            vec![theme_command(o.words, &cwd, "template", &["theme.template.ts".into()], "start a theme source from the annotated template")]
         };
         return refuse(out, &format!("File not found: {file_path}"), "ERR_FILE_NOT_FOUND", suggestions);
     }
@@ -252,7 +259,7 @@ pub fn build(inv: &Invocation, out: &mut Out) -> CmdResult {
     let build_fallback = if o.out_t().is_some() {
         vec![build_without(&cwd, &files, &o, &["out"], "write the outputs beside the source")]
     } else {
-        vec![theme_command(&cwd, "template", &["theme.template.ts".into()], "an annotated theme source that builds, to compare with")]
+        vec![theme_command(o.words, &cwd, "template", &["theme.template.ts".into()], "an annotated theme source that builds, to compare with")]
     };
 
     let real = |f: &str| {
@@ -296,7 +303,7 @@ pub fn build(inv: &Invocation, out: &mut Out) -> CmdResult {
             out,
             if o.family { "--family requires --family-key <key>" } else { "--family-key requires --family" },
             invalid,
-            vec![theme_command(&cwd, "build", &args, "build each theme on its own")],
+            vec![theme_command(o.words, &cwd, o.words.build, &args, "build each theme on its own")],
         );
     }
     if o.family && o.out_t().is_some() {

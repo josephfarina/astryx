@@ -475,17 +475,17 @@ fn base_installed(cwd: &str, like: &str) -> bool {
 }
 
 /// `buildStep(invocation, words, file)`.
-pub(crate) fn build_step(run: &str, cwd: &str, file: &str) -> String {
+pub(crate) fn build_step(run: &str, words: &super::words::ThemeWords, cwd: &str, file: &str) -> String {
     let abs = fsutil::resolve(cwd, file);
     let rel = fsutil::relative(cwd, &abs);
     if !rel.starts_with("..") {
-        return format!("{run} theme build {}", quote_arg(&rel));
+        return format!("{run} {} {} {}", words.group, words.build, quote_arg(&rel));
     }
     let dir = fsutil::dirname(&abs);
     let root = crate::discovery::paths::find_package_root(&dir).unwrap_or(dir);
     crate::discovery::package_manager::command_in_folder(
         &fsutil::relative(cwd, &root),
-        &format!("{run} theme build {}", quote_arg(&fsutil::relative(&root, &abs))),
+        &format!("{run} {} {} {}", words.group, words.build, quote_arg(&fsutil::relative(&root, &abs))),
     )
 }
 
@@ -495,14 +495,14 @@ pub fn eject_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     let overwrite = inv.flag("overwrite");
     let package = inv.opt_str("package").map(String::from);
     let cwd = fsutil::path_str(&inv.cwd);
-    let fallback = || Suggestion::new(format!("{} theme list", crate::cli::env::cli_invocation(&inv.cwd)), "the themes you can fork");
+    let fallback = || super::words::theme_command(inv, "list", &[], "the themes you can fork");
     let data = match eject_api(inv, &cwd, &slug, target.as_deref(), overwrite, package.as_deref(), out) {
         Ok(d) => d,
         Err(mut e) => {
             if e.suggestions.is_empty() {
                 e.suggestions = vec![fallback()];
             }
-            return super::fail(out, e);
+            return super::fail(inv, out, e);
         }
     };
     super::warn_theme_integration_issues(inv, out);
@@ -535,7 +535,7 @@ pub fn eject_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
             None => format!("The fork imports packages this app lacks: {}. Install them first.", missing.join(", ")),
         }));
     }
-    blocks.push(text(&format!("This is a local fork. Build it with {}.", build_step(&run, &cwd, &fsutil::join(&get("outputDir"), &get("entry"))))));
+    blocks.push(text(&format!("This is a local fork. Build it with {}.", build_step(&run, super::words::words_of(inv), &cwd, &fsutil::join(&get("outputDir"), &get("entry"))))));
     blocks.push(text(&format!(
         "To make or change a theme: the experimental theme editor, {run} experimental theme editor new <name> --like {}.",
         editor_base(inv, &get("slug"), &cwd)

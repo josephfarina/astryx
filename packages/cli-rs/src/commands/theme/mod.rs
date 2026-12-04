@@ -14,14 +14,15 @@ pub mod shared;
 pub mod state;
 pub mod targets;
 pub mod template;
+pub mod words;
 
-use crate::cli::command::{CmdResult, ErrorOpts, Invocation, Out};
+use crate::cli::command::{CmdResult, Invocation, Out};
 use crate::commands::template::ApiError;
 
-/// Print an API error through `cliError`, as every theme action's catch does.
-pub(crate) fn fail(out: &mut Out, e: ApiError) -> CmdResult {
-    let opts = if e.code.is_empty() { ErrorOpts::default() } else { ErrorOpts::code(&e.code) };
-    out.cli_error(&e.message, opts.suggestions(e.suggestions))
+/// Print an API error through `cliError`, as every theme action's catch
+/// does (`themeError`): in the words of the group that ran the command.
+pub(crate) fn fail(inv: &Invocation, out: &mut Out, e: ApiError) -> CmdResult {
+    words::theme_error(inv, out, e, Vec::new())
 }
 
 /// `warnOnThemeIntegrationIssues(json)`.

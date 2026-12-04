@@ -29,16 +29,14 @@ pub struct TemplateResult {
 pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let cwd = fsutil::path_str(&inv.cwd);
     let overwrite = inv.flag("overwrite");
-    let res = match theme_template(&inv.cli_root, &cwd, inv.arg(0), overwrite) {
+    let words = super::words::words_of(inv);
+    let res = match theme_template(&inv.cli_root, &cwd, inv.arg(0), overwrite, words.template_editor_files_only) {
         Ok(r) => r,
         Err(mut e) => {
             if e.suggestions.is_empty() {
-                e.suggestions = vec![Suggestion::new(
-                    format!("{} theme template", crate::cli::env::cli_invocation(&inv.cwd)),
-                    "write the template at the project root",
-                )];
+                e.suggestions = vec![super::words::theme_command(inv, "template", &[], "write the template at the project root")];
             }
-            return super::fail(out, e);
+            return super::fail(inv, out, e);
         }
     };
     if res.written && crate::discovery::paths::find_package_root(&cwd).is_none() && !inv.json() {
@@ -62,7 +60,7 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
         match (&res.overwritable, &res.alternative) {
             (Some(false), Some(alt)) => {
                 blocks.push(text("It is not a theme template that --overwrite may replace. Write the template to a new file:"));
-                blocks.push(code(&format!("{invocation} theme template {}", crate::discovery::package_manager::quote_command_argument(alt))));
+                blocks.push(code(&format!("{invocation} {} template {}", words.group, crate::discovery::package_manager::quote_command_argument(alt))));
             }
             _ => blocks.push(text("Pass --overwrite to replace it with a fresh copy.")),
         }
@@ -72,7 +70,7 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     out.emit(&[
         text(&format!("[ok] Wrote {}", res.path)),
         text("It documents every defineTheme field, the token families, and the component override syntax. Copy what you need into your own theme file, then delete it."),
-        code(&super::eject::build_step(&invocation, &cwd, &res.path)),
+        code(&super::eject::build_step(&invocation, words, &cwd, &res.path)),
     ]);
     Ok(())
 }
@@ -80,7 +78,7 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
 /// `themeTemplate({targetPath, overwrite, cwd})`: returns (relative path,
 /// written). No path is the project root's `theme.template.ts`.
 pub fn write(cli_root: &Path, cwd: &str, target: Option<&str>, overwrite: bool) -> Result<(String, bool), ApiError> {
-    theme_template(cli_root, cwd, target, overwrite).map(|r| (r.path, r.written))
+    theme_template(cli_root, cwd, target, overwrite, false).map(|r| (r.path, r.written))
 }
 
 /// `isReplaceableThemeFile(file)`: a theme source by its name, or a file
@@ -124,7 +122,7 @@ fn posix_join(a: &str, b: &str) -> String {
 }
 
 /// `writeThemeTemplate(options, editorFilesOnly = false)`.
-pub fn theme_template(cli_root: &Path, cwd: &str, typed: Option<&str>, overwrite: bool) -> Result<TemplateResult, ApiError> {
+pub fn theme_template(cli_root: &Path, cwd: &str, typed: Option<&str>, overwrite: bool, editor_files_only: bool) -> Result<TemplateResult, ApiError> {
     let target_path = typed.unwrap_or(DEFAULT_PATH).to_string();
     let trimmed = target_path.trim();
     let suggested = {
@@ -191,9 +189,29 @@ pub fn theme_template(cli_root: &Path, cwd: &str, typed: Option<&str>, overwrite
         fsutil::dirname(&resolved)
     };
     let record = if exists { editor_theme_record(&real_dir) } else { None };
-    // `editorFilesOnly` is false for `theme template`: any file in an editor
-    // theme's folder is the editor's.
-    let editor_file = record.is_some();
+    // The editor's own files are `<folder>.*` beside its settings; with
+    // `editor_files_only` any other file there (an earlier template) is the
+    // person's. Names compare in any case, an existing file by what it is
+    // on disk.
+    let folder = fsutil::basename(&real_dir).to_lowercase();
+    let same_file = |other: &str| {
+        use std::os::unix::fs::MetadataExt;
+        match (std::fs::metadata(&resolved), std::fs::metadata(other)) {
+            (Ok(a), Ok(b)) => a.ino() == b.ino() && a.dev() == b.dev(),
+            _ => false,
+        }
+    };
+    let editor_file = record.is_some()
+        && (!editor_files_only
+            || fsutil::basename(&resolved).to_lowercase().starts_with(&format!("{folder}."))
+            || std::fs::read_dir(&real_dir)
+                .map(|rd| {
+                    rd.flatten().any(|e| {
+                        let name = e.file_name().to_string_lossy().to_lowercase();
+                        name.starts_with(&format!("{folder}.")) && same_file(&fsutil::join(&real_dir, &e.file_name().to_string_lossy()))
+                    })
+                })
+                .unwrap_or(false));
     if overwrite && editor_file {
         return Err(ApiError::with(
             &format!(
