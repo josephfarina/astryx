@@ -1,7 +1,7 @@
 //! `storedProblems(ctx, slug, data, skip)` (`_check.mjs`) for a theme of
 //! whole-theme settings: every saved setting the editor no longer accepts.
-//! A theme holding a setting on a part, or a part property, is checked by
-//! readers not cloned yet.
+//! A setting on a part or a part property is checked where it applies
+//! (its part, group, state and variant) and as `set` checks it typed.
 
 use super::context::Ctx;
 use super::err::{not_cloned, Fail, R};
@@ -37,11 +37,11 @@ impl Skip<'_> {
 /// accepts. (A theme that holds one is refused, or built as an earlier
 /// editor built it, by readers not cloned yet.)
 pub fn stored_ok(ctx: &Ctx, slug: &str, data: &ThemeData, skip: Skip) -> R<()> {
-    if data.settings.iter().any(|x| super::compile::js::truthy(&x.fields, "on") || x.str("source") == Some("property")) {
-        return not_cloned("experimental theme editor: the checks of a saved setting on a part (storedProblems)");
-    }
     let tokens = super::parts::token_defaults(&ctx.project);
     let found = || not_cloned("experimental theme editor: a saved setting the editor no longer accepts (storedProblems)");
+    if part_problem(ctx, slug, data, &skip, &tokens)? {
+        return found();
+    }
     let palette = |t: &str| super::tables::palette_dials().iter().any(|d| *d == t);
     let skip_thing = skip.thing().to_string();
     for s in &data.settings {
@@ -103,4 +103,101 @@ pub fn stored_ok(ctx: &Ctx, slug: &str, data: &ThemeData, skip: Skip) -> R<()> {
         }
     }
     Ok(())
+}
+
+/// The whole-theme dials that take no part.
+const WHOLE_ONLY: [&str; 9] = ["surfaces", "buttons", "badges", "base", "mode", "vibrancy", "text-size", "headings", "type"];
+
+/// Whether a saved setting on a part, or a part property, is one the
+/// editor no longer accepts: where it applies names no part, group, state
+/// or variant of this Core, or `set` refuses it as typed (storedProblems'
+/// scope checks and its checkSetting of each part setting).
+fn part_problem(ctx: &Ctx, slug: &str, data: &ThemeData, skip: &Skip, tokens: &crate::json::Map<String, crate::json::Value>) -> R<bool> {
+    use super::compile::js::truthy;
+    let skip_thing = skip.thing().to_string();
+    let palette = |t: &str| super::tables::palette_dials().iter().any(|d| *d == t);
+    let groups = super::compile::parts::groups_of(ctx);
+    for s in &data.settings {
+        let thing = s.str("thing").unwrap_or("");
+        if thing == skip_thing {
+            continue;
+        }
+        let x = &s.fields;
+        let on = super::compile::js::tf(x, "on");
+        let t = on.and_then(|o| super::compile::parts::target(ctx, o));
+        let source = s.str("source");
+        let value = super::jsv::string(x.get("value")).replace("undefined", "");
+        let problem = (|| {
+            if let Some(o) = on {
+                if t.is_none() && !groups.contains_key(o) && !(thing == "font" && ["body", "heading", "code"].contains(&o)) {
+                    return true;
+                }
+            }
+            if source == Some("token") && !tokens.contains_key(thing) {
+                return true;
+            }
+            if source == Some("property") && on.is_none() {
+                return true;
+            }
+            if source == Some("property") && !thing.starts_with("--") && !super::tables::css_properties().contains(thing) {
+                return true;
+            }
+            if source == Some("property") && !thing.starts_with("--") && super::prop_problem::property_problem(thing, &value).is_some() {
+                return true;
+            }
+            if source == Some("dial") && on.is_some() && (WHOLE_ONLY.contains(&thing) || palette(thing)) {
+                return true;
+            }
+            if truthy(x, "mode") && source == Some("dial") && !palette(thing) {
+                return true;
+            }
+            if truthy(x, "mode") && super::jsr::test(r"^\s*light-dark\(", "i", &value) {
+                return true;
+            }
+            if let (Some(_), Some(st)) = (&t, super::compile::js::tf(x, "state")) {
+                let read = super::compile::saved::saved_state_read(ctx, x).unwrap_or_else(|| st.to_string());
+                if !super::part_scope::states_hold(&super::compile::parts::part_states(ctx, on.unwrap()), &read) {
+                    return true;
+                }
+            }
+            if let (Some(_), Some(w)) = (&t, super::compile::js::tf(x, "when")) {
+                let values = super::compile::parts::variant_values(ctx, on.unwrap());
+                for piece in w.split('+') {
+                    let mut b = piece.split(':');
+                    let (prop, v) = (b.next().unwrap_or(""), b.next().unwrap_or("undefined"));
+                    match values.get(prop) {
+                        None => return true,
+                        Some(vals) if !vals.is_empty() && !vals.iter().any(|y| y == v) => return true,
+                        _ => {}
+                    }
+                }
+            }
+            false
+        })();
+        if problem {
+            return Ok(true);
+        }
+    }
+    for (i, s) in data.settings.iter().enumerate() {
+        if skip.replaced(s) {
+            continue;
+        }
+        let source = s.str("source");
+        if !(source == Some("property") || (source == Some("dial") && s.str("thing") == Some("font"))) {
+            continue;
+        }
+        let x = &s.fields;
+        let mut others = ThemeData { settings: data.settings.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, y)| y.clone()).collect(), ..data.clone() };
+        if truthy(x, "mode") {
+            others.mode = "both".into();
+        }
+        let get = |k: &str| super::compile::js::sf(x, k).map(String::from);
+        let flags = super::check::Flags { on: get("on"), when: get("when"), state: get("state"), mode: get("mode"), only: truthy(x, "only"), saved: true, ..Default::default() };
+        match super::check::check_setting(ctx, slug, &others, s.str("thing").unwrap_or(""), s.str("value"), &flags, false) {
+            Ok(_) => {}
+            Err(Fail::NotCloned(w)) => return Err(Fail::NotCloned(w)),
+            Err(Fail::A(_)) => return Ok(true),
+        }
+    }
+    Ok(false)
 }

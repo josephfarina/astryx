@@ -504,7 +504,7 @@ fn dial_with_mode(slug: &str, thing: &str, v: &str, mut s: Map<String, Value>) -
 
 /// `sharedControlHeight(ctx, {...s, source: 'property'})`: the size token a
 /// height set on a control is written as: (size, token, own, setting).
-fn shared_control_height(ctx: &Ctx, s: &Map<String, Value>) -> Option<(String, String, bool, Map<String, Value>)> {
+pub(crate) fn shared_control_height(ctx: &Ctx, s: &Map<String, Value>) -> Option<(String, String, bool, Map<String, Value>)> {
     let on = s.get("on").and_then(|v| v.as_str())?;
     if s.contains_key("state") {
         return None;

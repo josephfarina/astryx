@@ -589,3 +589,207 @@ pub fn dial_covered_notes(ctx: &Ctx, data: &ThemeData, s: &Obj, tokens: &[String
     }
     notes
 }
+
+/// changeOnce's `drawnAlready`: a new plain part setting that only writes
+/// what Core already draws there at rest is not written (taken back out of
+/// `data`), and gives the style lines it would have written.
+pub fn drawn_already(ctx: &Ctx, data: &mut ThemeData, s: &super::types::Setting, compiled_before: &Value, base: &Value) -> R<Option<Vec<String>>> {
+    let x = &s.fields;
+    if !truthy(x, "on") || truthy(x, "when") || truthy(x, "state") || truthy(x, "mode") || tf(x, "source") == Some("token") {
+        return Ok(None);
+    }
+    let trial = super::compile::compile_theme(ctx, &mut data.clone(), base)?;
+    let raw = super::set::styled_changes_with(ctx, compiled_before, &trial, base, false)?;
+    let same_tokens = crate::json::stringify(trial.get("tokens").unwrap_or(&Value::Null), 0) == crate::json::stringify(compiled_before.get("tokens").unwrap_or(&Value::Null), 0);
+    if !raw.is_empty() && same_tokens && super::set::styled_changes_with(ctx, compiled_before, &trial, base, true)?.is_empty() {
+        data.settings.retain(|y| y != s);
+        return Ok(Some(raw));
+    }
+    Ok(None)
+}
+
+/// The own-source hits of a change on a part (`ownPartHits`): each changed
+/// property of a part's plain or variant rule (or a state block in it) the
+/// theme's own source sets on that same rule, as `(target, key, state,
+/// prop, value)`.
+pub fn own_part_hits(ctx: &Ctx, cwd: &std::path::Path, slug: &str, before: &Value, after: &Value) -> Vec<(String, String, Option<String>, String, Option<String>)> {
+    let _ = ctx;
+    let empty = crate::json::Map::new();
+    let a = before.get("components").and_then(|c| c.as_object()).unwrap_or(&empty);
+    let b = after.get("components").and_then(|c| c.as_object()).unwrap_or(&empty);
+    let keys = |x: Option<&crate::json::Map<String, Value>>, y: Option<&crate::json::Map<String, Value>>| super::compile::js::uniq(x.map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default().into_iter().chain(y.map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default()));
+    let st = |v: Option<&Value>| v.map(|x| crate::json::stringify(x, 0)).unwrap_or_default();
+    let mut hits = vec![];
+    for target in keys(Some(a), Some(b)) {
+        let (ta, tb) = (a.get(&target).and_then(|v| v.as_object()), b.get(&target).and_then(|v| v.as_object()));
+        for key in keys(ta, tb) {
+            if key != "base" && !key.starts_with("variant:") {
+                continue;
+            }
+            let x = ta.and_then(|m| m.get(&key)).and_then(|v| v.as_object());
+            let y = tb.and_then(|m| m.get(&key)).and_then(|v| v.as_object());
+            fn compare(cwd: &std::path::Path, slug: &str, target: &str, key: &str, xs: Option<&crate::json::Map<String, Value>>, ys: Option<&crate::json::Map<String, Value>>, state: Option<&str>, hits: &mut Vec<(String, String, Option<String>, String, Option<String>)>) {
+                let props = super::compile::js::uniq(xs.map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default().into_iter().chain(ys.map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default()));
+                let mut own: Option<indexmap::IndexMap<String, Option<String>>> = None;
+                for prop in props {
+                    let (xv, yv) = (xs.and_then(|m| m.get(&prop)), ys.and_then(|m| m.get(&prop)));
+                    if xv.map(|v| crate::json::stringify(v, 0)) == yv.map(|v| crate::json::stringify(v, 0)) {
+                        continue;
+                    }
+                    if prop.starts_with(':') {
+                        if state.is_none() {
+                            compare(cwd, slug, target, key, xv.and_then(|v| v.as_object()), yv.and_then(|v| v.as_object()), Some(&prop), hits);
+                        }
+                        continue;
+                    }
+                    let css = if prop.starts_with("--") { prop.clone() } else { jsr::replace_fn("[A-Z]", "g", &prop, |m| format!("-{}", m[0].unwrap_or("").to_lowercase())) };
+                    let o = own.get_or_insert_with(|| super::compile::own_source::own_part_tokens(cwd, slug, target, key, state));
+                    if let Some(v) = o.get(&css) {
+                        hits.push((target.to_string(), key.to_string(), state.map(String::from), css, v.clone()));
+                    }
+                }
+            }
+            let _ = st;
+            compare(cwd, slug, &target, &key, x, y, None, &mut hits);
+        }
+    }
+    hits
+}
+
+/// The note of a part setting in a state on a part whose derived
+/// variables Core writes from the plain value only.
+pub fn state_derived_notes(ctx: &Ctx, s: &Obj, parts: &[String]) -> Vec<String> {
+    let Some(state) = tf(s, "state") else { return vec![] };
+    if !truthy(s, "on") {
+        return vec![];
+    }
+    let thing = js_str(s.get("thing"));
+    let prop = if thing == "corners" || thing.ends_with("radius") {
+        "borderRadius".to_string()
+    } else if thing == "padding" || thing == "spacing" {
+        "padding".to_string()
+    } else {
+        super::names::camel(&thing)
+    };
+    let vars = super::compile::js::uniq(parts.iter().flat_map(|t| super::check_part::derived_of_pub(ctx, t).into_iter().filter(|d| d["property"].as_str() == Some(prop.as_str())).flat_map(|d| strs(d.get("vars"))).collect::<Vec<_>>()));
+    if vars.is_empty() {
+        return vec![];
+    }
+    vec![format!("in the {state} state, {} (which Core sets from the plain value, for what is drawn inside the part) keeps the plain value", vars.join(", "))]
+}
+
+/// The note of a border-radius of several corners on a part whose content
+/// Core gives one radius.
+pub fn radius_corner_notes(ctx: &Ctx, s: &Obj) -> Vec<String> {
+    let value = js_str(s.get("value"));
+    let Some(on) = tf(s, "on") else { return vec![] };
+    if tf(s, "source") != Some("property") || tf(s, "thing") != Some("border-radius") || !jsr::test(r"\s|\/", "", jsr::trim(&value)) {
+        return vec![];
+    }
+    let one = super::check_part::derived_of_pub(ctx, on).iter().any(|d| d["property"].as_str() == Some("borderRadius") && !strs(d.get("vars")).is_empty() && !super::jsv::truthy(d.get("corners")));
+    if !one {
+        return vec![];
+    }
+    let first = jsr::split(r"[\s/]+", "", jsr::trim(&value)).into_iter().next().unwrap_or_default();
+    vec![format!("each corner of {on} takes its own radius; the content that reaches its edges takes one, {first}, for every corner (Core gives it a single radius)")]
+}
+
+/// The notes of a plain part rule whose value matches what the part draws
+/// today from a token: written as the person's own.
+pub fn own_value_notes(ctx: &Ctx, styled: &[String], compiled_before: &Value, base: &Value) -> Vec<String> {
+    styled
+        .iter()
+        .filter_map(|line| {
+            let m = jsr::exec(r"^([a-z0-9-]+): ([a-z-]+) (.+)$", "", line)?;
+            let (part, prop, value) = (m[1].clone()?, m[2].clone()?, m[3].clone()?);
+            let r#ref = super::set::core_at_rest(ctx, &part, &prop, false)?;
+            let now = super::set::core_at_rest_resolved(ctx, &part, &prop, compiled_before, base)?;
+            (now == value && r#ref != value && r#ref.contains("var(")).then(|| format!("{part} already draws {prop} {now} at rest (from {}): this writes {now} as its own, so it holds if that token changes", r#ref))
+        })
+        .collect()
+}
+
+/// `nowAppliesIn`'s part branches: what the own source sets on the part's
+/// rule, else what still reaches where the removed part setting applied
+/// (the same thing on the part or its group, an exact property a dial
+/// competed with, the dial that writes a removed property).
+pub fn now_applies_on_part(ctx: &Ctx, data: &ThemeData, removed: &super::types::Setting, base: &Value, own_first: bool) -> Option<String> {
+    use super::compile::saved::describe;
+    let x = &removed.fields;
+    let on = tf(x, "on")?;
+    let thing = js_str(x.get("thing"));
+    let source = tf(x, "source");
+    if own_first {
+        if source == Some("token") || source == Some("property") {
+            let when = tf(x, "when").unwrap_or("base");
+            let st = tf(x, "state").map(|s| format!(":{s}"));
+            let own = super::compile::own_source::own_part_tokens(&ctx.project.cwd, &data.name, on, when, st.as_deref());
+            if let Some(v) = own.get(&thing) {
+                return Some(format!(
+                    "{thing} = {} on {on}{}{} (set in {}.theme.ts)",
+                    v.clone().unwrap_or_else(|| "its value".into()),
+                    tf(x, "state").map(|s| format!(" :{s}")).unwrap_or_default(),
+                    tf(x, "when").map(|w| format!(" when {w}")).unwrap_or_default(),
+                    data.name
+                ));
+            }
+        }
+        return None;
+    }
+    let fam = super::compile::js::family_of(on);
+    let key = |y: &Obj, k: &str| tf(y, k).unwrap_or("").to_string();
+    let find = |scoped: &dyn Fn(&Obj) -> bool| {
+        data.settings.iter().rev().find(|y| {
+            let f = &y.fields;
+            js_str(f.get("thing")) == thing && *y != removed && (!truthy(f, "mode") || f.get("mode") == x.get("mode")) && (tf(f, "on") == Some(on) || (fam.is_some() && tf(f, "on") == fam.as_deref())) && scoped(f)
+        })
+    };
+    let reaches = if truthy(x, "when") || truthy(x, "state") { find(&|f| key(f, "when") == key(x, "when") && key(f, "state") == key(x, "state")) } else { None }.or_else(|| find(&|f| !truthy(f, "when") && !truthy(f, "state")));
+    if let Some(r) = reaches {
+        return Some(describe(&r.fields));
+    }
+    let dial_property = |d: &str| -> Option<&'static str> {
+        match d {
+            "corners" => Some("radius$"),
+            "spacing" => Some("^(padding|gap)(-|$)"),
+            _ => None,
+        }
+    };
+    if source == Some("dial") {
+        if let Some(re) = dial_property(&thing) {
+            if let Some(e) = data.settings.iter().find(|y| y.str("source") == Some("property") && y.str("on") == Some(on) && jsr::test(re, "", y.str("thing").unwrap_or(""))) {
+                return Some(describe(&e.fields));
+            }
+        }
+    }
+    if source == Some("property") {
+        let targets = parts(ctx, x);
+        let writer = data.settings.iter().rev().find(|y| {
+            let f = &y.fields;
+            tf(f, "source") == Some("dial")
+                && *y != removed
+                && (!truthy(f, "on") || tf(f, "on") == Some(on) || (fam.is_some() && tf(f, "on") == fam.as_deref()))
+                && key(f, "when") == key(x, "when")
+                && key(f, "state") == key(x, "state")
+                && super::show::part_values::dial_writes(ctx, data, y, base).iter().any(|k| {
+                    let mut b = k.split('\0');
+                    let (t, p) = (b.next().unwrap_or(""), b.next().unwrap_or(""));
+                    targets.iter().any(|x| x == t) && p == thing
+                })
+        });
+        if let Some(w) = writer {
+            return Some(describe(&w.fields));
+        }
+        let dial = ["corners", "spacing"].into_iter().find(|d| jsr::test(dial_property(d).unwrap(), "", &thing));
+        if let Some(d) = dial {
+            let from = data.settings.iter().rev().find(|y| {
+                let f = &y.fields;
+                tf(f, "thing") == Some(d) && (tf(f, "on") == Some(on) || (fam.is_some() && tf(f, "on") == fam.as_deref()) || !truthy(f, "on")) && key(f, "when") == key(x, "when") && key(f, "state") == key(x, "state")
+            });
+            if let Some(f) = from {
+                return Some(describe(&f.fields));
+            }
+        }
+    }
+    None
+}

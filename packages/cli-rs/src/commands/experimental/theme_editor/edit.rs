@@ -551,6 +551,9 @@ fn change_once(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &Chan
     if super::set::takes(thing, scoped, cwd, slug) {
         return super::set::change_dial(sub, cwd, slug, thing, value, o.png);
     }
+    if super::set::takes_part(thing, sc, cwd, slug) {
+        return super::set::change_setting(sub, cwd, slug, thing, value, o.png, sc);
+    }
     // A set of a whole-theme setting given only --mode: the checks refuse
     // most (a dial is the same in both modes); what they take is not
     // cloned yet.
