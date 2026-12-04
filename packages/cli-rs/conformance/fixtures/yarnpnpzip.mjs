@@ -20,7 +20,12 @@ export default function (dir, h) {
   delete pj.devDependencies;
   delete pj.scripts;
   fs.writeFileSync(path.join(pkgDir, 'package.json'), `${JSON.stringify(pj, null, 2)}\n`);
-  run('tar', ['-czf', path.join(dir, 'vendor/core.tgz'), '-C', path.join(dir, 'vendor'), '--transform', 's,^pkg,package,', 'pkg']);
+  // The tarball's bytes name Yarn's locator hash, and so the cache zip's
+  // file name: pack it the same on every build (no clock, owner or umask).
+  const tar = path.join(dir, 'vendor/core.tar');
+  run('tar', ['-cf', tar, '-C', path.join(dir, 'vendor'), '--sort=name', '--mtime=@499162500', '--owner=0', '--group=0', '--numeric-owner', '--mode=a+rX,u+w,go-w', '--transform', 's,^pkg,package,', 'pkg']);
+  run('gzip', ['-n', tar]);
+  fs.renameSync(`${tar}.gz`, path.join(dir, 'vendor/core.tgz'));
   fs.rmSync(pkgDir, {recursive: true, force: true});
   h.writeJson(path.join(dir, 'package.json'), {
     name: 'pnpzip-app',
