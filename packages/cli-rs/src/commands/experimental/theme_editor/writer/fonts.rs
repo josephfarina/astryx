@@ -129,7 +129,8 @@ fn js_number(word: &str) -> f64 {
     }
 }
 
-fn face_of(children: &[Node]) -> Option<Face> {
+/// `faceOf(rule)` for an `@font-face` rule's children.
+pub fn face_of_rule(children: &[Node]) -> Option<Face> {
     let mut decls = vec![];
     walk_decls(children, &mut decls);
     let mut family: Option<String> = None;
@@ -162,7 +163,7 @@ pub fn font_faces(css: &str) -> Vec<Face> {
             match n {
                 Node::AtRule { name, children, .. } => {
                     if name.eq_ignore_ascii_case("font-face") {
-                        if let Some(f) = face_of(children) {
+                        if let Some(f) = face_of_rule(children) {
                             out.push(f);
                         }
                     }
@@ -282,6 +283,8 @@ pub struct FontPackage {
     pub family: String,
     pub installed: bool,
     pub of: Option<Setting>,
+    /// Which of the data's settings `of` is (the JS compares the object).
+    pub of_index: Option<usize>,
 }
 
 /// `fontPackages(ctx, data, {forNewApp})`.
@@ -295,7 +298,7 @@ pub fn font_packages_at(cwd: &Path, data: &ThemeData, for_new_app: bool) -> R<Ve
     let is_installed = |pkg: &str| package_installed(cwd, pkg);
     let loads = |pkg: &str| -> R<bool> { Ok(is_installed(pkg) || (for_new_app && readers::is_open_font_package(pkg)?)) };
     let built = built_font_families(cwd, &data.name);
-    for s in &data.settings {
+    for (i, s) in data.settings.iter().enumerate() {
         if s.str("thing") != Some("font") {
             continue;
         }
@@ -317,7 +320,7 @@ pub fn font_packages_at(cwd: &Path, data: &ThemeData, for_new_app: bool) -> R<Ve
             continue;
         }
         let installed = is_installed(&pkg);
-        out.push(FontPackage { pkg, family: name, installed, of: Some(s.clone()) });
+        out.push(FontPackage { pkg, family: name, installed, of: Some(s.clone()), of_index: Some(i) });
     }
     let families: Vec<String> = if for_new_app {
         built_font_stacks(cwd, &data.name).unwrap_or_default().into_iter().filter_map(|s| s.into_iter().next()).collect()
@@ -330,7 +333,7 @@ pub fn font_packages_at(cwd: &Path, data: &ThemeData, for_new_app: bool) -> R<Ve
             continue;
         }
         let installed = is_installed(&pkg);
-        out.push(FontPackage { pkg, family, installed, of: None });
+        out.push(FontPackage { pkg, family, installed, of: None, of_index: None });
     }
     Ok(out)
 }

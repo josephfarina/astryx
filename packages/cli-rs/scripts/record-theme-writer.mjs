@@ -56,6 +56,7 @@ const editDir = path.join(cliRoot, 'api', 'theme-edit');
 const WRAPS = {
   [pathToFileURL(path.join(editDir, '_settings.mjs')).href]: ['settingsSource', 'runBuild'],
   [pathToFileURL(path.join(editDir, '_preview.mjs')).href]: ['writeAppCopyAt', 'copyFontsCss'],
+  [pathToFileURL(path.join(editDir, '_context.mjs')).href]: ['fontNotes'],
 };
 nodeModule.registerHooks({
   load(url, context, next) {
@@ -174,7 +175,7 @@ const prunedBaseParts = (theme, baseParts) => {
   return out;
 };
 
-const rec = {settingsSource: [], runBuild: [], appCopy: [], fonts: []};
+const rec = {settingsSource: [], runBuild: [], appCopy: [], fonts: [], fontNotes: []};
 const seen = new Set();
 const once = (kind, value) => {
   const key = `${kind}\0${JSON.stringify(value)}`;
@@ -242,6 +243,20 @@ globalThis.__writerRecorder = (name, fn, a) => {
       },
     );
   }
+  if (name === 'fontNotes') {
+    const [, data] = a;
+    const out = fn(...a);
+    const dir = path.join(cwd, 'themes', data.name);
+    const css = path.join(dir, `${data.name}.css`);
+    const ts = path.join(dir, `${data.name}.theme.ts`);
+    once('fontNotes', {
+      data: json(data),
+      css: fs.existsSync(css) ? fs.readFileSync(css, 'utf8') : null,
+      themeTs: fs.existsSync(ts) ? fs.readFileSync(ts, 'utf8') : null,
+      out: json(out),
+    });
+    return out;
+  }
   if (name === 'copyFontsCss') {
     const [, slug, data] = a;
     const out = fn(...a);
@@ -303,10 +318,15 @@ console.error(`corpus: ${sets.length} sets, ${news.length} news`);
 
 // Fuzzed values beside the literal ones: colors and the dials' own words.
 const hex = () => `#${Math.floor(rand() * 0xffffff).toString(16).padStart(6, '0')}`;
-const FONTS = ['Inter', 'inter', 'geist', 'Inter Tight', 'Inter Tight Variable', 'Source Sans 3', 'Georgia', 'Merriweather, Lora, serif', 'system', 'Butter Sans'];
+const FONTS = [
+  'Inter', 'inter', 'geist', 'Inter Tight', 'Inter Tight Variable', 'Source Sans 3', 'Georgia', 'Merriweather, Lora, serif',
+  'system', 'Butter Sans', 'SF Pro', 'SF Mono', 'Segoe UI', 'Comic Sans MS', 'comic', 'rounded', 'Helvetica Neue', 'Avenir',
+  'Lobster', '-apple-system', 'Menlo', 'Figtree', 'Fraunces', 'mono', 'serif', 'Arial', 'Proxima Nova', 'New York',
+];
 const fuzz = s => {
   const r = rand();
-  if (r > 0.9) return {thing: 'font', value: pick(FONTS), ...(rand() < 0.3 ? {on: 'heading'} : {})};
+  if (r > 0.95) return {thing: pick(['--font-family-heading', '--font-family-body', '--font-family-code']), value: pick(['Lora', 'Inter', 'Fira Code', 'Georgia', 'Lobster, cursive'])};
+  if (r > 0.85) return {thing: 'font', value: pick(FONTS), ...(rand() < 0.3 ? {on: 'heading'} : {})};
   if (r < 0.15 && /^#[0-9a-f]{3,8}$/i.test(s.value)) return {...s, value: hex()};
   if (r < 0.25) return {...s, mode: pick(['light', 'dark'])};
   return s;
@@ -314,6 +334,8 @@ const fuzz = s => {
 
 const theme = await import(pathToFileURL(path.join(editDir, 'theme-edit.mjs')).href);
 const preview = await import(pathToFileURL(path.join(editDir, '_preview.mjs')).href);
+const contextMod = await import(pathToFileURL(path.join(editDir, '_context.mjs')).href);
+const settingsMod = await import(pathToFileURL(path.join(editDir, '_settings.mjs')).href);
 const {APP_COPY_BUILT: APP_COPY_ENDINGS} = await import(pathToFileURL(path.join(editDir, '_settings.mjs')).href);
 const quiet = async fn => {
   const {log, error, warn} = console;
@@ -340,13 +362,40 @@ for (let t = 0; t < (reuse ? 0 : THEMES); t++) {
     console.error(`new ${slug} ${JSON.stringify(n)}: ${made.message.split('\n')[0]}`);
     continue;
   }
+  // Some themes' own source gives its typography, as a person may write it
+  // (inline, or from a module beside the theme), so the notes read it.
+  if (t % 5 === 3) {
+    const dir = path.join(cwd, 'themes', slug);
+    const ts = path.join(dir, `${slug}.theme.ts`);
+    const own = t % 10 === 3;
+    if (own)
+      fs.writeFileSync(
+        path.join(dir, 'type.ts'),
+        "export const brandType = {heading: {family: 'Lora', weight: 600}, code: {family: 'Fira Code'}};\n",
+      );
+    fs.writeFileSync(
+      ts,
+      fs
+        .readFileSync(ts, 'utf8')
+        .replace(
+          "import {defineTheme} from '@astryxdesign/core/theme';",
+          `import {defineTheme} from '@astryxdesign/core/theme';${own ? "\nimport {brandType} from './type';" : ''}`,
+        )
+        .replace(
+          `name: '${slug}',`,
+          `name: '${slug}',\n  typography: ${own ? 'brandType' : "{body: {family: 'Georgia'}, heading: {family: 'Lora', fallbacks: 'serif'}}"},`,
+        ),
+    );
+    await quiet(() => theme.themeEditShow(slug, {cwd}));
+  }
   for (let i = 0; i < STEPS; i++) {
     const {thing, value, ...o} = fuzz(pick(sets));
     await quiet(() => theme.themeEditSet(slug, thing, value, {...o, cwd}));
+    await quiet(async () => contextMod.fontNotes(await contextMod.context(cwd), settingsMod.loadTheme(cwd, slug)));
   }
   if (rand() < 0.3) await quiet(() => theme.themeEditUndo(slug, {cwd}));
   console.error(
-    `${slug}: ${rec.settingsSource.length} modules, ${rec.runBuild.length} builds, ${rec.appCopy.length} copies, ${rec.fonts.length} font lists`,
+    `${slug}: ${rec.settingsSource.length} modules, ${rec.runBuild.length} builds, ${rec.appCopy.length} copies, ${rec.fonts.length} font lists, ${rec.fontNotes.length} font notes`,
   );
 }
 
@@ -431,6 +480,7 @@ const shaped = {
   runBuild: rec.runBuild.map(e => stored(e)),
   appCopy: rec.appCopy.map(e => stored(e)),
   fonts: rec.fonts.map(e => ({...stored(e), data: stored(e.data, true)})),
+  fontNotes: rec.fontNotes.map(e => ({...stored(e), data: stored(e.data, true)})),
   bases: rec.bases,
 };
 // In the order first seen: a theme's next module or build follows its last.

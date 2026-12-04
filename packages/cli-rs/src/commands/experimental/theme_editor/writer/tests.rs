@@ -331,3 +331,37 @@ fn copy_fonts_css_matches_the_editor() {
     let _ = std::fs::remove_dir_all(&root);
     assert!(failures.is_empty(), "{} of {} font lists differ:\n{}", failures.len(), cases.len(), failures.iter().take(10).cloned().collect::<Vec<_>>().join("\n"));
 }
+
+#[test]
+fn font_notes_match_the_editor() {
+    let rec = recording();
+    let cases = rec.v["fontNotes"].as_array().cloned().unwrap_or_default();
+    assert!(cases.len() >= 10, "the recording holds {} font notes", cases.len());
+    let root = scratch("font-notes");
+    let Some(cwd) = app_project(&root, &rec.v["bases"]) else {
+        eprintln!("skipped: the conformance fixtures are not built (conformance/setup.mjs)");
+        return;
+    };
+    let mut failures = vec![];
+    for (i, c) in cases.iter().enumerate() {
+        let data = theme_data(&c["data"]);
+        let slug = data.name.clone();
+        let _ = std::fs::remove_dir_all(cwd.join("themes"));
+        let dir = cwd.join("themes").join(&slug);
+        std::fs::create_dir_all(&dir).unwrap();
+        if let Some(css) = c["css"].as_str() {
+            std::fs::write(dir.join(format!("{slug}.css")), css).unwrap();
+        }
+        if let Some(ts) = c["themeTs"].as_str() {
+            std::fs::write(dir.join(format!("{slug}.theme.ts")), ts).unwrap();
+        }
+        let want = strings(&c["out"]);
+        match super::font_notes::font_notes_at(&cwd, &data) {
+            Ok(got) if got == want => {}
+            Ok(got) => failures.push(format!("case {i} ({slug}):\n  got  {got:?}\n  want {want:?}")),
+            Err(e) => failures.push(format!("case {i} ({slug}): failed: {e:?}")),
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(failures.is_empty(), "{} of {} font notes differ:\n{}", failures.len(), cases.len(), failures.iter().take(8).cloned().collect::<Vec<_>>().join("\n"));
+}
