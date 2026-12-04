@@ -1131,10 +1131,300 @@ mod oracle {
     }
 }
 
-/// `cutFontFaces(css, text, stylesheet)` for a stylesheet with no
-/// `@font-face`, which it leaves as it is.
-/// TEMP: a stylesheet with font faces keeps every face; the cut by the
-/// characters the page draws is not ported yet.
-pub fn cut_font_faces_unported(css: &str) -> String {
-    css.to_string()
+/// `cutFontFaces(css, text, stylesheet)`: drop the `@font-face` rules a
+/// page never draws text with. A face stays when its family is named
+/// outside the faces and its range covers a character the page can draw.
+pub fn cut_font_faces(css: &str, text: &str, stylesheet: &str) -> Result<String, String> {
+    if regress::Regex::with_flags("@font-face", "i").unwrap().find(css).is_none() {
+        return Ok(css.to_string());
+    }
+    let mut root = parse(css)?;
+    let mut outside = parse(stylesheet)?;
+    for id in outside.walk() {
+        if matches!(&outside.nodes[id].kind, Kind::AtRule { name, .. } if name.eq_ignore_ascii_case("font-face")) {
+            outside.remove(id);
+        }
+    }
+    let rules = crate::commands::doctor::fonts::css_unescape(&outside.to_string());
+    let (drawn, lone) = unescaped(text);
+    let named = regress::Regex::with_flags(r"\s+", "g").unwrap();
+    let joined = format!("{rules}\n{drawn}");
+    let mut named_text = String::new();
+    let mut at = 0;
+    for m in named.find_iter(&joined) {
+        named_text.push_str(&joined[at..m.start()]);
+        named_text.push(' ');
+        at = m.end();
+    }
+    named_text.push_str(&joined[at..]);
+    let named_text = named_text.to_lowercase();
+    let mut chars: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+    for part in [&drawn, &rules] {
+        for c in part.chars() {
+            chars.insert(c as u32);
+        }
+    }
+    chars.extend(lone);
+    for code in chars.clone() {
+        let Some(ch) = char::from_u32(code) else { continue };
+        let tr_upper: String = if ch == 'i' { "İ".into() } else { ch.to_uppercase().collect() };
+        let tr_lower: String = match ch {
+            'I' => "ı".into(),
+            'İ' => "i".into(),
+            _ => ch.to_lowercase().collect(),
+        };
+        for cased in [ch.to_uppercase().collect::<String>(), ch.to_lowercase().collect::<String>(), tr_upper, tr_lower] {
+            for c in cased.chars() {
+                chars.insert(c as u32);
+            }
+        }
+    }
+    let any_range = draws_other_letters(&outside, &drawn);
+    for face in root.walk() {
+        if root.nodes[face].removed {
+            continue;
+        }
+        if !matches!(&root.nodes[face].kind, Kind::AtRule { name, .. } if name.eq_ignore_ascii_case("font-face")) {
+            continue;
+        }
+        let mut family: Option<String> = None;
+        let mut range: Option<String> = None;
+        // The last declaration of each wins, as in a walk in order.
+        let mut ordered: Vec<usize> = vec![];
+        let mut st: Vec<usize> = root.nodes[face].nodes.clone().unwrap_or_default().into_iter().rev().collect();
+        while let Some(id) = st.pop() {
+            ordered.push(id);
+            if let Some(k) = &root.nodes[id].nodes {
+                st.extend(k.iter().rev());
+            }
+        }
+        for id in ordered {
+            if let Kind::Decl { prop, value, .. } = &root.nodes[id].kind {
+                match prop.to_lowercase().as_str() {
+                    "font-family" => family = Some(value.clone()),
+                    "unicode-range" => range = Some(value.clone()),
+                    _ => {}
+                }
+            }
+        }
+        let name = family.as_deref().map(crate::commands::doctor::fonts::font_key);
+        let used_family = name.as_deref().map_or(true, |n| n.is_empty() || word_in(&named_text, n));
+        let used_range = any_range
+            || range.as_deref().map_or(true, |r| unicode_ranges(r).iter().any(|(lo, hi)| chars.range(*lo..=*hi).next().is_some()));
+        if !used_family || !used_range {
+            root.remove(face);
+        }
+    }
+    Ok(root.to_string())
+}
+
+/// `unescaped(text)`: each JavaScript or HTML escape written out, and the
+/// lone surrogates escapes name, which a Rust string cannot hold.
+fn unescaped(text: &str) -> (String, Vec<u32>) {
+    let mut lone = vec![];
+    let re = regress::Regex::new(r"\\u\{([0-9a-fA-F]{1,6})\}|\\u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})|&#[xX]([0-9a-fA-F]{1,6});|&#([0-9]{1,7});").unwrap();
+    let mut out = String::new();
+    let mut at = 0;
+    for m in re.find_iter(text) {
+        out.push_str(&text[at..m.start()]);
+        let g = |i: usize| m.group(i).map(|r| &text[r]);
+        let code: u32 = if let (Some(high), Some(low)) = (g(2), g(3)) {
+            0x10000 + ((u32::from_str_radix(high, 16).unwrap() - 0xd800) << 10) + (u32::from_str_radix(low, 16).unwrap() - 0xdc00)
+        } else if let Some(dec) = g(7) {
+            dec.parse().unwrap_or(u32::MAX)
+        } else {
+            u32::from_str_radix(g(1).or(g(4)).or(g(5)).or(g(6)).unwrap_or("0"), 16).unwrap_or(u32::MAX)
+        };
+        match char::from_u32(code) {
+            Some(c) => out.push(c),
+            None if code <= 0x10ffff => lone.push(code),
+            None => out.push_str(&text[m.range()]),
+        }
+        at = m.end();
+    }
+    out.push_str(&text[at..]);
+    (out, lone)
+}
+
+/// `wordIn(text, word)`.
+fn word_in(text: &str, word: &str) -> bool {
+    let name_char = |c: Option<char>| c.map_or(false, |c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    let mut from = 0;
+    while let Some(i) = text[from..].find(word).map(|i| i + from) {
+        let before = text[..i].chars().next_back();
+        let after = text[i + word.len()..].chars().next();
+        if !name_char(before) && !name_char(after) {
+            return true;
+        }
+        from = i + text[i..].chars().next().map_or(1, |c| c.len_utf8());
+    }
+    false
+}
+
+/// `unicodeRanges(value)`.
+fn unicode_ranges(value: &str) -> Vec<(u32, u32)> {
+    let re = regress::Regex::with_flags(r"^\s*u\+([0-9a-f?]{1,6})(?:-([0-9a-f]{1,6}))?\s*$", "i").unwrap();
+    let mut out = vec![];
+    for part in value.split(',') {
+        let Some(m) = re.find(part) else { return vec![(0, 0x10ffff)] };
+        let first = &part[m.group(1).unwrap()];
+        if first.contains('?') {
+            out.push((u32::from_str_radix(&first.replace('?', "0"), 16).unwrap(), u32::from_str_radix(&first.replace('?', "f"), 16).unwrap()));
+        } else {
+            let last = m.group(2).map(|r| &part[r]).unwrap_or(first);
+            out.push((u32::from_str_radix(first, 16).unwrap(), u32::from_str_radix(last, 16).unwrap()));
+        }
+    }
+    out
+}
+
+const ASCII_MARKERS: [&str; 21] = [
+    "none", "disc", "circle", "square", "disclosure-open", "disclosure-closed", "decimal", "decimal-leading-zero", "lower-roman", "upper-roman", "lower-alpha", "upper-alpha",
+    "lower-latin", "upper-latin", "inside", "outside", "inherit", "initial", "unset", "revert", "revert-layer",
+];
+
+const OTHER_LETTER_STYLES: [&str; 44] = [
+    "arabic-indic", "armenian", "upper-armenian", "lower-armenian", "bengali", "cambodian", "khmer", "cjk-decimal", "devanagari", "georgian", "gujarati", "gurmukhi", "hebrew",
+    "kannada", "lao", "malayalam", "mongolian", "myanmar", "oriya", "persian", "tamil", "telugu", "thai", "tibetan", "lower-greek", "hiragana", "hiragana-iroha", "katakana",
+    "katakana-iroha", "cjk-earthly-branch", "cjk-heavenly-stem", "cjk-ideographic", "japanese-informal", "japanese-formal", "korean-hangul-formal", "korean-hanja-informal",
+    "korean-hanja-formal", "simp-chinese-informal", "simp-chinese-formal", "trad-chinese-informal", "trad-chinese-formal", "ethiopic-numeric", "full-width", "full-size-kana",
+];
+
+fn style_words(value: &str) -> Vec<String> {
+    let re = regress::Regex::new(r"[a-z][a-z-]*[a-z]").unwrap();
+    re.find_iter(value).map(|m| value[m.range()].to_string()).collect()
+}
+
+/// `styleDrawsOtherLetters(property, value)`.
+fn style_draws_other_letters(property: &str, value: &str) -> bool {
+    let prop = property.to_lowercase();
+    if prop == "text-transform" {
+        return regress::Regex::with_flags("full-width|full-size-kana", "i").unwrap().find(value).is_some();
+    }
+    let mut styles: Vec<String> = vec![];
+    if prop == "list-style" || prop == "list-style-type" {
+        let re = regress::Regex::with_flags(r#"(["'])(?:\\.|(?!\1).)*\1|url\([^)]*\)|var\(\s*--[\w-]+\s*,?|\)"#, "gi").unwrap();
+        let mut cleaned = String::new();
+        let mut at = 0;
+        for m in re.find_iter(value) {
+            cleaned.push_str(&value[at..m.start()]);
+            cleaned.push(' ');
+            at = m.end();
+        }
+        cleaned.push_str(&value[at..]);
+        styles.extend(cleaned.split(|c: char| c.is_whitespace()).map(|w| w.to_string()));
+    }
+    let counters = regress::Regex::with_flags(r"\bcounters?\(([^)]*)\)", "gi").unwrap();
+    for m in counters.find_iter(value) {
+        let args: Vec<&str> = value[m.group(1).unwrap()].split(',').map(|x| crate::commands::gap_report::api::js_trim(x)).collect();
+        let last = args[args.len() - 1];
+        let min = if value[m.range()].to_lowercase().starts_with("counters") { 2 } else { 1 };
+        if args.len() > min && !last.starts_with('"') && !last.starts_with('\'') {
+            styles.push(last.to_string());
+        }
+    }
+    styles.iter().any(|w| !w.is_empty() && !ASCII_MARKERS.contains(&w.to_lowercase().as_str()))
+}
+
+/// `drawsOtherLetters(rootNode, drawn)`.
+fn draws_other_letters(t: &Tree, drawn: &str) -> bool {
+    let ids = t.walk();
+    if ids.iter().any(|&id| matches!(&t.nodes[id].kind, Kind::AtRule { name, .. } if name.eq_ignore_ascii_case("counter-style"))) {
+        return true;
+    }
+    let var_re = regress::Regex::new(r"var\(\s*(--[\w-]+)").unwrap();
+    let mut style_vars: Vec<String> = vec![];
+    for &id in &ids {
+        if let Kind::Decl { prop, value, .. } = &t.nodes[id].kind {
+            if style_draws_other_letters(prop, value) {
+                return true;
+            }
+            if regress::Regex::with_flags(r"^(?:list-style(?:-type)?|text-transform|content)$", "i").unwrap().find(prop).is_some() {
+                for m in var_re.find_iter(value) {
+                    let v = value[m.group(1).unwrap()].to_string();
+                    if !style_vars.contains(&v) {
+                        style_vars.push(v);
+                    }
+                }
+            }
+        }
+    }
+    let names_style = |value: &str| {
+        let re = regress::Regex::new(r#"(["'])(?:\\.|(?!\1).)*\1"#).unwrap();
+        let mut cleaned = String::new();
+        let mut at = 0;
+        for m in re.find_iter(value) {
+            cleaned.push_str(&value[at..m.start()]);
+            cleaned.push(' ');
+            at = m.end();
+        }
+        cleaned.push_str(&value[at..]);
+        style_words(&cleaned.to_lowercase()).iter().any(|w| OTHER_LETTER_STYLES.contains(&w.as_str()))
+    };
+    let mut custom: indexmap::IndexMap<String, Vec<String>> = indexmap::IndexMap::new();
+    for &id in &ids {
+        if let Kind::Decl { prop, value, .. } = &t.nodes[id].kind {
+            if prop.starts_with("--") {
+                custom.entry(prop.clone()).or_default().push(value.clone());
+            }
+        }
+    }
+    let mut i = 0;
+    while i < style_vars.len() {
+        let name = style_vars[i].clone();
+        for value in custom.get(&name).cloned().unwrap_or_default() {
+            for m in var_re.find_iter(&value) {
+                let v = value[m.group(1).unwrap()].to_string();
+                if !style_vars.contains(&v) {
+                    style_vars.push(v);
+                }
+            }
+        }
+        i += 1;
+    }
+    for name in &style_vars {
+        if custom.get(name).map_or(false, |vs| vs.iter().any(|v| names_style(v))) {
+            return true;
+        }
+    }
+    for &id in &ids {
+        if let Kind::AtRule { name, params, .. } = &t.nodes[id].kind {
+            if !name.eq_ignore_ascii_case("property") || !style_vars.iter().any(|v| v == js_trim(params)) {
+                continue;
+            }
+            let mut stack: Vec<usize> = t.nodes[id].nodes.clone().unwrap_or_default();
+            while let Some(c) = stack.pop() {
+                if let Kind::Decl { prop, value, .. } = &t.nodes[c].kind {
+                    if prop.eq_ignore_ascii_case("initial-value") && names_style(value) {
+                        return true;
+                    }
+                }
+                if let Some(k) = &t.nodes[c].nodes {
+                    stack.extend(k.iter());
+                }
+            }
+        }
+    }
+    if regress::Regex::with_flags("@counter-style", "i").unwrap().find(drawn).is_some() {
+        return true;
+    }
+    let quoted = regress::Regex::new(r#"["'`]([a-z][a-z-]*[a-z])["'`]"#).unwrap();
+    for m in quoted.find_iter(drawn) {
+        if OTHER_LETTER_STYLES.contains(&&drawn[m.group(1).unwrap()]) {
+            return true;
+        }
+    }
+    let valued = regress::Regex::with_flags(r#"\b(?:list-?style(?:-?type)?|text-?transform)["'`]?\s*[:=,]\s*["'`]?([^;"'`}\n]*)"#, "gi").unwrap();
+    for m in valued.find_iter(drawn) {
+        if style_words(&drawn[m.group(1).unwrap()].to_lowercase()).iter().any(|w| OTHER_LETTER_STYLES.contains(&w.as_str())) {
+            return true;
+        }
+    }
+    let counters = regress::Regex::with_flags(r"\bcounters?\([^)]*\)", "gi").unwrap();
+    for m in counters.find_iter(drawn) {
+        if style_draws_other_letters("content", &drawn[m.range()]) {
+            return true;
+        }
+    }
+    false
 }

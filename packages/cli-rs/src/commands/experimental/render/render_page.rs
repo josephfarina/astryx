@@ -542,8 +542,16 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         }
         parts.push((file.clone(), cut));
     }
+    // The font faces the page draws with are known from the whole
+    // stylesheet, the markup and the script.
+    let whole_sheet = parts.iter().map(|(_, c)| c.as_str()).chain(std::iter::once(message.css.as_str())).collect::<Vec<_>>().join("\n");
+    let drawn_text = format!("{markup}{}", script.as_deref().unwrap_or(""));
     for (file, cut) in &parts {
-        let text = if o.cut_font_faces { super::css::cut_font_faces_unported(cut) } else { cut.clone() };
+        let text = if o.cut_font_faces {
+            super::css::cut_font_faces(cut, &drawn_text, &whole_sheet).map_err(|reason| rerr("ERR_RENDER_COMPILE", format!("{} is not valid CSS: {reason}", np::relative(&dir, file))))?
+        } else {
+            cut.clone()
+        };
         let saved = std::mem::replace(&mut ctx.dir, np::dirname(file));
         remote.get(&super::assets::remote_refs_in(&text, super::assets::Kind::Css, &ctx.dir, &ctx.root));
         ctx.remote = Some(remote.results.clone());
