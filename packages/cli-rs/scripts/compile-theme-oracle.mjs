@@ -15,7 +15,12 @@
  * leaves them out). Then each setting alone, the dials on every base, and
  * seeded random themes of several settings in each mode on each base, some
  * with a theme source of their own beside them (own tokens, part rules,
- * padding), and some with stops and radii kept from an earlier build.
+ * padding), and some with radii kept from an earlier build. Then command
+ * flows (`new`, then up to four `set`s of those settings' words) run by the
+ * JS CLI in the conformance sandbox with compile-theme-hook.mjs, which
+ * records each call the CLI makes with the theme's folder as the editor
+ * wrote it (its source, settings module and build) and its kept stops and
+ * radii.
  *
  * The recording, theme_editor/compile/testdata/recording.json.gz, holds each
  * input whole (bases and source files once, by hash), the sha256 of each
@@ -328,8 +333,11 @@ if (flows) {
     for (const f of fs.readdirSync(path.join(raw, dir)).sort())
       for (const line of fs.readFileSync(path.join(raw, dir, f), 'utf8').split('\n')) {
         if (!line) continue;
-        const {input, result} = JSON.parse(line);
+        const {input, result: recorded} = JSON.parse(line);
         if (path.relative(lib.WORK, input.cwd) !== 'large') continue;
+        // (The hook's mark of an undefined value in the theme is no part of
+        // the result.)
+        const {undef: _undef, ...result} = recorded;
         const own = {};
         for (const [rel, file] of Object.entries(input.folder))
           // (The modules and data a theme source can read; never the pages,

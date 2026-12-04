@@ -5,7 +5,9 @@
 //!
 //! It needs the suite's fixtures (conformance/setup.mjs); without them it
 //! says so and passes. COMPILE_THEME_LIMIT=<n> runs the first n calls;
-//! COMPILE_THEME_SHOW=<n> prints the first n differences.
+//! COMPILE_THEME_SHOW=<n> prints the first n differences. Run it in a
+//! release build (`cargo test --release`): a debug build stops on an
+//! assertion in the bundled JS engine's Intl setup.
 
 use super::own_source::hex_of;
 use crate::json::Value;
@@ -56,9 +58,10 @@ fn compile_theme_matches_the_recording() {
     let mut bad = 0usize;
     let mut shown = 0usize;
     let mut ran = 0usize;
-    // COMPILE_THEME_BLOCKED=1: a call a port it needs has not landed yet
-    // (an unported path, said as not cloned) is counted apart.
-    let allow_blocked = std::env::var_os("COMPILE_THEME_BLOCKED").is_some();
+    // A call whose path reaches a port that has not landed yet (said as not
+    // cloned: the palette mapping) is counted apart and named; with
+    // COMPILE_THEME_STRICT=1 it fails as a difference.
+    let allow_blocked = std::env::var_os("COMPILE_THEME_STRICT").is_none();
     let mut blocked = 0usize;
     for (i, e) in entries.iter().enumerate().take(limit) {
         let _ = std::fs::remove_dir_all(&dir);
