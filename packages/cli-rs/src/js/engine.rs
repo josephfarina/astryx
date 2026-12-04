@@ -1667,6 +1667,38 @@ impl Engine {
         f.as_object()?.call(&timers.clone().into(), &[], &mut self.ctx).ok()
     }
 
+    /// Starts preparing modules the caller is about to import with `opts`
+    /// (see `prefetch.rs`); the imports then adopt the work. Changes
+    /// nothing else.
+    pub fn prefetch(&mut self, paths: &[PathBuf], opts: &ImportOptions) {
+        let jiti = JitiOptions::default();
+        let mut groups: Vec<(Flavor, Vec<PathBuf>)> = Vec::new();
+        for path in paths {
+            let abs = if path.is_absolute() {
+                path.to_path_buf()
+            } else {
+                std::env::current_dir().unwrap_or_default().join(path)
+            };
+            let abs = resolve::normalize(&abs);
+            let flavor = self.flavor_for(&abs, opts, &jiti);
+            let real = resolve::real(&abs);
+            match groups.iter_mut().find(|(f, _)| *f == flavor) {
+                Some((_, list)) => list.push(real),
+                None => groups.push((flavor, vec![real])),
+            }
+        }
+        for (flavor, files) in groups {
+            let graph = super::prefetch::Graph {
+                mode: flavor.mode,
+                jsx: flavor.jsx,
+                jsx_auto: flavor.jsx_auto,
+                profile: std::sync::Arc::new(self.loader.profile(flavor.profile)),
+                queued: std::sync::Arc::clone(&self.loader.prefetched),
+            };
+            super::prefetch::queue_files(files.into_iter(), &graph);
+        }
+    }
+
     pub fn import(&mut self, path: &Path, opts: &ImportOptions) -> Result<Namespace, JsError> {
         self.import_with(path, opts, &JitiOptions::default())
     }

@@ -212,13 +212,23 @@ fn pool() -> Option<&'static Pool> {
 /// Queues the files that `specifiers`, imported by `from`, resolve to, as
 /// the loader resolves a static import of the graph.
 pub(super) fn queue_imports<'s>(specifiers: impl Iterator<Item = &'s str>, from: &Path, graph: &Graph) {
+    let files = specifiers.filter_map(|spec| {
+        if graph.profile.virtuals.iter().any(|(s, _)| s == spec) {
+            return None;
+        }
+        match resolve::resolve_with(spec, from, graph.mode, &graph.profile) {
+            Ok(Resolved::File(path)) => Some(path),
+            _ => None,
+        }
+    });
+    queue_files(files, graph);
+}
+
+/// Queues module files (real paths) of the graph.
+pub(super) fn queue_files(files: impl Iterator<Item = PathBuf>, graph: &Graph) {
     let Some(pool) = pool() else { return };
     let mut slots = Vec::new();
-    for spec in specifiers {
-        if graph.profile.virtuals.iter().any(|(s, _)| s == spec) {
-            continue;
-        }
-        let Ok(Resolved::File(path)) = resolve::resolve_with(spec, from, graph.mode, &graph.profile) else { continue };
+    for path in files {
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         if !matches!(ext, "mjs" | "js" | "cjs" | "ts" | "mts" | "cts" | "tsx" | "jsx")
             || (graph.mode == Mode::Esm && matches!(ext, "tsx" | "jsx"))

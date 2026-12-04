@@ -117,6 +117,13 @@ pub fn import_module(path: &Path, opts: &ImportOptions) -> Result<Namespace, JsE
     engine::with_engine(|e| e.import(path, opts))
 }
 
+/// Starts preparing modules the caller is about to import with `opts`, on
+/// worker threads, so the imports that follow find the work done. Changes
+/// nothing a later import sees.
+pub fn prefetch_modules(paths: &[PathBuf], opts: &ImportOptions) {
+    engine::with_engine(|e| e.prefetch(paths, opts))
+}
+
 /// [`import_module`] with jiti's options.
 pub fn import_module_jiti(path: &Path, opts: &ImportOptions, jiti: &JitiOptions) -> Result<Namespace, JsError> {
     engine::with_engine(|e| e.import_with(path, opts, jiti))
