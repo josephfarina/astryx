@@ -333,3 +333,43 @@ impl Compiler {
 fn js_string(v: &Value) -> String {
     super::jsv::string(Some(v))
 }
+
+impl Compiler {
+    /// `variantValues(target)`: each visual prop of a part and its values,
+    /// from the component doc, else the values seen in the catalog.
+    pub fn variant_values(&self, project: &ThemeProject, target: &str) -> IndexMap<String, Vec<String>> {
+        let tg = project.target(target);
+        let comps = project.components();
+        let comp = tg.as_ref().and_then(|t| t.get("component")).and_then(|c| c.as_str());
+        let info = comp.and_then(|c| comps.get(c));
+        let class = format!("astryx-{target}");
+        let pascal = jsr::replace_fn(r"(^|-)([a-z0-9])", "g", target, |m| m[2].unwrap_or("").to_uppercase());
+        let find = |c: Option<&Value>| c.and_then(|c| c.get("targets")).and_then(|t| t.as_array()).and_then(|a| a.iter().find(|x| x.get("className").and_then(|v| v.as_str()) == Some(class.as_str()))).cloned();
+        let t = find(comps.get(&pascal)).or_else(|| find(info)).or_else(|| info.and_then(|i| i.get("targets")).and_then(|t| t.get(0)).cloned());
+        let from_docs = t.as_ref().and_then(|t| t.get("values")).cloned().unwrap_or(Value::Null);
+        let elsewhere = |p: &str| -> Option<Vec<String>> {
+            comps
+                .values()
+                .flat_map(|c| c.get("targets").and_then(|t| t.as_array()).cloned().unwrap_or_default())
+                .find(|x| x.get("className").and_then(|v| v.as_str()) == Some(class.as_str()) && x.get("values").and_then(|v| v.get(p)).and_then(|v| v.as_array()).map_or(false, |a| !a.is_empty()))
+                .map(|x| strs(&x["values"][p]))
+        };
+        let seen = self.map.get(target).and_then(|r| r.get("attrs")).cloned().unwrap_or(Value::Null);
+        let mut out = IndexMap::new();
+        for p in tg.as_ref().map(|t| strs(&t["props"])).unwrap_or_default() {
+            let docs = from_docs.get(&p).and_then(|v| v.as_array()).filter(|a| !a.is_empty());
+            let v = match docs {
+                Some(_) => strs(&from_docs[&p]),
+                None => elsewhere(&p).or_else(|| seen.get(&p).filter(|v| !v.is_null()).map(strs)).unwrap_or_default(),
+            };
+            out.insert(p, v);
+        }
+        for st in tg.as_ref().map(|t| strs(&t["states"])).unwrap_or_default() {
+            let vals = seen.get(&st).map(strs).unwrap_or_default();
+            if vals.iter().any(|v| *v != st) {
+                out.insert(st, vals);
+            }
+        }
+        out
+    }
+}

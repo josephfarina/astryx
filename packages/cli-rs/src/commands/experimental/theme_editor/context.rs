@@ -38,6 +38,8 @@ pub struct CtxRun {
     pub takes_pictures: Option<Option<String>>,
     /// `ctx.unchecked` as a change sets it once it is saved (`??=`).
     pub unchecked: Option<String>,
+    /// `groupsOf(ctx)`, kept for the context as the JS keeps it for `C`.
+    pub groups: Option<std::rc::Rc<indexmap::IndexMap<String, Vec<String>>>>,
 }
 
 impl Ctx {
