@@ -230,7 +230,7 @@ fn parse<'a>(alloc: &'a Allocator, text: &'a str, ts: bool) -> Result<Program<'a
 
 /// `moduleSpecifiers(file)`: imports, then named re-exports, then `export *`,
 /// then dynamic imports, each in source order.
-fn module_specifiers(file: &str) -> Result<Vec<String>, GraphError> {
+pub fn module_specifiers(file: &str) -> Result<Vec<String>, GraphError> {
     let ts = ends_with_any(file, &[".ts", ".tsx", ".mts", ".cts"]);
     let text = std::fs::read_to_string(file).unwrap_or_default();
     let alloc = Allocator::default();
