@@ -350,6 +350,53 @@ for (let t = 0; t < (reuse ? 0 : THEMES); t++) {
   );
 }
 
+// Fuzzed calls of settingsSource beside the editor's own, from recorded
+// inputs changed where the editor's flows rarely reach: a palette kept as
+// saved, halves read from the base theme, state objects the base theme also
+// holds, a family that is no identifier, a translucent stop, one mode.
+if (!rec.settingsSource.some(e => e.fuzzed)) {
+  const settingsSource = globalThis.__writerOriginals.settingsSource;
+  const withPal = rec.settingsSource.filter(e => e.pal && e.data.like);
+  const variants = [];
+  for (const [i, e] of withPal.entries()) {
+    if (i % 3) continue;
+    const v = JSON.parse(JSON.stringify(e));
+    const tokens = Object.entries(v.pal.tokens);
+    const kind = i % 4;
+    if (kind === 0) v.pal.stored = true;
+    if (kind === 1)
+      for (const [, t] of tokens.filter((_, j) => j % 3 === 0)) (rand() < 0.5 ? t.light : t.dark).base = true;
+    if (kind === 2)
+      for (const [, t] of tokens.filter((_, j) => j % 4 === 1)) {
+        t.family = 'my-color';
+        t.light.alpha = 'cc';
+        delete t.light.family;
+      }
+    if (kind === 3) {
+      v.data.mode = pick(['dark-only', 'light-only']);
+      v.pal.stored = true;
+      // A theme value written as a pair, neither half the palette's.
+      for (const [k] of tokens.filter((_, j) => j % 5 === 2)) v.theme.tokens && (v.theme.tokens[k] = ['#123456', '#654321']);
+    }
+    // State objects the base theme holds for a rule the theme writes.
+    const parts = {};
+    for (const [target, keys] of Object.entries(v.theme.components ?? {}))
+      for (const [key, rule] of Object.entries(keys ?? {})) {
+        if (!rule || typeof rule !== 'object') continue;
+        rule[':hover'] = {...(rule[':hover'] ?? {}), color: 'red'};
+        ((parts[target] ??= {})[key] ??= {})[':hover'] = {color: 'blue', borderColor: 'green'};
+      }
+    v.baseParts = parts;
+    v.fuzzed = true;
+    v.cwd = false;
+    v.themeTs = null;
+    v.out = settingsSource(v.slug, v.data, v.theme, v.pal, '', v.baseParts);
+    variants.push(v);
+  }
+  rec.settingsSource.push(...variants);
+  console.error(`fuzzed: ${variants.length} modules`);
+}
+
 // The base theme packages beside the project, which the settings modules
 // built on them import.
 rec.bases = filesUnder(path.join(scratchRoot, 'node_modules'));
