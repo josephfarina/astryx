@@ -96,6 +96,9 @@ pub fn check_write(cwd: &str, dir: &str, data: &Map<String, Value>, rel: &str, t
         };
         return Err(refuse("ERR_FILE_EXISTS", &format!("{name} exists and the preview did not write it; it is never replaced."), extra));
     }
+    // A file another command wrote while this one was stopped is not a hand
+    // edit: say the lock was taken.
+    crate::commands::experimental::theme_editor::files::refuse_if_lock_lost().map_err(super::preview_app::api)?;
     if edited_by_hand(dir, data, rel)? {
         return Err(refuse(
             "ERR_FILE_EXISTS",

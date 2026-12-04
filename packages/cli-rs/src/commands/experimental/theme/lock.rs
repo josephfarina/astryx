@@ -210,6 +210,26 @@ pub enum LockError {
     Io(std::io::Error),
 }
 
+thread_local! {
+    /// `holding`: the locks the running work holds, innermost last (the
+    /// JS's AsyncLocalStorage store), each its owner file and this run's
+    /// record in it.
+    static HOLDING: std::cell::RefCell<Vec<(String, Option<Value>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `stillHolds()`: whether the work running under a folder lock still holds
+/// it (true outside one): another run takes a lock over while this one is
+/// stopped.
+pub fn still_holds() -> bool {
+    HOLDING.with(|h| match h.borrow().last() {
+        None => true,
+        Some((file, mine)) => match (read_owner(file), mine) {
+            (Some(o), Some(m)) => o.get("pid") == m.get("pid") && o.get("host") == m.get("host") && o.get("at") == m.get("at"),
+            _ => false,
+        },
+    })
+}
+
 /// `withFolderLock(lockDir, fn, {onBusy})`: run `f` holding the lock folder,
 /// renewing its lease while it runs, and remove the folder after.
 pub fn with_folder_lock<T>(lock: &str, f: impl FnOnce() -> T) -> Result<T, LockError> {
@@ -270,7 +290,9 @@ pub fn with_folder_lock<T>(lock: &str, f: impl FnOnce() -> T) -> Result<T, LockE
             }
         })
     };
+    HOLDING.with(|h| h.borrow_mut().push((owner_file.clone(), mine.clone())));
     let result = f();
+    HOLDING.with(|h| h.borrow_mut().pop());
     done.store(true, Ordering::Relaxed);
     let _ = lease.join();
     if same(read_owner(&owner_file)) {
