@@ -1,0 +1,64 @@
+[
+  {
+    "id": "bases_experimental_theme_editor_new_x_--like_neutral_@onlybase",
+    "args": [
+      "experimental",
+      "theme",
+      "editor",
+      "new",
+      "x",
+      "--like",
+      "neutral"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--base_neutral_experimental_theme_editor_new_x_@withcore",
+    "args": [
+      "--base",
+      "neutral",
+      "experimental",
+      "theme",
+      "editor",
+      "new",
+      "x"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_experimental_theme_editor_new_x_--base_neutral_--json_@withcore",
+    "args": [
+      "experimental",
+      "theme",
+      "editor",
+      "new",
+      "x",
+      "--base",
+      "neutral",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_experimental_theme_@onlybase",
+    "args": [
+      "experimental",
+      "theme"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_experimental_theme_--json_@onlybase",
+    "args": [
+      "experimental",
+      "theme",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

@@ -80,9 +80,19 @@ pub struct OptSpec {
     /// The base steps the option declares.
     #[serde(default)]
     pub requires: Option<Vec<String>>,
+    /// The description help prints off Core, when it differs.
+    #[serde(default)]
+    pub off_core_description: Option<Text>,
 }
 
 impl OptSpec {
+    /// The description help prints on the run's base.
+    pub fn shown_description(&self, off_core: bool) -> &Text {
+        match (&self.off_core_description, off_core) {
+            (Some(t), true) => t,
+            _ => &self.description,
+        }
+    }
     pub fn is(&self, arg: &str) -> bool {
         self.short.as_deref() == Some(arg) || self.long.as_deref() == Some(arg)
     }
@@ -112,6 +122,31 @@ pub struct HelpCommandSpec {
     pub description: Option<String>,
 }
 
+/// An option whose value names an item, such as `--like <theme>`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct NamedOption {
+    pub long: String,
+    pub names: String,
+}
+
+/// The base's name in the help texts recorded off Core.
+pub const OFF_CORE_NAME: char = '\u{3}';
+
+/// The help texts a command prints on a base other than Core. Every such
+/// base serves no step, so they read the same on each but for the base's
+/// name, written as [`OFF_CORE_NAME`].
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OffCore {
+    pub description: Option<Text>,
+    pub before_help: Option<Text>,
+    pub after_help: Option<Text>,
+    /// What the root's `beforeAll` listeners print for this command.
+    pub before_all: Option<Text>,
+    /// What the root's `afterAll` listeners print for this command.
+    pub after_all: Option<Text>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Node {
@@ -137,6 +172,12 @@ pub struct Node {
     /// The base steps the command declares.
     #[serde(default)]
     pub requires: Option<Vec<String>>,
+    /// The first option whose value names an item.
+    #[serde(default)]
+    pub named_option: Option<NamedOption>,
+    /// The help texts that read differently off Core.
+    #[serde(default)]
+    pub off_core: Option<OffCore>,
     pub commands: Vec<Node>,
     #[serde(default)]
     pub help_command: Option<HelpCommandSpec>,
@@ -145,6 +186,21 @@ pub struct Node {
 }
 
 impl Node {
+    /// The description help prints on the run's base.
+    pub fn shown_description(&self, off_core: bool) -> &Text {
+        match (self.off_core.as_ref().and_then(|o| o.description.as_ref()), off_core) {
+            (Some(t), true) => t,
+            _ => &self.description,
+        }
+    }
+    /// The description a subcommand list prints for this command.
+    pub fn listed_description(&self, off_core: bool, pm: &str) -> String {
+        if self.summary.is_empty() {
+            self.shown_description(off_core).get(pm).to_string()
+        } else {
+            self.summary.clone()
+        }
+    }
     pub fn find_command(&self, name: &str) -> Option<&Node> {
         if name.is_empty() {
             return None;
@@ -239,7 +295,7 @@ struct Item {
     desc: String,
 }
 
-fn option_description(o: &OptSpec, pm: &str) -> String {
+fn option_description(o: &OptSpec, pm: &str, off_core: bool) -> String {
     let mut extra: Vec<String> = Vec::new();
     if let Some(ch) = &o.choices {
         extra.push(format!("choices: {}", ch.iter().map(|c| crate::json::stringify(&Value::String(c.clone()), 0)).collect::<Vec<_>>().join(", ")));
@@ -254,7 +310,7 @@ fn option_description(o: &OptSpec, pm: &str) -> String {
             extra.push(format!("default: {s}"));
         }
     }
-    let desc = o.description.get(pm);
+    let desc = o.shown_description(off_core).get(pm);
     if extra.is_empty() {
         desc.to_string()
     } else {
@@ -310,7 +366,14 @@ pub fn help_information(node: &Node, cwd: &Path) -> String {
     } else {
         Vec::new()
     };
-    let mut opts: Vec<Item> = node.options.iter().filter(|o| !o.hidden).map(|o| Item { term: o.flags.clone(), desc: option_description(o, pm) }).collect();
+    let base = crate::cli::bases::help_base();
+    let off_core = base.as_ref().is_some_and(|b| !b.core);
+    let mut opts: Vec<Item> = node
+        .options
+        .iter()
+        .filter(|o| !o.hidden && crate::cli::bases::option_available(node, o, base.as_ref()))
+        .map(|o| Item { term: o.flags.clone(), desc: option_description(o, pm, off_core) })
+        .collect();
     // The help option, minus any flag a command option already takes.
     let remove_short = node.find_option("-h").is_some();
     let remove_long = node.find_option("--help").is_some();
@@ -325,8 +388,8 @@ pub fn help_information(node: &Node, cwd: &Path) -> String {
     let mut cmds: Vec<Item> = node
         .commands
         .iter()
-        .filter(|c| !c.hidden)
-        .map(|c| Item { term: subcommand_term(c), desc: if c.summary.is_empty() { c.description.get(pm).to_string() } else { c.summary.clone() } })
+        .filter(|c| !c.hidden && crate::cli::bases::command_available(c, base.as_ref()))
+        .map(|c| Item { term: subcommand_term(c), desc: c.listed_description(off_core, pm) })
         .collect();
     if let Some(h) = &node.help_command {
         cmds.push(Item { term: h.name.clone(), desc: h.description.clone().unwrap_or_else(|| "display help for command".into()) });
@@ -354,7 +417,7 @@ pub fn help_information(node: &Node, cwd: &Path) -> String {
     names.pop();
     let ancestors: String = names.iter().map(|n| format!("{n} ")).collect();
     let mut out: Vec<String> = vec![format!("Usage: {ancestors}{usage_name} {}", node.usage_str()), String::new()];
-    let desc = node.description.get(pm);
+    let desc = node.shown_description(off_core).get(pm);
     if !desc.is_empty() {
         out.push(desc.to_string());
         out.push(String::new());
@@ -380,10 +443,25 @@ pub fn help_information(node: &Node, cwd: &Path) -> String {
 /// Everything `outputHelp()` writes: before text, help, after text.
 pub fn full_help(node: &Node, cwd: &Path) -> String {
     let pm = doc_pm(cwd);
+    let base = crate::cli::bases::help_base();
+    let off = node.off_core.as_ref().filter(|_| base.as_ref().is_some_and(|b| !b.core));
+    let named = |t: &Text| fill_stem(&t.get(&pm).replace(OFF_CORE_NAME, base.as_ref().map_or("", |b| b.name.as_str())), cwd);
     let mut s = String::new();
-    s.push_str(&fill_stem(node.before_help.get(&pm), cwd));
+    if let Some(t) = off.and_then(|o| o.before_all.as_ref()) {
+        s.push_str(&named(t));
+    }
+    match off.and_then(|o| o.before_help.as_ref()) {
+        Some(t) => s.push_str(&named(t)),
+        None => s.push_str(&fill_stem(node.before_help.get(&pm), cwd)),
+    }
     s.push_str(&help_information(node, cwd));
-    s.push_str(&fill_stem(node.after_help.get(&pm), cwd));
+    match off.and_then(|o| o.after_help.as_ref()) {
+        Some(t) => s.push_str(&named(t)),
+        None => s.push_str(&fill_stem(node.after_help.get(&pm), cwd)),
+    }
+    if let Some(t) = off.and_then(|o| o.after_all.as_ref()) {
+        s.push_str(&named(t));
+    }
     s
 }
 

@@ -29,6 +29,7 @@ pub fn help_option() -> &'static OptSpec {
         choices: None,
         collect: false,
         requires: None,
+        off_core_description: None,
     })
 }
 

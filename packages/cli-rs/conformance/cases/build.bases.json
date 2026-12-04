@@ -1,0 +1,21 @@
+[
+  {
+    "id": "bases_build_a-landing-page-with-a-hero_@onlybase",
+    "args": [
+      "build",
+      "a landing page with a hero"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_build_a-landing-page-with-a-hero_--json_@onlybase",
+    "args": [
+      "build",
+      "a landing page with a hero",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

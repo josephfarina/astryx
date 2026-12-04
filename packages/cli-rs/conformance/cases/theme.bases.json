@@ -1,0 +1,101 @@
+[
+  {
+    "id": "bases_theme_build_@onlybase",
+    "args": [
+      "theme",
+      "build"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_build_--json_@onlybase",
+    "args": [
+      "theme",
+      "build",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_add_neutral_@onlybase",
+    "args": [
+      "theme",
+      "add",
+      "neutral"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_add_neutral_--json_@onlybase",
+    "args": [
+      "theme",
+      "add",
+      "neutral",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_list_@onlybase",
+    "args": [
+      "theme",
+      "list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_list_--json_@onlybase",
+    "args": [
+      "theme",
+      "list",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_@onlybase",
+    "args": [
+      "theme"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--base_@acme-base_theme_targets_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "theme",
+      "targets"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_theme_targets_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "theme",
+      "targets",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_theme_list_@twobases",
+    "args": [
+      "theme",
+      "list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  }
+]

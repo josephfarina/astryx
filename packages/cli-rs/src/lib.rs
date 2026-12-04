@@ -4,6 +4,7 @@
 //! accept and reject the same input. The conformance suite under
 //! `conformance/` proves it. See `CONTRACT.md` for how the code is split.
 
+pub mod bases;
 pub mod cli;
 pub mod commands;
 pub mod discovery;

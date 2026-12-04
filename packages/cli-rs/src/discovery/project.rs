@@ -240,6 +240,11 @@ pub struct Project {
     pub loaded_integrations: Vec<Record>,
     /// The provider ledger (`providerLedgerOf(project)`).
     pub ledger: Vec<integ::LedgerEntry>,
+    /// The base this project's run reads, or why none resolves (`project.base`).
+    pub base: crate::bases::BaseResolution,
+    /// Installed integrations that do not build on the run's base, with the
+    /// bases each builds on (`project.integrationsLeftOut`).
+    pub left_out: Vec<crate::bases::resolve::LeftOut>,
     /// `core: 'project'` reads only the project's own Core.
     pub core_project_only: bool,
     /// Issues pushed so far, in order (`#issues`), and the integrations
@@ -379,6 +384,34 @@ impl Project {
             });
         }
         let res = integ::resolve_providers(cands);
+        // The run reads one base. Only the integrations that are that base or
+        // build on it contribute; the rest are kept aside. A package that
+        // failed to load is no base, but `--base` naming it says why, by the
+        // name the project reached it by and by its own package name.
+        let mut failed_to_load: Vec<(String, String)> = Vec::new();
+        for entry in res.ledger.iter().filter(|e| e.outcome == "load-failed") {
+            let Some(error) = &entry.error else { continue };
+            let mut names: Vec<String> = vec![entry.candidate.spec.clone().unwrap_or_else(|| entry.label.clone())];
+            if let Some(name) = paths::read_package_json(&entry.key).as_ref().and_then(|p| package_name(Some(p))) {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            failed_to_load.extend(names.into_iter().map(|n| (n, error.clone())));
+        }
+        crate::bases::resolve::record_base_candidates(cwd, &res.integrations, failed_to_load.clone());
+        let base = crate::bases::resolve::resolve_base(
+            cwd,
+            &res.integrations,
+            crate::bases::requested_base().as_deref(),
+            &failed_to_load,
+            &|| paths::installed_project_core_dir(cwd).is_some(),
+        );
+        let (kept, left_out) = match base.base() {
+            Some(b) => crate::bases::resolve::split_for_base(&res.integrations, b, None),
+            None => (res.integrations.clone(), Vec::new()),
+        };
+        let res = integ::Resolution { integrations: kept, ledger: res.ledger };
         let declared: Vec<super::package_manager::DeclaredCliCommand> = res
             .integrations
             .iter()
@@ -411,6 +444,8 @@ impl Project {
             integrations: specs,
             loaded_integrations: res.integrations,
             ledger: res.ledger,
+            base,
+            left_out,
             core_project_only,
             state: Default::default(),
         })

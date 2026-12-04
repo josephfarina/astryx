@@ -188,7 +188,8 @@
      "brief"
     ],
     "collect": false,
-    "requires": null
+    "requires": null,
+    "offCoreDescription": "Detail level for component, hook, and docs tree reads (e.g. docs cli/commands/build). Lists default to brief, and a component read to compact"
    },
    {
     "flags": "--base <package>",
@@ -233,6 +234,7 @@
   "exitCodes": [],
   "outsideProject": null,
   "requires": null,
+  "namedOption": null,
   "commands": [
    {
     "name": "init",
@@ -431,6 +433,7 @@
     ],
     "outsideProject": "own",
     "requires": null,
+    "namedOption": null,
     "commands": []
    },
    {
@@ -605,7 +608,11 @@
     ],
     "outsideProject": "same",
     "requires": null,
-    "commands": []
+    "namedOption": null,
+    "commands": [],
+    "offCore": {
+     "afterHelp": "\nExit codes:\n  0  success\n  1  unknown component, category, or package; more than 100 selectors; any batch row is unresolved; or @astryxdesign/core cannot be resolved\n\nExamples:\n  # Browse the catalog\n  \u0001 component --list\n\nMore: \u0001 docs cli/commands/component\n"
+    }
    },
    {
     "name": "docs",
@@ -746,7 +753,11 @@
     ],
     "outsideProject": "same",
     "requires": null,
-    "commands": []
+    "namedOption": null,
+    "commands": [],
+    "offCore": {
+     "afterHelp": "\nExit codes:\n  0  success\n  1  unknown topic or route, a section that matches no section or more than one, a --depth that is not a number of levels or all, or --list given a topic or section\n\nExamples:\n  # List topics\n  \u0001 docs\n  # The same list, asked for by flag\n  \u0001 docs --list\n\nMore: \u0001 docs cli/commands/docs\n"
+    }
    },
    {
     "name": "blog",
@@ -793,6 +804,7 @@
     ],
     "outsideProject": "same",
     "requires": null,
+    "namedOption": null,
     "commands": []
    },
    {
@@ -911,7 +923,11 @@
     ],
     "outsideProject": "refuse",
     "requires": null,
-    "commands": []
+    "namedOption": null,
+    "commands": [],
+    "offCore": {
+     "afterHelp": "\nExit codes:\n  0  success\n  1  unknown or ambiguous component, no source on disk, a path escape, or existing files without --overwrite\n\nExamples:\n  # List swizzlable components\n  \u0001 swizzle --list\n\nMore: \u0001 docs cli/commands/swizzle\n"
+    }
    },
    {
     "name": "gap-report",
@@ -1079,7 +1095,11 @@
     ],
     "outsideProject": "same",
     "requires": null,
-    "commands": []
+    "namedOption": null,
+    "commands": [],
+    "offCore": {
+     "afterHelp": "\nExit codes:\n  0  filed, routed-only, confirmation required, skipped, or categories listed\n  1  failed or partial delivery, invalid input, or ambiguous routing\n\nExamples:\n  # List categories\n  \u0001 gap-report --list-categories\n\nMore: \u0001 docs cli/commands/gap-report\n"
+    }
    },
    {
     "name": "template",
@@ -1126,7 +1146,8 @@
       "defaultValueDescription": null,
       "choices": null,
       "collect": false,
-      "requires": null
+      "requires": null,
+      "offCoreDescription": "List available templates (narrow with --type and --package) and do nothing else: <name>, <path> and --overwrite are refused"
      },
      {
       "flags": "--type <type>",
@@ -1160,7 +1181,8 @@
       "defaultValueDescription": null,
       "choices": null,
       "collect": false,
-      "requires": null
+      "requires": null,
+      "offCoreDescription": "Narrow to templates from a specific package."
      },
      {
       "flags": "--skeleton",
@@ -1248,7 +1270,12 @@
     ],
     "outsideProject": "same",
     "requires": null,
-    "commands": []
+    "namedOption": null,
+    "commands": [],
+    "offCore": {
+     "afterHelp": "\nExit codes:\n  0  success, including a CDN page left untouched because it already exists\n  1  unknown or ambiguous template, no source, a path escape, an existing target without --overwrite, or --list with a type outside page or block or a package that provides no templates\n\nExamples:\n  # List templates\n  \u0001 template --json\n\nMore: \u0001 docs cli/commands/template\n",
+     "afterAll": "\n2 options hidden: the active base \u0003 does not provide the steps they need.\n"
+    }
    },
    {
     "name": "upgrade",
@@ -1467,6 +1494,7 @@
     ],
     "outsideProject": "own",
     "requires": null,
+    "namedOption": null,
     "commands": []
    },
    {
@@ -1507,6 +1535,7 @@
     ],
     "outsideProject": null,
     "requires": null,
+    "namedOption": null,
     "commands": [
      {
       "name": "palette",
@@ -1540,6 +1569,7 @@
       ],
       "outsideProject": null,
       "requires": null,
+      "namedOption": null,
       "commands": [
        {
         "name": "generate",
@@ -1638,6 +1668,7 @@
         ],
         "outsideProject": "same",
         "requires": null,
+        "namedOption": null,
         "commands": []
        }
       ]
@@ -1795,7 +1826,12 @@
       "requires": [
        "themes.compile"
       ],
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  the theme builds, or --check finds the outputs up to date\n  1  a build or validation error (an error envelope), or --check finds stale or missing outputs (the check result, with upToDate false, the stale files and code ERR_THEME_STALE)\n\nMore: \u0001 docs cli/commands/theme-build\n",
+       "beforeAll": "astryx theme build needs the themes.compile step; the active base \u0003 does not provide it.\n\n"
+      }
      },
      {
       "name": "list",
@@ -1850,6 +1886,7 @@
       ],
       "outsideProject": "same",
       "requires": null,
+      "namedOption": null,
       "commands": []
      },
      {
@@ -1951,7 +1988,12 @@
       "requires": [
        "themes.appModule"
       ],
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  the theme is listed or added\n  1  the theme, its built imports, its record, a shared theme's source or name, or the option combination is invalid\n\nMore: \u0001 docs cli/commands/theme-add\n",
+       "beforeAll": "astryx theme add needs the themes.appModule step; the active base \u0003 does not provide it.\n\n"
+      }
      },
      {
       "name": "remove",
@@ -1998,7 +2040,12 @@
       "requires": [
        "themes.appModule"
       ],
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  the module is regenerated without the theme; or, for the only added theme, the module is removed and the lines the app root must drop are printed\n  1  the theme is not added; it is the default and other themes are still added (choose another default with theme use first); it is the only added theme and its module has changes the CLI did not write; or state is invalid\n\nMore: \u0001 docs cli/commands/theme-remove\n",
+       "beforeAll": "astryx theme remove needs the themes.appModule step; the active base \u0003 does not provide it.\n\n"
+      }
      },
      {
       "name": "use",
@@ -2045,7 +2092,12 @@
       "requires": [
        "themes.appModule"
       ],
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  the module is regenerated with the selected default\n  1  the theme is not added or state is invalid\n\nMore: \u0001 docs cli/commands/theme-use\n",
+       "beforeAll": "astryx theme use needs the themes.appModule step; the active base \u0003 does not provide it.\n\n"
+      }
      },
      {
       "name": "eject",
@@ -2134,7 +2186,11 @@
       ],
       "outsideProject": "same",
       "requires": null,
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  all source and descriptor files are written\n  1  the theme is unknown or ambiguous, a path escapes, a source file is missing, a destination exists, or the folder holds another theme\n\nMore: \u0001 docs cli/commands/theme-eject\n"
+      }
      },
      {
       "name": "template",
@@ -2200,7 +2256,12 @@
       "requires": [
        "themes.template"
       ],
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  success, including when an existing file was left untouched\n  1  the target path escapes the project, is blank, a folder or not a .ts file, --overwrite names a file that is not a theme template or source, or the file cannot be written\n\nMore: \u0001 docs cli/commands/theme-template\n",
+       "beforeAll": "astryx theme template needs the themes.template step; the active base \u0003 does not provide it.\n\n"
+      }
      },
      {
       "name": "targets",
@@ -2250,9 +2311,19 @@
       "requires": [
        "themes.targets"
       ],
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  success\n  1  a filter matches no target, or core cannot be resolved\n\nMore: \u0001 docs cli/commands/theme-targets\n",
+       "beforeAll": "astryx theme targets needs the themes.targets step; the active base \u0003 does not provide it.\n\n"
+      }
      }
-    ]
+    ],
+    "offCore": {
+     "description": "Add, switch, build, and author themes",
+     "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand or a subcommand failure\n\nExamples:\n  # List available and added themes\n  \u0001 theme list\n  # Generate a palette candidate\n  \u0001 theme palette generate palette.config.json\n\nMore: \u0001 docs cli/commands/theme\n\nComponent style overrides:\n  \u0002 component <Name>         One component's theming table\n\n",
+     "afterAll": "\n6 commands hidden: the active base \u0003 does not provide the steps they need.\n"
+    }
    },
    {
     "name": "integration",
@@ -2288,6 +2359,7 @@
     ],
     "outsideProject": null,
     "requires": null,
+    "namedOption": null,
     "commands": [
      {
       "name": "add",
@@ -2475,7 +2547,11 @@
       ],
       "outsideProject": "refuse",
       "requires": null,
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  the contribution is written or the dry run succeeds\n  1  the kind, name, options, package, or target files are invalid or conflict\n\nExamples:\n  # Preview\n  \u0001 integration add component AcmeWidget --dry-run --json\n  # Add a component\n  \u0001 integration add component AcmeWidget\n  # Add a doc topic\n  \u0001 integration add doc deploying\n  # Add a page template\n  \u0001 integration add template acme-dashboard\n  # Add a block template\n  \u0001 integration add template account-card --type block\n  # Replace a doc topic\n  \u0001 integration add doc acme-getting-started --replaces getting-started\n  # Extend a doc topic\n  \u0001 integration add doc acme-theming --extends theme\n  # Add a guide to the package's own docs section\n  \u0001 integration add doc releasing --parent acme\n  # Add a codemod\n  \u0001 integration add codemod rename-widget --to 1.2.0\n  # Add agent guidance\n  \u0001 integration add agent-doc 'Run acme verify before finishing.'\n\nMore: \u0001 docs cli/commands/integration-add\n"
+      }
      },
      {
       "name": "check",
@@ -2550,6 +2626,7 @@
       ],
       "outsideProject": "own",
       "requires": null,
+      "namedOption": null,
       "commands": []
      },
      {
@@ -2587,6 +2664,7 @@
       ],
       "outsideProject": "own",
       "requires": null,
+      "namedOption": null,
       "commands": []
      },
      {
@@ -2641,6 +2719,7 @@
       ],
       "outsideProject": "own",
       "requires": null,
+      "namedOption": null,
       "commands": []
      }
     ]
@@ -2743,7 +2822,11 @@
     ],
     "outsideProject": "same",
     "requires": null,
-    "commands": []
+    "namedOption": null,
+    "commands": [],
+    "offCore": {
+     "afterHelp": "\nExit codes:\n  0  success\n  1  unknown hook or category, or @astryxdesign/core cannot be resolved\n\nExamples:\n  # Browse the catalog\n  \u0001 hook --list\n\nMore: \u0001 docs cli/commands/hook\n"
+    }
    },
    {
     "name": "discover",
@@ -2883,6 +2966,7 @@
     ],
     "outsideProject": "same",
     "requires": null,
+    "namedOption": null,
     "commands": []
    },
    {
@@ -2983,6 +3067,7 @@
     ],
     "outsideProject": "same",
     "requires": null,
+    "namedOption": null,
     "commands": []
    },
    {
@@ -3082,6 +3167,7 @@
     ],
     "outsideProject": "same",
     "requires": null,
+    "namedOption": null,
     "commands": []
    },
    {
@@ -3142,6 +3228,7 @@
     ],
     "outsideProject": "own",
     "requires": null,
+    "namedOption": null,
     "commands": [
      {
       "name": "integration",
@@ -3178,6 +3265,7 @@
       ],
       "outsideProject": null,
       "requires": null,
+      "namedOption": null,
       "commands": [
        {
         "name": "validate",
@@ -3223,6 +3311,7 @@
         ],
         "outsideProject": "own",
         "requires": null,
+        "namedOption": null,
         "commands": []
        },
        {
@@ -3269,6 +3358,7 @@
         ],
         "outsideProject": "same",
         "requires": null,
+        "namedOption": null,
         "commands": []
        },
        {
@@ -3315,6 +3405,7 @@
         ],
         "outsideProject": "same",
         "requires": null,
+        "namedOption": null,
         "commands": []
        },
        {
@@ -3361,6 +3452,7 @@
         ],
         "outsideProject": "same",
         "requires": null,
+        "namedOption": null,
         "commands": []
        }
       ]
@@ -3402,6 +3494,7 @@
     ],
     "outsideProject": null,
     "requires": null,
+    "namedOption": null,
     "commands": [
      {
       "name": "icon",
@@ -3540,6 +3633,7 @@
       ],
       "outsideProject": "same",
       "requires": null,
+      "namedOption": null,
       "commands": [
        {
         "name": "use",
@@ -3622,6 +3716,7 @@
         ],
         "outsideProject": "refuse",
         "requires": null,
+        "namedOption": null,
         "commands": []
        },
        {
@@ -3730,6 +3825,7 @@
         ],
         "outsideProject": "refuse",
         "requires": null,
+        "namedOption": null,
         "commands": []
        },
        {
@@ -3952,6 +4048,7 @@
         ],
         "outsideProject": "refuse",
         "requires": null,
+        "namedOption": null,
         "commands": []
        },
        {
@@ -4137,6 +4234,7 @@
         ],
         "outsideProject": "refuse",
         "requires": null,
+        "namedOption": null,
         "commands": []
        },
        {
@@ -4268,6 +4366,7 @@
         ],
         "outsideProject": "refuse",
         "requires": null,
+        "namedOption": null,
         "commands": []
        }
       ]
@@ -4409,7 +4508,13 @@
       "requires": [
        "render.page"
       ],
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  the file was written (warnings included)\n  1  no file, a wrong extension, a missing file, a page that does not compile, has no default export, imports a package that is not installed, reads a browser API while rendering, throws, crashes Node, or takes over 60 seconds, or has a script that cannot be built for the browser (a module that needs Node); a page that uses no Astryx components or styles; a relative --out, or with --reverse any file to write, outside the current folder; an absolute --out that is a symbolic link; with --reverse, an existing output without --overwrite, a damaged embedded source, a file in a newer render format than this CLI reads, or HTML that is not an Astryx page\n\nMore: \u0001 docs cli/commands/experimental-export\n",
+       "beforeAll": "astryx experimental export needs the render.page step; the active base \u0003 does not provide it.\n\n",
+       "afterAll": "\n1 option hidden: the active base \u0003 does not provide the steps they need.\n"
+      }
      },
      {
       "name": "import",
@@ -4493,7 +4598,12 @@
       "requires": [
        "render.reverse"
       ],
-      "commands": []
+      "namedOption": null,
+      "commands": [],
+      "offCore": {
+       "afterHelp": "\nExit codes:\n  0  the page was written\n  1  no file, a wrong extension, a missing file, any file to write outside the current folder, an existing output without --overwrite, a damaged embedded source, a file in a newer render format than this CLI reads, or HTML that is not an Astryx page\n\nMore: \u0001 docs cli/commands/experimental-import\n",
+       "beforeAll": "astryx experimental import needs the render.reverse step; the active base \u0003 does not provide it.\n\n"
+      }
      },
      {
       "name": "theme",
@@ -4530,6 +4640,7 @@
       ],
       "outsideProject": null,
       "requires": null,
+      "namedOption": null,
       "commands": [
        {
         "name": "editor",
@@ -4566,6 +4677,7 @@
         ],
         "outsideProject": null,
         "requires": null,
+        "namedOption": null,
         "commands": [
          {
           "name": "new",
@@ -4922,7 +5034,15 @@
            "themes.targets",
            "themes.compile"
           ],
-          "commands": []
+          "namedOption": {
+           "long": "--like",
+           "names": "theme"
+          },
+          "commands": [],
+          "offCore": {
+           "afterHelp": "\nExit codes:\n  0  the theme is made and built, and its preview is written; or made but not checked, when the components could not be rendered: the output starts with [warn] saved, not checked (ERR_THEME_NOT_CHECKED) and the cause\n  1  a name that breaks the theme-name rule (lowercase letters, digits and dashes, starting with a letter, a dash only between letters or digits (no two in a row, none at the end), 64 characters at most, and not a name Windows reserves (con, prn, aux, nul, com0-com9, lpt0-lpt9, and com¹-com³, lpt¹-lpt³)) or is the name of a built-in theme, a theme that already exists, a --like that is not a built-in theme or is not installed, a setting flag that `set` would refuse, no Core installed in the folder, or a build failure (nothing is left behind)\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-new\n",
+           "beforeAll": "astryx experimental theme editor new needs the themes.targets, themes.compile steps; the active base \u0003 does not provide them.\n\n"
+          }
          },
          {
           "name": "set",
@@ -5099,7 +5219,13 @@
            "themes.targets",
            "themes.compile"
           ],
-          "commands": []
+          "namedOption": null,
+          "commands": [],
+          "offCore": {
+           "beforeHelp": "",
+           "afterHelp": "\nExit codes:\n  0  the change is written, built and previewed (notes and contrast problems included); or written but not checked, when the components could not be rendered: the output starts with [warn] saved, not checked (ERR_THEME_NOT_CHECKED) and the cause, such as two copies of React\n  1  an unknown option, a refused change (an unknown part, variant, state, token or thing; a value of the wrong type; --mode on something that has no mode; a token the part never reads for that, unless it is a text size token and the parts it holds read one; corners on a part that shows no edge), a theme that does not exist, or a build failure, or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED); nothing is written\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-set\n",
+           "beforeAll": "astryx experimental theme editor set needs the themes.targets, themes.compile steps; the active base \u0003 does not provide them.\n\n"
+          }
          },
          {
           "name": "show",
@@ -5201,7 +5327,12 @@
           "requires": [
            "themes.compile"
           ],
-          "commands": []
+          "namedOption": null,
+          "commands": [],
+          "offCore": {
+           "afterHelp": "\nExit codes:\n  0  the settings are listed and both pages are written, or, with --on, the part's values are listed\n  1  the theme does not exist or its base theme package is not installed (ERR_UNKNOWN_THEME), an unknown --section, an --on that names no part or a group, --on given two different parts, or --on with --png or --section (ERR_INVALID_ARGUMENT), with --on, a theme slug two packages provide that the app records none of (ERR_AMBIGUOUS_THEME; the suggestions add one to the app), a theme source that does not build or parse or a token in it that is not text (ERR_THEME_INVALID), a folder where a built file goes (ERR_FILE_EXISTS), a built file that cannot be read or written (ERR_WRITE_FAILED), another command changing the theme (ERR_THEME_BUSY), a page that does not render (ERR_RENDER_FAILED), or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-show\n",
+           "beforeAll": "astryx experimental theme editor show needs the themes.compile step; the active base \u0003 does not provide it.\n\n"
+          }
          },
          {
           "name": "undo",
@@ -5369,7 +5500,12 @@
           "requires": [
            "themes.compile"
           ],
-          "commands": []
+          "namedOption": null,
+          "commands": [],
+          "offCore": {
+           "afterHelp": "\nExit codes:\n  0  the last change is undone, or the setting is removed\n  1  an unknown option, there is no earlier change, the theme does not set the thing, or the theme does not exist; or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-undo\n",
+           "beforeAll": "astryx experimental theme editor undo needs the themes.compile step; the active base \u0003 does not provide it.\n\n"
+          }
          },
          {
           "name": "how",
@@ -5498,9 +5634,21 @@
           "requires": [
            "themes.targets"
           ],
-          "commands": []
+          "namedOption": null,
+          "commands": [],
+          "offCore": {
+           "beforeHelp": "",
+           "afterHelp": "\nExit codes:\n  0  the usage (nothing named) or the answer (an empty answer or list included)\n  1  an unknown option, an unknown or empty theme, --theme given twice, an unknown --list kind, --list given twice, --at without a picture, a picture that is not a PNG or is damaged or too big, an --at point that is not whole pixel numbers or falls outside the picture, a count beside --at, or a count that is not a positive whole number, or a missing picture; or a folder outside a project with Core installed (ERR_PROJECT_REQUIRED)\n\nMore: \u0001 docs cli/commands/experimental-theme-editor-how\n",
+           "beforeAll": "astryx experimental theme editor how needs the themes.targets step; the active base \u0003 does not provide it.\n\n"
+          }
          }
-        ]
+        ],
+        "offCore": {
+         "beforeHelp": "",
+         "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand, a refused change, or a subcommand failure\n\nMore: \u0001 docs cli/commands/experimental-theme-editor\n",
+         "beforeAll": "astryx experimental theme editor needs steps the active base \u0003 does not provide.\n\n",
+         "afterAll": "\n5 commands hidden: the active base \u0003 does not provide the steps they need.\n"
+        }
        },
        {
         "name": "preview",
@@ -5535,6 +5683,7 @@
         ],
         "outsideProject": null,
         "requires": null,
+        "namedOption": null,
         "commands": [
          {
           "name": "add",
@@ -5652,7 +5801,12 @@
           "requires": [
            "themes.appModule"
           ],
-          "commands": []
+          "namedOption": null,
+          "commands": [],
+          "offCore": {
+           "afterHelp": "\nExit codes:\n  0  the pages are added\n  1  outside a project, no routes folder and no --path, a --path that is no place for the preview, a file there that the preview did not write or that was changed by hand, a path outside the project, a damaged theme-preview.json, an unknown theme or template, an empty --template, no template page whose packages the app has, a bad --top, a failed write, or another preview command that did not finish within 30 seconds (ERR_THEME_BUSY)\n\nMore: \u0001 docs cli/commands/experimental-theme-preview-add\n",
+           "beforeAll": "astryx experimental theme preview add needs the themes.appModule step; the active base \u0003 does not provide it.\n\n"
+          }
          },
          {
           "name": "app",
@@ -5719,7 +5873,12 @@
            "setup.guide",
            "themes.appModule"
           ],
-          "commands": []
+          "namedOption": null,
+          "commands": [],
+          "offCore": {
+           "afterHelp": "\nExit codes:\n  0  the app is written\n  1  no <dir>, a folder that is not empty or is no place for an app, a folder outside the current one, an unknown theme, more than one folder, a failed write, or another command changing the theme that did not finish within 30 seconds (ERR_THEME_BUSY)\n\nMore: \u0001 docs cli/commands/experimental-theme-preview-app\n",
+           "beforeAll": "astryx experimental theme preview app needs the setup.guide, themes.appModule steps; the active base \u0003 does not provide them.\n\n"
+          }
          },
          {
           "name": "list",
@@ -5773,6 +5932,7 @@
           ],
           "outsideProject": "refuse",
           "requires": null,
+          "namedOption": null,
           "commands": []
          },
          {
@@ -5837,9 +5997,14 @@
           ],
           "outsideProject": "refuse",
           "requires": null,
+          "namedOption": null,
           "commands": []
          }
-        ]
+        ],
+        "offCore": {
+         "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand or a subcommand failure\n\nExamples:\n  # Every page\n  \u0001 experimental theme preview list\n\nMore: \u0001 docs cli/commands/experimental-theme-preview\n",
+         "afterAll": "\n2 commands hidden: the active base \u0003 does not provide the steps they need.\n"
+        }
        },
        {
         "name": "compile",
@@ -5994,7 +6159,13 @@
         "requires": [
          "themes.compile"
         ],
-        "commands": []
+        "namedOption": null,
+        "commands": [],
+        "offCore": {
+         "beforeHelp": "Will replace: astryx theme build\n\n",
+         "afterHelp": "\nExit codes:\n  0  the theme builds, or --check finds the outputs up to date\n  1  a build or validation error (an error envelope), or --check finds stale or missing outputs (the check result, with upToDate false, the stale files and code ERR_THEME_STALE, is still printed: it is a result, not an error). One exception: an editor theme whose settings changed after its build is refused (ERR_THEME_INVALID, an error envelope) before any file is checked, with `editor show <theme>` to build it again. An editor theme run from a folder other than its app root is refused (ERR_INVALID_ARGUMENT) with the `cd` to the root and the same command; `--family` does not take an editor theme (ERR_INVALID_ARGUMENT); its damaged or unbuildable settings are refused (ERR_THEME_INVALID). An editor theme's compile also writes its app copy in src/themes/<theme>/ from what it just built (its font stylesheet from the fonts the theme loads now), and --check also compares that copy once the theme's outputs are current: a copy that is kept back, missing a file or not the current build fails the check with the same check result (upToDate false, code ERR_THEME_STALE) and appCopyStale naming why. The copy's own files, its source included, are not compile targets (ERR_INVALID_ARGUMENT, naming the theme to compile). With --out outside the theme's folder neither themes/<theme>/ nor the copy is written or checked, and the result says so in appCopySkipped; an --out in the theme's own folder, other than its default stylesheet, is refused (ERR_INVALID_ARGUMENT)\n\nMore: \u0001 docs cli/commands/experimental-theme-compile\n",
+         "beforeAll": "astryx experimental theme compile needs the themes.compile step; the active base \u0003 does not provide it.\n\n"
+        }
        },
        {
         "name": "list",
@@ -6049,6 +6220,7 @@
         ],
         "outsideProject": "same",
         "requires": null,
+        "namedOption": null,
         "commands": []
        },
        {
@@ -6149,7 +6321,12 @@
         "requires": [
          "themes.appModule"
         ],
-        "commands": []
+        "namedOption": null,
+        "commands": [],
+        "offCore": {
+         "afterHelp": "\nExit codes:\n  0  the theme is listed or added\n  1  the theme, its built imports, its record, or the option combination is invalid\n\nMore: \u0001 docs cli/commands/experimental-theme-add\n",
+         "beforeAll": "astryx experimental theme add needs the themes.appModule step; the active base \u0003 does not provide it.\n\n"
+        }
        },
        {
         "name": "remove",
@@ -6196,7 +6373,12 @@
         "requires": [
          "themes.appModule"
         ],
-        "commands": []
+        "namedOption": null,
+        "commands": [],
+        "offCore": {
+         "afterHelp": "\nExit codes:\n  0  the module is regenerated without the theme; or, for the only added theme, the module is removed and the lines the app root must drop are printed\n  1  the theme is not added; it is the default and other themes are still added (choose another default with theme use first); it is the only added theme and its module has changes the CLI did not write; or state is invalid\n\nMore: \u0001 docs cli/commands/experimental-theme-remove\n",
+         "beforeAll": "astryx experimental theme remove needs the themes.appModule step; the active base \u0003 does not provide it.\n\n"
+        }
        },
        {
         "name": "use",
@@ -6243,7 +6425,12 @@
         "requires": [
          "themes.appModule"
         ],
-        "commands": []
+        "namedOption": null,
+        "commands": [],
+        "offCore": {
+         "afterHelp": "\nExit codes:\n  0  the module is regenerated with the selected default\n  1  the theme is not added or state is invalid\n\nMore: \u0001 docs cli/commands/experimental-theme-use\n",
+         "beforeAll": "astryx experimental theme use needs the themes.appModule step; the active base \u0003 does not provide it.\n\n"
+        }
        },
        {
         "name": "eject",
@@ -6332,7 +6519,11 @@
         ],
         "outsideProject": "same",
         "requires": null,
-        "commands": []
+        "namedOption": null,
+        "commands": [],
+        "offCore": {
+         "afterHelp": "\nExit codes:\n  0  all source and descriptor files are written\n  1  the theme is unknown or ambiguous, a path escapes, a source file is missing, a destination exists, or the folder holds another theme\n\nMore: \u0001 docs cli/commands/experimental-theme-eject\n"
+        }
        },
        {
         "name": "template",
@@ -6398,7 +6589,12 @@
         "requires": [
          "themes.template"
         ],
-        "commands": []
+        "namedOption": null,
+        "commands": [],
+        "offCore": {
+         "afterHelp": "\nExit codes:\n  0  success, including when an existing file was left untouched\n  1  the target path escapes the project, is blank, a folder or not a .ts file, --overwrite names a file that is not a theme template or source, or the file cannot be written\n\nMore: \u0001 docs cli/commands/experimental-theme-template\n",
+         "beforeAll": "astryx experimental theme template needs the themes.template step; the active base \u0003 does not provide it.\n\n"
+        }
        },
        {
         "name": "targets",
@@ -6448,9 +6644,20 @@
         "requires": [
          "themes.targets"
         ],
-        "commands": []
+        "namedOption": null,
+        "commands": [],
+        "offCore": {
+         "beforeHelp": "Will replace: astryx theme targets\n\n",
+         "afterHelp": "\nExit codes:\n  0  success\n  1  a filter matches no target, or core cannot be resolved\n\nMore: \u0001 docs cli/commands/experimental-theme-targets\n",
+         "beforeAll": "astryx experimental theme targets needs the themes.targets step; the active base \u0003 does not provide it.\n\n"
+        }
        }
-      ]
+      ],
+      "offCore": {
+       "beforeHelp": "",
+       "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand, a refused change, or a subcommand failure\n\nMore: \u0001 docs cli/commands/experimental-theme\n\nComponent style overrides:\n  \u0002 component <Name>                    One component's theming table\n\n",
+       "afterAll": "\n13 commands hidden: the active base \u0003 does not provide the steps they need.\n"
+      }
      },
      {
       "name": "render",
@@ -6487,9 +6694,14 @@
       ],
       "outsideProject": null,
       "requires": null,
+      "namedOption": null,
       "commands": []
      }
-    ]
+    ],
+    "offCore": {
+     "afterHelp": "\nExit codes:\n  0  help is shown or a subcommand succeeds\n  1  an unknown subcommand or a subcommand failure\n\nExamples:\n  # List the experiments\n  \u0001 experimental\n  # Find an icon by meaning\n  \u0001 experimental icon delete\n\nMore: \u0001 docs cli/commands/experimental\n",
+     "afterAll": "\n15 commands hidden: the active base \u0003 does not provide the steps they need.\n"
+    }
    },
    {
     "name": "mcp",
@@ -6519,7 +6731,8 @@
       "defaultValueDescription": null,
       "choices": null,
       "collect": false,
-      "requires": null
+      "requires": null,
+      "offCoreDescription": "Serve only the commands that read the docs (search, build, component, hook, docs, template, discover, theme list), one message at a time, without the inputs that name a folder, a file to write or a package to read"
      }
     ],
     "beforeHelp": "",
@@ -6542,6 +6755,7 @@
     ],
     "outsideProject": "same",
     "requires": null,
+    "namedOption": null,
     "commands": []
    },
    {
@@ -6577,6 +6791,7 @@
     ],
     "outsideProject": "same",
     "requires": null,
+    "namedOption": null,
     "commands": []
    },
    {
@@ -6607,6 +6822,7 @@
     ],
     "outsideProject": "same",
     "requires": null,
+    "namedOption": null,
     "commands": []
    }
   ],
@@ -6619,6 +6835,10 @@
    "description": null
   },
   "version": "0.7.18",
-  "versionOption": "version"
+  "versionOption": "version",
+  "offCore": {
+   "description": "Design system CLI — components, themes, and tooling",
+   "afterAll": "\n21 commands hidden: the active base \u0003 does not provide the steps they need.\n"
+  }
  }
 }

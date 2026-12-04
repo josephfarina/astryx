@@ -367,17 +367,20 @@ impl Run {
     fn help_envelope(&mut self, node: &Node) -> Value {
         let pm = program::doc_pm(&self.cwd);
         let q = program::qualified(&node.full_name);
+        let base = crate::cli::bases::help_base();
+        let off_core = base.as_ref().is_some_and(|b| !b.core);
         let mut data = Map::new();
         data.insert("command".into(), Value::String(q.clone()));
-        data.insert("description".into(), Value::String(node.description.get(&pm).to_string()));
+        data.insert("description".into(), Value::String(node.shown_description(off_core).get(&pm).to_string()));
         data.insert("usage".into(), Value::String(format!("{q} {}", node.usage_str()).trim().to_string()));
         let opts: Vec<Value> = node
             .options
             .iter()
+            .filter(|o| crate::cli::bases::option_available(node, o, base.as_ref()))
             .map(|o| {
                 let mut m = Map::new();
                 m.insert("flags".into(), Value::String(o.flags.clone()));
-                m.insert("description".into(), Value::String(o.description.get(&pm).to_string()));
+                m.insert("description".into(), Value::String(o.shown_description(off_core).get(&pm).to_string()));
                 if let Some(d) = &o.default_value {
                     m.insert("defaultValue".into(), d.clone());
                 }
@@ -393,11 +396,14 @@ impl Run {
         let subs: Vec<Value> = node
             .commands
             .iter()
-            .filter(|c| !c.hidden)
+            .filter(|c| !c.hidden && crate::cli::bases::command_available(c, base.as_ref()))
             .map(|c| {
                 let mut m = Map::new();
                 m.insert("name".into(), Value::String(c.name.clone()));
-                m.insert("description".into(), Value::String(c.description.get(&pm).to_string()));
+                // Off Core, a group's listing reads its summary, as text help
+                // does: its full description can name commands the base refuses.
+                let description = if off_core && !c.summary.is_empty() { c.summary.clone() } else { c.shown_description(off_core).get(&pm).to_string() };
+                m.insert("description".into(), Value::String(description));
                 Value::Object(m)
             })
             .collect();
@@ -533,6 +539,26 @@ impl Run {
         // preAction: load the project's integrations, so every printed
         // command uses the `cliCommand` they declare.
         load_project_unless_recorded(&self.cwd);
+        // preAction: the one requirement check, before any command body.
+        let given = crate::cli::bases::Given {
+            options: self
+                .sources
+                .get(&node.full_name)
+                .map(|m| node.options.iter().filter(|o| m.get(&o.attribute_name).map(|s| s.as_str()) == Some("cli")).filter_map(|o| o.long.clone()).collect())
+                .unwrap_or_default(),
+            args: processed
+                .iter()
+                .map(|a| match a {
+                    Arg::One(s) => Some(s.clone()),
+                    _ => None,
+                })
+                .collect(),
+            argv: &self.argv,
+            cwd: &self.cwd,
+        };
+        if let Some(code) = crate::cli::bases::check_run(node, given, &mut self.out) {
+            return Err(Stop::Exit(code));
+        }
         // preAction: decide the setup reminder.
         let reminder = crate::cli::nudge::decide(&self.cwd, &node.name, json);
         crate::cli::nudge::remind_setup(reminder, &mut self.out);
@@ -1014,7 +1040,13 @@ fn has_word_flag(message: &str, flag: &str) -> bool {
 
 /// `buildHelpErrorEnvelope(cmd)`.
 fn help_error_envelope(node: &Node, cmd_args: &[String]) -> Value {
-    let available: Vec<String> = node.commands.iter().filter(|c| !c.hidden && c.name != "help").map(|c| c.name.clone()).collect();
+    let base = crate::cli::bases::help_base();
+    let available: Vec<String> = node
+        .commands
+        .iter()
+        .filter(|c| !c.hidden && c.name != "help" && crate::cli::bases::command_available(c, base.as_ref()))
+        .map(|c| c.name.clone())
+        .collect();
     if node.full_name.is_empty() {
         let requested = cmd_args.get(1);
         let msg = match requested {
@@ -1120,16 +1152,22 @@ pub fn run_live(argv: Vec<String>, cwd: PathBuf, live: bool) -> (Out, i32) {
     if let Some(line) = crate::cli::release::start_notice(&run.cwd, &argv) {
         run.out.eprintln(&line);
     }
+    // The base every project load reads.
+    crate::bases::set_requested_base(crate::cli::bases::requested_in(&argv).as_deref());
     load_project_debug_handler(&run.cwd);
     let help = argv.iter().any(|a| a == "--help" || a == "-h") || argv.first().map(|a| a == "help").unwrap_or(false);
     if help {
         load_project_unless_recorded(&run.cwd);
     }
     // `readsCore()`: every run but one that only prints the version loads
-    // the project where an integration can load, to see which base it reads;
-    // so a parse error's suggestions use the `cliCommand` it declares too.
-    if !prints_version_only(&argv, &program::root().options) && crate::cli::env::may_have_integrations(&run.cwd) {
-        load_project_unless_recorded(&run.cwd);
+    // the project where an integration can load, or where `--base` names a
+    // package other than Core, to see which base it reads; so a parse
+    // error's suggestions use the `cliCommand` it declares too.
+    if !prints_version_only(&argv, &program::root().options) {
+        crate::cli::bases::load_project_for_base(&run.cwd);
+    }
+    if let Some(code) = crate::cli::bases::refuse_help_without_base(&argv, &mut run.out) {
+        return (run.out, code);
     }
     // `--version --json` answers before Commander parses.
     if (argv.iter().any(|a| a == "--version" || a == "-V")) && argv.iter().any(|a| a == "--json") {

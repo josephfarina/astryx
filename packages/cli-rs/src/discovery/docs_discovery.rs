@@ -27,8 +27,18 @@ fn is_topic_file(name: &str) -> Option<String> {
     }
 }
 
-/// `discoverBuiltinTopics()`: `(topic, file)` in listing order.
+/// `discoverBuiltinTopics()`: `(topic, file)` in listing order. These topics
+/// describe Core; they show only in a run whose base is Core.
 pub fn discover_builtin_topics() -> Vec<(String, String)> {
+    if !crate::bases::state::on_core() {
+        return Vec::new();
+    }
+    builtin_topics_for_core()
+}
+
+/// `builtinTopicsForCore()`: the CLI's own topics as a run on Core reads
+/// them, whatever the run's base.
+pub fn builtin_topics_for_core() -> Vec<(String, String)> {
     let dir = builtin_docs_dir();
     let mut out = Vec::new();
     for f in np::list_dir(&dir).unwrap_or_default() {

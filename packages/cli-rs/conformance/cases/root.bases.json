@@ -1,0 +1,370 @@
+[
+  {
+    "id": "bases_--help_@onlybase",
+    "args": [
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--json_@onlybase",
+    "args": [
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases__@onlybase",
+    "args": [],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--help_@withcore",
+    "args": [
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--json_@withcore",
+    "args": [
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases__@withcore",
+    "args": [],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--help_@twobases",
+    "args": [
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "bases_--json_@twobases",
+    "args": [
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "bases__@twobases",
+    "args": [],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "bases_--help_@authoring",
+    "args": [
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/authoring"
+  },
+  {
+    "id": "bases_--json_@authoring",
+    "args": [
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/authoring"
+  },
+  {
+    "id": "bases__@authoring",
+    "args": [],
+    "fixture": "bases",
+    "cwd": "bases/authoring"
+  },
+  {
+    "id": "bases_--help_@selfbase",
+    "args": [
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/selfbase"
+  },
+  {
+    "id": "bases_--json_@selfbase",
+    "args": [
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/selfbase"
+  },
+  {
+    "id": "bases__@selfbase",
+    "args": [],
+    "fixture": "bases",
+    "cwd": "bases/selfbase"
+  },
+  {
+    "id": "bases_--base_@acme-base_--help_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@astryxdesign-core_--help_@onlybase",
+    "args": [
+      "--base",
+      "@astryxdesign/core",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_help_@onlybase",
+    "args": [
+      "help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_help_theme_@onlybase",
+    "args": [
+      "help",
+      "theme"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_--help_@onlybase",
+    "args": [
+      "theme",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_build_--help_@onlybase",
+    "args": [
+      "theme",
+      "build",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_template_--help_@onlybase",
+    "args": [
+      "template",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_integration_add_--help_@onlybase",
+    "args": [
+      "integration",
+      "add",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_experimental_--help_@onlybase",
+    "args": [
+      "experimental",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_experimental_theme_--help_@onlybase",
+    "args": [
+      "experimental",
+      "theme",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--version_@onlybase",
+    "args": [
+      "--version"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--version_--json_@onlybase",
+    "args": [
+      "--version",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_nope_@onlybase",
+    "args": [
+      "nope"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_nope_--json_@onlybase",
+    "args": [
+      "nope",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_them_@onlybase",
+    "args": [
+      "them"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_nope_@onlybase",
+    "args": [
+      "theme",
+      "nope"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_nope_--json_@onlybase",
+    "args": [
+      "theme",
+      "nope",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--help_--json_@twobases",
+    "args": [
+      "--help",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "bases_help_@twobases",
+    "args": [
+      "help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "bases_--base_@other-base_--help_@twobases",
+    "args": [
+      "--base",
+      "@other/base",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/twobases"
+  },
+  {
+    "id": "bases_--base_@acme-nope_--help_@withcore",
+    "args": [
+      "--base",
+      "@acme/nope",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-nope_@withcore",
+    "args": [
+      "--base",
+      "@acme/nope"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-badbase_@broken",
+    "args": [
+      "--base",
+      "@acme/badbase"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/broken"
+  },
+  {
+    "id": "bases_--base_@acme-plain_--json_@broken",
+    "args": [
+      "--base",
+      "@acme/plain",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/broken"
+  },
+  {
+    "id": "bases_--base_@acme-nope_docs_@broken",
+    "args": [
+      "--base",
+      "@acme/nope",
+      "docs"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/broken"
+  },
+  {
+    "id": "bases_--base=@acme-nope_docs_--json_@broken",
+    "args": [
+      "--base=@acme/nope",
+      "docs",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/broken"
+  },
+  {
+    "id": "bases_--unknown-flag_@onlybase",
+    "args": [
+      "--unknown-flag"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_theme_build_--nope_@onlybase",
+    "args": [
+      "theme",
+      "build",
+      "--nope"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "bases_gap-report_Button_needs-a-size_@onlybase",
+    "args": [
+      "gap-report",
+      "Button",
+      "needs a size"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

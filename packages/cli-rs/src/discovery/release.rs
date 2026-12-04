@@ -743,6 +743,10 @@ pub fn carried_core(fetch: bool) -> CarriedCore {
 
 /// `carriedCoreFor(startDir, fetch)` in paths.mjs.
 pub fn carried_core_for(start: &str, fetch: bool) -> CarriedCore {
+    // A run whose base is not Core never reads Core, so it never fetches one.
+    if !crate::bases::state::on_core() {
+        return CarriedCore::default();
+    }
     let carried = carried_core(false);
     if carried.dir.is_none() && !fetch {
         return carried;
@@ -760,6 +764,18 @@ pub fn carried_core_for(start: &str, fetch: bool) -> CarriedCore {
 /// `answeredBy(cwd)`: `{cli, core, copy}`.
 pub fn answered_by(cwd: &str) -> Value {
     let choice = run_choice(cwd);
+    // A run whose base is not Core names that base, and pairs with no Core.
+    if let Some(base) = crate::bases::current_non_core_base() {
+        let mut m = Map::new();
+        m.insert("cli".into(), Value::String(cli_version()));
+        m.insert("core".into(), Value::Null);
+        m.insert("copy".into(), Value::String(choice.copy));
+        let mut b = Map::new();
+        b.insert("name".into(), Value::String(base.name));
+        b.insert("version".into(), base.version.map(Value::String).unwrap_or(Value::Null));
+        m.insert("base".into(), Value::Object(b));
+        return Value::Object(m);
+    }
     let mut core = find_read_core(cwd).map(|c| c.version);
     if core.is_none() && choice.copy != "project" {
         if let Some(d) = carried_core(false).dir {

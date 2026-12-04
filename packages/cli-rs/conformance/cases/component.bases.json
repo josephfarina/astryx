@@ -1,0 +1,116 @@
+[
+  {
+    "id": "bases_component_--list_@onlybase",
+    "args": [
+      "component",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_component_--list_@authoring",
+    "args": [
+      "component",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/authoring"
+  },
+  {
+    "id": "bases_component_--list_@selfbase",
+    "args": [
+      "component",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/selfbase"
+  },
+  {
+    "id": "bases_component_BaseButton_@onlybase",
+    "args": [
+      "component",
+      "BaseButton"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_component_BaseButton_--json_@onlybase",
+    "args": [
+      "component",
+      "BaseButton",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_component_Button_@onlybase",
+    "args": [
+      "component",
+      "Button"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_component_Button_--json_@onlybase",
+    "args": [
+      "component",
+      "Button",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_component_CoreKitCard_@onlybase",
+    "args": [
+      "component",
+      "CoreKitCard"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_component_AddonPanel_--dense_@onlybase",
+    "args": [
+      "component",
+      "AddonPanel",
+      "--dense"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_component_--list_--json_@onlybase",
+    "args": [
+      "component",
+      "--list",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--base_@acme-base_component_--list_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "component",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_component_CoreKitCard_@withcore",
+    "args": [
+      "component",
+      "CoreKitCard"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  }
+]

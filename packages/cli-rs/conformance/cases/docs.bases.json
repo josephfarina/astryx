@@ -1,0 +1,129 @@
+[
+  {
+    "id": "bases_docs_@onlybase",
+    "args": [
+      "docs"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_@authoring",
+    "args": [
+      "docs"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/authoring"
+  },
+  {
+    "id": "bases_docs_@selfbase",
+    "args": [
+      "docs"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/selfbase"
+  },
+  {
+    "id": "bases_docs_--json_@onlybase",
+    "args": [
+      "docs",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_base-guide_@onlybase",
+    "args": [
+      "docs",
+      "base-guide"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_theme_@onlybase",
+    "args": [
+      "docs",
+      "theme"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_theme_--json_@onlybase",
+    "args": [
+      "docs",
+      "theme",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_tokens_@onlybase",
+    "args": [
+      "docs",
+      "tokens"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_addon-notes_@onlybase",
+    "args": [
+      "docs",
+      "addon-notes"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_corekit-notes_@onlybase",
+    "args": [
+      "docs",
+      "corekit-notes"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_cli_@onlybase",
+    "args": [
+      "docs",
+      "cli"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_docs_corekit-notes_@withcore",
+    "args": [
+      "docs",
+      "corekit-notes"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_docs_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "docs"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  },
+  {
+    "id": "bases_--base_@acme-base_docs_spacing_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "docs",
+      "spacing"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  }
+]

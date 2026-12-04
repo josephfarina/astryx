@@ -1,0 +1,30 @@
+[
+  {
+    "id": "bases_upgrade_@onlybase",
+    "args": [
+      "upgrade"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_upgrade_--json_@onlybase",
+    "args": [
+      "upgrade",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--base_@acme-base_upgrade_--json_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "upgrade",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  }
+]

@@ -75,6 +75,17 @@ function declaredOption(docs, option) {
   return (docs?.doc.options ?? []).find(o => long(o.flag) === option.long);
 }
 
+/**
+ * The first option whose value names an item (`--like <theme>`), as a run
+ * whose `--base` names no installed package suggests it: its long flag and
+ * the kind of item.
+ */
+function namedOption(docs) {
+  const option = (docs?.doc.options ?? []).find(o => o.names);
+  const long = option?.flag.match(/--[a-z0-9-]+/i)?.[0];
+  return long ? {long, names: option.names} : null;
+}
+
 function walk(paths, fullName) {
   const cmd = paths.npm;
   const name = cmd.name();
@@ -125,6 +136,7 @@ function walk(paths, fullName) {
     exitCodes: (docs?.doc.exitCodes ?? []).map(({code, when}) => ({code, when})),
     outsideProject: docs?.doc.outsideProject ?? null,
     requires: docs?.doc.requires ?? null,
+    namedOption: namedOption(docs),
     commands: cmd.commands.map((sub, i) =>
       walk(
         Object.fromEntries(PMS.map(pm => [pm, paths[pm].commands[i]])),
@@ -143,6 +155,48 @@ function walk(paths, fullName) {
 }
 
 const tree = walk(programs, '');
+
+// Help off Core. Every base other than Core serves no step, so help reads the
+// same on each of them but for the base's name, written as U+0003.
+const OFF_CORE_NAME = '\u0003';
+const {registerRunBaseResolver} = await imp('foundation/bases/state.mjs');
+const {servedHelpDescription, servedHelpOptionDescription} = await imp('clients/cli/lib/base-gate.mjs');
+registerRunBaseResolver(() => ({
+  ok: true,
+  base: {name: OFF_CORE_NAME, core: false, dir: null, version: null, adapters: {}, steps: []},
+}));
+
+/** Help text the root's `<position>AllHelp` listeners write for `cmd`. */
+function allHelp(root, cmd, position) {
+  let out = '';
+  const context = {error: false, command: cmd, write: s => (out += s)};
+  for (const listener of root.listeners(`${position}AllHelp`)) listener(context);
+  return out;
+}
+
+/** Record on `node` each help text that reads differently off Core. */
+function walkOffCore(node, paths, roots) {
+  const offCore = {};
+  const differs = (key, value) => {
+    if (JSON.stringify(value) !== JSON.stringify(node[key])) offCore[key] = value;
+  };
+  differs('description', perPm(pm => servedHelpDescription(paths[pm]) || ''));
+  differs('beforeHelp', perPm(pm => afterHelp(paths[pm], 'before')));
+  differs('afterHelp', perPm(pm => afterHelp(paths[pm], 'after')));
+  const beforeAll = perPm(pm => allHelp(roots[pm], paths[pm], 'before'));
+  const afterAll = perPm(pm => allHelp(roots[pm], paths[pm], 'after'));
+  if (JSON.stringify(beforeAll) !== '""') offCore.beforeAll = beforeAll;
+  if (JSON.stringify(afterAll) !== '""') offCore.afterAll = afterAll;
+  node.options.forEach((option, i) => {
+    const shown = perPm(pm => servedHelpOptionDescription(paths[pm], paths[pm].options[i]) || '');
+    if (JSON.stringify(shown) !== JSON.stringify(option.description)) option.offCoreDescription = shown;
+  });
+  if (Object.keys(offCore).length > 0) node.offCore = offCore;
+  node.commands.forEach((sub, i) =>
+    walkOffCore(sub, Object.fromEntries(PMS.map(pm => [pm, paths[pm].commands[i]])), roots),
+  );
+}
+walkOffCore(tree, programs, programs);
 const pkg = JSON.parse(fs.readFileSync(path.join(cliDir, 'package.json'), 'utf-8'));
 const out = {
   generatedFrom: 'packages/cli (scripts/gen-program.mjs)',

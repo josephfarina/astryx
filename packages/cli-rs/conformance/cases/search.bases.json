@@ -1,0 +1,41 @@
+[
+  {
+    "id": "bases_search_button_@onlybase",
+    "args": [
+      "search",
+      "button"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_search_button_--json_@onlybase",
+    "args": [
+      "search",
+      "button",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_search_hero_@onlybase",
+    "args": [
+      "search",
+      "hero"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_--base_@acme-base_search_button_@withcore",
+    "args": [
+      "--base",
+      "@acme/base",
+      "search",
+      "button"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/withcore"
+  }
+]

@@ -419,8 +419,28 @@ fn find_nearby_core_dir(start: &str) -> Option<String> {
     super::pnp::find_pnp_package(start, CORE_PACKAGE)
 }
 
-/// `findProjectCoreDir`: the project's own Core, never a carried one.
+/// `findProjectCoreDir`: the project's own Core, never a carried one. A run
+/// whose base is not Core reads no Core, even one the project installs.
 pub fn find_project_core_dir(start: &str) -> Option<String> {
+    if !crate::bases::state::on_core() {
+        return None;
+    }
+    installed_project_core_dir(start)
+}
+
+/// `coreContentDir`: the Core whose components, hooks and docs this run
+/// reads, as [`require_core_dir`] in a run on Core; `Ok(None)` in a run on
+/// another base, which reads no Core content.
+pub fn core_content_dir(start: &str) -> Result<Option<String>, CodedError> {
+    if !crate::bases::state::on_core() {
+        return Ok(None);
+    }
+    require_core_dir(start).map(Some)
+}
+
+/// `installedProjectCoreDir`: the project's installed Core, whatever base
+/// the run reads: the lookup that decides the run's base.
+pub fn installed_project_core_dir(start: &str) -> Option<String> {
     if let Some(n) = find_nearby_core_dir(start) {
         return Some(n);
     }

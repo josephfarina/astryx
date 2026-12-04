@@ -1,0 +1,20 @@
+[
+  {
+    "id": "bases_discover_@onlybase",
+    "args": [
+      "discover"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_discover_a-button_--json_@onlybase",
+    "args": [
+      "discover",
+      "a button",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

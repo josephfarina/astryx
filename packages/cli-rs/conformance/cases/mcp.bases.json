@@ -1,0 +1,11 @@
+[
+  {
+    "id": "bases_mcp_--help_@onlybase",
+    "args": [
+      "mcp",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]

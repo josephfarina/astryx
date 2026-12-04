@@ -1,0 +1,39 @@
+[
+  {
+    "id": "bases_swizzle_--list_@onlybase",
+    "args": [
+      "swizzle",
+      "--list"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_swizzle_--list_--json_@onlybase",
+    "args": [
+      "swizzle",
+      "--list",
+      "--json"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_swizzle_Button_@onlybase",
+    "args": [
+      "swizzle",
+      "Button"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  },
+  {
+    "id": "bases_swizzle_--help_@onlybase",
+    "args": [
+      "swizzle",
+      "--help"
+    ],
+    "fixture": "bases",
+    "cwd": "bases/onlybase"
+  }
+]
