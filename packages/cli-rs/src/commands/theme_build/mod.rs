@@ -19,6 +19,8 @@ pub mod watch;
 pub mod palette;
 pub mod source;
 pub mod css_data;
+pub mod csstree;
+pub mod setting_effects;
 pub mod outputs;
 pub mod placement;
 pub mod written_values;
