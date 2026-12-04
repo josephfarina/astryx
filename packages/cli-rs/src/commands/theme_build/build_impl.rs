@@ -1874,7 +1874,25 @@ pub fn theme_build_internal(
     let header = |lang: &str| generated_header(&header_source, lang, &build_command, &cli_version, &core_version);
     let css_content = header("css") + &css;
     let css_dts_content = header("ts") + "export {};\n";
-    let (local_icons, local_slots) = super::self_contained::self_contained_infos(icon_info.as_ref(), component_icon_info.as_ref(), &file_path, opts.icons_specifier.as_deref());
+    // The theme's local modules the built module carries by import (an icon
+    // registry, a slot value, their helpers) are compiled to JavaScript in
+    // the build's own modules folder when they are TypeScript or JSX, and
+    // every local import names its file: the module loads in any bundler and
+    // in plain Node.
+    let local = if family.is_some() {
+        None
+    } else {
+        let module_header = |file: &str| generated_header(&nodepath::relative(cwd, &header_base, file), "js", &build_command, &cli_version, &core_version);
+        let modules_dir = nodepath::join(&[&out_dir, &format!("{name}.modules")]);
+        Some(
+            super::self_contained::self_contained_infos(icon_info.as_ref(), component_icon_info.as_ref(), &file_path, &out_dir, &modules_dir, cwd, &module_header, opts.icons_specifier.as_deref())
+                .map_err(|e| err(format!("astryx-rs: {e}"), "ERR_NOT_CLONED"))?,
+        )
+    };
+    let (local_icons, local_slots) = match &local {
+        Some(l) => (l.icons.clone(), l.slots.clone()),
+        None => (icon_info.clone(), component_icon_info.clone()),
+    };
     let js_content = if family.is_some() { String::new() } else { header("js") + &super::module::built_module(&resolved, &nodepath::basename(&out_path), local_icons.as_ref(), opts.icons_specifier.as_deref(), local_slots.as_ref())?
         + &color_modes.as_ref().map(|m| format!("export const colorModes = [\"{m}\"];\n")).unwrap_or_default() };
     let dts_content = header("ts")
@@ -1919,6 +1937,15 @@ pub fn theme_build_internal(
     ];
     if let (Some(p), Some(d)) = (&variant_path, &variant_decl) {
         writes.push(Write { dest: p.clone(), content: header("ts") + d, allow_missing_in_check: false });
+    }
+    if let Some(l) = local {
+        for w in l.writes {
+            writes.push(Write { dest: w.dest, content: w.content, allow_missing_in_check: false });
+        }
+        for w in l.warnings {
+            log.warn(&format!("Warning: {w}"));
+            warnings.push(w);
+        }
     }
     if !opts.check {
         let remedy = if opts.out.is_some() { OUT_REMEDY } else { SOURCE_REMEDY };

@@ -69,39 +69,195 @@ fn import_of(from_dir: &str, file: &str) -> String {
     }
 }
 
+fn is_compiled_source(file: &str) -> bool {
+    let l = file.to_ascii_lowercase();
+    [".ts", ".tsx", ".mts", ".cts", ".jsx"].iter().any(|e| l.ends_with(e))
+}
+
+/// `codeImportsOf(source, file)`: the relative specifiers the module's code
+/// imports (type-only imports left out).
+fn code_imports_of(source: &str, file: &str) -> Vec<String> {
+    super::stylesheets::module_imports(source, file).unwrap_or_default().into_iter().filter(|(spec, type_only)| !type_only && is_relative(spec)).map(|(s, _)| s).collect()
+}
+
+/// `commonFolder(dirs)`.
+fn common_folder(dirs: &[String]) -> String {
+    let mut common = nodepath::resolve(&dirs[0], &[]);
+    for dir in &dirs[1..] {
+        let resolved = nodepath::resolve(dir, &[]);
+        loop {
+            let prefix = if common.ends_with('/') { common.clone() } else { format!("{common}/") };
+            if resolved == common || resolved.starts_with(&prefix) {
+                break;
+            }
+            let up = nodepath::dirname(&common);
+            if up == common {
+                break;
+            }
+            common = up;
+        }
+    }
+    common
+}
+
+/// One import a built module carries: (import path, imported, local).
+pub type Binding = (String, String, String);
+
+/// A compiled local module to write.
+pub struct ModuleWrite {
+    pub dest: String,
+    pub content: String,
+    pub source: String,
+}
+
+/// What `selfContainedImports` plans.
+pub struct Plan {
+    /// Each entry's bindings, and the imports renamed (as written → now).
+    pub entries: Vec<(Vec<Binding>, Vec<(String, String)>)>,
+    pub writes: Vec<ModuleWrite>,
+    /// Modules left uncompiled: (source, dest) where a file of the user's
+    /// own holds the compiled path.
+    pub kept: Vec<(String, String)>,
+}
+
+/// `selfContainedImports(entries, options)`: every TypeScript or JSX module
+/// the entries' bindings reach, compiled to `modules_dir` (as Babel compiles
+/// it), with each local import naming the file it loads.
+pub fn self_contained_imports(entries: &[(String, Vec<Binding>)], out_dir: &str, modules_dir: &str, header: &dyn Fn(&str) -> String, keep: &dyn Fn(&Binding) -> bool) -> Result<Plan, String> {
+    let marker = super::source::GENERATED_MARKER;
+    let mut graph: Vec<(String, String, Vec<(String, String)>)> = Vec::new();
+    fn visit(file: &str, graph: &mut Vec<(String, String, Vec<(String, String)>)>) {
+        if graph.iter().any(|(f, _, _)| f == file) {
+            return;
+        }
+        let Ok(source) = std::fs::read_to_string(file) else { return };
+        let idx = graph.len();
+        graph.push((file.to_string(), source.clone(), Vec::new()));
+        for value in code_imports_of(&source, file) {
+            let Some(target) = local_file(&value, file) else { continue };
+            graph[idx].2.push((value.clone(), target.clone()));
+            if is_compiled_source(&target) {
+                visit(&target, graph);
+            }
+        }
+    }
+    for (source_file, bindings) in entries {
+        for b in bindings {
+            if keep(b) {
+                continue;
+            }
+            if let Some(target) = local_file(&b.0, source_file) {
+                if is_compiled_source(&target) {
+                    visit(&target, &mut graph);
+                }
+            }
+        }
+    }
+    let mut dirs: Vec<String> = entries.iter().map(|(f, _)| nodepath::dirname(f)).collect();
+    dirs.extend(graph.iter().map(|(f, _, _)| nodepath::dirname(f)));
+    let root = common_folder(&dirs);
+    let mut dest_of: Vec<(String, String)> = Vec::new();
+    let mut kept = Vec::new();
+    for (file, _, _) in &graph {
+        let dest = nodepath::join(&[modules_dir, &format!("{}.js", nodepath::relative(&root, &root, file))]);
+        let holds_other = std::fs::read_to_string(&dest).ok().map_or(false, |t| {
+            let head = String::from_utf16_lossy(&t.encode_utf16().take(400).collect::<Vec<u16>>());
+            !head.contains(marker)
+        });
+        if holds_other {
+            kept.push((file.clone(), dest));
+        } else {
+            dest_of.push((file.clone(), dest));
+        }
+    }
+    let dest_for = |f: &str| dest_of.iter().find(|(s, _)| s == f).map(|(_, d)| d.clone());
+    let mut writes = Vec::new();
+    for (file, source, imports) in &graph {
+        let Some(dest) = dest_for(file) else { continue };
+        let mut rewrite: Vec<(String, String)> = Vec::new();
+        for (value, target) in imports {
+            let to = if is_compiled_source(target) { dest_for(target) } else { Some(target.clone()) };
+            if let Some(to) = to {
+                let r = import_of(&nodepath::dirname(&dest), &to);
+                match rewrite.iter_mut().find(|(v, _)| v == value) {
+                    Some(slot) => slot.1 = r,
+                    None => rewrite.push((value.clone(), r)),
+                }
+            }
+        }
+        let js = crate::js::babel_print::compile(source, file, &rewrite)?;
+        writes.push(ModuleWrite { dest: dest.clone(), content: format!("{}{js}\n", header(file)), source: file.clone() });
+    }
+    let mut out_entries = Vec::new();
+    for (source_file, bindings) in entries {
+        let source_dir = nodepath::dirname(source_file);
+        let mut renamed: Vec<(String, String)> = Vec::new();
+        let mut out = Vec::new();
+        for b in bindings {
+            if keep(b) {
+                out.push(b.clone());
+                continue;
+            }
+            let Some(target) = local_file(&b.0, source_file) else {
+                out.push(b.clone());
+                continue;
+            };
+            if is_plain_source(&target) {
+                if nodepath::resolve(&source_dir, &[&b.0]) == target {
+                    out.push(b.clone());
+                    continue;
+                }
+                let p = import_of(&source_dir, &target);
+                renamed.push((b.0.clone(), p.clone()));
+                out.push((p, b.1.clone(), b.2.clone()));
+                continue;
+            }
+            let Some(to) = dest_for(&target) else {
+                out.push(b.clone());
+                continue;
+            };
+            let p = import_of(out_dir, &to);
+            renamed.push((b.0.clone(), p.clone()));
+            out.push((p, b.1.clone(), b.2.clone()));
+        }
+        out_entries.push((out, renamed));
+    }
+    Ok(Plan { entries: out_entries, writes, kept })
+}
+
+/// `keptWarnings(kept, cwd)`.
+pub fn kept_warnings(kept: &[(String, String)], cwd: &str) -> Vec<String> {
+    let rel = |f: &str| {
+        let r = nodepath::relative(cwd, cwd, f);
+        if r.is_empty() { f.to_string() } else { r }
+    };
+    kept.iter()
+        .map(|(source, dest)| format!("{} is a file this build did not write, so {} is not compiled there and the built module keeps importing that TypeScript or JSX source, which an app whose bundler does not compile TypeScript from node_modules cannot load. Move that file, or build to another --out.", rel(dest), rel(source)))
+        .collect()
+}
+
+/// What `selfContainedInfos` gives a single build.
+pub struct Local {
+    pub icons: Option<IconImports>,
+    pub slots: Option<IconImports>,
+    pub writes: Vec<ModuleWrite>,
+    pub warnings: Vec<String>,
+}
+
 /// `selfContainedInfos(iconInfo, componentIconInfo, options)` for a single
-/// build: each carried import of a plain JavaScript module written with its
-/// file's extension. An import --icons-specifier names is written as given.
-/// TEMP: a TypeScript or JSX module is compiled to `<name>.modules/` by the
-/// JS CLI through Babel; that compile is not ported yet, so such an import
-/// is kept as the source writes it.
-pub fn self_contained_infos(icon_info: Option<&IconImports>, component_icon_info: Option<&IconImports>, source_file: &str, icons_specifier: Option<&str>) -> (Option<IconImports>, Option<IconImports>) {
-    let source_dir = nodepath::dirname(source_file);
-    let kept = |path: &str, local: &str| {
-        icons_specifier.is_some()
-            && icon_info.is_some_and(|i| i.icons_specifier_import_path.as_deref() == Some(path) && i.icons_specifier_local_name.as_deref() == Some(local))
-    };
-    let mut renamed: Vec<(String, String)> = Vec::new();
-    let mut rename = |imports: &[(String, String, String)], renamed: &mut Vec<(String, String)>| -> Vec<(String, String, String)> {
-        imports
-            .iter()
-            .map(|(path, imported, local)| {
-                if kept(path, local) {
-                    return (path.clone(), imported.clone(), local.clone());
-                }
-                let Some(target) = local_file(path, source_file) else { return (path.clone(), imported.clone(), local.clone()) };
-                if !is_plain_source(&target) || nodepath::resolve(&source_dir, &[path]) == target {
-                    return (path.clone(), imported.clone(), local.clone());
-                }
-                let to = import_of(&source_dir, &target);
-                renamed.push((path.clone(), to.clone()));
-                (to, imported.clone(), local.clone())
-            })
-            .collect()
-    };
-    let icons = icon_info.map(|i| {
+/// build: the carried imports made to load anywhere, with the compiled
+/// modules to write. An import --icons-specifier names is written as given.
+pub fn self_contained_infos(icon_info: Option<&IconImports>, component_icon_info: Option<&IconImports>, source_file: &str, out_dir: &str, modules_dir: &str, cwd: &str, header: &dyn Fn(&str) -> String, icons_specifier: Option<&str>) -> Result<Local, String> {
+    let icons: Vec<Binding> = icon_info.map(|i| i.imports.clone()).unwrap_or_default();
+    let slots: Vec<Binding> = component_icon_info.map(|c| c.imports.clone()).unwrap_or_default();
+    let keep = |b: &Binding| icons_specifier.is_some() && icon_info.is_some_and(|i| i.icons_specifier_import_path.as_deref() == Some(b.0.as_str()) && i.icons_specifier_local_name.as_deref() == Some(b.2.as_str()));
+    let mut all = icons.clone();
+    all.extend(slots.iter().cloned());
+    let plan = self_contained_imports(&[(source_file.to_string(), all)], out_dir, modules_dir, header, &keep)?;
+    let (bindings, renamed) = plan.entries.into_iter().next().unwrap_or_default();
+    let icons_out = icon_info.map(|i| {
         let mut out = i.clone();
-        out.imports = rename(&i.imports, &mut renamed);
+        out.imports = bindings[..icons.len()].to_vec();
         if icons_specifier.is_none() {
             if let Some(p) = &i.icons_specifier_import_path {
                 if let Some((_, to)) = renamed.iter().find(|(from, _)| from == p) {
@@ -111,10 +267,10 @@ pub fn self_contained_infos(icon_info: Option<&IconImports>, component_icon_info
         }
         out
     });
-    let slots = component_icon_info.map(|c| {
+    let slots_out = component_icon_info.map(|c| {
         let mut out = c.clone();
-        out.imports = rename(&c.imports, &mut renamed);
+        out.imports = bindings[icons.len()..].to_vec();
         out
     });
-    (icons, slots)
+    Ok(Local { icons: icons_out, slots: slots_out, writes: plan.writes, warnings: kept_warnings(&plan.kept, cwd) })
 }
