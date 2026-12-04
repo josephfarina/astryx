@@ -164,7 +164,7 @@ pub fn for_one(r: &Record) -> (Vec<Template>, Vec<TemplateError>) {
             also_example_for: if block { arr("alsoExampleFor") } else { None },
             also_showcase_for: if block { arr("alsoShowcaseFor") } else { None },
             is_showcase: if block { Some(defined(doc.get("isShowcase")).and_then(|v| v.as_bool()).unwrap_or(false)) } else { None },
-            components_used: defined(doc.get("componentsUsed")),
+            components_used: arr("componentsUsed"),
             icons: defined(doc.get("icons")),
             file_path: source_path,
             doc_path: doc_path.clone(),
