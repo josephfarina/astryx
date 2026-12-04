@@ -34,6 +34,18 @@ pub struct ThemeWords {
     /// before the build starts; an error it throws ends the run as an
     /// uncaught one.
     pub hold: Option<fn(files: &[String], cwd: &str, check: bool, out: Option<&str>) -> Result<(), ApiError>>,
+    /// What the group adds to one theme's build result (`extraData`); a
+    /// group with it holds a check's printed lines until it has looked.
+    pub extra_data: Option<fn(file: &str, cwd: &str, extra: &ExtraOptions) -> Result<Option<crate::json::Map<String, crate::json::Value>>, ApiError>>,
+}
+
+/// What a group's `extraData` reads of the build.
+pub struct ExtraOptions {
+    pub check: bool,
+    /// The check's own verdict on the theme's outputs.
+    pub up_to_date: Option<bool>,
+    pub out: Option<String>,
+    pub icons_specifier: Option<String>,
 }
 
 /// A build's refusal (the build API's own error).
@@ -59,6 +71,7 @@ pub const THEME_WORDS: ThemeWords = ThemeWords {
     preflight: None,
     follow: None,
     hold: None,
+    extra_data: None,
 };
 
 /// The words of the group that ran a command: the experimental copies

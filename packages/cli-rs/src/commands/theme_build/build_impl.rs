@@ -50,10 +50,13 @@ impl Logger<'_> {
         if self.silent {
             return;
         }
-        match DEFERRED_LINES.with(|d| d.borrow_mut().as_mut().map(|v| v.push((false, s.to_string())))) {
-            Some(()) => {}
-            None => self.out.log(s),
+        if DEFERRED_LINES.with(|d| d.borrow_mut().as_mut().map(|v| v.push((false, s.to_string())))).is_some() {
+            return;
         }
+        if HELD_LOGS.with(|d| d.borrow_mut().as_mut().map(|v| v.push(s.to_string()))).is_some() {
+            return;
+        }
+        self.out.log(s)
     }
     pub fn warn(&mut self, s: &str) {
         if self.silent {
@@ -70,6 +73,19 @@ thread_local! {
     /// A batch build's lines for the theme being built, held until its
     /// outputs are written (`lines` in the batch loop).
     static DEFERRED_LINES: std::cell::RefCell<Option<Vec<(bool, String)>>> = const { std::cell::RefCell::new(None) };
+    /// A check's log lines (not its warnings), held until the group that
+    /// may still fail it has looked (`held` in the build loop).
+    static HELD_LOGS: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Hold what the logger logs (its warnings go on) until `take_held_logs`.
+fn hold_logs() {
+    HELD_LOGS.with(|d| *d.borrow_mut() = Some(Vec::new()));
+}
+
+/// The held log lines; logging goes direct again.
+fn take_held_logs() -> Vec<String> {
+    HELD_LOGS.with(|d| d.borrow_mut().take()).unwrap_or_default()
 }
 
 /// Hold what the logger prints until `take_deferred_lines`.
@@ -2370,6 +2386,36 @@ pub fn detail_chosen(inv: &Invocation) -> bool {
     inv.global_opt_source("detail") != Some("default")
 }
 
+/// `mergeResultData(data, extra)`: a group's fields added to a build's
+/// result; its warnings and notices join the build's own, and are printed
+/// as the build's are.
+fn merge_result_data(data: &mut Map<String, Value>, extra: Map<String, Value>, log: &mut Logger) {
+    let mut lists: Vec<(String, Vec<Value>)> = Vec::new();
+    for (key, value) in extra {
+        match (key.as_str(), value) {
+            ("warnings" | "notices", Value::Array(more)) => lists.push((key, more)),
+            ("warnings" | "notices", _) => {}
+            (_, v) => {
+                data.insert(key, v);
+            }
+        }
+    }
+    for key in ["warnings", "notices"] {
+        let Some((_, more)) = lists.iter().find(|(k, _)| k == key).filter(|(_, m)| !m.is_empty()) else { continue };
+        let mut all = data.get(key).and_then(|v| v.as_array().cloned()).unwrap_or_default();
+        all.extend(more.iter().cloned());
+        data.insert(key.to_string(), Value::Array(all));
+        for item in more {
+            let text = item.as_str().map(String::from).unwrap_or_else(|| json::stringify(item, 0));
+            if key == "warnings" {
+                log.warn(&format!("Warning: {text}"));
+            } else {
+                log.log(&format!("[note] {text}"));
+            }
+        }
+    }
+}
+
 /// The action's non-watch, non-family path: build each theme in order.
 pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<super::Offer>) -> CmdResult {
     let json = inv.json();
@@ -2405,6 +2451,11 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<supe
             if deferred {
                 defer_lines();
             }
+            let words = crate::commands::theme::words::words_of(inv);
+            let held = check && words.extra_data.is_some() && !deferred;
+            if held {
+                hold_logs();
+            }
             let mut log = Logger { out: &mut *out, silent: json };
             let r = theme_build_internal(
                 file,
@@ -2417,6 +2468,38 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<supe
                 &mut private_var_error,
                 None,
             );
+            let mut r = r;
+            let held_lines = if held { Some(take_held_logs()) } else { None };
+            let mut extra_up_to_date = None;
+            if let (Ok(receipt), Some(extra_data)) = (&mut r, words.extra_data) {
+                let options = crate::commands::theme::words::ExtraOptions {
+                    check,
+                    up_to_date: receipt.as_ref().and_then(|rc| rc["data"]["upToDate"].as_bool()),
+                    out: inv.opt_str("out").map(String::from),
+                    icons_specifier: inv.opt_str("iconsSpecifier").map(String::from),
+                };
+                match extra_data(file, &cwd, &options) {
+                    Ok(Some(extra)) => {
+                        extra_up_to_date = extra.get("upToDate").and_then(|v| v.as_bool()).map(|b| (b, extra.get("appCopyStale").and_then(|v| v.as_str()).map(String::from)));
+                        if let Some(Value::Object(data)) = receipt.as_mut().and_then(|rc| rc.get_mut("data")) {
+                            merge_result_data(data, extra, &mut log);
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(thrown) => return Err(crate::commands::theme::words::uncaught(log.out, &thrown)),
+                }
+            }
+            if let Some(lines) = held_lines {
+                // A check the group failed says so where the check said ok.
+                for line in lines {
+                    match &extra_up_to_date {
+                        Some((false, stale)) if r.is_ok() && line.trim_start().starts_with("[ok]") => {
+                            log.log(&format!("[fail] {}", stale.as_deref().unwrap_or("not up to date")))
+                        }
+                        _ => log.log(&line),
+                    }
+                }
+            }
             match r {
                 Ok(receipt) => {
                     if report && compact {
@@ -2535,7 +2618,7 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<supe
             if let Some(follow) = crate::commands::theme::words::words_of(inv).follow {
                 e = match follow(e, &cwd) {
                     Ok(followed) => followed,
-                    Err(thrown) => return Err(crate::commands::theme::words::uncaught(out, &thrown)),
+                    Err(thrown) => return Err(crate::commands::theme::words::uncaught(log.out, &thrown)),
                 };
             }
         }
