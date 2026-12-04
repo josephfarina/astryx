@@ -428,6 +428,104 @@ pub struct Reach {
     pub path: String,
     pub relative: bool,
     pub aliased: Vec<String>,
+    /// Alias imports no receiving alias names: the file comes back in the
+    /// page's own layout, and the page needs the alias.
+    pub unaliased: Vec<String>,
+}
+
+/// `resolutionCandidates(spec)`: the tree paths a relative import may name,
+/// in the order a reverse resolves it.
+fn resolution_candidates(spec: &str) -> Vec<String> {
+    let mut out = vec![spec.to_string()];
+    out.extend(super::ts_paths::typescript_sources_of(spec));
+    out.extend(RESOLVE_EXTENSIONS.iter().map(|x| format!("{spec}{x}")));
+    out.extend(RESOLVE_EXTENSIONS.iter().map(|x| format!("{spec}/index{x}")));
+    out
+}
+
+/// `aliasEntry(spec, file, base)`: the `paths` entry that lets an alias
+/// import find the file it came back as.
+fn alias_entry(spec: &str, file: &str, base: &str) -> (String, String) {
+    let from_base = |p: &str| {
+        let rel = np::relative(base, p);
+        if rel == ".." || rel.starts_with("../") { rel } else { format!("./{rel}") }
+    };
+    let named: Vec<&str> = spec.split('/').collect();
+    let rel = np::relative(base, file);
+    let stripped = regress::Regex::new(r"\.[^./]+$").unwrap().find(&rel).map(|m| rel[..m.start()].to_string()).unwrap_or(rel.clone());
+    let mut held: Vec<String> = stripped.split('/').map(String::from).collect();
+    if held.last().map(|s| s.as_str()) == Some("index") && named.last() != Some(&"index") {
+        held.pop();
+    }
+    let mut same = 0;
+    while same < named.len() - 1 && same < held.len() && named[named.len() - 1 - same] == held[held.len() - 1 - same] {
+        same += 1;
+    }
+    if same == 0 {
+        return (spec.to_string(), from_base(file));
+    }
+    let folder = from_base(&np::join(&std::iter::once(base).chain(held[..held.len() - same].iter().map(|s| s.as_str())).collect::<Vec<_>>()));
+    (format!("{}/*", named[..named.len() - same].join("/")), if folder == "./" { "./*".to_string() } else { format!("{folder}/*") })
+}
+
+/// `aliasedResult(unaliased, page, cwd)`.
+fn aliased_result(unaliased: &[(String, String)], page: &str, cwd: &str) -> Value {
+    let fallback = crate::discovery::paths::find_package_root(&np::dirname(page)).unwrap_or_else(|| cwd.to_string());
+    let (config, base, current) = crate::commands::doctor::ts_paths::paths_home_for(page, &fallback);
+    let from_base = |p: &str| {
+        let rel = np::relative(&base, p);
+        if rel == ".." || rel.starts_with("../") { rel } else { format!("./{rel}") }
+    };
+    let mut paths: indexmap::IndexMap<String, Vec<String>> = indexmap::IndexMap::new();
+    for pattern in &current {
+        paths.insert(pattern.key.clone(), pattern.targets.iter().map(|t| from_base(t)).collect());
+    }
+    let entries: Vec<(String, String)> = unaliased.iter().map(|(spec, file)| alias_entry(spec, file, &base)).collect();
+    for (key, target) in &entries {
+        let list = paths.entry(key.clone()).or_default();
+        if !list.contains(target) {
+            list.push(target.clone());
+        }
+    }
+    for (i, (spec, file)) in unaliased.iter().enumerate() {
+        let key = &entries[i].0;
+        if key != spec && paths.get(key).map_or(0, |l| l.len()) > 1 {
+            paths.insert(spec.clone(), vec![from_base(file)]);
+        }
+    }
+    let mut m = Map::new();
+    m.insert("config".into(), Value::String(shown(cwd, &config)));
+    let mut pm = Map::new();
+    for (k, v) in paths {
+        pm.insert(k, Value::Array(v.into_iter().map(Value::String).collect()));
+    }
+    m.insert("paths".into(), Value::Object(crate::json::js_key_order(pm)));
+    m.insert(
+        "imports".into(),
+        Value::Array(
+            unaliased
+                .iter()
+                .map(|(spec, file)| {
+                    let mut e = Map::new();
+                    e.insert("import".into(), Value::String(spec.clone()));
+                    e.insert("file".into(), Value::String(shown(cwd, file)));
+                    Value::Object(e)
+                })
+                .collect(),
+        ),
+    );
+    Value::Object(m)
+}
+
+/// `aliasOnly(spec)`: whether only a path alias can resolve an import.
+pub fn alias_only(spec: &str) -> bool {
+    if spec.starts_with("node:") || spec.starts_with('#') {
+        return false;
+    }
+    let segments: Vec<&str> = spec.split('/').collect();
+    let name = if spec.starts_with('@') { segments.iter().take(2).cloned().collect::<Vec<_>>().join("/") } else { segments[0].to_string() };
+    let package = regress::Regex::with_flags(r"^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9-][\w.-]*$", "i").unwrap();
+    package.find(&name).is_none() && !super::script::BUILTIN_MODULES.contains(&name.as_str())
 }
 
 /// `receivingAliases(dir)`.
@@ -453,7 +551,7 @@ fn receiving_aliases(dir: &str) -> Vec<super::ts_paths::PathPattern> {
 
 /// `reachableFiles(files, {aliases})`: the reached files, and the missing
 /// ones (sorted).
-fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::PathPattern]) -> (Vec<Reach>, Vec<String>) {
+fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::PathPattern], recorded: Option<&Value>) -> (Vec<Reach>, Vec<String>) {
     let has = |p: &str| files.iter().any(|f| f.0 == p);
     let resolve_in = |c: &str| -> Option<String> {
         if has(c) {
@@ -494,7 +592,7 @@ fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::Pa
         if let Some(i) = reached.iter().position(|r| r.path == p) {
             return (&mut reached[i], false);
         }
-        reached.push(Reach { path: p.to_string(), relative: false, aliased: vec![] });
+        reached.push(Reach { path: p.to_string(), relative: false, aliased: vec![], unaliased: vec![] });
         let n = reached.len() - 1;
         (&mut reached[n], true)
     }
@@ -559,7 +657,31 @@ fn reachable(files: &[(String, Vec<u8>, String)], aliases: &[super::ts_paths::Pa
                 }
                 continue;
             }
-            let Some(m) = super::ts_paths::match_path(aliases, &bare) else { continue };
+            let Some(m) = super::ts_paths::match_path(aliases, &bare) else {
+                // No alias here names it, but the render recorded the carried
+                // file it named, or the file has no record and one carried
+                // file fits: that file comes back in the page's own layout.
+                let listed = if alias_only(&bare) { recorded.and_then(|r| r.get(&bare)).and_then(|v| v.as_str()).map(String::from) } else { None };
+                let sent = match listed {
+                    Some(l) => Some(l),
+                    None if alias_only(&bare) && recorded.is_none() => {
+                        let segments: Vec<&str> = bare.split('/').collect();
+                        (1..segments.len()).find_map(|drop| by_suffix(&segments[drop..].join("/")).map(|h| h.0))
+                    }
+                    None => None,
+                };
+                if let Some(sent) = sent.filter(|s| has(s)) {
+                    let (r, fresh) = reach(&mut reached, &sent);
+                    r.relative = true;
+                    if !r.unaliased.contains(&bare) {
+                        r.unaliased.push(bare.clone());
+                    }
+                    if fresh {
+                        queue.push(sent);
+                    }
+                }
+                continue;
+            };
             let mut options: Vec<(String, (String, String), usize)> = vec![];
             for target in &m.pattern.targets {
                 let named = target.replacen('*', &m.capture, 1);
@@ -800,20 +922,38 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
                 seen.push(k);
             }
             let aliases = receiving_aliases(&np::dirname(&requested));
-            let (mut reached, missing) = reachable(&files, &aliases);
+            let recorded = payload.get("aliases").filter(|a| a.is_object());
+            let (mut reached, unreached) = reachable(&files, &aliases, recorded);
+            // A file the render could not carry is missing too.
+            let recorded_out: Vec<String> = payload
+                .get("notCarried")
+                .and_then(|n| n.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).map(String::from).collect())
+                .unwrap_or_default();
+            let covered: Vec<String> = unreached
+                .iter()
+                .filter_map(|spec| resolution_candidates(spec).into_iter().find(|c| recorded_out.contains(c)))
+                .collect();
+            let mut missing = unreached.clone();
+            for f in &recorded_out {
+                if covered.contains(f) || missing.contains(f) {
+                    continue;
+                }
+                missing.push(f.clone());
+            }
             for f in &files {
                 if reached.iter().any(|r| r.path == f.0) || !is_asset_path(&f.0) {
                     continue;
                 }
                 if is_asset_bytes(&f.1) {
-                    reached.push(Reach { path: f.0.clone(), relative: true, aliased: vec![] });
+                    reached.push(Reach { path: f.0.clone(), relative: true, aliased: vec![], unaliased: vec![] });
                 }
             }
             let stray: Vec<String> = files.iter().filter(|f| !reached.iter().any(|r| r.path == f.0)).map(|f| f.0.clone()).collect();
             if !stray.is_empty() {
                 return Err(err(
                     format!(
-                        "{} carries {} the page does not import, or that is not the image, font or media file its name says ({}), which a render never embeds; nothing was written. A file reached through a path alias needs the same alias in this project's tsconfig.json or jsconfig.json.",
+                        "{} carries {} the page does not reach through its imports here, or that is not the image, font or media file its name says ({}), which a render never embeds; nothing was written. A file the page imports through a path alias comes back where this project's tsconfig.json or jsconfig.json has that alias, and anywhere when the import cannot be a package name (`@/…`, `~/…`) and the CLI that rendered the file recorded it (as this one does).",
                         shown(cwd, input),
                         if stray.len() == 1 { "a file" } else { "files" },
                         stray.join(", ")
@@ -916,6 +1056,11 @@ pub fn reverse_to_file(cwd: &str, input: &str, output: Option<&str>, overwrite: 
             m.insert("exact".into(), Value::Bool(missing.is_empty()));
             if !missing.is_empty() {
                 m.insert("missing".into(), Value::Array(missing.into_iter().map(Value::String).collect()));
+            }
+            let mut unaliased: Vec<(String, String)> = reached.iter().flat_map(|r| r.unaliased.iter().map(|spec| (spec.clone(), place_from(&r.path)))).collect();
+            unaliased.sort_by(|a, b| crate::text::code_unit_cmp(&a.0, &b.0));
+            if !unaliased.is_empty() {
+                m.insert("aliased".into(), aliased_result(&unaliased, &requested, cwd));
             }
             m.insert("format".into(), payload["version"].clone());
             if let Some(by) = rendered_by_of(&payload, &html) {
