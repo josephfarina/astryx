@@ -128,10 +128,18 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Sett
         .flat_map(|(k, vs)| vs.iter().map(move |x| (k.clone(), x.clone())))
         .filter(|(dial, x)| tables::is_dial(dial) && !super::dials::dial_value_fits(dial, x))
         .collect();
-    if get(settings, "vibrancy").is_some() {
+    // Refused for no effect as new refuses it: vibrancy with no color that
+    // is not a gray (a new theme has no other color to saturate).
+    let colors_given = settings.iter().any(|(k, v)| tables::palette_dials().contains(k) && !v.is_empty());
+    if colors_given && get(settings, "vibrancy").is_some() {
         return not_cloned("experimental theme editor: new's vibrancy, read against the colors given");
     }
-    let unfit = bad_value.clone();
+    let no_effect: Vec<(String, String)> = match get(settings, "vibrancy") {
+        Some(vs) if !colors_given => vs.iter().map(|x| ("vibrancy".to_string(), x.clone())).collect(),
+        _ => vec![],
+    };
+    let mut unfit = bad_value.clone();
+    unfit.extend(no_effect.iter().cloned());
     let name_refused = !slug_ok(name) || exists(&theme_files(cwd, name).settings);
     let readings: Option<Vec<Settings>> = if (!unfit.is_empty() || (get(settings, "font").is_some() && name_refused)) && !repairing {
         let base_like = match fixed_base {
@@ -148,6 +156,7 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Sett
     let repaired = readings.as_ref().and_then(|r| r.first());
     let kept_as = |k: &str| repaired.and_then(|r| get(r, k));
     let lost_bad: Vec<(String, String)> = bad_value.iter().filter(|(k, _)| repaired.is_none() || kept_as(k).is_none()).cloned().collect();
+    let lost_no_effect: Vec<(String, String)> = no_effect.iter().filter(|(k, _)| repaired.is_none() || kept_as(k).is_none()).cloned().collect();
     let is_unfit = |k: &str, x: &str| unfit.iter().any(|(a, b)| a == k && b == x);
     let fit_for = |reading: Option<&Settings>| -> Settings {
         settings
@@ -167,8 +176,16 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Sett
     };
     let fit_settings = fit_variants[0].clone();
     let flag = |(k, x): &(String, String)| format!("--{k} {}", quote_command_argument(x));
-    let dropped = if lost_bad.is_empty() {
+    let dropped_no_effect = if lost_no_effect.is_empty() {
         String::new()
+    } else {
+        format!(
+            " The suggestion leaves out {}: vibrancy saturates the theme's colors, and no color that is not a gray is given, so it would change nothing.",
+            lost_no_effect.iter().map(flag).collect::<Vec<_>>().join(", ")
+        )
+    };
+    let dropped = if lost_bad.is_empty() {
+        dropped_no_effect.clone()
     } else {
         let mut takes: Vec<String> = vec![];
         for (k, _) in &lost_bad {
@@ -182,7 +199,7 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Sett
             lost_bad.iter().map(flag).collect::<Vec<_>>().join(", "),
             if lost_bad.len() == 1 { "a value its dial takes" } else { "values their dials take" },
             takes.join("; ")
-        )
+        ) + &dropped_no_effect
     };
     let again = |new_name: &str, like_value: Option<&str>| format!("{P} new {new_name}{}", new_flags_with(like_value, &fit_settings, png));
     let again_lines = |new_name: &str, like_value: Option<&str>| -> Vec<Suggestion> {
@@ -611,15 +628,17 @@ fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settin
     let mut order = vec!["mode".to_string()];
     order.extend(dials.iter().filter(|d| *d != "mode").cloned());
     let mut seen: Vec<(String, String)> = vec![];
+    let mut data = super::check::Data { mode: mode.clone(), dials: vec![] };
     for thing in &order {
         let Some(values) = get(settings, thing) else { continue };
         for (index, value) in values.iter().enumerate() {
             let typed = super::normal::normalize_entry(thing, Some(value)).value;
-            let checked = super::check::check_setting(slug, thing, Some(typed.as_deref().unwrap_or(value)), &super::check::Flags::default(), false);
+            data.mode = mode.clone();
+            let checked = super::check::check_setting(slug, &data, thing, Some(typed.as_deref().unwrap_or(value)), &super::check::Flags::default(), false);
             let s = match checked {
                 Ok(s) => s,
                 Err(Fail::A(e)) => {
-                    let e = vet_suggestions(Fail::A(e), slug)?;
+                    let e = vet_suggestions(Fail::A(e), slug, &data)?;
                     let e = as_new_refusal(e, slug, settings, like_flag, png, Some((thing, index)));
                     return Err(new_color_pair(e, slug, settings, like_flag, png, thing, value)?);
                 }
@@ -637,7 +656,8 @@ fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settin
                     super::err::Extra::run([line]),
                 ));
             } else {
-                seen.push((key, v));
+                seen.push((key, v.clone()));
+                data.dials.push((thing.clone(), v));
             }
         }
     }
@@ -673,7 +693,7 @@ fn first_per_axis(values: &[String]) -> Vec<String> {
 /// `vetSuggestions(e, ctx, slug, data)`: each `set` suggestion of a refusal
 /// that `set` itself would refuse is followed through its repairs or left
 /// out.
-fn vet_suggestions(e: Fail, slug: &str) -> R<Fail> {
+fn vet_suggestions(e: Fail, slug: &str, data: &super::check::Data) -> R<Fail> {
     let Fail::A(mut a) = e else { return Ok(e) };
     let list = a.suggestions.clone();
     if list.is_empty() {
@@ -682,7 +702,7 @@ fn vet_suggestions(e: Fail, slug: &str) -> R<Fail> {
     let refusal = |name: &str| -> R<Option<super::err::AErr>> {
         let Some(line) = super::edit::read_set_line(name, slug) else { return Ok(None) };
         let flags = super::check::Flags { on: line.flags.on.clone(), when: line.flags.when.clone(), state: line.flags.state.clone(), mode: line.flags.mode.clone(), only: line.flags.only };
-        match super::check::check_setting(slug, &line.thing, Some(&line.value), &flags, false) {
+        match super::check::check_setting(slug, data, &line.thing, Some(&line.value), &flags, false) {
             Ok(_) => Ok(None),
             Err(Fail::A(e)) => Ok(Some(e)),
             Err(other) => Err(other),

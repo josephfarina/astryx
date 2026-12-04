@@ -54,8 +54,16 @@ fn dial_word(thing: &str, word: &str) -> Option<String> {
 /// The dials one plain word is checked for here.
 const KEYWORD_DIALS: [&str; 4] = ["surfaces", "buttons", "badges", "type"];
 
+/// What the checks read of the theme's data: its mode and the dial
+/// settings it holds so far, as `{thing, value}`.
+#[derive(Debug, Clone, Default)]
+pub struct Data {
+    pub mode: String,
+    pub dials: Vec<(String, String)>,
+}
+
 /// `checkSetting(ctx, slug, data, thing, value, flags, unset)`.
-pub fn check_setting(slug: &str, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
+pub fn check_setting(slug: &str, data: &Data, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     if unset {
         return not_cloned("experimental theme editor: the checks of an undo");
     }
@@ -83,7 +91,7 @@ pub fn check_setting(slug: &str, thing: &str, value: Option<&str>, flags: &Flags
             ));
         }
     }
-    let s = check_one(slug, thing, value.as_deref())?;
+    let s = check_one(slug, data, thing, value.as_deref())?;
     if let Some(why) = value_problem(&s) {
         return Err(refuse("ERR_THEME_BAD_VALUE", &format!("{why}."), Extra::run([how(thing)])));
     }
@@ -91,7 +99,7 @@ pub fn check_setting(slug: &str, thing: &str, value: Option<&str>, flags: &Flags
 }
 
 /// `checkOne(...)` for a dial with no scope.
-fn check_one(slug: &str, thing: &str, value: Option<&str>) -> R<Map<String, Value>> {
+fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map<String, Value>> {
     let Some(value) = value.filter(|v| !jsr::trim(v).is_empty()) else {
         return Err(refuse("ERR_MISSING_ARGUMENT", &format!("Give a value for {thing}."), Extra::run([format!("{P} set --help")])));
     };
@@ -108,10 +116,10 @@ fn check_one(slug: &str, thing: &str, value: Option<&str>) -> R<Map<String, Valu
             (r"^(roomier|looser|bigger|larger|wider|airier|more spacious)$", r"^(tighter|denser|smaller|narrower|more compact|closer)$")
         };
         if jsr::test(more, "", &w) {
-            return check_one(slug, thing, Some("more"));
+            return check_one(slug, data, thing, Some("more"));
         }
         if jsr::test(less, "", &w) {
-            return check_one(slug, thing, Some("less"));
+            return check_one(slug, data, thing, Some("less"));
         }
     }
     let d = tables::dial(thing).expect("a dial");
@@ -177,6 +185,14 @@ fn check_one(slug: &str, thing: &str, value: Option<&str>) -> R<Map<String, Valu
             return Err(refuse("ERR_THEME_BAD_VALUE", &format!("mode takes both, light-only, or dark-only, not \"{v}\"."), Extra { run: crate::commands::experimental::theme::context::lines(run), did_you_mean: near, ..Default::default() }));
         }
         return Ok(s);
+    }
+    if thing == "vibrancy" {
+        // With no color to saturate, vibrancy changes nothing: the colors a
+        // theme holds are read only once one is set.
+        if data.dials.iter().any(|(k, _)| tables::palette_dials().contains(k)) {
+            return not_cloned("experimental theme editor: vibrancy on a theme with a color");
+        }
+        return Err(refuse("ERR_THEME_NO_EFFECT", "vibrancy sets how saturated the generated colors are, and this theme sets no color yet. Set one first.", Extra::run([how("accent")])));
     }
     if thing == "headings" {
         let weights = rung_map("headingWeights");
