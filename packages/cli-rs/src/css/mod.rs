@@ -8,3 +8,6 @@ pub mod lexer;
 pub mod parser;
 pub mod syntax;
 pub mod tokenizer;
+
+#[cfg(test)]
+mod tests;

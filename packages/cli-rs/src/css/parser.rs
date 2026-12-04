@@ -180,12 +180,34 @@ pub struct Parser {
     token_type: u8,
     token_start: usize,
     token_end: usize,
+    /// `positions`: each node gets its `loc`, from these line and column
+    /// tables (`OffsetToLocation`), one entry per offset and one past the end.
+    positions: bool,
+    lines: Vec<usize>,
+    columns: Vec<usize>,
 }
 
 /// `cssTree.parse(css, {parseValue: false, parseCustomProperty: false})`.
 pub fn parse_stylesheet(css: &str) -> Node {
     let mut p = Parser::new(css);
     p.style_sheet()
+}
+
+/// `cssTree.parse(css, {context: 'value', positions})`: a `Value` node, or
+/// the error css-tree throws.
+pub fn parse_value(css: &str, positions: bool) -> Result<Node, ParseError> {
+    let mut p = Parser::new(css);
+    if positions {
+        p.positions = true;
+        p.compute_lines_and_columns();
+    }
+    let start = p.token_start;
+    let children = p.read_sequence(Scope::Value)?;
+    let node = Node { kind: NodeKind::Value(children), loc: p.loc(start, p.token_start) };
+    if !p.eof {
+        return Err(ParseError);
+    }
+    Ok(node)
 }
 
 impl Parser {
@@ -244,11 +266,58 @@ impl Parser {
             token_type: 0,
             token_start: 0,
             token_end: 0,
+            positions: false,
+            lines: Vec::new(),
+            columns: Vec::new(),
         };
         p.token_start = p.first_char_offset;
         p.token_end = p.first_char_offset;
         p.next();
         p
+    }
+
+    /// `computeLinesAndColumns`: lines and columns count from 1; `\r\n`
+    /// is one line break; a byte order mark has no place of its own.
+    fn compute_lines_and_columns(&mut self) {
+        let len = self.s.len();
+        let start = if len > 0 && (self.s[0] == 0xFEFF || self.s[0] == 0xFFFE) { 1 } else { 0 };
+        let mut lines = vec![1; len + 1];
+        let mut columns = vec![1; len + 1];
+        let (mut line, mut column) = (1, 1);
+        let mut i = start;
+        while i < len {
+            let code = self.s[i];
+            lines[i] = line;
+            columns[i] = column;
+            column += 1;
+            if code == 0x0A || code == 0x0D || code == 0x0C {
+                if code == 0x0D && i + 1 < len && self.s[i + 1] == 0x0A {
+                    i += 1;
+                    lines[i] = line;
+                    columns[i] = column;
+                }
+                line += 1;
+                column = 1;
+            }
+            i += 1;
+        }
+        lines[len] = line;
+        columns[len] = column;
+        self.lines = lines;
+        self.columns = columns;
+    }
+
+    /// `getLocation(start, end)`: null unless positions are on.
+    fn loc(&self, start: usize, end: usize) -> Option<Loc> {
+        if !self.positions {
+            return None;
+        }
+        let pos = |o: usize| Pos { offset: o, line: self.lines[o], column: self.columns[o] };
+        Some(Loc { start: pos(start), end: pos(end) })
+    }
+
+    fn located(&self, kind: NodeKind, start: usize, end: usize) -> Node {
+        Node { kind, loc: self.loc(start, end) }
     }
 
     // --- TokenStream ---
@@ -564,7 +633,7 @@ impl Parser {
         } else {
             self.token_start
         };
-        Ok(Node::from(NodeKind::Raw(self.text(start, end))))
+        Ok(self.located(NodeKind::Raw(self.text(start, end)), start, end))
     }
 
     fn atrule(&mut self, is_declaration: bool) -> R<Node> {
@@ -877,6 +946,18 @@ impl Parser {
     }
 
     fn default_node(&mut self, scope: Scope) -> R<Option<Node>> {
+        let start = self.token_start;
+        let mut node = match self.default_node_at(scope)? {
+            Some(n) => n,
+            None => return Ok(None),
+        };
+        if node.loc.is_none() {
+            node.loc = self.loc(start, self.token_start);
+        }
+        Ok(Some(node))
+    }
+
+    fn default_node_at(&mut self, scope: Scope) -> R<Option<Node>> {
         Ok(Some(match self.token_type {
             t::HASH => {
                 let start = self.token_start;
@@ -1332,10 +1413,16 @@ impl Parser {
         let children = if scope == Scope::Value && lower == "var" {
             let mut c = Vec::new();
             self.skip_sc();
-            c.push(self.identifier()?);
+            let at = self.token_start;
+            let mut ident = self.identifier()?;
+            ident.loc = self.loc(at, self.token_start);
+            c.push(ident);
             self.skip_sc();
             if self.token_type == t::COMMA {
-                c.push(self.operator());
+                let at = self.token_start;
+                let mut comma = self.operator();
+                comma.loc = self.loc(at, self.token_start);
+                c.push(comma);
                 // parseCustomProperty is off: the fallback is Raw.
                 c.push(self.raw(Until::ExclamationMarkOrSemicolon, false)?);
             }
