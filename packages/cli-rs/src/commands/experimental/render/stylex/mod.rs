@@ -5,6 +5,7 @@
 //! StyleX's own runtime `props` merges them as the compiled code would.
 
 pub mod compile;
+pub mod props;
 pub mod jseval;
 pub mod vars;
 pub mod media;

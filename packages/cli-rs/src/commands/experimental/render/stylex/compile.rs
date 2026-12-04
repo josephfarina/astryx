@@ -289,13 +289,24 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
     }
     let mut rules: Vec<Rule> = vec![];
     let mut used_uids: Vec<String> = vec![];
+    struct CreateData {
+        start: u32,
+        end: u32,
+        namespaces: super::Namespaces,
+        paths: Vec<Vec<(String, String)>>,
+        fns: Vec<(String, DynFn)>,
+        injected: Vec<Rule>,
+        /// The top-level variable it is assigned to, and the declaration
+        /// statement (with its declarator count) and whether it is exported.
+        var: Option<(String, u32, u32, usize, bool)>,
+    }
+    let mut creates: Vec<CreateData> = vec![];
     for (start, end, ptr) in &f.calls {
         // SAFETY: the node lives in `alloc`, which outlives this loop.
         let obj: &ObjectExpression = unsafe { &*(*ptr as *const ObjectExpression) };
         let (namespaces_obj, fns) = eval_create_arg(obj, &ev, source).map_err(compile_err)?;
         let (namespaces, injected, paths) = super::create_set_with_paths(&namespaces_obj).map_err(|e| compile_err(e.0))?;
-        let injected_rules = injected.clone();
-        for r in injected {
+        for r in injected.iter().cloned() {
             if !rules.iter().any(|x| x.class == r.class) {
                 rules.push(r);
             }
@@ -310,17 +321,82 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
                 }
             }
         }
+        let mut var = None;
+        for st in &program.body {
+            let (v, exported) = match st {
+                Statement::VariableDeclaration(v) => (&**v, false),
+                Statement::ExportDeclaration(e) => match &e.declaration {
+                    Declaration::VariableDeclaration(v) => (&**v, true),
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            for d in &v.declarations {
+                if let (Some(id), Some(init)) = (d.id.get_binding_identifier(), &d.init) {
+                    let sp = init.span();
+                    if sp.start == *start && sp.end == *end {
+                        let ssp = st.span();
+                        var = Some((id.name.to_string(), ssp.start, ssp.end, v.declarations.len(), exported));
+                    }
+                }
+            }
+        }
+        creates.push(CreateData { start: *start, end: *end, namespaces, paths, fns, injected, var });
+    }
+    // `stylex.props` calls known at build time, and the namespaces still read.
+    let mut style_vars: std::collections::HashMap<String, super::props::StyleVar> = std::collections::HashMap::new();
+    for c in &creates {
+        if let Some((name, ..)) = &c.var {
+            style_vars.insert(name.clone(), super::props::StyleVar { namespaces: c.namespaces.clone() });
+        }
+    }
+    let props_names: Vec<String> = named.iter().filter(|(_, i)| i == "props").map(|(l, _)| l.clone()).collect();
+    let skip: Vec<(u32, u32)> = creates.iter().map(|c| (c.start, c.end)).collect();
+    let pass = super::props::run(program, source, &ns, &props_names, &style_vars, &skip);
+    replacements.extend(pass.edits.iter().cloned());
+    for c in creates {
+        let mut namespaces = c.namespaces.clone();
+        let mut paths = c.paths.clone();
+        if let Some((name, stmt_start, stmt_end, declarators, exported)) = &c.var {
+            let keeps: Vec<&super::props::Keep> = pass.keep.iter().filter(|k| k.var == *name).collect();
+            if !*exported && !keeps.iter().any(|k| k.namespace.is_none()) {
+                if keeps.is_empty() {
+                    if *declarators == 1 {
+                        replacements.push((*stmt_start, *stmt_end, String::new()));
+                    }
+                    continue;
+                }
+                let mut kept_ns = vec![];
+                let mut kept_paths = vec![];
+                for ((ns_name, keys), p) in namespaces.into_iter().zip(paths.into_iter()) {
+                    let ks: Vec<&&super::props::Keep> = keeps.iter().filter(|k| k.namespace.as_deref() == Some(ns_name.as_str())).collect();
+                    if ks.is_empty() {
+                        continue;
+                    }
+                    let keys = if ks.iter().any(|k| k.nulls.is_none()) {
+                        keys
+                    } else {
+                        let nulls: Vec<&String> = ks.iter().flat_map(|k| k.nulls.iter().flatten()).collect();
+                        keys.into_iter().filter(|(k, v)| v.is_some() || nulls.contains(&k)).collect()
+                    };
+                    kept_ns.push((ns_name, keys));
+                    kept_paths.push(p);
+                }
+                namespaces = kept_ns;
+                paths = kept_paths;
+            }
+        }
         let mut hoisted: Vec<String> = vec![];
-        let text = compiled_with_fns(&namespaces, &paths, &fns, &injected_rules, &mut |obj: String| {
+        let text = compiled_with_fns(&namespaces, &paths, &c.fns, &c.injected, &mut |obj: String| {
             let name = uid(source, &mut used_uids);
             hoisted.push(format!("const {name} = {obj};"));
             name
         });
         if !hoisted.is_empty() {
-            let at = program.body.iter().map(|s| s.span()).find(|sp| sp.start <= *start && *end <= sp.end).map_or(*start, |sp| sp.start);
+            let at = program.body.iter().map(|s| s.span()).find(|sp| sp.start <= c.start && c.end <= sp.end).map_or(c.start, |sp| sp.start);
             replacements.push((at, at, hoisted.join("\n") + "\n"));
         }
-        replacements.push((*start, *end, text));
+        replacements.push((c.start, c.end, text));
     }
     let mut all_rules = rules_cell.borrow().clone();
     for r in rules {
