@@ -45,7 +45,7 @@ pub fn same_case_sibling(dir: &str) -> Option<String> {
 
 /// `appsOver(cwd, dir)`: the Next apps that hold `dir` below the project,
 /// nearest first, then the project root.
-fn apps_over(cwd: &str, dir: &str) -> Vec<String> {
+pub(crate) fn apps_over(cwd: &str, dir: &str) -> Vec<String> {
     let mut out = Vec::new();
     let root = format!("{}/", np::resolve1(cwd).trim_end_matches('/'));
     let mut at = np::dirname(&np::resolve1(dir));
@@ -104,7 +104,7 @@ pub fn reserved_folder(cwd: &str, dir: &str) -> Option<String> {
 }
 
 /// `freeFolder(cwd, parent, base)`: `base`, else `base-2`, `base-3`…
-fn free_folder(cwd: &str, parent: &str, base: &str) -> String {
+pub(crate) fn free_folder(cwd: &str, parent: &str, base: &str) -> String {
     let taken = |f: &str| std::fs::symlink_metadata(f).is_ok() || same_case_sibling(f).is_some() || reserved_folder(cwd, f).is_some();
     let mut free = np::join2(parent, base);
     let mut n = 2;

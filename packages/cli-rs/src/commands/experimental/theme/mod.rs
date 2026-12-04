@@ -10,7 +10,9 @@ pub mod lock;
 pub mod next_config;
 pub mod normal;
 pub mod options;
+pub mod pages;
 pub mod preview;
+pub mod preview_app;
 pub mod preview_cmd;
 pub mod project;
 

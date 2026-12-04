@@ -89,7 +89,7 @@ pub fn holds_app(cwd: &str, dir: &str) -> bool {
 }
 
 /// `nextAppsUnder(cwd)`: the Next apps in folders below.
-fn next_apps_under(cwd: &str) -> Vec<(String, String)> {
+pub(crate) fn next_apps_under(cwd: &str) -> Vec<(String, String)> {
     fn walk(dir: &str, depth: usize, out: &mut Vec<(String, String)>) {
         if depth > 3 || out.len() >= 10 {
             return;
@@ -133,7 +133,7 @@ pub fn next_routes_of(dir: &str) -> Option<String> {
 }
 
 /// `checkFolderName(where, what, retry)`.
-fn check_folder_name(where_: &str, what: &str, retry: Retry) -> Result<(), ApiError> {
+pub(crate) fn check_folder_name(where_: &str, what: &str, retry: Retry) -> Result<(), ApiError> {
     let drive = where_.len() >= 2 && where_.as_bytes()[0].is_ascii_alphabetic() && where_.as_bytes()[1] == b':';
     if where_.contains('\\') || drive {
         let fixed = where_.replace('\\', "/");

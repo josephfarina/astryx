@@ -416,7 +416,7 @@ fn whole_number_of(text: &str) -> Option<f64> {
 }
 
 /// `unlabeledThemeName(s)`: a theme name without a pasted label.
-fn unlabeled_theme_name(s: &str) -> String {
+pub(crate) fn unlabeled_theme_name(s: &str) -> String {
     let t = s.trim_matches(crate::cli::format::js_ws);
     let re = regress::Regex::with_flags(r"^(?:-+(?:theme|name|slug)(?:\s*[:=]\s*|\s+)|(?:theme|name|slug)\s*[:=]\s*)(?=\S)", "i").expect("pattern");
     let t = match re.find(t) {
@@ -574,26 +574,6 @@ pub fn add_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
 
 // ---------------------------------------------------------------- app
 
-/// `previewApp(dir, options)` at the project root, up to the folder checks.
-fn app_api(cwd: &str, dir: Option<&str>, theme: Option<&str>) -> Result<Value, ApiError> {
-    if dir.map_or(true, |d| d.trim_matches(crate::cli::format::js_ws).is_empty()) {
-        return Err(refuse(
-            "ERR_INVALID_ARGUMENT",
-            "Name the folder for the new app: a new or empty folder inside the current one.",
-            Extra { run: super::context::lines(vec![app_command(&super::folders::free_app_folder(cwd), None)]), ..Default::default() },
-        ));
-    }
-    let slug = theme.map(unlabeled_theme_name);
-    if slug.is_some() {
-        require_project(cwd)?;
-        // TEMP: the theme the app wears is read by the editor's theme loader,
-        // which is not ported yet.
-        return Err(ApiError::new("astryx-rs: not cloned yet: preview app --theme", "ERR_UNKNOWN"));
-    }
-    // TEMP: the starter app and its pages are not ported yet.
-    Err(ApiError::new("astryx-rs: not cloned yet: writing the starter app", "ERR_UNKNOWN"))
-}
-
 pub fn app_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
     if let Some(a) = preview_flags_once(&inv.argv, &inv.cwd, "app", &["theme"]) {
         return answer(inv, out, a);
@@ -620,12 +600,12 @@ pub fn app_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
                 d.to_string()
             }
         });
-        let run = |_locked: bool| app_api(&root, given.as_deref(), theme.as_deref());
+        let run = |_locked: bool| super::preview_app::preview_app(&root, given.as_deref(), theme.as_deref());
         let res = match &lock {
             Some(name) => super::lock::with_lock(&root, name, true, None, run),
             None => run(true),
         };
-        res.map(|v| absolute(v, &root, &from)).map_err(|e| from_caller(e, &root, &from))
+        res.map(|v| super::preview_app::from_here(absolute(v, &root, &from), &root, &from)).map_err(|e| from_caller(e, &root, &from))
     })();
     let r = match r {
         Ok(r) => r,
