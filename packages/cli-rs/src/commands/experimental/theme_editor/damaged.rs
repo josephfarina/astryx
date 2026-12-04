@@ -67,6 +67,11 @@ fn like_meant(data: &Value) -> String {
     (if typed.is_empty() { None } else { near_one(&typed, like) }).unwrap_or(typed)
 }
 
+/// `fieldsMeant(data)`: the mode and the base a damaged file meant.
+pub fn fields_meant(data: &Value) -> (String, String) {
+    (mode_meant(data), like_meant(data))
+}
+
 /// `builtOnBase(cwd, slug)`.
 pub fn built_on_base(cwd: &Path, slug: &str) -> Option<String> {
     let f = theme_files(cwd, slug);

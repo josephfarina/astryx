@@ -732,8 +732,13 @@ pub fn settings_problem(data: &Value, skip: &Skip) -> Option<String> {
 /// `readHistory(file).steps`: the settings text before each change, oldest
 /// first (the steps after the last damaged one).
 pub fn read_history(cwd: &Path, file: &Path) -> R<Vec<String>> {
+    Ok(read_history_dropped(cwd, file)?.0)
+}
+
+/// `readHistory(file)`: the steps, and how many damaged steps were dropped.
+pub fn read_history_dropped(cwd: &Path, file: &Path) -> R<(Vec<String>, usize)> {
     if !exists(file) {
-        return Ok(vec![]);
+        return Ok((vec![], 0));
     }
     if let Some(why) = unreadable_reason(file) {
         let name = file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -745,11 +750,11 @@ pub fn read_history(cwd: &Path, file: &Path) -> R<Vec<String>> {
         ));
     }
     let text = std::fs::read_to_string(file).unwrap_or_default();
-    let Ok(h) = serde_json::from_str::<Value>(text.strip_prefix('\u{feff}').unwrap_or(&text)) else { return Ok(vec![]) };
-    let Some(list) = h.as_array() else { return Ok(vec![]) };
+    let Ok(h) = serde_json::from_str::<Value>(text.strip_prefix('\u{feff}').unwrap_or(&text)) else { return Ok((vec![], 1)) };
+    let Some(list) = h.as_array() else { return Ok((vec![], 1)) };
     let ok = |x: &Value| x.as_str().and_then(|t| settings_json(t)).map(|d| settings_shape_ok(&d)).unwrap_or(false);
     let last = list.iter().rposition(|x| !ok(x)).map(|i| i as isize).unwrap_or(-1);
-    Ok(list[(last + 1) as usize..].iter().map(|x| x.as_str().unwrap_or_default().to_string()).collect())
+    Ok((list[(last + 1) as usize..].iter().map(|x| x.as_str().unwrap_or_default().to_string()).collect(), (last + 1) as usize))
 }
 
 /// `settingsJson(text)`.
@@ -902,6 +907,119 @@ fn read_meaningless_only(data: &mut ThemeData, notes: &mut Vec<String>) {
     drop_earlier_of_read_pub(data, &read, notes);
 }
 
+/// The sentinel field of a settings entry that is no object (it rides
+/// along as it is).
+const ORIGINAL: &str = "\u{0}original";
+
+/// `readEntryWords(data, early)` with the `only` reader that ends it: the
+/// entries read in place, the notes, and the entries as settings (with the
+/// state each saved as typed).
+pub fn read_entry_words_full(data: &mut Value, early: Vec<String>) -> (Vec<String>, Vec<Setting>) {
+    let (mut notes, saved_states) = read_entry_words(data, early);
+    let list = data.get("settings").and_then(|s| s.as_array()).cloned().unwrap_or_default();
+    let settings: Vec<Setting> = list
+        .iter()
+        .zip(saved_states)
+        .map(|(s, st)| {
+            let fields = match s.as_object() {
+                Some(o) => o.clone(),
+                None => {
+                    let mut m = Map::new();
+                    m.insert(ORIGINAL.into(), s.clone());
+                    m
+                }
+            };
+            Setting { fields, saved_state: st, loaded_state: None }
+        })
+        .collect();
+    let mut tmp = ThemeData { settings, ..Default::default() };
+    read_meaningless_only(&mut tmp, &mut notes);
+    if let Some(d) = data.as_object_mut() {
+        if d.get("settings").map(|s| s.is_array()).unwrap_or(false) {
+            d.insert("settings".into(), Value::Array(tmp.settings.iter().map(setting_value).collect()));
+        }
+    }
+    (notes, tmp.settings)
+}
+
+/// A setting as the JSON entry it is.
+pub fn setting_value(s: &Setting) -> Value {
+    s.fields.get(ORIGINAL).cloned().unwrap_or_else(|| Value::Object(s.fields.clone()))
+}
+
+/// The settings file's object as the editor's data.
+pub fn theme_data_of(data: &Value, settings: Vec<Setting>, notes: Vec<String>) -> ThemeData {
+    let d = data.as_object().cloned().unwrap_or_default();
+    ThemeData {
+        name: d.get("name").map(|n| js_str(Some(n))).unwrap_or_default(),
+        like: d.get("like").and_then(|l| l.as_str()).map(String::from),
+        mode: d.get("mode").and_then(|m| m.as_str()).unwrap_or("both").to_string(),
+        settings,
+        lifted: d.get("lifted").and_then(|l| l.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()),
+        palette: d.get("palette").and_then(|p| p.as_str()).map(String::from),
+        entry_notes: Some(notes),
+        order: d.keys().cloned().collect(),
+        extra: d.iter().filter(|(k, _)| !TOP_FIELDS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect(),
+    }
+}
+
+/// `entriesReadable(data)`.
+pub fn entries_readable(data: &Value) -> bool {
+    settings_shape_ok(data) && data["settings"].as_array().unwrap().iter().all(|s| s.as_object().map(|o| o.get("thing").map(|t| t.is_string()).unwrap_or(false)).unwrap_or(false))
+}
+
+/// `parseSettings(text)`.
+pub fn parse_settings(text: Option<&str>) -> Option<Value> {
+    text.and_then(settings_json).filter(entries_readable)
+}
+
+/// `readFields(data, cwd, fixing, slug)` with no slug: a damaged mode or
+/// base is put back to its default, with a note.
+fn read_fields(data: &mut Value, cwd: &Path, fixing: Option<&str>) -> Vec<String> {
+    let mut notes = vec![];
+    let (mode_meant, like_meant) = super::damaged::fields_meant(data);
+    let d = data.as_object_mut().unwrap();
+    let modes = ["both", "light-only", "dark-only"];
+    if fixing != Some("mode") && !d.get("mode").and_then(|m| m.as_str()).map(|m| modes.contains(&m)).unwrap_or(false) {
+        if modes.contains(&mode_meant.as_str()) {
+            notes.push(format!("mode was written \"{}\", so it is saved as {mode_meant}", js_str(d.get("mode"))));
+            d.insert("mode".into(), Value::String(mode_meant));
+        } else {
+            d.insert("mode".into(), Value::String("both".into()));
+            notes.push("mode was missing or damaged, so it is both again".into());
+        }
+    }
+    if d.get("like").and_then(|l| l.as_str()).map(|l| like_meant_is_none(l)).unwrap_or(false) {
+        d.shift_remove("like");
+    }
+    let like = tables::like();
+    if fixing != Some("base") && d.get("like").map(|l| !l.is_null() && !l.as_str().map(|x| like.iter().any(|y| y == x)).unwrap_or(false)).unwrap_or(false) {
+        if like.contains(&like_meant) && super::project::base_installed(cwd, &like_meant) {
+            notes.push(format!("base was written \"{}\", so it is saved as {like_meant}", js_str(d.get("like"))));
+            d.insert("like".into(), Value::String(like_meant));
+        } else {
+            d.shift_remove("like");
+            notes.push("base was not a built-in theme, so it is none again".into());
+        }
+    }
+    notes
+}
+
+fn like_meant_is_none(l: &str) -> bool {
+    let mut v = Map::new();
+    v.insert("like".into(), Value::String(l.to_string()));
+    super::damaged::fields_meant(&Value::Object(v)).1 == "none"
+}
+
+/// `readAsMeant(data, cwd, fixing)`: a step or the settings before a change
+/// read as a change reads the settings file; the notes, and the entries as
+/// settings.
+pub fn read_as_meant(data: &mut Value, cwd: &Path, fixing: Option<&str>) -> (Vec<String>, Vec<Setting>) {
+    let (mut notes, settings) = read_entry_words_full(data, vec![]);
+    notes.extend(read_fields(data, cwd, fixing));
+    (notes, settings)
+}
+
 /// `loadTheme(cwd, slug, skip)` after a theme's settings file is found.
 pub fn load_saved(cwd: &Path, slug: &str, skip: &Skip) -> R<ThemeData> {
     let f = theme_files(cwd, slug);
@@ -919,48 +1037,18 @@ pub fn load_saved(cwd: &Path, slug: &str, skip: &Skip) -> R<ThemeData> {
     if !settings_shape_ok(&data) {
         return Err(super::damaged::bad_shape(slug, &data, &recover));
     }
-    let (mut notes, saved_states) = read_entry_words(&mut data, field_notes);
+    let (notes, settings) = read_entry_words_full(&mut data, field_notes);
     let d = data.as_object_mut().unwrap();
     if d.get("like").and_then(|l| l.as_str()).map(|l| super::new::base_word(l) == "none").unwrap_or(false) {
         d.shift_remove("like");
     }
     d.insert("name".into(), Value::String(slug.to_string()));
-    // (readMeaninglessOnly ends readEntryWords: before the checks. An entry
-    // that is no object rides along as it is.)
-    const ORIGINAL: &str = "\u{0}original";
-    let settings: Vec<Setting> = d["settings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(saved_states)
-        .map(|(s, st)| {
-            let fields = match s.as_object() {
-                Some(o) => o.clone(),
-                None => {
-                    let mut m = Map::new();
-                    m.insert(ORIGINAL.into(), s.clone());
-                    m
-                }
-            };
-            Setting { fields, saved_state: st, loaded_state: None }
-        })
-        .collect();
-    let mut out = ThemeData { name: slug.to_string(), settings, ..Default::default() };
-    read_meaningless_only(&mut out, &mut notes);
-    d.insert("settings".into(), Value::Array(out.settings.iter().map(|s| s.fields.get(ORIGINAL).cloned().unwrap_or_else(|| Value::Object(s.fields.clone()))).collect()));
     if let Some(problem) = settings_problem(&data, skip) {
         if let Some(refusal) = super::damaged::problem_refusal(cwd, slug, &data, &problem, skip, &recover) {
             return Err(refusal);
         }
     }
-    let d = data.as_object().unwrap();
-    out.like = d.get("like").and_then(|l| l.as_str()).map(String::from);
-    out.mode = d.get("mode").and_then(|m| m.as_str()).unwrap_or("both").to_string();
-    out.lifted = d.get("lifted").and_then(|l| l.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect());
-    out.palette = d.get("palette").and_then(|p| p.as_str()).map(String::from);
-    out.entry_notes = Some(notes);
-    out.order = d.keys().cloned().collect();
-    out.extra = d.iter().filter(|(k, _)| !TOP_FIELDS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+    let out = theme_data_of(&data, settings, notes);
     // What its colors come from as saved, for a palette kept as saved.
     super::palette::note_saved_colors(cwd, slug, &data);
     Ok(out)
