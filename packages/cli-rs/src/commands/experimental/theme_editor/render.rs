@@ -363,3 +363,65 @@ pub fn undo_step_text(v: &Value) -> super::err::R<Vec<Piece>> {
     out.extend(change_fields(&rest));
     Ok(out)
 }
+
+/// `changeBlocks(r)`: the receipt of a set, a status line, then the change
+/// data.
+pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
+    let empty = Map::new();
+    let d = v.get("data").and_then(|d| d.as_object()).unwrap_or(&empty);
+    if d.get("action").and_then(|a| a.as_str()) != Some("set") || d.contains_key("asSides") {
+        return super::err::not_cloned("experimental theme editor: the receipt of a change");
+    }
+    let notes: Vec<String> = d.get("notes").and_then(|n| n.as_array()).map(|a| a.iter().map(|x| super::jsv::string(Some(x))).collect()).unwrap_or_default();
+    if notes.iter().any(|n| n.starts_with("no change: ")) {
+        return super::err::not_cloned("experimental theme editor: the receipt of a change that changed nothing");
+    }
+    let mut setting = d.get("setting").and_then(|x| x.as_object()).cloned().unwrap_or_default();
+    if setting.get("source").and_then(|x| x.as_str()) == Some("dial") && super::jsv::truthy(setting.get("on")) {
+        return super::err::not_cloned("experimental theme editor: the receipt of a dial step on a part");
+    }
+    if let Some(Value::String(val)) = setting.get("value").cloned() {
+        let escaped = super::jsr::replace_with(r"[\u00A0\u00AB\u00BB\u2000-\u200B\u2018-\u201F\u2039\u203A\u202F\u3000\u300C-\u300F]", "g", &val, |m, _| {
+            let c = m[0].unwrap_or("").chars().next().map(|c| c as u32).unwrap_or(0);
+            format!("\\{:X} ", c)
+        });
+        setting.insert("value".into(), Value::String(escaped));
+    }
+    let theme = super::jsv::string(d.get("theme"));
+    let done = match d.get("was").filter(|w| !w.is_null()) {
+        Some(w) => format!("[ok] {theme}: {} {} -> {}", super::jsv::string(setting.get("thing")), super::jsv::string(Some(w)), super::jsv::string(setting.get("value"))),
+        None => format!("[ok] {theme}: {}", super::compile::saved::describe(&setting)),
+    };
+    let arr = |k: &str| d.get(k).and_then(|x| x.as_array()).cloned().unwrap_or_default();
+    let new = arr("newProblems");
+    let left = arr("leftProblems");
+    let left_out = arr("leftOut");
+    if !arr("fontNotLoaded").is_empty() {
+        return super::err::not_cloned("experimental theme editor: the receipt of a font that is not installed");
+    }
+    let status = if new.is_empty() { done } else { format!("{done}, but it made {} new problem{}:", new.len(), if new.len() > 1 { "s" } else { "" }) };
+    let mut out = vec![Piece::Text(status)];
+    if !new.is_empty() {
+        out.extend(problem_list(&new));
+    }
+    if !left.is_empty() {
+        out.push(Piece::Text(format!("still failing after this change ({}):", left.len())));
+        out.extend(problem_list(&left));
+    }
+    if !left_out.is_empty() {
+        let items: Vec<String> = left_out
+            .iter()
+            .map(|x| {
+                let mut lines = vec![super::jsv::string(x.get("note"))];
+                lines.extend(x.get("run").and_then(|r| r.as_array()).map(|a| a.iter().map(|y| super::jsv::string(Some(y))).collect::<Vec<_>>()).unwrap_or_default());
+                lines.join("\n")
+            })
+            .collect();
+        out.push(Piece::Block(list(&items)));
+    }
+    out.extend(missed_line(d));
+    let skip = ["newProblems", "leftProblems", "leftOut", "fontNotLoaded", "missed", "missedParts", "missedOn", "missedWhere", "missedNew"];
+    let rest: Map<String, Value> = d.iter().filter(|(k, _)| !skip.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+    out.extend(change_fields(&rest));
+    Ok(out)
+}

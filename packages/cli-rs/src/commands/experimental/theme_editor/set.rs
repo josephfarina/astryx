@@ -1,0 +1,435 @@
+//! `changeOnce('set', …)` for a whole-theme dial on a theme whose settings
+//! are saved (`_edit.mjs`): the dial checked as typed, written last in
+//! place of its earlier value, built and saved with an undo step, and the
+//! answer with what moved. Scoped settings, tokens, part properties, the
+//! font, type and text-size dials, and themes holding any of those stay
+//! not cloned.
+
+use super::commit::{commit_theme, CommitOpts};
+use super::compile::js::Obj;
+use super::compile::saved::{describe, key_of, saved_setting};
+use super::context::Ctx;
+use super::err::{not_cloned, Fail, R};
+use super::tables::{self, P};
+use super::types::{Setting, ThemeData};
+use crate::discovery::package_manager::quote_command_argument;
+use crate::json::{Map, Value};
+use std::path::Path;
+
+fn s(v: &str) -> Value {
+    Value::String(v.to_string())
+}
+
+fn strs(l: &[String]) -> Value {
+    Value::Array(l.iter().map(|x| s(x)).collect())
+}
+
+/// A setting that applies to the whole theme as a dial, with no scope.
+fn whole_dial(x: &Obj) -> bool {
+    let t = |k: &str| super::compile::js::truthy(x, k);
+    x.get("source").and_then(|v| v.as_str()) == Some("dial") && !t("on") && !t("when") && !t("state") && !t("mode") && !t("only")
+}
+
+/// The dials this port sets; the others' notes read what is not cloned.
+fn dial_ported(thing: &str) -> bool {
+    tables::is_dial(thing) && !["base", "mode", "font", "type", "text-size", "headings", "vibrancy"].contains(&thing)
+}
+
+/// `styledChanges(before, after, base, drawn)`.
+/// `coreAtRest(part, prop, false, everyState)`: what Core writes for a
+/// part's property in every look it renders (at rest, or in every state),
+/// as written, when they all agree.
+fn core_at_rest(ctx: &Ctx, part: &str, prop: &str, every_state: bool) -> Option<String> {
+    let at = ctx.c.map.get(part).and_then(|m| m.get("at")).and_then(|a| a.get(prop)).and_then(|a| a.as_object())?;
+    let rests: Vec<String> = at
+        .iter()
+        .filter(|(k, _)| every_state || !super::jsr::test(r"[:\s]|state|open|pressed|checked|\b([\w-]+)=\1\b", "", k))
+        .map(|(_, v)| super::jsr::trim(&super::jsv::string(Some(v))).to_string())
+        .collect();
+    let first = rests.first()?.clone();
+    if rests.iter().all(|r| *r == first) && !first.is_empty() {
+        Some(first)
+    } else {
+        None
+    }
+}
+
+/// `drawnAtRest(part, prop)`.
+fn drawn_at_rest(ctx: &Ctx, part: &str, prop: &str) -> Option<String> {
+    let rest = core_at_rest(ctx, part, prop, false);
+    let r#ref = core_at_rest(ctx, part, prop, true)?;
+    if rest.as_deref() == Some(r#ref.as_str()) && r#ref.contains("var(") {
+        Some(r#ref)
+    } else {
+        None
+    }
+}
+
+fn styled_changes(ctx: &Ctx, before: &Value, after: &Value, base: &Value) -> R<Vec<String>> {
+    let mut out: Vec<String> = vec![];
+    let plain = |v: Option<&Value>| -> String {
+        let t = match v {
+            Some(Value::Array(a)) if a.len() == 2 => format!("light-dark({}, {})", super::jsv::string(a.first()), super::jsv::string(a.get(1))),
+            Some(Value::Null) | None => String::new(),
+            Some(x) => super::jsv::string(Some(x)),
+        };
+        super::jsr::trim(&super::jsr::replace(r"\s+", "g", &t, " ")).to_lowercase()
+    };
+    let empty = Map::new();
+    let a = before.get("components").and_then(|c| c.as_object()).unwrap_or(&empty);
+    let b = after.get("components").and_then(|c| c.as_object()).unwrap_or(&empty);
+    let keys_of = |x: Option<&Map<String, Value>>, y: Option<&Map<String, Value>>| -> Vec<String> {
+        let mut k: Vec<String> = x.map(|m| m.keys().cloned().collect()).unwrap_or_default();
+        for key in y.map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default() {
+            if !k.contains(&key) {
+                k.push(key);
+            }
+        }
+        k
+    };
+    let st = |v: Option<&Value>| v.map(|x| crate::json::stringify(x, 0)).unwrap_or_default();
+    let css_name = |p: &str| if p.starts_with("--") { p.to_string() } else { super::jsr::replace_with(r"[A-Z]", "g", p, |m, _| format!("-{}", m[0].unwrap_or("").to_lowercase())) };
+    let is_obj = |v: Option<&Value>| matches!(v, Some(Value::Object(_)) | Some(Value::Array(_)));
+    for target in keys_of(Some(a), Some(b)) {
+        let at = a.get(&target).and_then(|v| v.as_object());
+        let bt = b.get(&target).and_then(|v| v.as_object());
+        for key in keys_of(at, bt) {
+            let x = at.and_then(|m| m.get(&key)).and_then(|v| v.as_object()).cloned().unwrap_or_default();
+            let y = bt.and_then(|m| m.get(&key)).and_then(|v| v.as_object()).cloned().unwrap_or_default();
+            for prop in keys_of(Some(&x), Some(&y)) {
+                if st(x.get(&prop)) == st(y.get(&prop)) {
+                    continue;
+                }
+                let shown = base.get("components").and_then(|c| c.get(&target)).and_then(|c| c.get(&key)).and_then(|c| c.get(&prop));
+                if is_obj(y.get(&prop)) || is_obj(x.get(&prop)) {
+                    return not_cloned("experimental theme editor: a style change in a state or mode block (styledChanges)");
+                }
+                let repeats_base = |was: Option<&Value>, now: Option<&Value>, base_value: Option<&Value>| was.is_none() && base_value.is_some() && !is_obj(base_value) && plain(base_value) == plain(now);
+                if repeats_base(x.get(&prop), y.get(&prop), shown) {
+                    continue;
+                }
+                if key == "base" && x.get(&prop).is_none() && shown.is_none() && !is_obj(y.get(&prop)) {
+                    let drawn = drawn_at_rest(ctx, &target, &css_name(&prop)).map(Value::String);
+                    if repeats_base(None, y.get(&prop), drawn.as_ref()) {
+                        continue;
+                    }
+                }
+                let where_ = format!("{target}{}", if key == "base" { String::new() } else { format!(" {key}") });
+                let now = match y.get(&prop) {
+                    None => "(removed)".to_string(),
+                    Some(Value::String(v)) => v.clone(),
+                    Some(v) => crate::json::stringify(v, 0),
+                };
+                out.push(format!("{where_}: {} {now}", css_name(&prop)));
+            }
+        }
+    }
+    if st(before.get("typography")) != st(after.get("typography")) && !(before.get("typography").is_none() && after.get("typography").map(|t| t.as_object().map(|o| o.is_empty()).unwrap_or(false)).unwrap_or(false)) {
+        return not_cloned("experimental theme editor: a change of the theme's typography (styledChanges)");
+    }
+    Ok(out)
+}
+
+/// `infoClashNotes(data, base, slug, accent)`.
+fn info_clash_notes(data: &ThemeData, base: &Value, slug: &str, accent: &str) -> Vec<String> {
+    use super::compile::colors::{hex_to_oklch, oklch_clamped_hex};
+    use super::css_color::{hex, parse_color};
+    if data.settings.iter().any(|x| x.str("source") == Some("dial") && x.str("thing") == Some("info")) {
+        return vec![];
+    }
+    let info = parse_color(&super::jsv::string(base.get("light").and_then(|l| l.get("--color-info"))));
+    let now = parse_color(accent);
+    let (Some(info), Some(now)) = (info, now) else { return vec![] };
+    let (il, ic, ih) = hex_to_oklch(&hex(&info));
+    let (_, nc, nh) = hex_to_oklch(&hex(&now));
+    let apart = |a: f64, b: f64| (((a - b + 540.0) % 360.0) - 180.0).abs();
+    if ic < 0.08 || nc < 0.05 || apart(ih, nh) <= 60.0 {
+        return vec![];
+    }
+    let neutral = data.settings.iter().rev().find(|x| x.str("source") == Some("dial") && x.str("thing") == Some("neutral") && !super::compile::js::truthy(&x.fields, "on"));
+    if let Some(g) = neutral.and_then(|n| parse_color(&super::jsv::string(n.fields.get("value")))) {
+        let (_, gc, gh) = hex_to_oklch(&hex(&g));
+        if gc >= 0.02 && apart(ih, gh) <= 60.0 {
+            return vec![];
+        }
+    }
+    let turn = ((nh - ih + 540.0) % 360.0) - 180.0;
+    let between = oklch_clamped_hex(il, ic * 0.85, (ih + turn / 2.0 + 360.0) % 360.0);
+    vec![format!(
+        "info (banners, info badges) keeps the base theme's {}, a hue your accent {accent} does not share; for an info that sits with your palette and stays apart from the accent: {P} set {slug} info {}",
+        hex(&info),
+        quote_command_argument(&between)
+    )]
+}
+
+/// `leftOutParts(ctx, slug, data, 'set', s)` for a whole-theme dial.
+fn left_out_parts(ctx: &Ctx, slug: &str, data: &ThemeData, x: &Obj) -> R<Vec<Value>> {
+    let thing = super::compile::js::js_str(x.get("thing"));
+    if thing != "corners" {
+        return Ok(vec![]);
+    }
+    let value = super::compile::js::js_str(x.get("value"));
+    let plain = super::check::corners_plain_pub(&value);
+    let sized = plain.as_deref().map(|p| super::jsr::test(r"^\d*\.?\d+px$", "", p) && super::compile::sizes::corner_px(p) < 9999.0).unwrap_or(false);
+    let mut out = vec![];
+    if let Some(p) = plain {
+        let square = p == "square" || p == "0px";
+        if (square || sized) && !data.settings.iter().any(|y| y.str("thing") == Some("--radius-full") && !super::compile::js::truthy(&y.fields, "on")) {
+            let (_, circles) = super::compile::sizes::pill_shapes(ctx);
+            let circles: Vec<String> = circles.into_iter().filter(|c| ctx.project.target(c).is_some()).collect();
+            if !circles.is_empty() {
+                let run: Vec<Value> = (if square { circles.iter().take(3).cloned().collect::<Vec<_>>() } else { circles.clone() })
+                    .iter()
+                    .map(|m| s(&format!("{P} set {slug} corners {} --on {m}", if square { "square" } else { &p })))
+                    .collect();
+                let mut m = Map::new();
+                m.insert(
+                    "note".into(),
+                    s(&format!(
+                        "the parts drawn as circles stay round ({}): a circle is their shape, not a corner choice; {}",
+                        circles.join(", "),
+                        if square { "to square one:".to_string() } else { format!("to give them these {p} corners too:") }
+                    )),
+                );
+                m.insert("run".into(), Value::Array(run));
+                out.push(Value::Object(m));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `sayNextStepClears(ctx, slug, s, r)`.
+fn say_next_step_clears(ctx: &Ctx, slug: &str, x: &Obj, r: &mut super::commit::Committed) -> R<()> {
+    let (Some(before), Some(res_before)) = (&r.before, &r.res_before) else { return Ok(()) };
+    if r.new_problems.is_empty() {
+        return Ok(());
+    }
+    let base = super::base::base_resolved(&ctx.project, before.like.as_deref())?;
+    let missed = super::missed::missed_steps(ctx, before, res_before, &base)?;
+    let same = |a: Option<&Value>, b: Option<&Value>| super::jsr::trim(&super::jsv::string(a)).to_lowercase() == super::jsr::trim(&super::jsv::string(b)).to_lowercase();
+    for m in &missed {
+        let (Some(first), Some(next)) = (m.steps.first(), m.steps.get(1)) else { continue };
+        if !["thing", "value", "on", "mode", "when", "state"].iter().all(|k| same(first.get(*k), x.get(*k))) {
+            continue;
+        }
+        let opt = |k: &str, flag: &str| next.get(k).filter(|v| super::jsv::truthy(Some(v))).map(|v| format!(" --{flag} {}", super::jsv::string(Some(v)))).unwrap_or_default();
+        let line = format!(
+            "{P} set {slug} {} {}{}{}{}{}",
+            super::jsv::string(next.get("thing")),
+            quote_command_argument(&super::jsv::string(next.get("value"))),
+            opt("on", "on"),
+            opt("when", "when"),
+            opt("state", "state"),
+            opt("mode", "mode")
+        );
+        let head = format!(r"^text in {}\b", super::jsr::escape(&m.part));
+        for p in r.new_problems.iter_mut() {
+            if super::jsr::test(&head, "", &p.text) {
+                p.text.push_str(&format!("; this was the first step of the line offered for {}, and its next step clears it: {line}", m.part));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `changeOnce('set', slug, thing, value, options)` for a whole-theme dial.
+pub fn set_dial(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, png: bool) -> R<Value> {
+    let mut data = super::settings::load_theme(cwd, slug)?;
+    if !dial_ported(thing) {
+        return not_cloned(&format!("experimental theme editor: set {thing} on a saved theme"));
+    }
+    if png {
+        return not_cloned("experimental theme editor: the pictures a --png takes");
+    }
+    if data.settings.iter().any(|x| !whole_dial(&x.fields) || ["font", "type", "headings", "mode", "base"].contains(&x.str("thing").unwrap_or(""))) {
+        return not_cloned("experimental theme editor: a change to a theme holding settings other than whole-theme dials");
+    }
+    if data.entry_notes.as_ref().map(|n| !n.is_empty()).unwrap_or(false) {
+        return not_cloned("experimental theme editor: a change to a theme its loader read with notes");
+    }
+    let ctx = super::context::context(cwd)?;
+    let base = super::base::base_resolved(&ctx.project, data.like.as_deref())?;
+    ctx.run.borrow_mut().base = Some(base.clone());
+    // `checkSetting(ctx, slug, data, thing, value, {sides: true})`.
+    let check_data = super::check::Data {
+        mode: data.mode.clone(),
+        dials: data.settings.iter().map(|x| (x.str("thing").unwrap_or("").to_string(), super::jsv::string(x.fields.get("value")))).collect(),
+        project: Some(ctx.project.clone()),
+    };
+    let checked = super::check::check_setting(slug, &check_data, thing, value, &super::check::Flags::default(), false)?;
+    let mut new = Setting::new(checked);
+    if !whole_dial(&new.fields) || !dial_ported(new.str("thing").unwrap_or("")) {
+        return not_cloned("experimental theme editor: a dial the checks read as another setting");
+    }
+    if new.fields.contains_key("stateNote") || new.fields.contains_key("sides") {
+        return not_cloned("experimental theme editor: a checked setting with a state note or sides");
+    }
+    let k = key_of(&new.fields);
+    let prev_idx = data.settings.iter().rposition(|x| key_of(&x.fields) == k);
+    let prev = prev_idx.map(|i| data.settings[i].clone());
+    let compiled_before = super::compile::compile_theme(&ctx, &mut data.clone(), &base)?;
+    let notes_before: Vec<String> = ctx.run.borrow().compile_notes.clone();
+    let tokens = super::parts::token_defaults(&ctx.project);
+    let failed_before: Vec<String> = super::palette::palette_mapping(cwd, slug, &data, &base, &tokens).map(|p| super::palette::palette_failed_keys(&p)).unwrap_or_default();
+    if let (Some(p), Some(i)) = (&prev, prev_idx) {
+        if crate::json::stringify(&Value::Object(saved_setting(p).fields), 0) == crate::json::stringify(&Value::Object(saved_setting(&new).fields), 0) && !data.settings[i + 1..].iter().any(|x| x.str("thing") == new.str("thing")) {
+            return not_cloned("experimental theme editor: a set of the value already saved");
+        }
+        data.settings.remove(i);
+    }
+    data.settings.push(new.clone());
+    // A setting listed twice by hand keeps only the entry this command left.
+    let last = data.settings.iter().rposition(|x| key_of(&x.fields) == k);
+    let also_replaced: Vec<Setting> = data.settings.iter().enumerate().filter(|(i, x)| key_of(&x.fields) == k && Some(*i) != last).map(|(_, x)| x.clone()).collect();
+    if !also_replaced.is_empty() {
+        return not_cloned("experimental theme editor: a set of a setting listed twice");
+    }
+    let mut r = commit_theme(&ctx, slug, &mut data, CommitOpts { history: true, ..Default::default() })?;
+    if r.unchanged {
+        return not_cloned("experimental theme editor: a change that changed nothing");
+    }
+    say_next_step_clears(&ctx, slug, &new.fields, &mut r)?;
+    let compiled_after = super::compile::compile_theme(&ctx, &mut data.clone(), &base)?;
+    let compile_notes: Vec<String> = ctx.run.borrow().compile_notes.iter().filter(|n| !notes_before.contains(n)).cloned().collect();
+    let size_notes: Vec<String> = ctx.run.borrow().size_notes.clone();
+    let styled = styled_changes(&ctx, &compiled_before, &compiled_after, &base)?;
+    let parts = super::compile::parts_of(&ctx, &new)?;
+    let thing = new.str("thing").unwrap_or("").to_string();
+    let value_now = super::jsv::string(new.fields.get("value"));
+    let last_build_compared = !r.notes.iter().any(|n| n.contains("could not be read") || n.contains("there was no last build"));
+    let mut notes: Vec<String> = vec![];
+    if thing == "spacing" {
+        notes.extend(size_notes);
+    }
+    notes.extend(compile_notes);
+    if !r.unchanged && r.changed.is_empty() && styled.is_empty() && last_build_compared && ctx.unchecked_now().is_none() {
+        notes.push(format!("this changes nothing you see: the theme already shows {} (it is saved, and stays when the base theme changes)", describe(&new.fields)));
+    }
+    notes.extend(r.notes.iter().cloned());
+    if let Some(n) = new.fields.get("note").filter(|n| super::jsv::truthy(Some(n))) {
+        notes.push(super::jsv::string(Some(n)));
+    }
+    let entries: Vec<Obj> = data.settings.iter().map(|x| x.fields.clone()).collect();
+    let palette_dial = tables::palette_dials().iter().any(|d| *d == thing);
+    let modes = data.modes();
+    let mut color_fails: Vec<Value> = vec![];
+    let own = super::compile::own_source::own_source_token_values(cwd, slug);
+    let vib = super::palette::vibrancy_takes(&entries, &own);
+    if palette_dial {
+        let pal = super::palette::palette_mapping(cwd, slug, &data, &base, &tokens)?;
+        for f in super::palette::palette_failures(&pal, &thing, &modes) {
+            if failed_before.contains(&super::jsv::string(f.get("key"))) {
+                continue;
+            }
+            let fix = f.get("fix").filter(|x| x.is_object()).map(|x| {
+                format!(
+                    "{P} set {slug} {} {}{}",
+                    super::jsv::string(x.get("thing")),
+                    quote_command_argument(&super::jsv::string(x.get("value"))),
+                    x.get("mode").filter(|m| super::jsv::truthy(Some(m)) && modes.len() > 1).map(|m| format!(" --mode {}", super::jsv::string(Some(m)))).unwrap_or_default()
+                )
+            });
+            let mut m = Map::new();
+            m.insert("problem".into(), f.get("text").cloned().unwrap_or(Value::Null));
+            m.insert("fix".into(), fix.map(Value::String).unwrap_or(Value::Null));
+            color_fails.push(Value::Object(m));
+        }
+        notes.extend(super::palette::palette_notes(&pal, &thing, slug, &modes, vib));
+    }
+    if thing == "neutral" {
+        const GRAYS_SHOWN: [&str; 6] = ["--color-background-body", "--color-background-surface", "--color-background-card", "--color-text-primary", "--color-text-secondary", "--color-border-emphasized"];
+        let token_of = |c: &str| super::jsr::split(r"[\s:]", "", c)[0].clone();
+        let moved: Vec<String> = r.changed.iter().map(|c| token_of(c)).filter(|k| !crate::commands::theme_build::palette::mapping::is_look_token(k)).collect();
+        if !GRAYS_SHOWN.iter().any(|k| moved.iter().any(|m| m == k)) {
+            let mut uniq: Vec<String> = vec![];
+            for m in &moved {
+                if !uniq.contains(m) {
+                    uniq.push(m.clone());
+                }
+            }
+            notes.push(format!(
+                "neutral {value_now} grows the same grays the {} theme already shows, so its page, surfaces, text and borders keep their colors{}: a gray sets the tint of the grays, not how light or dark the surfaces are. For dark surfaces: {P} set {slug} mode dark-only, or set --color-background-surface and --color-background-body to the colors you want",
+                data.like.as_deref().unwrap_or("base"),
+                if moved.is_empty() { String::new() } else { format!(" (only {} changed)", uniq.join(", ")) }
+            ));
+        }
+        // (No token setting is saved here, so the page color is never pinned.)
+        notes.push(format!(
+            "the page background follows it too, at the official theme's page shade of this gray{}",
+            if modes.contains(&"light") {
+                format!("; for a white or off-white page: {P} set {slug} --color-background-body {}{}", quote_command_argument("#ffffff"), if modes.len() > 1 { " --mode light" } else { "" })
+            } else {
+                format!("; for another page color: {P} set {slug} --color-background-body {}", quote_command_argument("#111111"))
+            }
+        ));
+    }
+    if thing == "accent" {
+        let pal = super::palette::palette_mapping(cwd, slug, &data, &base, &tokens)?;
+        let info_derived = pal.get("statuses").and_then(|x| x.get("roles")).and_then(|x| x.get("info")).and_then(|x| x.as_str()) == Some("derived");
+        if !info_derived {
+            notes.extend(info_clash_notes(&data, &base, slug, &value_now));
+        }
+    }
+    let (changed_lines, look) = super::palette::look_collapsed(&r.changed, &super::palette::derived_status_words(&entries), &super::palette::exact_tokens(&entries));
+    if !look.is_empty() {
+        let pal = super::palette::palette_mapping(cwd, slug, &data, &base, &tokens)?;
+        for n in super::palette::category_notes(&pal, "", slug, vib) {
+            if !notes.contains(&n) {
+                notes.push(n);
+            }
+        }
+    }
+    let p = super::made::preview_and_route_pub(&ctx, slug, &data, png, super::undo::change_focus(&new.fields))?;
+    let left_out = left_out_parts(&ctx, slug, &data, &new.fields)?;
+    let mut d = Map::new();
+    d.insert("theme".into(), s(slug));
+    d.insert("action".into(), s("set"));
+    let mut setting = saved_setting(&new).fields;
+    if let Some(n) = new.fields.get("note").filter(|n| !n.is_null()) {
+        setting.insert("note".into(), n.clone());
+    }
+    d.insert("setting".into(), Value::Object(setting));
+    d.insert("replaced".into(), prev.as_ref().map(|p| Value::Object(p.fields.clone())).unwrap_or(Value::Null));
+    d.insert("was".into(), prev.as_ref().filter(|p| p.str("source") == Some("dial") && !super::compile::js::truthy(&p.fields, "on")).map(|p| p.fields.get("value").cloned().unwrap_or(Value::Null)).unwrap_or(Value::Null));
+    d.insert("notes".into(), strs(&notes));
+    d.insert("leftOut".into(), Value::Array(left_out));
+    d.insert("parts".into(), strs(&parts));
+    d.insert("group".into(), Value::Null);
+    d.insert("changedTokens".into(), strs(&changed_lines));
+    d.insert("changedPartTokens".into(), strs(&r.changed_parts));
+    d.insert("styled".into(), strs(&styled));
+    d.insert("kept".into(), Value::Array(vec![]));
+    d.insert("lifted".into(), strs(&r.lifted));
+    d.insert("problems".into(), strs(&r.problems));
+    let mut new_problems: Vec<Value> = r.new_problems.iter().map(super::undo::problem_line).collect();
+    new_problems.extend(color_fails);
+    d.insert("newProblems".into(), Value::Array(new_problems));
+    if !r.left_problems.is_empty() {
+        d.insert("leftProblems".into(), Value::Array(r.left_problems.iter().map(super::undo::problem_line).collect()));
+    }
+    let prior = match (&r.before, &r.res_before) {
+        (Some(b), Some(rb)) => Some((b, rb)),
+        _ => None,
+    };
+    for (k, v) in super::missed::missed_summary(&ctx, slug, &data, &r.res, prior)? {
+        d.insert(k, v);
+    }
+    d.insert("warnings".into(), strs(&r.warnings));
+    for (k, v) in p {
+        d.insert(k, v);
+    }
+    let mut top = Map::new();
+    top.insert("type".into(), s("themeEdit.set"));
+    top.insert("data".into(), Value::Object(d));
+    Ok(Value::Object(top))
+}
+
+/// Whether a set on a saved theme comes here: a whole-theme dial with no
+/// scope.
+pub fn takes(thing: &str, scoped: bool, cwd: &Path, slug: &str) -> bool {
+    !scoped && tables::is_dial(thing) && super::names::slug_ok(slug) && super::settings::exists(&super::settings::theme_files(cwd, slug).settings)
+}
+
+#[allow(dead_code)]
+fn unused(_: Fail) {}

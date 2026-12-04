@@ -18,6 +18,7 @@ pub mod load;
 pub mod damaged;
 pub mod kept;
 pub mod undo;
+pub mod set;
 pub mod stale;
 pub mod colors_page;
 pub mod wear;
@@ -637,7 +638,7 @@ pub fn set(inv: &Invocation, out: &mut Out) -> CmdResult {
     let joined = value.join(" ");
     let again = own_words(&edit::set_line(&name, &thing, &joined, &o.scope, false), o.png);
     let result = adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, Some(&again), |root, _ro| edit::theme_edit_set(root, &name, &thing, &joined, &o));
-    run(inv, out, result)
+    run_with(inv, out, result, render::change_text)
 }
 
 /// `experimental theme editor show <theme>`.

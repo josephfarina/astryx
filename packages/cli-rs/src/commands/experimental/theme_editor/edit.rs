@@ -427,8 +427,13 @@ fn carry_typed(e: Fail, sub: &str, thing: &str, typed: Option<&str>) -> R<Value>
 }
 
 /// `changeOnce`, up to the theme's load.
-fn change_once(_sub: &str, slug: &str, _thing: &str, _value: Option<&str>, _o: &ChangeOptions, cwd: &Path, _typed_thing: &str) -> R<Value> {
+fn change_once(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &ChangeOptions, cwd: &Path, _typed_thing: &str) -> R<Value> {
     require_project(cwd)?;
+    let sc = &o.scope;
+    let scoped = sc.on.is_some() || sc.when.is_some() || sc.state.is_some() || sc.mode.is_some() || sc.only;
+    if sub == "set" && super::set::takes(thing, scoped, cwd, slug) {
+        return super::set::set_dial(cwd, slug, thing, value, o.png);
+    }
     load_theme(cwd, slug)?;
     not_cloned("experimental theme editor: a change to a theme that loads")
 }
