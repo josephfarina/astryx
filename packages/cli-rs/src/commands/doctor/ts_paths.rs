@@ -524,3 +524,20 @@ pub fn project_maps_import(specifier: &str, from: &str) -> bool {
     let base = config_path(base_url, &config.base_url_dir, &config_dir);
     existing_file(&np::join2(&base, specifier)).is_some()
 }
+
+/// `pathsHomeFor(file, fallbackDir)`: where the `paths` for a file belong:
+/// the config TypeScript reads for it, the folder its targets resolve from,
+/// and the patterns it has now; with no config, a new tsconfig.json in
+/// `fallback_dir`.
+pub fn paths_home_for(file: &str, fallback_dir: &str) -> (String, String, Vec<PathPattern>) {
+    let Some((found, config)) = config_for(file) else {
+        return (np::join2(fallback_dir, "tsconfig.json"), fallback_dir.to_string(), vec![]);
+    };
+    let config_dir = np::dirname(&found);
+    let base = match config.options.get("baseUrl") {
+        Some(Value::String(b)) => config_path(b, &config.base_url_dir, &config_dir),
+        _ => config_dir.clone(),
+    };
+    let current = patterns_of(&config, &config_dir);
+    (found, base, current)
+}
