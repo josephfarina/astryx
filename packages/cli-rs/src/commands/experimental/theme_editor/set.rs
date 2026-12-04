@@ -43,7 +43,7 @@ fn whole_dial(x: &Obj) -> bool {
 
 /// The dials this port sets; the others' notes read what is not cloned.
 fn dial_ported(thing: &str) -> bool {
-    tables::is_dial(thing) && !["base", "mode", "font", "type", "text-size", "headings", "vibrancy"].contains(&thing)
+    tables::is_dial(thing) && !["base", "mode"].contains(&thing)
 }
 
 /// `styledChanges(before, after, base, drawn)`.
@@ -135,10 +135,99 @@ fn styled_changes(ctx: &Ctx, before: &Value, after: &Value, base: &Value) -> R<V
             }
         }
     }
-    if st(before.get("typography")) != st(after.get("typography")) && !(before.get("typography").is_none() && after.get("typography").map(|t| t.as_object().map(|o| o.is_empty()).unwrap_or(false)).unwrap_or(false)) {
-        return not_cloned("experimental theme editor: a change of the theme's typography (styledChanges)");
+    let typo = |v: &Value| v.get("typography").cloned().unwrap_or_else(|| Value::Object(Map::new()));
+    let (ta, tb) = (typo(before), typo(after));
+    if st(Some(&ta)) != st(Some(&tb)) {
+        let or_null = |v: Option<&Value>| crate::json::stringify(v.unwrap_or(&Value::Null), 0);
+        for role in ["body", "heading", "code"] {
+            let x = tb.get(role);
+            if or_null(ta.get(role)) != or_null(x) {
+                let text = match x.and_then(|x| x.as_object()).filter(|_| super::jsv::truthy(x)) {
+                    Some(o) => o
+                        .iter()
+                        .map(|(k, v)| match v {
+                            Value::Object(m) => format!("{k} {}", m.iter().map(|(a, b)| format!("{a}: {}", super::jsv::string(Some(b)))).collect::<Vec<_>>().join(", ")),
+                            other => format!("{k} {}", super::jsv::string(Some(other))),
+                        })
+                        .collect::<Vec<_>>()
+                        .join("; "),
+                    None => "(removed)".to_string(),
+                };
+                out.push(format!("typography {role}: {text}"));
+            }
+        }
+        if or_null(ta.get("scale")) != or_null(tb.get("scale")) {
+            let b = tb.get("scale").and_then(|s| s.get("base")).filter(|v| !v.is_null()).map(|v| super::jsv::string(Some(v))).unwrap_or_else(|| "default".into());
+            out.push(format!("typography scale: base {b}"));
+        }
     }
     Ok(out)
+}
+
+/// `Math.round(x)`.
+fn js_round(x: f64) -> f64 {
+    (x + 0.5).floor()
+}
+
+/// `unsetColorNotes(data, base, slug, derived)`: the status colors the
+/// theme leaves to the base theme at any vibrancy.
+fn unset_color_notes(data: &ThemeData, base: &Value, slug: &str, derived: &[String]) -> Vec<String> {
+    let word = [("info", "--color-info"), ("success", "--color-success"), ("warning", "--color-warning"), ("danger", "--color-error")];
+    let unset: Vec<(&str, &str)> = word.iter().copied().filter(|(d, _)| !derived.iter().any(|x| x == d) && !data.settings.iter().any(|x| x.str("source") == Some("dial") && x.str("thing") == Some(d))).collect();
+    if unset.is_empty() {
+        return vec![];
+    }
+    let many = unset.len() > 1;
+    let names: Vec<&str> = unset.iter().map(|(d, _)| *d).collect();
+    vec![format!(
+        "{} {} not set by this theme, so {} the base theme's colors at any vibrancy{}. To include {}: {}",
+        names.join(", "),
+        if many { "are" } else { "is" },
+        if many { "they keep" } else { "it keeps" },
+        if names.contains(&"info") { ", and so do surfaces tinted with info, such as colored cards" } else { "" },
+        if many { "them" } else { "it" },
+        unset
+            .iter()
+            .map(|(d, t)| format!("{P} set {slug} {d} {}", quote_command_argument(&base.get("light").and_then(|l| l.get(*t)).and_then(|v| v.as_str()).unwrap_or("#1f2937").to_string())))
+            .collect::<Vec<_>>()
+            .join("; ")
+    )]
+}
+
+/// `maskedSettings(data)` for a theme of whole-theme dials: the type
+/// setting whose heading weight or tracking headings sets.
+fn masked_type(data: &ThemeData) -> Vec<String> {
+    let mut axes: Vec<String> = vec![];
+    for x in data.settings.iter().filter(|x| x.str("thing") == Some("headings")) {
+        let a = x.str("axis").unwrap_or("weight").to_string();
+        if !axes.contains(&a) {
+            axes.push(a);
+        }
+    }
+    let mut out = vec![];
+    if axes.is_empty() {
+        return out;
+    }
+    for x in data.settings.iter().filter(|x| x.str("thing") == Some("type")) {
+        let t = tables::data()["typeStyles"].get(super::jsv::string(x.fields.get("value")).as_str()).cloned().unwrap_or(Value::Null);
+        let set = |k: &str| t.get(k).map(|v| super::jsv::truthy(Some(v))).unwrap_or(false);
+        let mut hidden: Vec<&str> = vec![];
+        if set("weight") && axes.iter().any(|a| a == "weight") {
+            hidden.push("weight");
+        }
+        if set("tracking") && axes.iter().any(|a| a == "tracking") {
+            hidden.push("tracking");
+        }
+        if !hidden.is_empty() {
+            out.push(format!(
+                "{}: type still sets the heading sizes and line heights; heading {} come{} from headings",
+                describe(&x.fields),
+                hidden.join(" and "),
+                if hidden.len() > 1 { "" } else { "s" }
+            ));
+        }
+    }
+    out
 }
 
 /// `infoClashNotes(data, base, slug, accent)`.
@@ -276,8 +365,18 @@ pub fn change_dial(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Option
     if png {
         return not_cloned("experimental theme editor: the pictures a --png takes");
     }
-    if data.settings.iter().any(|x| !whole_dial(&x.fields) || ["font", "type", "headings", "mode", "base"].contains(&x.str("thing").unwrap_or(""))) {
+    if data.settings.iter().any(|x| !whole_dial(&x.fields) || ["mode", "base"].contains(&x.str("thing").unwrap_or(""))) {
         return not_cloned("experimental theme editor: a change to a theme holding settings other than whole-theme dials");
+    }
+    // (A set checks every saved font as it checks a typed one, the one it
+    // replaces aside: storedProblems.)
+    let stored_fonts: Vec<(usize, String)> = if sub == "set" && thing != "font" {
+        data.settings.iter().enumerate().filter(|(_, x)| x.str("thing") == Some("font")).map(|(i, x)| (i, super::jsv::string(x.fields.get("value")))).collect()
+    } else {
+        vec![]
+    };
+    if sub == "undo" && thing == "headings" {
+        return not_cloned("experimental theme editor: an undo of a headings half");
     }
     if data.entry_notes.as_ref().map(|n| !n.is_empty()).unwrap_or(false) {
         return not_cloned("experimental theme editor: a change to a theme its loader read with notes");
@@ -291,6 +390,19 @@ pub fn change_dial(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Option
         dials: data.settings.iter().map(|x| (x.str("thing").unwrap_or("").to_string(), super::jsv::string(x.fields.get("value")))).collect(),
         project: Some(ctx.project.clone()),
     };
+    for (i, v) in &stored_fonts {
+        // The font checked as a typed one is, with the other settings.
+        let others = super::check::Data {
+            mode: data.mode.clone(),
+            dials: data.settings.iter().enumerate().filter(|(j, _)| j != i).map(|(_, x)| (x.str("thing").unwrap_or("").to_string(), super::jsv::string(x.fields.get("value")))).collect(),
+            project: Some(ctx.project.clone()),
+        };
+        match super::check::check_setting(slug, &others, "font", Some(v), &super::check::Flags::default(), false) {
+            Ok(_) => {}
+            Err(Fail::NotCloned(w)) => return Err(Fail::NotCloned(w)),
+            Err(Fail::A(_)) => return not_cloned("experimental theme editor: a saved font the checks refuse (storedProblems)"),
+        }
+    }
     // (`seen.data`: a refusal from here on is vetted against it.)
     SEEN.with(|x| *x.borrow_mut() = Some((check_data.clone(), data.like.clone())));
     let new = if undo {
@@ -429,6 +541,24 @@ pub fn change_dial(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Option
     if !undo {
         notes.extend(compile_notes);
     }
+    if !undo && (thing == "text-size" || thing == "type") {
+        notes.push("phones (touch screens below 1024px wide) keep the base theme reading sizes; this applies on wider or mouse screens".to_string());
+        // `extremeSteps(r.res.light)`.
+        let out: Vec<String> = r
+            .res
+            .light
+            .iter()
+            .filter(|(k, _)| k.starts_with("--font-size-"))
+            .filter_map(|(k, v)| {
+                let n = super::compile::js::parse_float(v);
+                let px = if v.ends_with("rem") { n * 16.0 } else { n };
+                (px.is_finite() && (px < 9.0 || px > 200.0)).then(|| format!("{k} {}px", crate::json::js_number_to_string(js_round(px))))
+            })
+            .collect();
+        if !out.is_empty() {
+            notes.push(format!("some scale steps are outside reading sizes (9 to 200px): {}", out.iter().take(4).cloned().collect::<Vec<_>>().join(", ")));
+        }
+    }
     if !undo && !r.unchanged && r.changed.is_empty() && styled.is_empty() && last_build_compared && ctx.unchecked_now().is_none() {
         notes.push(format!("this changes nothing you see: the theme already shows {} (it is saved, and stays when the base theme changes)", describe(&new.fields)));
     }
@@ -506,6 +636,30 @@ pub fn change_dial(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Option
             notes.extend(info_clash_notes(&data, &base, slug, &value_now));
         }
     }
+    if thing == "vibrancy" {
+        let pal = super::palette::palette_mapping(cwd, slug, &data, &base, &tokens)?;
+        let derived: Vec<String> = pal.get("statuses").and_then(|x| x.get("roles")).and_then(|x| x.as_object()).map(|m| m.iter().filter(|(_, how)| how.as_str() == Some("derived")).map(|(k, _)| k.clone()).collect()).unwrap_or_default();
+        notes.push(if undo {
+            format!("every color this theme sets is made again at the default vibrancy, {}", crate::json::js_number_to_string(super::palette::VIBRANCY_DEFAULT))
+        } else {
+            format!("every color this theme sets is made again at vibrancy {value_now} (0 is gray, 100 the most vivid, {} the default)", crate::json::js_number_to_string(super::palette::VIBRANCY_DEFAULT))
+        });
+        notes.extend(unset_color_notes(&data, &base, slug, &derived));
+    }
+    if thing == "font" && !undo {
+        // (ownFamilyNotes: the editor's own module sets no family.)
+        let mut one = data.clone();
+        one.settings = vec![new.clone()];
+        let mut front = super::writer::font_notes::font_notes(&ctx, &one)?;
+        front.extend(notes.drain(..));
+        notes = front;
+    }
+    if thing == "type" || thing == "headings" {
+        notes.extend(masked_type(&data));
+    }
+    if thing == "type" && !undo && tables::data()["typeStyles"].get(value_now.as_str()).and_then(|t| t.get("ratio")).and_then(|r| r.as_f64()).map(|r| r > 1.2).unwrap_or(false) {
+        notes.push("text below the base size keeps its standard sizes, so small text stays readable".to_string());
+    }
     let (changed_lines, look) = super::palette::look_collapsed(&r.changed, &super::palette::derived_status_words(&entries), &super::palette::exact_tokens(&entries));
     if !look.is_empty() {
         let pal = super::palette::palette_mapping(cwd, slug, &data, &base, &tokens)?;
@@ -565,6 +719,24 @@ pub fn change_dial(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Option
     }
     d.insert("notes".into(), strs(&notes));
     d.insert("leftOut".into(), Value::Array(left_out));
+    if thing == "font" && !undo {
+        // `fontsNotLoaded(ctx, {...data, settings: [s]})`.
+        let mut one = data.clone();
+        one.settings = vec![new.clone()];
+        let missing: Vec<Value> = super::writer::fonts::font_packages(&ctx, &one, false)?
+            .into_iter()
+            .filter(|p| !p.installed)
+            .map(|p| {
+                let mut m = Map::new();
+                m.insert("family".into(), s(&p.family));
+                m.insert("run".into(), Value::Array(vec![s(&super::project::install_line(cwd, &[p.pkg.clone()]))]));
+                Value::Object(m)
+            })
+            .collect();
+        if !missing.is_empty() {
+            d.insert("fontNotLoaded".into(), Value::Array(missing));
+        }
+    }
     d.insert("parts".into(), strs(&parts));
     d.insert("group".into(), Value::Null);
     d.insert("changedTokens".into(), strs(&changed_lines));

@@ -418,9 +418,7 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
     let new = arr("newProblems");
     let left = arr("leftProblems");
     let left_out = arr("leftOut");
-    if !arr("fontNotLoaded").is_empty() {
-        return super::err::not_cloned("experimental theme editor: the receipt of a font that is not installed");
-    }
+    let fonts = arr("fontNotLoaded");
     let status = if new.is_empty() { done } else { format!("{done}, but it made {} new problem{}:", new.len(), if new.len() > 1 { "s" } else { "" }) };
     let mut out = vec![Piece::Text(status)];
     if !new.is_empty() {
@@ -429,6 +427,17 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
     if !left.is_empty() {
         out.push(Piece::Text(format!("still failing after this change ({}):", left.len())));
         out.extend(problem_list(&left));
+    }
+    if !fonts.is_empty() {
+        let items: Vec<String> = fonts
+            .iter()
+            .map(|x| {
+                let mut lines = vec![format!("{} is not installed, so the pictures and the app draw the next font in the stack until it is", super::jsv::string(x.get("family")))];
+                lines.extend(x.get("run").and_then(|r| r.as_array()).map(|a| a.iter().map(|y| super::jsv::string(Some(y))).collect::<Vec<_>>()).unwrap_or_default());
+                lines.join("\n")
+            })
+            .collect();
+        out.push(Piece::Block(list(&items)));
     }
     if !left_out.is_empty() {
         let items: Vec<String> = left_out
