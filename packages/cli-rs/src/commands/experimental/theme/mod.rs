@@ -160,7 +160,7 @@ pub mod hooks {
                 crate::discovery::package_manager::quote_command_argument(&super::folders::free_app_folder(&cwd.to_string_lossy())),
                 "a folder for the new app, free here".to_string(),
             )),
-            _ => None,
+            _ => crate::commands::experimental::theme_editor::free_argument(cwd, words),
         }
     }
 
@@ -170,6 +170,6 @@ pub mod hooks {
         if node.full_name.starts_with("experimental theme preview ") && group == "preview" {
             return super::options::preview_option_answer(node, code, argv, cwd);
         }
-        None
+        crate::commands::experimental::theme_editor::unknown_option_reader(node, code, argv, cwd)
     }
 }

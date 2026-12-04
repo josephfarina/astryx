@@ -100,7 +100,6 @@ pub const EDITOR_HOOKS: Option<crate::cli::command::EditorHooks> = Some(crate::c
     free_argument: experimental::theme::hooks::free_argument,
     unknown_option_reader: experimental::theme::hooks::unknown_option_reader,
 });
-pub const EDITOR_HOOKS: Option<crate::cli::command::EditorHooks> = Some(experimental::theme_editor::HOOKS);
 
 /// The handler for a full command name, if one is registered.
 pub fn handler(name: &str) -> Option<Handler> {

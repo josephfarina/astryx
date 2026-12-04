@@ -152,7 +152,7 @@ pub fn edited_themes(cwd: &str) -> Result<Vec<String>, ApiError> {
             return Err(refuse(
                 "ERR_FILE_EXISTS",
                 &format!("themes in this app is {what}, so no editor theme can be read or made: every theme goes in themes/<name>/. Rename or move it, then run the command again."),
-                Extra { run: vec!["ls -la themes".into()], ..Default::default() },
+                Extra::run(["ls -la themes"]),
             ));
         }
     }
@@ -178,7 +178,7 @@ pub fn find_declared_workspace_root(start: &str) -> Option<String> {
 
 /// `plugAndPlayAbove(dir)`: a Yarn Plug'n'Play loader at `dir` or above it,
 /// up to its workspace root (or the repository root).
-fn plug_and_play_above(dir: &str) -> bool {
+pub fn plug_and_play_above(dir: &str) -> bool {
     let root = find_declared_workspace_root(dir);
     let mut d = np::resolve1(dir);
     loop {
@@ -209,7 +209,7 @@ pub fn refuse_plug_and_play(dir: &str) -> Result<(), ApiError> {
 }
 
 /// `nodeModulesRoot(dir)`: the nearest folder at or above `dir` with node_modules.
-fn node_modules_root(dir: &str) -> Option<String> {
+pub fn node_modules_root(dir: &str) -> Option<String> {
     let mut d = np::resolve1(dir);
     loop {
         if np::exists(&np::join2(&d, "node_modules")) {
@@ -237,7 +237,7 @@ pub fn theme_cache_root(dir: &str) -> Option<String> {
 }
 
 /// `packageManagerAddLine(cwd, packages)`.
-fn package_manager_add_line(cwd: &str, packages: &[String]) -> String {
+pub fn package_manager_add_line(cwd: &str, packages: &[String]) -> String {
     let pm = crate::discovery::package_manager::detect_package_manager(Some(cwd));
     let add = if pm == "npm" || pm == "npx" { "npm install".to_string() } else { format!("{pm} add") };
     format!("{add} {}", packages.join(" "))
@@ -363,30 +363,75 @@ pub fn require_project(cwd: &str) -> Result<(), ApiError> {
     ))
 }
 
+/// One `run` entry of a refusal: a line (with an optional `  # comment`),
+/// or a suggestion kept as it is.
+pub enum Run {
+    Line(String),
+    Sugg(crate::cli::command::Suggestion),
+}
+
+impl From<String> for Run {
+    fn from(s: String) -> Run {
+        Run::Line(s)
+    }
+}
+impl From<&str> for Run {
+    fn from(s: &str) -> Run {
+        Run::Line(s.to_string())
+    }
+}
+impl From<crate::cli::command::Suggestion> for Run {
+    fn from(s: crate::cli::command::Suggestion) -> Run {
+        Run::Sugg(s)
+    }
+}
+
 /// What a refusal adds (`refuse(code, message, extra)` in _settings.mjs).
 #[derive(Default)]
 pub struct Extra {
-    pub run: Vec<String>,
+    pub run: Vec<Run>,
+    pub did_you_mean: Vec<String>,
     pub fix: Option<String>,
     pub also: Vec<String>,
 }
 
-/// `refuse(code, message, extra)`: the refusal, ending "Nothing was changed."
+/// Lines as a refusal's `run` entries.
+pub fn lines(v: Vec<String>) -> Vec<Run> {
+    v.into_iter().map(Run::Line).collect()
+}
+
+impl Extra {
+    pub fn run<I: IntoIterator<Item = T>, T: Into<Run>>(items: I) -> Extra {
+        Extra { run: items.into_iter().map(Into::into).collect(), ..Default::default() }
+    }
+}
+
+/// `refuse(code, message, extra)`: the refusal, ending "Nothing was changed.",
+/// its suggestions leading with the command that does what was wanted.
 pub fn refuse(code: &str, message: &str, extra: Extra) -> ApiError {
+    use crate::cli::command::Suggestion;
     let mut suggestions = Vec::new();
-    for r in &extra.run {
-        // `/\s{2,}#\s*/`: a comment after the command says what it is for.
-        let (cmd, comment) = split_comment(r);
-        suggestions.push(crate::cli::command::Suggestion::new(
-            cmd.trim_matches(crate::cli::format::js_ws),
-            match comment {
-                Some(c) => format!("do this instead: {}", c.trim_matches(crate::cli::format::js_ws)),
-                None => "do this instead".to_string(),
-            },
-        ));
+    for r in extra.run {
+        match r {
+            Run::Sugg(s) => suggestions.push(s),
+            Run::Line(line) => {
+                // `/\s{2,}#\s*/`: a comment after the command says what it is for.
+                let (cmd, comment) = split_comment(&line);
+                suggestions.push(Suggestion::new(
+                    cmd.trim_matches(crate::cli::format::js_ws),
+                    match comment.filter(|c| !c.is_empty()) {
+                        Some(c) => format!("do this instead: {}", c.trim_matches(crate::cli::format::js_ws)),
+                        None => "do this instead".to_string(),
+                    },
+                ));
+            }
+        }
+    }
+    for d in extra.did_you_mean {
+        suggestions.push(Suggestion::new(d, "did you mean"));
     }
     let mut tail: Vec<String> = Vec::new();
-    if let Some(f) = &extra.fix {
+    if let Some(f) = extra.fix.filter(|f| !f.is_empty()) {
         tail.push(format!("Fix: {f}."));
     }
     for a in &extra.also {

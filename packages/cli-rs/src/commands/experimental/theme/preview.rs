@@ -140,14 +140,14 @@ fn check_folder_name(where_: &str, what: &str, retry: Retry) -> Result<(), ApiEr
         return Err(refuse(
             "ERR_INVALID_ARGUMENT",
             &format!("{what} {where_} uses Windows path syntax; folders here are separated by \"/\"."),
-            Extra { run: vec![retry(if drive { None } else { Some(&fixed) })], ..Default::default() },
+            Extra { run: vec![retry(if drive { None } else { Some(&fixed) }).into()], ..Default::default() },
         ));
     }
     if where_.starts_with('~') {
         return Err(refuse(
             "ERR_INVALID_ARGUMENT",
             &format!("{what} {where_} starts with \"~\", which is not your home folder here; name the folder from the project."),
-            Extra { run: vec![retry(None)], ..Default::default() },
+            Extra { run: vec![retry(None).into()], ..Default::default() },
         ));
     }
     let trimmed = where_.trim_matches(crate::cli::format::js_ws);
@@ -155,14 +155,14 @@ fn check_folder_name(where_: &str, what: &str, retry: Retry) -> Result<(), ApiEr
         return Err(refuse(
             "ERR_INVALID_ARGUMENT",
             &format!("{what} \"{where_}\" starts or ends with white space."),
-            Extra { run: vec![retry(if trimmed.is_empty() { None } else { Some(trimmed) })], ..Default::default() },
+            Extra { run: vec![retry(if trimmed.is_empty() { None } else { Some(trimmed) }).into()], ..Default::default() },
         ));
     }
     if where_.split(['\\', '/']).any(|seg| seg.len() > 255) {
         return Err(refuse(
             "ERR_INVALID_ARGUMENT",
             &format!("{what} has a folder name longer than 255 bytes, which the file system does not allow."),
-            Extra { run: vec![retry(None)], ..Default::default() },
+            Extra { run: vec![retry(None).into()], ..Default::default() },
         ));
     }
     Ok(())
@@ -241,7 +241,7 @@ fn check_placement(cwd: &str, dir: &str, where_: &str, retry: Retry) -> Result<(
         Some(s) => shown(cwd, &np::join2(s, "theme-preview")),
         None => "app/theme-preview".to_string(),
     }));
-    let run = |v: Vec<String>| Extra { run: v, ..Default::default() };
+    let run = |v: Vec<String>| Extra { run: super::context::lines(v), ..Default::default() };
     if np::exists(dir) && !is_dir(dir) {
         return Err(refuse("ERR_INVALID_ARGUMENT", &format!("{where_} is a file; the preview goes in a folder of its own."), run(vec![retry(None)])));
     }
@@ -367,10 +367,10 @@ fn check_placement(cwd: &str, dir: &str, where_: &str, retry: Retry) -> Result<(
                 &format!("next.config sets pageExtensions to {}, so Next does not serve page.tsx, the route file the preview writes.", exts.join(", ")),
                 Extra {
                     fix: Some("add \"tsx\" to pageExtensions to use the preview in this app".into()),
-                    run: vec![
+                    run: super::context::lines(vec![
                         format!("{}  # once \"tsx\" is in pageExtensions", retry(Some(&shown(cwd, dir)))),
                         format!("{}  # or a new app of its own, with the preview", app_command(&free, None)),
-                    ],
+                    ]),
                     ..Default::default()
                 },
             ));
@@ -389,7 +389,7 @@ fn check_placement(cwd: &str, dir: &str, where_: &str, retry: Retry) -> Result<(
             ),
             Extra {
                 fix: Some(format!("add a root layout to {folder}/ to use the preview in this app")),
-                run: vec![format!("{}  # a new app with its own root layout and the preview", app_command(&free, None))],
+                run: super::context::lines(vec![format!("{}  # a new app with its own root layout and the preview", app_command(&free, None))]),
                 ..Default::default()
             },
         ));
@@ -462,7 +462,7 @@ pub fn preview_dir(cwd: &str, where_: Option<&str>, opts: DirOpts) -> Result<Opt
         let owner = owner_app(cwd, dir);
         [np::join2(&owner, "app"), np::join(&[&owner, "src", "app"])].into_iter().find(|r| under(dir, r))
     };
-    let run = |v: Vec<String>| Extra { run: v, ..Default::default() };
+    let run = |v: Vec<String>| Extra { run: super::context::lines(v), ..Default::default() };
     if let Some(where_) = where_ {
         check_folder_name(where_, "--path", retry)?;
         let dir = match crate::discovery::path_safety::assert_within(&np::resolve(&[cwd, where_]), cwd, true, "--path") {
@@ -620,7 +620,7 @@ fn in_project_or_refuse(cwd: &str, dir: &str, retry: Retry) -> Result<(), ApiErr
     Err(refuse(
         "ERR_PATH_TRAVERSAL",
         &format!("{}/ leads outside the project through a link; the preview stays inside the folder you run the command from.", shown_dir(cwd, dir)),
-        Extra { run: vec![line], ..Default::default() },
+        Extra { run: super::context::lines(vec![line]), ..Default::default() },
     ))
 }
 

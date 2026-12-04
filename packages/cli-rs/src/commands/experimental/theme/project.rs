@@ -97,6 +97,11 @@ pub fn block_records(items: &[Vec<(String, String)>]) -> Block {
     records(&items.iter().map(|i| fields(i)).collect::<Vec<_>>())
 }
 
+/// `a.join(', ')`: null and undefined join as empty.
+fn joined(a: &[Value]) -> String {
+    a.iter().map(|x| if x.is_null() { String::new() } else { js_string(x) }).collect::<Vec<_>>().join(", ")
+}
+
 /// `typeof v === 'object'`: an object, an array or null.
 fn js_object(v: &Value) -> bool {
     v.is_object() || v.is_array() || v.is_null()
@@ -120,7 +125,7 @@ pub fn project(data: &Value) -> Vec<Block> {
             plain.push((k.clone(), shown_value(v)));
         } else if let Some(a) = v.as_array().filter(|a| !js_object(&a[0])) {
             let strs: Vec<String> = a.iter().map(js_string).collect();
-            let joined = strs.join(", ");
+            let joined = joined(a);
             if a.len() <= 3 && joined.encode_utf16().count() <= 80 {
                 plain.push((k.clone(), joined));
             } else {
@@ -148,7 +153,7 @@ pub fn project(data: &Value) -> Vec<Block> {
                         head.push((format!("{k} {name}"), shown_value(x)));
                     } else if let Some(a) = x.as_array().filter(|a| !js_object(&a[0])) {
                         let strs: Vec<String> = a.iter().map(js_string).collect();
-                        let joined = strs.join(", ");
+                        let joined = joined(a);
                         if a.len() <= 3 && joined.encode_utf16().count() <= 80 {
                             head.push((format!("{k} {name}"), joined));
                         } else {

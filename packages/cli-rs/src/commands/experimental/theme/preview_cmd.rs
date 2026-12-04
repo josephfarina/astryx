@@ -274,7 +274,7 @@ fn remove_api(cwd: &str, page: Option<&str>, path: Option<&str>) -> Result<Value
                 super::folders::shown(cwd, &at.dir),
                 if own { format!(", and this file is in the preview {}/", shown_dir(cwd, &parent)) } else { String::new() }
             ),
-            Extra { run, ..Default::default() },
+            Extra::run(run),
         ));
     }
     recover_preview(cwd, &at.dir)?;
@@ -312,7 +312,7 @@ fn remove_api(cwd: &str, page: Option<&str>, path: Option<&str>) -> Result<Value
         return Err(refuse(
             "ERR_NOT_FOUND",
             &format!("There is no theme preview in {}/ (no {PREVIEW_DATA}).{also}", shown_dir(cwd, &at.dir)),
-            Extra { run, ..Default::default() },
+            Extra::run(run),
         ));
     };
     // TEMP: the rest of removePreview (deleting the pages it wrote) is not
@@ -449,7 +449,7 @@ fn add_api(cwd: &str, description: Option<String>, o: AddOptions) -> Result<Valu
             return Err(refuse(
                 "ERR_PROJECT_REQUIRED",
                 "No package.json here, so there is no app to put the preview in.",
-                Extra { run: vec![format!("{PREVIEW} app <dir>  # a new starter app with the preview in it")], ..Default::default() },
+                Extra { run: super::context::lines(vec![format!("{PREVIEW} app <dir>  # a new starter app with the preview in it")]), ..Default::default() },
             ));
         }
     }
@@ -477,7 +477,7 @@ fn add_api(cwd: &str, description: Option<String>, o: AddOptions) -> Result<Valu
             "ERR_INVALID_ARGUMENT",
             &format!("--template needs a page template id; without it, preview add adds {}.", if said.is_empty() { "the default pages" } else { "the pages the description names" }),
             Extra {
-                run: vec![format!("{PREVIEW} add{said_arg}{tf}{pf}"), crate::cli::env::format_cli_command_at(std::path::Path::new(cwd), "template --list --type page")],
+                run: super::context::lines(vec![format!("{PREVIEW} add{said_arg}{tf}{pf}"), crate::cli::env::format_cli_command_at(std::path::Path::new(cwd), "template --list --type page")]),
                 ..Default::default()
             },
         ));
@@ -496,7 +496,7 @@ fn add_api(cwd: &str, description: Option<String>, o: AddOptions) -> Result<Valu
             } else {
                 vec![format!("{without_top}{tf}{pf}")]
             };
-            return Err(refuse("ERR_INVALID_ARGUMENT", &format!("--top takes 1, 2 or 3, not \"{top}\"."), Extra { run, ..Default::default() }));
+            return Err(refuse("ERR_INVALID_ARGUMENT", &format!("--top takes 1, 2 or 3, not \"{top}\"."), Extra::run(run)));
         }
         if said.is_empty() {
             let message = if named.is_some() || asked_id.is_some() {
@@ -504,7 +504,7 @@ fn add_api(cwd: &str, description: Option<String>, o: AddOptions) -> Result<Valu
             } else {
                 "--top says how many pages to add for a description, and there is none; without one, preview add adds the default pages.".to_string()
             };
-            return Err(refuse("ERR_INVALID_ARGUMENT", &message, Extra { run: vec![format!("{without_top}{tf}{pf}")], ..Default::default() }));
+            return Err(refuse("ERR_INVALID_ARGUMENT", &message, Extra { run: super::context::lines(vec![format!("{without_top}{tf}{pf}")]), ..Default::default() }));
         }
     }
     let retry = |p: Option<&str>| {
@@ -580,7 +580,7 @@ fn app_api(cwd: &str, dir: Option<&str>, theme: Option<&str>) -> Result<Value, A
         return Err(refuse(
             "ERR_INVALID_ARGUMENT",
             "Name the folder for the new app: a new or empty folder inside the current one.",
-            Extra { run: vec![app_command(&super::folders::free_app_folder(cwd), None)], ..Default::default() },
+            Extra { run: super::context::lines(vec![app_command(&super::folders::free_app_folder(cwd), None)]), ..Default::default() },
         ));
     }
     let slug = theme.map(unlabeled_theme_name);
