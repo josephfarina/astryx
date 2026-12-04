@@ -27,8 +27,10 @@ const files = ['src/a.ts', 'src/b.ts', 'src/c.py', 'src/plain.ts', 'src/legacy.t
   '.yarn/cache/x', '.pnp.cjs', '../outside.txt', '#hash', 'foo ', 'missing/new.ts'];
 const resolver = createFileProtectionResolver(root);
 const cases = files.map(f => { try { return {file: f, protections: resolver.classify(path.join(root, f))}; } catch (e) { return {file: f, error: e.message}; } });
-const patterns = ['*.js', '!a.js', 'a/**/b', '**/foo', 'foo/', '/bar', 'x?y', '[abc].txt', '[z-a].txt', 'a\\*b', 'trailing\\ ', 'dir/*', 'dir/**', '**', 'a/**', '\\!bang', '#comment', '*'];
-const paths = ['a.js', 'b.js', 'a/x/b', 'a/b', 'x/foo', 'foo', 'foo/x', 'x/foo/y', 'bar', 'x/bar', 'xzy', 'b.txt', 'z.txt', 'a*b', 'trailing ', 'dir/a', 'dir/a/b', 'q', '!bang', 'a/c'];
+const patterns = ['*.js', '!a.js', 'a/**/b', '**/foo', 'foo/', '/bar', 'x?y', '[abc].txt', '[z-a].txt', 'a\\*b', 'trailing\\ ', 'dir/*', 'dir/**', '**', 'a/**', '\\!bang', '#comment', '*',
+  '[[:alpha:]].txt', '[[:digit:]]*', '[[:nope:]].txt', '[[:alpha:].txt', '[]a].txt', '[!a].txt', '[^a].txt', '[a-c', '[\\]].txt', '[a\\-z].txt', '[--0].txt', '[c-a]*', '[a/b]', 'a\\?b', 'a\\db', 'f*o/*/*', '***/foo', 'dir/**/', 'a\\*', '\uE000x', '\uFEFFfoo', 'trailing  ', 'trailing\\  ', 'x\\'];
+const paths = ['a.js', 'b.js', 'a/x/b', 'a/b', 'x/foo', 'foo', 'foo/x', 'x/foo/y', 'bar', 'x/bar', 'xzy', 'b.txt', 'z.txt', 'a*b', 'trailing ', 'dir/a', 'dir/a/b', 'q', '!bang', 'a/c',
+  'a.txt', '7.txt', '7x', 'n.txt', '].txt', '[.txt', 'c.txt', 'c', '-.txt', 'x/y.txt', 'a?b', 'adb', 'foo/b/c', 'dir/x/', 'a*', 'a', '\uE000x', 'a/b/foo', 'x'];
 const ig = [];
 for (const p of patterns) { const m = ignore({ignorecase: false}).add(p); ig.push({pattern: p, results: paths.map(x => { const t = m.test(x); return [x, t.ignored, t.unignored]; })}); }
 await record('protection', {root, cases, ignore: ig}, {scratch: root});

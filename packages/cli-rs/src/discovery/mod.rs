@@ -70,6 +70,7 @@ pub mod icon_set_checks;
 pub mod icon_set_discovery;
 pub mod icon_set_theme_maps;
 pub mod icon_set_writer;
+pub mod ignore;
 pub mod integration_doc_files;
 pub mod integration_warnings;
 pub mod install_step;
