@@ -742,7 +742,7 @@ fn text_size_px(v: &str) -> Option<f64> {
 }
 
 /// `typedPlain(v)`: full-width forms and comments taken off.
-fn typed_plain(v: &str) -> String {
+pub fn typed_plain(v: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
     let t: String = v.nfkc().collect();
     let t = jsr::replace(r"\/\*[\s\S]*?\*\/", "g", &t, " ");

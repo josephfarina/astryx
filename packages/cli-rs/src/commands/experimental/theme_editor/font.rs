@@ -244,7 +244,7 @@ fn nearest_rung(w: f64) -> Option<String> {
     Some(best.0)
 }
 
-const NUMBERISH: &str = r"^[+-]?(\d+\.?\d*|\.\d+)(px|rem|em|pt|%)?$";
+pub const NUMBERISH: &str = r"^[+-]?(\d+\.?\d*|\.\d+)(px|rem|em|pt|%)?$";
 const STYLE: &str = "^(italic|oblique)$";
 const JS_NUMBER: &str = r"^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$";
 

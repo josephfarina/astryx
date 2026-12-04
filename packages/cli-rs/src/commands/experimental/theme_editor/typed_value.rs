@@ -417,3 +417,376 @@ pub fn fallback_var_typo(v: &str, tokens: &Map<String, Value>) -> Option<String>
     }
     None
 }
+
+/// `UNSAFE_VALUE`: what a value isSafeValue refuses holds.
+pub const UNSAFE_VALUE: &str = "it has a ; { } < > or a newline, a comment, !important, an unclosed bracket or quote, or an old browser hack (\\9, \\0) at its end";
+
+/// `GENERIC_FAMILIES` (`_check.mjs`).
+const GENERIC_FAMILIES: [&str; 10] = ["serif", "sans-serif", "monospace", "system-ui", "cursive", "fantasy", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded"];
+
+/// `colorAsCssReads(value)`: a comma rgb() or hsl() CSS does not take as
+/// written, in the syntax CSS reads.
+pub fn color_as_css_reads(value: &str) -> Option<String> {
+    let s = jsr::trim(value);
+    let m = jsr::exec(r"^(rgba?|hsla?)\((.*)\)$", "i", s)?;
+    let body = m[2].clone().unwrap_or_default();
+    if !body.contains(',') || super::css_color::read_color(s).is_some() {
+        return None;
+    }
+    let parts: Vec<String> = body.split(',').map(|x| jsr::trim(x).to_string()).collect();
+    if parts.len() != 3 && parts.len() != 4 {
+        return None;
+    }
+    let name = jsr::replace("a$", "", &m[1].clone().unwrap_or_default().to_lowercase(), "");
+    let modern = format!("{name}({}{})", parts[..3].join(" "), parts.get(3).filter(|p| !p.is_empty()).map(|p| format!(" / {p}")).unwrap_or_default());
+    super::css_color::read_color(&modern).is_some().then_some(modern)
+}
+
+/// `fontListMeant(value)`: the family list meant, and why the one typed is
+/// none.
+pub fn font_list_meant(value: &str) -> Option<(String, String)> {
+    let v = jsr::trim(value);
+    let wrapped = jsr::exec(r#"^(?:"([^"]*,[^"]*)"|'([^']*,[^']*)'|「([^」]*,[^」]*)」|『([^』]*,[^』]*)』|“([^”]*,[^”]*)”|‘([^’]*,[^’]*)’|«([^»]*,[^»]*)»)$"#, "", v);
+    if let Some(w) = wrapped {
+        let inside = w[1..].iter().find_map(|x| x.clone()).unwrap_or_default();
+        return Some((jsr::trim(&font_list_meant(&inside).map(|x| x.0).unwrap_or(inside.clone())).to_string(), "quotes go around one family name, not the whole list".into()));
+    }
+    if jsr::test(r#"["']"#, "", v) {
+        return None;
+    }
+    if !jsr::test(r":|\.(woff2?|ttf|otf)\b", "i", v) && jsr::test(r"\S\s*(?:\||;|\s\/\s)\s*\S", "", v) {
+        let list = jsr::split(r"\s*(?:\||;|\s\/\s)\s*", "", v).into_iter().map(|x| jsr::trim(&x).to_string()).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ");
+        if !list.is_empty() && list != v {
+            return Some((font_list_meant(&list).map(|x| x.0).unwrap_or(list), "families are separated by commas".into()));
+        }
+    }
+    if jsr::test(r"\bsans serif\b", "", v) && !jsr::test(r"\d", "", v) {
+        return Some((jsr::replace(r"\bsans serif\b", "g", v, "sans-serif"), "the generic family is sans-serif, with a dash".into()));
+    }
+    let shorthand = r"^(\d+(\.\d+)?(px|rem|em|pt|%)?|bold|bolder|lighter|normal|italic|oblique|small-caps)$";
+    let family_word = |w: &str, i: usize| (jsr::test(r"^[A-Za-z][A-Za-z0-9]*$", "", w) && !jsr::test(shorthand, "i", w)) || (i > 0 && jsr::test(r"^\d+$", "", w)) || GENERIC_FAMILIES.contains(&w);
+    let pieces = jsr::split(r"\s*,\s*", "", v);
+    let mut missing = false;
+    let fixed: Vec<String> = pieces
+        .iter()
+        .map(|piece| {
+            let ws = jsr::split(r"\s+", "", piece);
+            let end = ws.last().cloned().unwrap_or_default();
+            if ws.len() > 1 && GENERIC_FAMILIES.contains(&end.as_str()) && ws[..ws.len() - 1].iter().enumerate().all(|(i, w)| family_word(w, i)) {
+                missing = true;
+                format!("{}, {end}", ws[..ws.len() - 1].join(" "))
+            } else {
+                piece.clone()
+            }
+        })
+        .collect();
+    if missing && pieces.len() > 1 {
+        return Some((fixed.join(", "), "a comma goes before each generic family".into()));
+    }
+    if v.contains(',') {
+        return None;
+    }
+    let words = jsr::split(r"\s+", "", v);
+    let last = words.last().cloned().unwrap_or_default();
+    if words.len() > 1 && GENERIC_FAMILIES.contains(&last.as_str()) && words[..words.len() - 1].iter().enumerate().all(|(i, w)| family_word(w, i)) {
+        return Some((format!("{}, {last}", words[..words.len() - 1].join(" ")), format!("a comma goes before the generic family {last}")));
+    }
+    None
+}
+
+/// `valueMeant(type, value)`: the value meant when what is wrong is how it
+/// was typed; only values that differ from the one typed.
+pub fn value_meant(ty: &str, value: &str) -> Vec<String> {
+    let fontish = ty == "font" || ty == "font-family";
+    let first = if fontish {
+        super::check::pasted_font(value).filter(|x| !x.is_empty()).unwrap_or_else(|| value.to_string())
+    } else {
+        super::check::pasted_declaration(value).map(|x| x.1).filter(|x| !x.is_empty()).unwrap_or_else(|| super::check::typed_plain(value))
+    };
+    let mut p = super::gate::without_copy_debris(&first);
+    p = jsr::trim(&super::normal::without_debris(&p)).to_string();
+    if ty != "font" {
+        if let Some(q) = jsr::exec(r#"^(["'])(.*)\1$"#, "", &p) {
+            p = jsr::trim(&q[2].clone().unwrap_or_default()).to_string();
+        }
+    }
+    let mut out = vec![p.clone()];
+    if let Some(fb) = jsr::exec(r"^var\(\s*--[a-z0-9-]+\s*,\s*(.+)\)$", "i", &p) {
+        out.push(jsr::trim(&fb[1].clone().unwrap_or_default()).to_string());
+    }
+    if fontish {
+        let fams = super::font::families_of(&p);
+        if let Some(f) = fams.as_ref().filter(|f| !f.is_empty() && !f.iter().any(|x| jsr::test(super::font::NUMBERISH, "i", x))) {
+            out.push(f.iter().map(|x| super::compile::fonts::css_family(x, true)).collect::<Vec<_>>().join(", "));
+        }
+        if let Some(listed) = super::css::family_list_meant(&p) {
+            if fams.map(|f| f.is_empty()).unwrap_or(true) {
+                out.push(listed);
+            }
+        }
+    }
+    if ty == "color" {
+        if let Some(a) = color_as_css_reads(&p) {
+            out.push(a);
+        }
+    }
+    let typed = jsr::trim(value);
+    let mut seen: Vec<String> = vec![];
+    for x in out {
+        if !x.is_empty() && x != typed && !seen.contains(&x) {
+            seen.push(x);
+        }
+    }
+    seen
+}
+
+/// `mathSpaced(v)`.
+fn math_spaced(v: &str) -> String {
+    if !jsr::test(r"^(calc|min|max|clamp)\(", "i", v) || jsr::test(r"\bvar\(", "i", v) {
+        return v.to_string();
+    }
+    jsr::replace(r"(\d(?<![\d.]e)|[%a-z)])([+-])(?=[\d.(])", "gi", v, "$1 $2 ")
+}
+
+/// `sizeMeant(v, ok)`: the size meant by a value one slip away from one.
+fn size_meant(v: &str, ok: &dyn Fn(&str) -> bool) -> Option<String> {
+    let t = jsr::trim(v);
+    let n = super::check::typed_plain(t);
+    let mut tries = vec![
+        n.clone(),
+        jsr::replace(r"(\d)\.(?=[a-z%]|$)", "gi", &n, "$1"),
+        jsr::replace(r"(\d)\.(?=[a-z%]|$)", "gi", t, "$1"),
+        jsr::replace(r"(\d)\s+(?=[a-z%])", "gi", t, "$1"),
+        jsr::replace(r"(\d)\s+(?=[a-z%])", "gi", &super::gate::comma_numbers(t, false), "$1"),
+        math_spaced(t),
+    ];
+    if let Some(m) = jsr::exec(r"^([+-]?\d*\.?\d+)\s*([a-z%]+)$", "i", &super::gate::comma_numbers(t, false)) {
+        let mut units = ["px", "rem", "em", "%", "vh", "vw", "ch"].to_vec();
+        units.sort_by(|a, b| b.len().cmp(&a.len()));
+        let typed_unit = m[2].clone().unwrap_or_default().to_lowercase();
+        if let Some(u) = units.iter().find(|u| typed_unit.starts_with(*u)) {
+            tries.push(format!("{}{u}", m[1].clone().unwrap_or_default()));
+        }
+    }
+    tries.into_iter().find(|x| x != t && ok(x))
+}
+
+/// `numberMeant(v, name, ok)`.
+fn number_meant(v: &str, name: &str, ok: &dyn Fn(&str) -> bool) -> Option<String> {
+    let t = jsr::trim(v);
+    let plain = jsr::replace(r"(\d)\.$", "", &super::check::typed_plain(t), "$1");
+    let comma = super::gate::comma_numbers(&plain, super::gate::thousands_setting(name));
+    let mut tries = vec![
+        if jsr::test(r"^[\doO.]+$", "", &plain) && jsr::test(r"\d", "", &plain) { jsr::replace("[oO]", "g", &plain, "0") } else { plain.clone() },
+        jsr::replace(r"^([+-]?\d*\.?\d+)\s*[a-z]+$", "i", &comma, "$1"),
+        comma.clone(),
+        math_spaced(t),
+    ];
+    if jsr::test("weight", "", name) {
+        let n = super::compile::js::number(&tries[1]);
+        if n.is_finite() {
+            tries.push(crate::json::js_number_to_string(n.max(1.0).min(1000.0)));
+        }
+    }
+    tries.into_iter().find(|x| x != t && ok(x))
+}
+
+/// The checks of `checkTypedValue`, read once per call.
+pub struct Typed<'a> {
+    pub tokens: &'a Map<String, Value>,
+    pub type_of: &'a dyn Fn(&str) -> String,
+    pub slug: &'a str,
+    /// The CSS properties that read the token.
+    pub readers: &'a [String],
+    /// Whether Core multiplies the token by a size.
+    pub multiplied: bool,
+}
+
+/// `checkTypedValue(type, value, name, …, isSet)`: refuse a value that does
+/// not parse as the token's type.
+pub fn check_typed_value(t: &Typed, ty: &str, value: &str, name: &str, is_set: bool) -> super::err::R<()> {
+    use super::err::refuse;
+    use super::tables::P;
+    use crate::commands::experimental::theme::context::Extra;
+    use crate::discovery::package_manager::quote_command_argument as q;
+    let how = format!("{P} how");
+    let meant = || -> Option<String> { value_meant(ty, value).into_iter().find(|c| check_typed_value(t, ty, c, name, true).is_ok()) };
+    let slug = t.slug;
+    let bad = |what: &str, example: Option<String>| -> super::err::Fail {
+        let line = match meant().or(example) {
+            None => format!("{how} {name}"),
+            Some(x) => format!("{P} set {slug} {name} {}", q(&x)),
+        };
+        refuse("ERR_THEME_BAD_VALUE", &format!("{name} is {what}; \"{value}\" is not one."), Extra::run([line]))
+    };
+    if ty == "font" {
+        if let Some((fixed, why)) = font_list_meant(value) {
+            return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{value}\" names a family that exists nowhere: {why}."), Extra::run([format!("{P} set {slug} {name} {}", q(&fixed))])));
+        }
+        let pasted = super::check::pasted_font(value).filter(|x| !x.is_empty()).unwrap_or_else(|| value.to_string());
+        if let Some(file) = super::font::font_file_reason(&pasted) {
+            return Err(refuse("ERR_THEME_BAD_VALUE", &file, Extra::run([format!("{P} set {slug} {name} {}", q(&example_of(ty, name)))])));
+        }
+        if let Some(pieces) = super::font::family_pieces(value) {
+            if pieces.iter().any(|f| f.name.is_empty()) || pieces.iter().any(|f| f.quoted && f.name.contains(',')) {
+                return Err(bad("a font family list with a name for each family", Some(example_of(ty, name))));
+            }
+        }
+    }
+    if !super::compile::colors::is_safe_value(value) {
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            &format!("\"{value}\" cannot be a CSS value: {UNSAFE_VALUE}.{}", if jsr::test(r"!\s*important", "i", value) { " !important is not used: the theme places its own rules." } else { "" }),
+            Extra::run([format!("{P} set {slug} {name} {}", q(&meant().unwrap_or_else(|| example_of(ty, name))))]),
+        ));
+    }
+    if let Some(keyword) = value.split(',').map(|x| jsr::trim(x).to_lowercase()).find(|x| CSS_WIDE.contains(&x.as_str())) {
+        let mut run = vec![format!("{how} {name}")];
+        if is_set {
+            run.push(format!("{P} undo {slug} {name}"));
+        }
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            &format!("\"{keyword}\" is a CSS keyword, not a value: on {name} it leaves the token empty, so what reads it drops its style. Give a {ty} value{}.", if is_set { format!(", or undo {name} to go back to the base theme's") } else { String::new() }),
+            Extra::run(run),
+        ));
+    }
+    if ty == "size" {
+        if let Some(math) = calc_unit_problem(value) {
+            return Err(refuse("ERR_THEME_BAD_VALUE", &format!("{name} is a {ty}; the calc() in \"{value}\" cannot be worked out: {math} (with each var() at its fallback, as when the variable is unset), so the browser drops the value."), Extra::run([format!("{how} {name}")])));
+        }
+    }
+    if ty != "other" {
+        for (fallback, within) in inner_var_fallbacks(value) {
+            if ty == "color" && within.iter().any(|f| jsr::test(r"^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)$", "i", f)) {
+                continue;
+            }
+            if ty == "size" && within.iter().any(|f| jsr::test(r"^(calc|min|max|clamp)$", "i", f)) && jsr::test(r"^[+-]?(\d+\.?\d*|\.\d+)$", "", jsr::trim(&fallback)) && (jsr::test(r"[*/]\s*var\(", "i", value) || jsr::test(r"var\([^()]*\)\s*[*/]", "i", value)) {
+                continue;
+            }
+            if fallback.is_empty() {
+                return Err(refuse("ERR_THEME_BAD_VALUE", &format!("{name} is a {ty}; the var() in \"{value}\" has an empty fallback, which leaves it with no value when the variable is unset."), Extra::run([format!("{P} set {slug} {name} {}", q(&example_of(ty, name)))])));
+            }
+            if !jsr::test(r"\bvar\(", "i", &fallback) && !jsr::test(r"^[a-z-]+\(", "i", &fallback) {
+                check_typed_value(t, ty, &fallback, name, true)?;
+            }
+        }
+    }
+    if let Some(r) = jsr::exec(&format!(r"^var\(\s*({CUSTOM_PROPERTY})\s*(,.*)?\)$"), "i", jsr::trim(value)) {
+        let token = r[1].clone().unwrap_or_default();
+        if t.tokens.contains_key(&token) && (t.type_of)(&token) != ty && ty != "other" {
+            return Err(refuse(
+                "ERR_THEME_BAD_VALUE",
+                &format!("{name} is a {ty}; {token} is a {}.", (t.type_of)(&token)),
+                Extra::run([format!("{how} --list tokens {}", jsr::replace("^--", "", name, "").split('-').next().unwrap_or(""))]),
+            ));
+        }
+        let fallback = r[2].clone().map(|f| jsr::trim(&f[1..]).to_string());
+        if fallback.as_deref() == Some("") && ty != "other" {
+            return Err(refuse("ERR_THEME_BAD_VALUE", &format!("{name} is a {ty}; \"{value}\" has an empty fallback, which leaves it with no value when the variable is unset."), Extra::run([format!("{P} set {slug} {name} {}", q(&example_of(ty, name)))])));
+        }
+        if let Some(f) = fallback.filter(|f| !f.is_empty()) {
+            check_typed_value(t, ty, &f, name, true)?;
+        }
+        return Ok(());
+    }
+    if ty != "other" {
+        let holds = |sample: &str| check_typed_value(t, ty, sample, name, true).is_ok();
+        let mut of_kind: Vec<(String, String)> = vec![];
+        for k in t.tokens.keys() {
+            let kind = (t.type_of)(k);
+            if kind != "other" && !of_kind.iter().any(|(x, _)| *x == kind) {
+                of_kind.push((kind, k.clone()));
+            }
+        }
+        for m in jsr::match_all(&format!(r"var\(\s*({CUSTOM_PROPERTY})\s*(?:,[^()]*)?\)"), "gi", value) {
+            let token = m[1].clone().unwrap_or_default();
+            let whole = m[0].clone().unwrap_or_default();
+            if !t.tokens.contains_key(&token) {
+                continue;
+            }
+            let kind = (t.type_of)(&token);
+            if kind == "other" || kind == ty {
+                continue;
+            }
+            if holds(&value.replacen(&whole, &example_of(&kind, &token), 1)) {
+                continue;
+            }
+            if let Some((takes, _)) = of_kind.iter().find(|(k, tk)| *k != kind && holds(&value.replacen(&whole, &example_of(k, tk), 1))) {
+                return Err(refuse(
+                    "ERR_THEME_BAD_VALUE",
+                    &format!("{name} is a {ty}; in \"{value}\", {token} sits where a {takes} goes, and {token} is a {kind}, so the browser would drop the value."),
+                    Extra::run([format!("{how} --list tokens {takes}")]),
+                ));
+            }
+        }
+    }
+    if ty == "color" && !is_fixed_color(value) {
+        return Err(bad("a color", None));
+    }
+    if ty == "size" && !is_size(value, name) {
+        let trimmed = jsr::trim(value);
+        let meant_dot = jsr::replace(r"(\d)\.(?=[a-z%]|$)", "gi", trimmed, "$1");
+        let px = if jsr::test(r"^[+]?\d*\.?\d+(e[+-]?\d+)?$", "i", trimmed) {
+            let n = super::compile::js::number(trimmed);
+            if n > 0.0 && n < 1.0 {
+                None
+            } else {
+                Some(format!("{}px", crate::json::js_number_to_string(n)))
+            }
+        } else {
+            None
+        };
+        let slip = size_meant(value, &|x| is_size(x, name));
+        let example = if meant_dot != trimmed && is_size(&meant_dot, name) { Some(meant_dot) } else if px.as_deref().map(|p| is_size(p, name)).unwrap_or(false) { px } else { slip };
+        return Err(bad("a size", example));
+    }
+    if ty == "size" && jsr::test("%", "", &jsr::replace(r"var\([^)]*\)", "g", value, "")) {
+        let strict: Vec<&String> = t.readers.iter().filter(|p| !super::css::takes_percentage(p)).collect();
+        if !strict.is_empty() {
+            let one = strict.len() == 1;
+            return Err(bad(
+                &format!("a length with no percentage ({} read{} it, and take{} none)", strict.iter().take(3).map(|s| s.as_str()).collect::<Vec<_>>().join(", "), if one { "s" } else { "" }, if one { "s" } else { "" }),
+                Some("1px".into()),
+            ));
+        }
+    }
+    if ty == "number" && !is_number(value, name) {
+        let example = number_meant(value, name, &|x| is_number(x, name)).unwrap_or_else(|| (if jsr::test("weight", "", name) { "600" } else { "1.4" }).to_string());
+        return Err(bad("a number", Some(example)));
+    }
+    let core_default = jsr::trim(&super::jsv::string(t.tokens.get(name))).to_string();
+    let v0 = jsr::trim(value);
+    let read = css_number(v0);
+    if ty == "number" && t.multiplied && !jsr::test(LONE_VAR, "i", v0) && read.as_ref().map(|r| !r.1.is_empty()).unwrap_or(true) && !(math_function(v0) && match_type("number", v0).is_some()) {
+        let unitless = match &read {
+            Some((v, u)) if u == "em" => crate::json::js_number_to_string(*v),
+            Some((v, u)) if u == "%" => crate::json::js_number_to_string(v / 100.0),
+            _ => core_default.clone(),
+        };
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            &format!(
+                "{name} takes a number with no unit: Core multiplies it by a text size inside calc() (field heights, dialog headers, code blocks), where \"{value}\" is invalid. {}",
+                if unitless == core_default { format!("Core's own value is {core_default}.") } else { format!("{unitless} is the same line height as a number.") }
+            ),
+            Extra::run([format!("{P} set {slug} {name} {}", q(&unitless))]),
+        ));
+    }
+    if ty == "time" && !is_time(value) {
+        return Err(bad("a time up to 60s", Some("150ms".into())));
+    }
+    if ty == "easing" && !is_easing(value) {
+        return Err(bad("an easing", Some("cubic-bezier(0.2, 0, 0, 1)".into())));
+    }
+    if ty == "font" && !is_family_list(value) {
+        return Err(bad("a font family list", Some("Inter, sans-serif".into())));
+    }
+    if ty == "shadow" && !is_shadow(value) {
+        return Err(bad("a shadow", Some("0 2px 4px rgb(0 0 0 / 0.2)".into())));
+    }
+    if name == "--focus-outline-style" && match_value("outline-style", jsr::trim(value)).is_none() {
+        return Err(bad("an outline style", Some("solid".into())));
+    }
+    Ok(())
+}
