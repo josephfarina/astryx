@@ -75,6 +75,7 @@ pub struct WorkerOut {
     pub astryx: Option<bool>,
     pub script_is_module: bool,
     pub screen_queries: Vec<String>,
+    pub prop_names: Vec<(crate::commands::doctor::core_props::PropUse, (usize, usize))>,
 }
 
 #[derive(Debug, Clone)]

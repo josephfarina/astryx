@@ -77,6 +77,9 @@ pub struct Plan {
     pub stylex_rules: Vec<super::stylex::Rule>,
     /// Each media query the page's own code asks in JavaScript.
     pub screen_queries: Vec<String>,
+    /// Each prop the page's own files give a Core component by name, with
+    /// where its element opens.
+    pub prop_names: Vec<(crate::commands::doctor::core_props::PropUse, (usize, usize))>,
 }
 
 fn push_side(p: &mut Plan, owner: &str, f: String) {
@@ -130,6 +133,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         has_charts: false,
         stylex_rules: vec![],
         screen_queries: vec![],
+        prop_names: vec![],
     };
     let paths = super::ts_paths::read_paths_in(root).unwrap_or_default();
     let stubs = stub_dir();
@@ -168,6 +172,13 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         };
         super::texts::collect(&source, &file, &mut p.texts, &mut p.fn_texts);
         p.screen_queries.extend(super::imports::screen_queries(&source, &file));
+        let other_runtime = regress::Regex::with_flags(r"@jsxImportSource\s+(?!react(?:\s|\*|$))\S|@jsx\s+(?!React\.createElement\b)[A-Za-z_$]", "m").unwrap();
+        if other_runtime.find(&source).is_none() {
+            for (component, from, prop, line, column, (el_line, el_column)) in crate::commands::doctor::core_props::scan_core_prop_uses(&source).unwrap_or_default() {
+                let used = crate::commands::doctor::core_props::PropUse { component, source: from, prop, line, column, file: file.clone(), path: file.clone() };
+                p.prop_names.push((used, (el_line, el_column + 1)));
+            }
+        }
         let charted = super::charts::set_charts_aside(&source, &file);
         if charted.is_some() {
             p.has_charts = true;
@@ -566,6 +577,7 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
         assets: plan.assets,
         files,
         screen_queries: plan.screen_queries,
+        prop_names: plan.prop_names,
         texts: plan.texts,
         fn_texts: plan.fn_texts,
         logs,

@@ -226,7 +226,33 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
         cut_font_faces: true,
         keep_class_names: false,
     };
-    let rendered = render_page::render_page(input, &opts, msg).map_err(as_err)?;
+    let mut rendered = render_page::render_page(input, &opts, msg).map_err(as_err)?;
+    // The prop checks only warn: a project whose types cannot be read still
+    // exports.
+    let named = prop_name_warnings(&rendered.prop_names, input, cwd);
+    // React's own console line for a prop the warning names says less, so it
+    // goes, before the page output is capped.
+    let react_unknown = regress::Regex::new("React does not recognize the `([^`]+)` prop|Unknown event handler property `([^`]+)`").unwrap();
+    let kept: Vec<(String, String)> = rendered
+        .logs
+        .iter()
+        .filter(|(_, text)| match react_unknown.find(text) {
+            Some(m) => {
+                let prop = m.group(1).or(m.group(2)).map(|r| &text[r]).unwrap_or("");
+                !named.1.iter().any(|p| p == prop)
+            }
+            None => true,
+        })
+        .cloned()
+        .collect();
+    let at = rendered.warnings.iter().position(|w| w.code == "page-output");
+    rendered.warnings.retain(|w| w.code != "page-output");
+    let output_warnings = render_page::page_output_warnings(&kept);
+    let at = at.unwrap_or(rendered.warnings.len());
+    for (i, w) in output_warnings.into_iter().enumerate() {
+        rendered.warnings.insert(at + i, w);
+    }
+    rendered.warnings.extend(named.0);
     if !elsewhere {
         refuse_protected(&[output.to_string()], cwd)?;
     }
@@ -291,6 +317,64 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
     checks.insert("roundTrip".into(), share_checks::round_trip(&written, input, &rendered.files));
     d.insert("checks".into(), Value::Object(checks));
     Ok(Value::Object(d))
+}
+
+/// `propNameWarnings(names, page, docsOf)`: a warning for each Core
+/// component element a page's file gives props it does not take, and the
+/// props they name; or the reason the check could not run.
+fn prop_name_warnings(names: &[(crate::commands::doctor::core_props::PropUse, (usize, usize))], page: &str, cwd: &str) -> (Vec<page::Warning>, Vec<String>) {
+    let _ = cwd;
+    if names.is_empty() {
+        return (vec![], vec![]);
+    }
+    let dir = np::dirname(page);
+    let in_project = crate::discovery::release::run_choice(&dir).in_project;
+    let project_dir = if in_project { crate::discovery::paths::find_package_root(&dir).unwrap_or_else(|| dir.clone()) } else { dir.clone() };
+    let uses: Vec<crate::commands::doctor::core_props::PropUse> = names
+        .iter()
+        .map(|(u, _)| crate::commands::doctor::core_props::PropUse { file: np::relative(&dir, &u.path), ..u.clone() })
+        .collect();
+    let mut pages: Vec<String> = vec![];
+    for (u, _) in names {
+        if !pages.contains(&u.path) {
+            pages.push(u.path.clone());
+        }
+    }
+    let Some(judged) = crate::commands::doctor::core_props::judge_core_props_for_render(&project_dir, &uses, &pages) else { return (vec![], vec![]) };
+    let mut warnings = vec![];
+    // One warning per element.
+    let mut by_element: Vec<((String, usize, usize), Vec<&crate::commands::doctor::core_props::UnknownCoreProp>)> = vec![];
+    for found in &judged.found {
+        let element = names
+            .iter()
+            .find(|(u, _)| np::relative(&dir, &u.path) == found.file && u.line == found.line && u.column == found.column)
+            .map(|(_, e)| *e)
+            .unwrap_or((0, 0));
+        let key = (found.file.clone(), element.0, element.1);
+        match by_element.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, list)) => list.push(found),
+            None => by_element.push((key, vec![found])),
+        }
+    }
+    for (_, uses) in &by_element {
+        let first = uses[0];
+        let mut props: Vec<(String, Option<String>)> = vec![];
+        for u in uses {
+            match props.iter_mut().find(|(p, _)| *p == u.prop) {
+                Some(slot) => slot.1 = u.suggestion.clone(),
+                None => props.push((u.prop.clone(), u.suggestion.clone())),
+            }
+        }
+        let named: Vec<String> = props.iter().map(|(p, s)| match s { Some(s) => format!("{p} (did you mean {s}?)"), None => p.clone() }).collect();
+        let message = format!("{}:{}: {} has no {}", first.file, first.line, first.component, named.join(", "));
+        // TEMP: the list of props the component takes is not added yet.
+        warnings.push(page::Warning { code: "unknown-prop", message: format!("{message}.") });
+    }
+    let why = if in_project { judged.skipped.clone() } else { judged.reason.clone().or(judged.skipped.clone()) };
+    if let Some(why) = why {
+        warnings.push(page::Warning { code: "props-not-checked", message: format!("Core prop names: {why}") });
+    }
+    (warnings, judged.found.iter().map(|f| f.prop.clone()).collect())
 }
 
 /// `asAstryxError(e, pageDir, cwd)`: a render error as the command reports
