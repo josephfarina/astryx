@@ -197,6 +197,11 @@ fn answer(subject: &str, options: &HowOptions, cwd: &Path) -> R<Value> {
             d.insert("items".into(), Value::Array(items));
             return Ok(Value::Object(d));
         }
+        if kind == "dials" {
+            let ctx = super::context::context(cwd)?;
+            super::base::how_theme(&ctx, cwd, None)?;
+            return not_cloned("experimental theme editor: how --list dials");
+        }
         return not_cloned("experimental theme editor: how --list of names");
     }
     if is_picture(&t, cwd) {
