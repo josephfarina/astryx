@@ -337,5 +337,21 @@
         "text": "/* block */\nconst C5002 = \"a/b\";\nconst {d5005 = \"#0064e0\"} = {};\nconst C5004 = d5005;\nclass K5006 { static v = '--spacing-4'; #p = `cing-4`; get w() { return `--spa` + this.#p; } }\nconst t = { \"name\": C5002, tokens: { [K5006.v]: (() => { let s5003 = ''; outer: for (const ch of '59px') { for (;;) { s5003 += ch; continue outer; } } return s5003; })(), \"--color-accent\": \"color-mix(in srgb, red 30%, blue)\", [Array.from('--color-background"
       }
     ]
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_a-b-t2724.mts_pre_fb7e57",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "a b/t2724.mts"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "a b/t2724.mts",
+        "text": "namespace Util { export const id = <T,>(x: T): T => x; }\nimport values from './lib/valu"
+      }
+    ]
   }
 ]

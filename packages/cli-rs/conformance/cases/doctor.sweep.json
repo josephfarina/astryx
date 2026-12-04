@@ -1,0 +1,7 @@
+[
+  {"id": "sweep_doctor_skills_place", "args": ["doctor"], "fixture": "app", "pre": [{"write": "astryx.config.mjs", "text": "export default { skills: { to: 'skills' } };\n"}]},
+  {"id": "sweep_doctor_skills_place_after_init_json", "args": ["doctor", "--json"], "fixture": "app", "pre": [{"write": "astryx.config.mjs", "text": "export default { skills: { to: ['skills', './team'] } };\n"}, ["init"]]},
+  {"id": "sweep_doctor_block_and_skill", "args": ["doctor"], "fixture": "integration", "pre": [{"write": "astryx.config.mjs", "text": "export default { skills: { to: ['agents-md', 'skills'] } };\n"}, ["init"]]},
+  {"id": "sweep_doctor_plain_named_skill", "args": ["doctor"], "fixture": "app", "pre": [{"write": ".claude/skills/astryx/SKILL.md", "text": "x"}]},
+  {"id": "sweep_doctor_split_copies", "args": ["doctor"], "fixture": "app", "pre": [{"write": "astryx.config.mjs", "text": "export default { skills: { to: 'skills' } };\n"}, ["init"], {"write": ".agents/skills/astryx-project/SKILL.md", "text": "mine"}]}
+]

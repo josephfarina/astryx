@@ -32,5 +32,18 @@
     ],
     "fixture": "sweep-int",
     "cwd": "sweep-int/typeonly"
+  },
+  {
+    "id": "fuzz_discover_pre_282fd1",
+    "args": [
+      "discover"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "type Cfg = {integrations?: string[]};\nconst v463 = true;\nexport default { ...{ \"integrations\": [42] }, hooks: { postCodemod: [{ name: 'fmt', buildCommand: ({files}) => null }] }, d"
+      }
+    ]
   }
 ]

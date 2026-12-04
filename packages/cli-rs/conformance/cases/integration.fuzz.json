@@ -253,5 +253,19 @@
         "text": "const {d3252 = \"Widget guide.\"} = {};\nconst doc: a"
       }
     ]
+  },
+  {
+    "id": "fuzz_integration_check_pre_1f0cb9",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.integration.mjs",
+        "text": "export default { ...{ \"components\": ({ get v() "
+      }
+    ]
   }
 ]

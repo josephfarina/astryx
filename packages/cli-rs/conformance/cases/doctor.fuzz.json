@@ -99,5 +99,31 @@
         "text": "const v2093 = (() => `Nope`)();\nconst doc: any = { type: \"component\", \"name\": ({ a: { b: undefined } })?.a?.b?.c ?? `ZORB`.toLowerCase() === 'zorb' && `ZORB` === \"ZORB\" ? 'Zorb' : '', category: v2093, usage: { description: `Shows a thing with {@l${(() => { let s2092 = ''; outer: for (const ch of `ink component:Button}.`) { for (;;) { s2092 += ch; continue outer; } } return s2092; })()}` }, \"props\": [{ name: 'title', type: `'a' | 'b'`, description: JSON.parse(`\"Heading text.\"`) }], \"displayName\": ((t, ...xs) => t.raw.join('') + xs.join(''))`Zorb D${''}isplay` };\nexport default doc;\n"
       }
     ]
+  },
+  {
+    "id": "fuzz_doctor_pre_13f72b",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.mjs",
+        "text": "const {d149 = `@astryxdesign/lab`} = {};\nconst config = { \"integrations\": [d149], ...{ \"skills\": { to: ['skills', './team'] } }, get \"experimental\"() { return { iconSet: ['glyphs', 'outline'] }; }, debug: () => {} };\nexport default config;\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_doctor_pre_fe544e",
+    "args": [
+      "doctor"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "import type {A"
+      }
+    ]
   }
 ]
