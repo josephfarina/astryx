@@ -1,6 +1,8 @@
 //! Port of the theme's own files (`settingsSource`, `themeModuleSource`),
-//! the build (`runBuild`), the app copy (`afterBuild`) and items.json, in
-//! `_settings.mjs`. Lane rust.30.
+//! the build (`runBuild`) and the app copy (`writeAppCopy`), in
+//! `_settings.mjs` and `_preview.mjs`. Lane rust.30.
+
+pub mod source;
 
 use super::context::Ctx;
 use super::err::{not_cloned, R};
@@ -8,16 +10,7 @@ use super::types::ThemeData;
 use crate::json::Value;
 use std::path::Path;
 
-/// `settingsSource(slug, data, theme, pal, cwd, baseParts)`: the settings
-/// module's text.
-pub fn settings_source(_slug: &str, _data: &ThemeData, _theme: &Value, _pal: &Value, _cwd: &Path, _base_parts: Option<&Value>) -> R<String> {
-    not_cloned("experimental theme editor: settingsSource")
-}
-
-/// `themeModuleSource(slug)`: the theme module the editor writes once.
-pub fn theme_module_source(_slug: &str) -> String {
-    String::new()
-}
+pub use source::{settings_source, theme_module_source};
 
 /// `runBuild(ctx, slug, data)`: the build of the theme's stylesheet and
 /// module; its receipt.
@@ -58,3 +51,6 @@ pub fn app_copy_stale(_cwd: &Path, _slug: &str) -> R<crate::json::Map<String, Va
 pub fn saved_form(_data: &ThemeData) -> R<Value> {
     not_cloned("experimental theme editor: savedForm")
 }
+
+#[cfg(test)]
+mod tests;
