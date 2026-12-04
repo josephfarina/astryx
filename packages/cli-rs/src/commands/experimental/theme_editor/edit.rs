@@ -551,6 +551,12 @@ fn change_once(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &Chan
     if super::set::takes(thing, scoped, cwd, slug) {
         return super::set::change_dial(sub, cwd, slug, thing, value, o.png);
     }
+    // A set of a whole-theme setting given only --mode: the checks refuse
+    // most (a dial is the same in both modes); what they take is not
+    // cloned yet.
+    if sub == "set" && sc.mode.is_some() && sc.on.is_none() && sc.when.is_none() && sc.state.is_none() && !sc.only && super::set::takes(thing, false, cwd, slug) {
+        return super::set::check_with_mode(cwd, slug, thing, value, sc.mode.as_deref().unwrap_or(""));
+    }
     load_theme(cwd, slug)?;
     not_cloned("experimental theme editor: a change to a theme that loads")
 }
