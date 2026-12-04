@@ -116,6 +116,17 @@ pub struct BuildOptions {
     /// The words of the group that runs the build, for the lines it prints
     /// (`commandWords`); none outside a CLI command.
     pub command_words: Option<&'static crate::commands::theme::words::ThemeWords>,
+    /// The one color mode a calling command knows the theme has (the theme
+    /// editor, from its settings), written into the built module
+    /// (`colorModes`).
+    pub color_modes: Option<String>,
+    /// The caller made the output folder and owns every file there named
+    /// like an output (the theme editor's theme folder): a damaged or
+    /// half-written output is replaced, never refused (`ownsOutputs`).
+    pub owns_outputs: bool,
+    /// Takes each warning message of the build, in check mode too, where
+    /// the receipt carries none (`warnings`).
+    pub warnings: Option<std::rc::Rc<std::cell::RefCell<Vec<String>>>>,
 }
 
 /// `rebuildLine(command, words)`: a printed rebuild command in the words of
@@ -1268,7 +1279,7 @@ pub fn theme_build_internal(
         if before != after || before.is_empty() {
             return Err(failed(format!("{file_path} changed while it was loading. Build again once it is saved."), None, None));
         }
-        color_modes = loaded.color_modes.clone();
+        color_modes = opts.color_modes.clone().or_else(|| loaded.color_modes.clone());
         left_out = (loaded.others.clone(), loaded.default_holds.clone());
         loaded_stylesheets = loaded.stylesheets.clone();
         let theme_js: JsValue = loaded.theme.clone().into();
@@ -2113,7 +2124,7 @@ pub fn theme_build_internal(
             &super::outputs::Replaceable {
                 claimed: claimed.as_deref(),
                 rerun: Some(&rerun),
-                refuse_unmarked: true,
+                refuse_unmarked: !opts.owns_outputs,
                 warn_unmarked: false,
                 accept_legacy: opts.out.is_none(),
                 elsewhere: "--out",
@@ -2191,6 +2202,9 @@ pub fn theme_build_internal(
                 if one { "it" } else { "them" },
                 if one { "it" } else { "them" }
             ));
+        }
+        if let Some(w) = &opts.warnings {
+            w.borrow_mut().extend(warnings.iter().cloned());
         }
         let mut data = Map::new();
         data.insert("name".into(), Value::String(name.clone()));
@@ -2436,6 +2450,7 @@ pub fn run(inv: &Invocation, out: &mut Out, files: &[String], fallback: Vec<supe
         icons_specifier: inv.opt_str("iconsSpecifier").map(String::from),
         batch: Some(batch.clone()),
         command_words: Some(crate::commands::theme::words::words_of(inv)),
+        ..Default::default()
     };
     let report = !json && !check && (files.len() > 1 || compact);
     let mut trailers: Vec<Trailer> = Vec::new();
@@ -2665,7 +2680,7 @@ pub fn check_up_to_date(entry: &str, cwd: &str, cli_root: &str) -> Result<bool, 
     }
     let mut out = Out::new(true, std::path::PathBuf::from(cwd));
     let mut log = Logger { out: &mut out, silent: true };
-    let opts = BuildOptions { out: None, check: true, icons_specifier: None, batch: None, command_words: None };
+    let opts = BuildOptions { check: true, ..Default::default() };
     let mut pve = false;
     match theme_build_internal(entry, &opts, cwd, cli_root, &mut log, false, None, &mut pve, None) {
         Ok(Some(r)) => Ok(r["data"]["upToDate"] == Value::Bool(true)),

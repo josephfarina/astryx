@@ -312,7 +312,7 @@ pub fn theme_build_family(
     for (file, _) in plan_sources(files, cwd) {
         // `check` rides along for the suggestions a member's refusal makes; a
         // prepared member writes nothing either way.
-        let opts = BuildOptions { out: None, check, icons_specifier: icons_specifier.map(String::from), batch: None, command_words: None };
+        let opts = BuildOptions { out: None, check, icons_specifier: icons_specifier.map(String::from), ..Default::default() };
         fam.prepared = None;
         super::build_impl::theme_build_internal(&file, &opts, cwd, cli_root, log, false, None, private_var_error, Some(&mut fam))?;
         match fam.prepared.take() {
