@@ -134,28 +134,63 @@ const iconPairs = ['close=home', 'close=x,check=trash', 'search=search', 'star=s
 const themeFiles = ['themes/alpha.mjs', 'themes/beta.mjs', 'themes/ocean.ts', 'themes/variants.mjs', 'themes/throws.mjs', 'themes/notheme.mjs', 'themes/nameless.mjs', 'themes/extends.ts', 'themes/missing-import.mjs', 'themes/fonts.mjs', 'themes/scheme.mjs', 'themes/slash.mjs', 'themes/icons/basic.ts', 'themes/icons/registry.tsx', 'themes/icons/fn.ts', 'themes/icons/spread.ts', 'reg/good.mjs', 'reg/good-child.mjs', 'reg/broken.mjs', 'reg/css.mjs', 'reg/dyn.mjs', 'reg/star.mjs', 'reg/thin.mjs', 'fam/themes/ocean.mjs', 'fam/themes/ocean-midnight.mjs', 'fam/themes/lone.mjs', 'fam/themes/dupe.mjs', 'fam/themes/.hidden/ocean-calm.mjs', 'src/themes/brand.mjs', 'stale/alpha.mjs', 'themes/ocean/oceanTheme.ts', './themes/*.mjs', 'reg/*.mjs', 'nope.mjs', 'src/App.tsx', 'palette/basic.json', 'themes'];
 const themeSlugs = uniq([...themes, 'ocean', 'brand', 'alpha', '@acme/kit/ocean', 'astryx', 'default', 'butter', 'y2k']);
 const themePackages = ['@acme/kit', '@acme/themes', '@astryxdesign/core', '@astryxdesign/theme-neutral', '@astryxdesign/cli', 'nope-pkg', '@acme', ''];
+const AUTHOR_FIXTURES = ['iconglyphs', 'iconfresh', 'iconlooks', 'iconlooks2', 'iconglyphs', 'iconlooks', 'doctor-author/nomanifest', 'icons', 'integration'];
 const ICON_FIXTURES = ['icons', 'icons-unselected', 'iconapp', 'iconfresh', 'iconglyphs', 'iconlooks', 'iconlooks2', 'discover-iconsets/app', 'integration', 'iconapp/sub'];
-const THEME_FIXTURES = ['themes', 'integration', 'integration-themes/fresh', 'integration-themes/stale', 'integration-themes/cssonly', 'integration-themes/renamed', 'themes/fam', 'large', 'iconglyphs'];
+const THEME_FIXTURES = ['themes', 'app', 'themes', 'large', 'large', 'large', 'integration', 'integration-themes/fresh', 'integration-themes/stale', 'integration-themes/cssonly', 'integration-themes/renamed', 'themes/fam', 'large', 'iconglyphs'];
+
+// What each icon and theme fixture holds, so most inputs name things that are there and get past the
+// first refusal: the modules and exports an authoring package has, the sets an app has, the theme
+// sources a folder has.
+const GLYPHS = {exports: ['HomeIcon', 'SearchIcon', 'TrashIcon', 'TrashSolidIcon', 'XIcon', 'themeIcons'], modules: ['./icons/home.js', './icons/trash.js', './icons/x.js', './icons/search.js', './index.js', '@acme/glyphs'], sets: ['glyphs'], ids: ['home', 'search', 'trash', 'x', 'close', 'check']};
+const LOOKS = {exports: ['HomeOutlineIcon', 'HomeSolidIcon', 'SearchOutlineIcon', 'TrashSolidIcon', 'CheckOutlineIcon', 'CloseSolidIcon', 'StarOutlineIcon', 'BellSolidIcon', 'VERSION'], modules: ['./lib/looks.js', './index.js', '@acme/looks'], sets: ['hero'], ids: ['home', 'search', 'trash', 'check', 'close', 'star', 'bell'], variants: ['outline', 'solid', 'duotone']};
+const FRESH = {exports: ['XMarkIcon', 'MagnifyingGlassIcon', 'HomeIcon', 'TrashIcon', 'ChevronDownIcon'], modules: ['./lib/icons.js', './index.js', '@acme/fresh'], sets: ['outline'], ids: ['x-mark', 'magnifying-glass', 'home', 'trash', 'chevron-down']};
+const ICON_APP = {sets: ['glyphs', '@acme/glyphs/glyphs'], ids: ['home', 'search', 'trash', 'x', 'dice-5']};
+const PROFILES = {
+  iconglyphs: GLYPHS,
+  iconlooks: LOOKS,
+  iconlooks2: LOOKS,
+  iconfresh: FRESH,
+  icons: ICON_APP,
+  'icons-unselected': ICON_APP,
+  'discover-iconsets/app': ICON_APP,
+  iconapp: {sets: ['glyphs', 'outline', 'twin', '@acme/glyphs/glyphs', '@acme/outline/outline', '@acme/twin/glyphs'], ids: ['home', 'search', 'trash', 'x']},
+  themes: {files: themeFiles.filter(f => !f.startsWith('themes/ocean/'))},
+  'themes/fam': {files: ['themes/ocean.mjs', 'themes/ocean-midnight.mjs', 'themes/ocean-barrel.mjs', 'themes/lone.mjs', 'themes/stranger.mjs', 'themes/dupe.mjs', 'themes/base-icons.mjs', 'themes/base-icons-leaf.mjs', 'themes/.hidden/ocean-calm.mjs', 'themes/*.mjs'], familyKeys: ['ocean', 'ocean-family', 'lone']},
+  'integration-themes/fresh': {files: ['themes/ocean/oceanTheme.ts', 'themes/ocean/oceanTheme.doc.mjs', 'themes/ocean']},
+  'integration-themes/stale': {files: ['themes/ocean/oceanTheme.ts', 'themes/ocean/ocean.css', 'themes/ocean/ocean.js']},
+  'integration-themes/cssonly': {files: ['themes/ocean/oceanTheme.ts', 'themes']},
+  'integration-themes/renamed': {files: ['themes/ocean/oceanTheme.ts', 'themes']},
+};
+// The fixture (or fixture/cwd) the input being generated runs in.
+let currentFixture = null;
+/** A value from the current fixture's own `key` list most of the time, else from `pool`. */
+function local(key, pool) {
+  const own = PROFILES[currentFixture]?.[key];
+  return own?.length && chance(0.75) ? pick(own) : pick(pool);
+}
+// Themes a fixture adds without installing a package: the bundled ones (every first-party theme is
+// installed in `large`).
+const BUNDLED_THEMES = ['butter', 'chocolate', 'gothic', 'matcha', 'stone', 'y2k'];
 
 /** A flag value for an experimental icon or theme option, by its long name; null when not one of them. */
 function experimentalOptValue(long, p) {
   switch (long) {
     case '--from':
     case '--specifier':
-      return maybeMutate(pick(iconModules), 0.15);
+      return maybeMutate(local('modules', iconModules), 0.15);
     case '--adapter':
       return pick(['./lib/icons.js#adapt', '@acme/glyphs#default', './nothere.js#x', '#x', './lib/icons.js', './lib/icons.js#', '@acme/glyphs#adapt#b']);
     case '--set':
-      return maybeMutate(pick(iconSetNames), 0.15);
+      return maybeMutate(local('sets', iconSetNames), 0.15);
     case '--definition':
     case '--new-definition':
       return maybeMutate(pick(iconDefinitionNames), 0.15);
     case '--id':
     case '--icon':
-      return maybeMutate(pick(iconIds), 0.15);
+      return maybeMutate(local('ids', iconIds), 0.15);
     case '--variant':
     case '--default-variant':
-      return maybeMutate(pick(['outline', 'solid', 'duotone', 'filled', 'bold', 'nope', '']), 0.15);
+      return maybeMutate(local('variants', ['outline', 'solid', 'duotone', 'filled', 'bold', 'nope', '']), 0.15);
     case '--variants':
       return pick(['outline,solid', 'outline', 'solid,outline,bold', 'outline,outline', '', ',', 'outline,', 'Outline,SOLID']);
     case '--pairs':
@@ -165,12 +200,12 @@ function experimentalOptValue(long, p) {
     case '--exclude':
       return pick(['HomeIcon', 'HomeIcon,TrashIcon', 'VERSION', '', ',', 'Nope', 'home']);
     case '--backup':
-      return maybeMutate(pick(iconSetNames), 0.15);
+      return maybeMutate(local('sets', iconSetNames), 0.15);
     case '--display-name':
     case '--description':
       return pick(['Pick something at random.', 'x', '', 'Go fast.', 'é'.repeat(20), 'a b c']);
     case '--family-key':
-      return pick(['ocean', 'ocean-family', '', 'x y', 'Ocean', '../x']);
+      return local('familyKeys', ['ocean', 'ocean-family', '', 'x y', 'Ocean', '../x']);
     case '--icons-specifier':
       return pick(['./icons.mjs', '@acme/good-icons', '@acme/broken-icons', '', 'nope']);
     case '--out':
@@ -312,20 +347,20 @@ function experimentalArgValue(name, p) {
     case 'query':
       return chance(0.5) ? maybeMutate(pick([...iconIds, ...iconDefinitionNames])) : query();
     case 'export':
-      return maybeMutate(pick(iconExports), 0.15);
+      return maybeMutate(local('exports', iconExports), 0.15);
     case 'definition':
       return maybeMutate(pick(iconDefinitionNames), 0.15);
     case 'icon':
-      return maybeMutate(pick(iconIds), 0.15);
+      return maybeMutate(local('ids', iconIds), 0.15);
     case 'set':
-      return maybeMutate(pick(iconSetNames), 0.15);
+      return maybeMutate(local('sets', iconSetNames), 0.15);
     case 'name':
-      if (icon) return maybeMutate(pick(p.includes('new-set') ? ['acme', 'my-set', 'mine', 'second', 'glyphs', 'hero', 'outline', 'Mine', 'my set'] : ['rocket', 'sparkle', 'random', 'close', 'home', 'my-def', 'Rocket', 'arrow-up']), 0.2);
+      if (icon) return maybeMutate(pick(p.includes('new-set') ? ['acme', 'my-set', 'mine', 'second', 'glyphs', 'hero', 'outline', 'Mine', 'my set'] : ['zeppelin', 'teapot', 'my-meaning', 'sparkle', 'random', 'rocket', 'close', 'Zeppelin', 'arrow-up']), 0.2);
       return null;
     case 'files':
-      return maybeMutate(pick(themeFiles), 0.1);
+      return maybeMutate(local('files', themeFiles), 0.1);
     case 'slug':
-      return maybeMutate(pick(themeSlugs), 0.2);
+      return maybeMutate(chance(0.5) ? pick(BUNDLED_THEMES) : pick(themeSlugs), 0.2);
     case 'path':
       return pick(['src/theme', 'src/themes/starter.ts', 'src/themes/my-ocean', 'theme.ts', 'out', '', '.', 'src', 'src/App.tsx', 'package.json', '../x', 'deep/a/b', 'ü.ts']);
     case 'filter':
@@ -441,6 +476,7 @@ const PRE = {
   upgrade: [() => ['init'], () => ['theme', 'add', pick(themes)]],
   experimental: EXPERIMENTAL
     ? [
+      () => ['experimental', 'icon', 'new-definition', pick(['zeppelin', 'teapot']), '--description', 'A test meaning.'],
       () => ['experimental', 'icon', 'use', pick(iconSetNames)],
       () => ['experimental', 'icon', 'new-set', pick(['acme', 'mine', 'second'])],
       () => ['experimental', 'icon', 'new-set', 'hero', '--from', './lib/looks.js'],
@@ -521,9 +557,51 @@ function optionTokens(o, p) {
   return out;
 }
 
+/**
+ * A plausible input for an experimental command in the current fixture: names that are there, the
+ * options that go together, no typos. Random inputs mostly meet the first refusal; these reach
+ * the work behind it. Null for a command with no such shape.
+ */
+function plausible(p) {
+  const opt = (flag, v, pr = 0.5) => (chance(pr) ? [flag, v] : []);
+  const flag = (f, pr = 0.3) => (chance(pr) ? [f] : []);
+  const words = p.slice(1).join(' ');
+  switch (words) {
+    case 'icon add':
+      return [local('exports', iconExports), '--from', local('modules', iconModules), ...(chance(0.5) ? ['--definition', pick(iconDefinitionNames)] : chance(0.5) ? ['--new-definition', pick(['zeppelin', 'teapot']), '--description', 'A test meaning.', ...opt('--words', 'a,b')] : []), ...opt('--id', local('ids', iconIds), 0.3), ...opt('--variant', local('variants', ['outline', 'solid']), 0.3), ...flag('--default', 0.15)];
+    case 'icon map':
+      return chance(0.7) ? [pick(iconDefinitionNames), local('ids', iconIds), ...opt('--set', local('sets', iconSetNames), 0.3)] : ['--pairs', pick(iconPairs)];
+    case 'icon new-definition':
+      return [pick(['zeppelin', 'teapot', 'my-meaning']), ...opt('--description', 'A test meaning.', 0.8), ...opt('--words', pick(['a,b', 'fly'])), ...opt('--icon', local('ids', iconIds), 0.4), ...flag('--dry-run')];
+    case 'icon new-set':
+      return [pick(['acme', 'mine', 'second']), ...opt('--from', local('modules', iconModules), 0.6), ...opt('--variants', 'outline,solid', 0.3), ...opt('--default-variant', 'outline', 0.2), ...opt('--display-name', 'Mine', 0.2), ...flag('--dry-run')];
+    case 'icon use':
+      return [local('sets', iconSetNames), ...opt('--backup', local('sets', iconSetNames), 0.3), ...opt('--variant', pick(['outline', 'solid']), 0.2)];
+    case 'icon':
+      return chance(0.5) ? [local('ids', iconIds)] : [pick(['--list', '--definitions', '--all-icons']), ...opt('--set', local('sets', iconSetNames), 0.4)];
+    case 'theme compile':
+      return [local('files', themeFiles), ...opt('-o', pick(['out', 'out/x.css', 'dist/']), 0.3), ...flag('--check', 0.3), ...opt('--icons-specifier', pick(['./icons.mjs', '@acme/good-icons']), 0.15)];
+    case 'theme add':
+    case 'theme use':
+    case 'theme remove':
+    case 'theme eject':
+      return [pick(themeSlugs), ...(words === 'theme eject' && chance(0.5) ? [pick(['src/theme', 'src/themes/mine'])] : [])];
+    default:
+      return null;
+  }
+}
+
 function generate() {
   const {cmd, p} = chooseCommand();
   const state = {};
+  // Under --experimental the fixture is chosen first, so the values can be its own.
+  let fx;
+  if (EXPERIMENTAL) {
+    const pref = (p[1] === 'icon' ? (/add|map|new-/.test(p[2] ?? '') ? AUTHOR_FIXTURES : ICON_FIXTURES) : THEME_FIXTURES).filter(f => fixtures.some(x => (x.cwd ?? x.fixture) === f));
+    const f = pref.length && chance(0.8) ? pick(pref) : null;
+    fx = f ? (f.includes('/') ? {fixture: f.split('/')[0], cwd: f} : {fixture: f}) : chance(0.6) ? {fixture: pick(mainFixtures)} : pick(fixtures);
+    currentFixture = fx.cwd ?? fx.fixture;
+  }
   const pos = [];
   for (const a of cmd.arguments ?? []) {
     const name = a.name.replace(/[!.]/g, '');
@@ -560,13 +638,16 @@ function generate() {
     else ordered.splice(int(0, ordered.length), 0, g);
   }
   let args = [...front.flat(), ...p, ...ordered.flat()];
+  const shaped = EXPERIMENTAL && chance(0.4) ? plausible(p) : null;
+  if (shaped) args = [...p, ...shaped, ...(chance(0.3) ? ['--json'] : [])];
   if (chance(0.08)) args.splice(int(p.length, args.length), 0, '--');
   if (chance(0.03)) args = ['help', ...p, ...(chance(0.3) ? [pick([...WORDS, ...WEIRD])] : [])];
   if (chance(0.02)) args = [...p.slice(0, -1), mutate(p[p.length - 1]), ...args.slice(p.length)];
   if (chance(0.02)) args[0] = mutate(args[0]);
-  const pref = (EXPERIMENTAL && p[0] === 'experimental' ? (p[1] === 'icon' ? ICON_FIXTURES : THEME_FIXTURES) : PREFERRED[p[0]])?.filter(f => fixtures.some(x => (x.cwd ?? x.fixture) === f)) ?? [];
-  let fx;
-  if (pref.length && chance(EXPERIMENTAL ? 0.75 : 0.5)) {
+  const pref = PREFERRED[p[0]]?.filter(f => fixtures.some(x => (x.cwd ?? x.fixture) === f)) ?? [];
+  if (fx) {
+    // chosen above
+  } else if (pref.length && chance(0.5)) {
     const f = pick(pref);
     fx = f.includes('/') ? {fixture: f.split('/')[0], cwd: f} : {fixture: f};
   } else fx = chance(0.6) ? {fixture: pick(mainFixtures)} : pick(fixtures);
@@ -583,7 +664,11 @@ function generate() {
     c.env = env;
   }
   const preOpts = PRE[p[0]];
-  if (preOpts && chance(EXPERIMENTAL ? 0.3 : 0.2)) c.pre = [pick(preOpts)()];
+  const named = shaped ? shaped[0] : pos[0];
+  if (EXPERIMENTAL && /^(use|remove|eject)$/.test(p[2] ?? '') && p[1] === 'theme' && named && chance(0.6)) {
+    // The theme it names, added first, so use and remove get past "is not added".
+    c.pre = [['experimental', 'theme', 'add', named]];
+  } else if (preOpts && chance(EXPERIMENTAL ? 0.3 : 0.2)) c.pre = [pick(preOpts)()];
   return {c, p};
 }
 
@@ -758,7 +843,7 @@ while (inputs.length < N) {
 const started = Date.now();
 const jsCrashes = [];
 const timeouts = [];
-const stats = {jsCrash: 0, tried: 0, same: 0, timeouts: 0, nondeterministic: 0, diffs: 0, newDiffs: 0, knownSig: 0, perCommand: {}};
+const stats = {jsCrash: 0, tried: 0, same: 0, timeouts: 0, nondeterministic: 0, diffs: 0, newDiffs: 0, knownSig: 0, perCommand: {}, reach: {}};
 const found = [];
 const nondet = [];
 let done = 0;
@@ -770,6 +855,11 @@ await pool(inputs, jobs, async ({c, p}) => {
     timeouts.push({...c, js: {exit: j.exit, ms: j.ms}, rs: {exit: r.exit, ms: r.ms}});
     return;
   }
+  // How often each command's inputs get past its refusals: a command whose
+  // inputs all fail early tests little.
+  const reached = (stats.reach[p.join(' ')] ??= {ok: 0, tried: 0});
+  reached.tried++;
+  if (j.exit === 0) reached.ok++;
   const d = compare(j, r);
   if (!d) {
     stats.same++;
@@ -873,6 +963,7 @@ const summary = {
 if (summaryFile) fs.writeFileSync(summaryFile, `${JSON.stringify(summary, null, 1)}\n`);
 console.log(`fuzz: tried ${stats.tried}, same ${stats.same}, diffs ${stats.diffs} (known signature ${stats.knownSig}), nondeterministic ${stats.nondeterministic}, JS crashes ${stats.jsCrash}, timeouts ${stats.timeouts}, cases added ${added.length}, ${summary.secs}s`);
 for (const [cmd, s] of Object.entries(stats.perCommand).sort()) console.log(`  ${cmd}: diffs ${s.diffs}, new ${s.new}`);
+if (argv.includes('--reach')) for (const [cmd, s] of Object.entries(stats.reach).sort()) console.log(`  reach ${cmd}: exit 0 in ${s.ok}/${s.tried}`);
 for (const t of timeouts) console.log(`  timeout: js ${t.js.exit} ${t.js.ms}ms, rs ${t.rs.exit} ${t.rs.ms}ms  <- ${JSON.stringify(t.args)} @${t.cwd ?? t.fixture}${t.pre ? ' pre ' + JSON.stringify(t.pre) : ''}${t.env ? ' env ' + JSON.stringify(t.env) : ''}`);
 for (const x of jsCrashes) console.log(`  JS crash: ${x.msg}  <- ${JSON.stringify(x.args)} @${x.cwd ?? x.fixture}`);
 for (const a of added) console.log(`  + ${a.file}/${a.id} [${a.parts}] ${a.first.part}:${a.first.line ?? ''}\n      js: ${clip(String(a.first.js))}\n      rs: ${clip(String(a.first.rs))}`);

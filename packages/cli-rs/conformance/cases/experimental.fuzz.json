@@ -138,5 +138,30 @@
       "--json"
     ],
     "fixture": "themes"
+  },
+  {
+    "id": "fuzz_experimental_icon_new-definition_--json_sparkle@doctor-author_2d6330",
+    "args": [
+      "experimental",
+      "icon",
+      "new-definition",
+      "--json",
+      "sparkle"
+    ],
+    "fixture": "doctor-author",
+    "cwd": "doctor-author/badjson"
+  },
+  {
+    "id": "fuzz_experimental_theme_compile_themes-ocean-oceanTheme.ts_--check@integration-themes_tty_9ae6da",
+    "args": [
+      "experimental",
+      "theme",
+      "compile",
+      "themes/ocean/oceanTheme.ts",
+      "--check"
+    ],
+    "fixture": "integration-themes",
+    "cwd": "integration-themes/renamed",
+    "tty": true
   }
 ]
