@@ -595,6 +595,15 @@ impl<'a, 'c> Evaluator<'a, 'c> {
                 }
                 JV::Str(n)
             }
+            "positionTry" => {
+                let Value::Object(styles) = a.first()?.to_value() else { return None };
+                let (n, rule) = super::position_try(&styles).ok()?;
+                let mut rules = self.rules.borrow_mut();
+                if !rules.iter().any(|r| r.class == rule.class) {
+                    rules.push(rule);
+                }
+                JV::Str(n)
+            }
             "firstThatWorks" => from_value(&super::first_that_works(&a.iter().map(|v| v.to_value()).collect::<Vec<_>>())),
             "defaultMarker" => JV::Str(format!("{}-default-marker", super::CLASS_NAME_PREFIX)),
             w if w.starts_with("when.") => {

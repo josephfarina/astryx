@@ -288,6 +288,12 @@ pub fn compile_module(source: &str, file: &str, root: &str) -> Result<Option<Com
                 rules_cell.borrow_mut().extend(rules);
                 replacements.push((c.span.start, c.span.end, text));
                 themes_made.push((id.name.to_string(), class_map));
+            } else if callee_is(&c.callee, "positionTry") {
+                let init = d.init.as_ref().unwrap();
+                match ev.eval(init).map_err(compile_err)? {
+                    JV::Str(name) => replacements.push((c.span.start, c.span.end, q(&name))),
+                    _ => return Err(compile_err("positionTry() can only accept an object.".into())),
+                }
             } else if callee_is(&c.callee, "keyframes") {
                 let init = d.init.as_ref().unwrap();
                 match ev.eval(init).map_err(compile_err)? {

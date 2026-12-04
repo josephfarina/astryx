@@ -888,6 +888,43 @@ pub fn keyframes(frames: &Map<String, Value>) -> Result<(String, Rule), StylexEr
     Ok((name.clone(), Rule { class: name, ltr, rtl, priority: 0.0 }))
 }
 
+/// `styleXPositionTry(styles)`: the `@position-try` name and its rule. Each
+/// declaration is written as StyleX 0.19 writes it: the LTR pair the
+/// property maps to, both as values of the property.
+pub fn position_try(styles: &Map<String, Value>) -> Result<(String, Rule), StylexError> {
+    let mut entries: Vec<(String, String)> = vec![];
+    for (k, v) in styles {
+        for (prop, val) in expand(k, raw_of(v)) {
+            let Some(val) = val else { continue };
+            let dk = dashify(&prop);
+            let tv = transform_value(&dk, &val)?;
+            match entries.iter_mut().find(|(e, _)| *e == dk) {
+                Some(slot) => slot.1 = tv,
+                None => entries.push((dk, tv)),
+            }
+        }
+    }
+    entries.sort_by(|a, b| crate::discovery::jsort::cmp_utf16(&a.0, &b.0));
+    let ltr_s: String = entries
+        .iter()
+        .map(|(k, v)| {
+            let (lk, lv) = generate_ltr(k, v);
+            format!("{k}:{lk};{k}:{lv};")
+        })
+        .collect();
+    let rtl_s: String = entries
+        .iter()
+        .map(|(k, v)| match generate_rtl(k, v) {
+            Some((rk, rv)) => format!("{k}:{rk};{k}:{rv};"),
+            None => format!("{k}:{v};"),
+        })
+        .collect();
+    let name = format!("--{CLASS_NAME_PREFIX}{}", hash(&ltr_s));
+    let ltr = format!("@position-try {name} {{{ltr_s}}}");
+    let rtl = if ltr_s == rtl_s { None } else { Some(format!("@position-try {name} {{{rtl_s}}}")) };
+    Ok((name.clone(), Rule { class: name, ltr, rtl, priority: 0.0 }))
+}
+
 /// `stylexFirstThatWorks(...args)`.
 pub fn first_that_works(args: &[Value]) -> Value {
     let is_var = |v: &Value| v.as_str().is_some_and(|s| regress::Regex::new(r"^var\(--[a-zA-Z0-9-_]+\)$").unwrap().find(s).is_some());
