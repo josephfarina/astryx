@@ -56,7 +56,7 @@ pub fn is_render_failure(e: &super::err::Fail) -> bool {
 
 /// `reactCopies(project)`: the app's React and the one Core resolves, when
 /// they differ.
-fn react_copies(project: &ThemeProject) -> Option<(String, String)> {
+pub(crate) fn react_copies(project: &ThemeProject) -> Option<(String, String)> {
     use crate::commands::experimental::render::page::resolve_served;
     let react_of = |from: &str| resolve_served("react/package.json", from, None).and_then(|f| std::fs::canonicalize(std::path::Path::new(&f).parent()?).ok()).map(|p| p.to_string_lossy().to_string());
     let app = react_of(&super::project::s(&project.cwd.join("package.json")))?;

@@ -87,7 +87,7 @@ fn own_source_as_written(cwd: &Path, slug: &str) -> bool {
 
 /// `ownTokenCheck(ctx, slug, data)` (`refuseOwnTokenValues`): the theme's
 /// own token values, judged before anything is written.
-fn own_token_check(ctx: &Ctx, slug: &str) -> R<()> {
+pub(crate) fn own_token_check(ctx: &Ctx, slug: &str) -> R<()> {
     if !theme_files(&ctx.project.cwd, slug).ts.exists() || own_source_as_written(&ctx.project.cwd, slug) {
         // A theme with no source of its own, or the editor's module, sets
         // no token of its own.

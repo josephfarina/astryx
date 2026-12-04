@@ -1029,6 +1029,12 @@ fn remove_empty_folder(dir: &Path) -> bool {
 /// `renderGenerated(project, file, source, extra, opts)`: the page's HTML
 /// and its markup (the body, without the embedded source block).
 pub fn render_generated(project: &ThemeProject, file: &str, source: &str, open_layers: bool) -> R<(String, String)> {
+    render_generated_with(project, file, source, &[], open_layers)
+}
+
+/// [`render_generated`] with `extra`: files written beside the page, each
+/// a name inside the render folder and its text.
+pub fn render_generated_with(project: &ThemeProject, file: &str, source: &str, extra: &[(String, String)], open_layers: bool) -> R<(String, String)> {
     let dir = render_dir(project);
     let themes = dir.parent().unwrap().to_path_buf();
     sweep_renders(&themes);
@@ -1046,6 +1052,13 @@ pub fn render_generated(project: &ThemeProject, file: &str, source: &str, open_l
         let _ = std::fs::write(dir.join(RENDER_OWNER), format!("{}\n", serde_json::json!({"pid": std::process::id(), "space": process_space()})));
         let stripped = crate::commands::template::source::replace_demo_media(source, "").map(|(s, _)| s).unwrap_or_else(|_| source.to_string());
         let _ = std::fs::write(&entry, stripped);
+        for (name, text) in extra {
+            let at = dir.join(name);
+            if let Some(parent) = at.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&at, text);
+        }
         let entry_s = super::project::s(&entry);
         let page = render_page_of(&entry_s, file, open_layers, &super::project::s(&project.cwd));
         let page = match page {
@@ -1079,6 +1092,9 @@ pub fn render_generated(project: &ThemeProject, file: &str, source: &str, open_l
         Ok((html, markup))
     })();
     let _ = std::fs::remove_file(&entry);
+    for (name, _) in extra {
+        let _ = std::fs::remove_file(dir.join(name));
+    }
     let left = IN_FLIGHT.with(|c| {
         c.set(c.get() - 1);
         c.get()

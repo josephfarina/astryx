@@ -481,7 +481,7 @@ fn body_hash(text: &str) -> String {
 }
 
 /// `renderKey(project, slug, source, like)`.
-fn render_key(project: &ThemeProject, slug: &str, source: &str, like: Option<&str>) -> String {
+pub(crate) fn render_key(project: &ThemeProject, slug: &str, source: &str, like: Option<&str>) -> String {
     use sha2::Digest;
     let f = super::settings::theme_files(&project.cwd, slug);
     let mut h = sha2::Sha256::new();
@@ -538,7 +538,7 @@ pub fn in_the_way_phrase(shown_file: &str, kind: &str, page: &str) -> String {
 }
 
 /// `refuseOverIrregular(cwd, file, page)`.
-fn refuse_over_irregular(cwd: &Path, file: &Path, page: &str) -> R<()> {
+pub(crate) fn refuse_over_irregular(cwd: &Path, file: &Path, page: &str) -> R<()> {
     if page_in_the_way(file) != Some("other") {
         return Ok(());
     }
@@ -550,7 +550,7 @@ fn refuse_over_irregular(cwd: &Path, file: &Path, page: &str) -> R<()> {
 }
 
 /// `renderedFrom(out, key)`.
-fn rendered_from(out: &Path, key: &str) -> bool {
+pub(crate) fn rendered_from(out: &Path, key: &str) -> bool {
     let Ok(st) = std::fs::symlink_metadata(out) else { return false };
     if !st.is_file() {
         return false;
@@ -563,7 +563,7 @@ fn rendered_from(out: &Path, key: &str) -> bool {
 }
 
 /// `withRenderKey(html, key)`.
-fn with_render_key(html: &str, key: &str) -> String {
+pub(crate) fn with_render_key(html: &str, key: &str) -> String {
     let body = jsr::replace(RENDER_STAMP, "", html, "").trim_end().to_string();
     let hash = body_hash(&body);
     format!("{body}\n<!-- astryx: render of {key} {hash} -->\n")

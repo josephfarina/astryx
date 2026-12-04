@@ -321,7 +321,7 @@ pub fn part_value_blocks(v: &Value) -> super::err::R<Vec<Piece>> {
 }
 
 /// `problemList(problems)`: what is wrong, then the command that fixes it.
-fn problem_list(problems: &[Value]) -> Vec<Piece> {
+pub(crate) fn problem_list(problems: &[Value]) -> Vec<Piece> {
     let items: Vec<Value> = problems
         .iter()
         .map(|p| {

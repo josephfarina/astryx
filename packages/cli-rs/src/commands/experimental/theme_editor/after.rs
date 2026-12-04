@@ -29,7 +29,7 @@ pub fn not_checked(cause: Option<&str>) -> Value {
 }
 
 /// `buildHash(cwd, slug)`: a hash of the built stylesheet and module.
-fn build_hash(cwd: &Path, slug: &str) -> Option<String> {
+pub(crate) fn build_hash(cwd: &Path, slug: &str) -> Option<String> {
     use sha2::Digest;
     let f = theme_files(cwd, slug);
     let css = std::fs::read(&f.css).ok()?;
