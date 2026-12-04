@@ -553,6 +553,37 @@ pub fn theme_edit_show_on(cwd: &Path, theme: &str, on: &str, png: bool, section:
             Extra::run([format!("{P} show {theme} --on {on}")]),
         ));
     }
+    theme_part_values(cwd, theme, on)
+}
+
+/// `themePartValues(cwd, name, part)`: what one part of a theme shows.
+fn theme_part_values(cwd: &Path, name: &str, part: &str) -> R<Value> {
+    let ctx = super::context::context(cwd)?;
+    let key = part.trim().to_lowercase();
+    let families = super::tables::families();
+    if let Some(members) = families.get(&key) {
+        if ctx.project.target(&key).is_none() {
+            return Err(super::err::aerr(
+                format!("{key} is a group; --on takes one part of it: {}.", members.join(", ")),
+                members.iter().take(3).map(|m| super::err::sugg(format!("{P} show {name} --on {m}"), "one part")).collect(),
+                "ERR_INVALID_ARGUMENT",
+            ));
+        }
+    }
+    if ctx.project.target(&key).is_none() {
+        return Err(super::err::aerr(
+            format!("No part named \"{part}\". --on takes a part, as `{P} how --list parts` lists them."),
+            vec![super::err::sugg(format!("{P} how --list parts"), "every part")],
+            "ERR_INVALID_ARGUMENT",
+        ));
+    }
+    if let Some(why) = &ctx.unchecked {
+        return Err(super::err::aerr(
+            format!("What {key} reads cannot be worked out here: {why}"),
+            vec![super::err::sugg("astryx doctor".to_string(), "see why")],
+            "ERR_RENDER_FAILED",
+        ));
+    }
     not_cloned("experimental theme editor: a part's resolved values (show --on)")
 }
 
