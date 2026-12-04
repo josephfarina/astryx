@@ -43,7 +43,8 @@ fn split_families(value: &str) -> Vec<String> {
             let inner: Vec<char> = name.chars().collect();
             name = inner[1..inner.len() - 1].iter().collect();
         }
-        let trimmed = name.trim_matches(crate::cli::format::js_ws).to_string();
+        // The name as CSS reads it (`Gill\ Sans` is Gill Sans).
+        let trimmed = crate::commands::doctor::fonts::css_unescape(&name).trim_matches(crate::cli::format::js_ws).to_string();
         let mut collapsed = String::new();
         let mut last = 0;
         for m in ws.find_iter(&trimmed) {
@@ -57,6 +58,119 @@ fn split_families(value: &str) -> Vec<String> {
         }
         out.push(collapsed);
     }
+    out
+}
+
+/// `text.split(/\s+/)`.
+fn split_ws(text: &str) -> Vec<&str> {
+    let mut out = vec![];
+    let mut last = 0;
+    for m in regex(r"\s+").find_iter(text) {
+        out.push(&text[last..m.start()]);
+        last = m.end();
+    }
+    out.push(&text[last..]);
+    out
+}
+
+/// `namedFontFamilies(value)`: the families a CSS font-family value names,
+/// without generics, CSS-wide keywords or `var()` references.
+pub fn named_font_families(value: &str) -> Vec<String> {
+    split_families(value).into_iter().filter(|f| !GENERIC.contains(&f.to_lowercase().as_str())).collect()
+}
+
+/// `fontShorthandFamilyList(value)`: the family list of a CSS `font`
+/// shorthand, what follows its size (and line height); empty for a system
+/// font keyword or a value with no size.
+pub fn font_shorthand_family_list(value: &str) -> String {
+    let size = regress::Regex::with_flags(
+        r"(?<=^|\s)(?:[+-]?(?:\d+\.?\d*|\.\d+)(?:[a-z]+|%)|xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|larger|smaller|(?:calc|clamp|min|max|var)\([^)]*\))(?:\s*\/\s*\S+)?\s+(?=\S)",
+        "i",
+    )
+    .expect("regex");
+    match size.find(value) {
+        Some(m) => value[m.end()..].to_string(),
+        None => String::new(),
+    }
+}
+
+/// `fontShorthandWeight(value)`: the weight a CSS `font` shorthand gives
+/// before its size, or none.
+pub fn font_shorthand_weight(value: &str) -> Option<String> {
+    let family = font_shorthand_family_list(value);
+    if family.is_empty() {
+        return None;
+    }
+    let head = &value[..value.len() - family.len()];
+    let number = regex(r"^\d+(\.\d+)?$");
+    for word in split_ws(head) {
+        let lower = word.to_lowercase();
+        if ["normal", "bold", "bolder", "lighter"].contains(&lower.as_str()) {
+            return Some(lower);
+        }
+        if number.find(word).is_some() {
+            let n: f64 = word.parse().unwrap_or(f64::NAN);
+            if (1.0..=1000.0).contains(&n) {
+                return Some(word.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// `fontShorthandStyle(value)`: italic or oblique, when a CSS `font`
+/// shorthand gives it before its size.
+pub fn font_shorthand_style(value: &str) -> Option<&'static str> {
+    let family = font_shorthand_family_list(value);
+    if family.is_empty() {
+        return None;
+    }
+    let head = &value[..value.len() - family.len()];
+    split_ws(head).into_iter().map(|w| w.to_lowercase()).find_map(|w| match w.as_str() {
+        "italic" => Some("italic"),
+        "oblique" => Some("oblique"),
+        _ => None,
+    })
+}
+
+/// `expandFontVars(value, lookup)`: the value with each `var(--x, ...)` it
+/// reads replaced by each value `lookup` gives for `--x`; a var() with none
+/// reads as nothing, its fallback included.
+pub fn expand_font_vars(value: &str, lookup: &dyn Fn(&str) -> Vec<String>) -> Vec<String> {
+    expand_font_vars_at(value, lookup, 0)
+}
+
+fn expand_font_vars_at(text: &str, lookup: &dyn Fn(&str) -> Vec<String>, depth: usize) -> Vec<String> {
+    let Some(m) = regress::Regex::with_flags(r"var\(\s*--", "i").expect("regex").find(text) else { return vec![text.to_string()] };
+    if depth > 8 {
+        return vec![text.to_string()];
+    }
+    let at = m.start();
+    let bytes = text.as_bytes();
+    let mut level = 0i32;
+    let mut end = None;
+    for (i, b) in bytes.iter().enumerate().skip(at + 3) {
+        if *b == b'(' {
+            level += 1;
+        } else if *b == b')' {
+            level -= 1;
+            if level == 0 {
+                end = Some(i);
+                break;
+            }
+        }
+    }
+    let Some(end) = end else { return vec![text.to_string()] };
+    let inner = &text[at + 4..end];
+    let name = match inner.find(',') {
+        Some(c) => &inner[..c],
+        None => inner,
+    }
+    .trim_matches(crate::cli::format::js_ws);
+    let given = lookup(name);
+    let choices = if given.is_empty() { vec![String::new()] } else { given };
+    let mut out: Vec<String> = choices.iter().flat_map(|c| expand_font_vars_at(&format!("{}{c}{}", &text[..at], &text[end + 1..]), lookup, depth + 1)).collect();
+    out.truncate(32);
     out
 }
 
