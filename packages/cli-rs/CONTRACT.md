@@ -35,6 +35,16 @@ unknown flags, missing arguments, bad values, `--help` everywhere.
   manifests) are evaluated in-process by `crate::js` (Boa, a JavaScript engine
   written in Rust, plus oxc to strip TypeScript and JSX). The JS CLI runs those
   files too, so the clone must as well.
+- **Native programs the JS CLI also starts.** `experimental export` builds the
+  page script with the esbuild executable that the CLI's `esbuild` dependency
+  installs. It talks to that executable over esbuild's own service protocol on
+  stdin and stdout, as the `esbuild` package does for the JS CLI, so the script
+  it writes is the same file. esbuild is a native program, not a JS runtime.
+  When the executable is missing, export says so and writes nothing.
+- The JS CLI's own dependencies are never read from `node_modules` at run time
+  for data: data the CLI takes from a pinned package (for example `globals`,
+  `css-tree`, `mdn-data`) is generated into committed JSON by a script in
+  `scripts/`, with a test that fails when it is stale.
 - Data files (JSON, Markdown, CSS, template `.tsx` sources) are read from the
   CLI package's `assets/` at run time, as the JS CLI reads them. The clone's
   CLI root is `packages/cli` beside this crate.
