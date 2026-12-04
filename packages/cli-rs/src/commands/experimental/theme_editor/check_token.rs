@@ -30,7 +30,7 @@ fn dial_writes(token: &str) -> bool {
 
 /// `multipliedTokens(project)`: the tokens Core's stylesheet multiplies by a
 /// size inside calc().
-fn multiplied_tokens(ctx: &Ctx) -> Vec<String> {
+pub fn multiplied_tokens(ctx: &Ctx) -> Vec<String> {
     let css = core_css(ctx);
     let mut out: Vec<String> = vec![];
     for m in jsr::match_all(r"var\((--[a-z0-9-]+)\)(?=\s*\*)", "gi", &css).into_iter().chain(jsr::match_all(r"\*\s*var\((--[a-z0-9-]+)\)", "gi", &css)) {
@@ -49,7 +49,7 @@ fn core_css(ctx: &Ctx) -> String {
 
 /// `C.propsReading(tok)`: the CSS properties anything in the catalog reads
 /// a token in.
-fn props_reading(ctx: &Ctx, tok: &str) -> Vec<String> {
+pub fn props_reading(ctx: &Ctx, tok: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for t in ctx.c.map.values() {
         if let Some(own) = t.get("own").and_then(|o| o.as_object()) {
@@ -76,7 +76,7 @@ fn props_reading(ctx: &Ctx, tok: &str) -> Vec<String> {
 
 /// `checkCycle(thing, value, TOKENS, data, cwd)` for a whole-theme token:
 /// a value that reads, through the theme's tokens, the token it is set on.
-fn check_cycle(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, Value>, data: &ThemeData) -> R<()> {
+pub fn check_cycle(ctx: &Ctx, thing: &str, value: &str, tokens: &Map<String, Value>, data: &ThemeData) -> R<()> {
     let cwd = &ctx.project.cwd;
     let own = super::compile::own_source::own_source_token_values(cwd, &data.name);
     let base_tokens = data.like.as_deref().and_then(|l| super::project::base_module(cwd, l)).map(|f| super::built::top_tokens_of(&f)).unwrap_or_default();

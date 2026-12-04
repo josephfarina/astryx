@@ -107,7 +107,41 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
             ));
         }
         if thing == "font-family" || thing.starts_with("--font-family") {
-            return not_cloned("experimental theme editor: the checks of a font family list on a token or part");
+            if let Some(lp) = super::font::font_list_problem(&v, &ctx.project, false, &mut vec![]) {
+                let on = flags.on.as_ref().map(|o| format!(" --on {o}")).unwrap_or_default();
+                let mut run: Vec<String> = vec![];
+                if !lp.families.is_empty() {
+                    run.push(format!("{P} set {slug} {thing} {}{on}", q(&lp.families)));
+                }
+                if let Some(t) = &lp.as_typed {
+                    run.push(format!("{P} set {slug} {thing} {}{on}", q(t)));
+                }
+                if thing == "font-family" && flags.on.is_some() {
+                    if let Some(st) = &lp.style {
+                        run.push(format!("{P} set {slug} font-style {st}{on}"));
+                    }
+                }
+                if lp.families.is_empty() {
+                    run.push(format!("{} {}", how(), q(thing)));
+                }
+                let extra = if lp.size {
+                    "; a size is set with text-size or a --font-size-* token"
+                } else if lp.rung.is_some() {
+                    "; a weight is set with headings, font-weight or a --font-weight-* token"
+                } else if lp.style.is_some() {
+                    "; a style is set with font-style on a part"
+                } else {
+                    ""
+                };
+                return Err(refuse(
+                    "ERR_THEME_BAD_VALUE",
+                    &format!("\"{}\" {}. {thing} takes the families{}{extra}.", jsr::trim(&v), lp.why, if lp.families.is_empty() { String::new() } else { format!(" ({})", lp.families) }),
+                    Extra::run(run),
+                ));
+            }
+            if thing == "font-family" {
+                return not_cloned("experimental theme editor: the checks of a part's font-family as typed");
+            }
         }
         value = Some(v);
     }
@@ -159,6 +193,34 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
         if !super::compile::js::truthy(&s, "note") {
             if let Some(t) = tv::fallback_var_typo(v, &super::parts::token_defaults(&ctx.project)) {
                 s.insert("note".into(), Value::String(t));
+            }
+        }
+        // A family kept as typed that is near a font a system ships.
+        if !super::compile::js::truthy(&s, "note") && (thing == "font-family" || thing.starts_with("--font-family")) {
+            let mut near = vec![];
+            super::font::font_list_problem(v, &ctx.project, false, &mut near);
+            if !near.is_empty() {
+                let on = flags.on.as_ref().map(|o| format!(" --on {o}")).unwrap_or_default();
+                let text = near
+                    .iter()
+                    .map(|n| {
+                        format!(
+                            "\"{}\" is kept as typed: the editor does not know that family, and {}; if {} meant: {P} set {slug} {thing} {}{on}",
+                            n.name,
+                            match &n.words {
+                                Some(w) => format!("its last words ({w}) name a {}", if n.rung.is_some() { "weight" } else { "style" }),
+                                None => "a font a system ships is spelled near it".to_string(),
+                            },
+                            match &n.words {
+                                Some(w) => format!("{w} was"),
+                                None => "that was".to_string(),
+                            },
+                            q(&v.replacen(&n.name, &n.near, 1))
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                s.insert("note".into(), Value::String(text));
             }
         }
     }

@@ -411,8 +411,9 @@ fn change(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &ChangeOpt
                 // (vetSuggestions; withSavedRepair passes it as it is), the
                 // typed value carried, and no misplaced entry to lead with
                 // in a theme of whole-theme dials.
-                let Some((data, like)) = seen else { return not_cloned("experimental theme editor: a refused change of a theme whose settings are saved") };
-                let e = super::new::vet_suggestions(Fail::A(e), slug, &data)?;
+                let Some((data, like, theme)) = seen else { return not_cloned("experimental theme editor: a refused change of a theme whose settings are saved") };
+                let ctx = super::context::context(cwd)?;
+                let e = super::new::vet_suggestions_by(Fail::A(e), slug, &|t, v, f| super::check::check_setting(&ctx, slug, &theme, t, Some(v), f, false))?;
                 let sv = SavedValues { dials: data.dials.clone(), like, built_on: super::damaged::built_on_base(cwd, slug), mode: Some(data.mode.clone()) };
                 return if read_from_text { carry_typed_with(e, sub, &thing, value.as_deref(), Some(&sv)) } else { carry_typed_with(e, sub, &typed_thing, typed_value.as_deref(), Some(&sv)) };
             }

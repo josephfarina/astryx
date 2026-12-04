@@ -704,6 +704,11 @@ fn first_per_axis(values: &[String]) -> Vec<String> {
 /// that `set` itself would refuse is followed through its repairs or left
 /// out.
 pub fn vet_suggestions(e: Fail, slug: &str, data: &super::check::Data) -> R<Fail> {
+    vet_suggestions_by(e, slug, &|thing, value, flags| super::check::check_dial(slug, data, thing, Some(value), flags, false))
+}
+
+/// `vetSuggestions` with the check a line goes through.
+pub fn vet_suggestions_by(e: Fail, slug: &str, check: &dyn Fn(&str, &str, &super::check::Flags) -> R<crate::json::Map<String, crate::json::Value>>) -> R<Fail> {
     let Fail::A(mut a) = e else { return Ok(e) };
     let list = a.suggestions.clone();
     if list.is_empty() {
@@ -712,7 +717,7 @@ pub fn vet_suggestions(e: Fail, slug: &str, data: &super::check::Data) -> R<Fail
     let refusal = |name: &str| -> R<Option<super::err::AErr>> {
         let Some(line) = super::edit::read_set_line(name, slug) else { return Ok(None) };
         let flags = super::check::Flags { on: line.flags.on.clone(), when: line.flags.when.clone(), state: line.flags.state.clone(), mode: line.flags.mode.clone(), only: line.flags.only, ..Default::default() };
-        match super::check::check_dial(slug, data, &line.thing, Some(&line.value), &flags, false) {
+        match check(&line.thing, &line.value, &flags) {
             Ok(_) => Ok(None),
             Err(Fail::A(e)) => Ok(Some(e)),
             Err(other) => Err(other),

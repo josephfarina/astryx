@@ -20,6 +20,7 @@ pub mod part_value;
 pub mod prop_problem;
 pub mod check_token;
 pub mod checkone;
+pub mod stored;
 pub mod typed_value;
 pub mod part_words;
 pub mod commit;

@@ -152,7 +152,7 @@ pub fn step_back(cwd: &Path, theme: &str, png: bool) -> R<Value> {
     if super::load::settings_problem(&prev_v, &super::load::Skip::None).is_some() {
         return not_cloned("experimental theme editor: an undo step holding a value the editor no longer accepts");
     }
-    stored_problems_check(&prev)?;
+    super::stored::stored_ok(&ctx, theme, &prev, super::stored::Skip::Thing(""))?;
     let mut steps_left = 0;
     {
         let mut at = data_text(&prev)?;
