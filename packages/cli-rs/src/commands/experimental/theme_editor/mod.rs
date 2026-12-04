@@ -31,6 +31,8 @@ pub mod names;
 pub mod new;
 pub mod normal;
 pub mod palette;
+#[cfg(test)]
+mod palette_tests;
 pub mod project;
 pub mod render;
 pub mod resolved;
