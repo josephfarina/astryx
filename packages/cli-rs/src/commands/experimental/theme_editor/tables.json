@@ -1834,6 +1834,291 @@
   "danger",
   "info"
  ],
+ "compile": {
+  "surfaces": {
+   "flat": {
+    "borderStyle": "none",
+    "boxShadow": "none",
+    "backgroundColor": "var(--color-background-muted)"
+   },
+   "outlined": {
+    "borderStyle": "solid",
+    "borderWidth": "1px",
+    "borderColor": "var(--color-border)",
+    "boxShadow": "none"
+   },
+   "raised": {
+    "borderStyle": "none",
+    "boxShadow": "var(--shadow-med)"
+   },
+   "glass": {
+    "backgroundColor": "color-mix(in srgb, var(--color-background-card) 72%, transparent)",
+    "backdropFilter": "blur(14px) saturate(1.4)",
+    "borderStyle": "solid",
+    "borderWidth": "1px",
+    "borderColor": "rgb(255 255 255 / 0.22)",
+    "boxShadow": "var(--shadow-low)"
+   }
+  },
+  "floatingSurfaces": {
+   "flat": {
+    "borderStyle": "solid",
+    "borderWidth": "1px",
+    "borderColor": "var(--color-border)",
+    "boxShadow": "none"
+   }
+  },
+  "floatingPanels": [
+   "dialog",
+   "popover",
+   "drawer",
+   "hover-card",
+   "dropdown-menu",
+   "selector-popup"
+  ],
+  "surfaceParts": [
+   "card",
+   "dialog",
+   "popover",
+   "drawer",
+   "hover-card",
+   "dropdown-menu",
+   "selector-popup",
+   "banner-frame"
+  ],
+  "fonts": {
+   "system": [
+    "system-ui",
+    "-apple-system, \"Segoe UI\", Roboto, sans-serif"
+   ],
+   "tahoma": [
+    "Tahoma",
+    "Verdana, \"Segoe UI\", sans-serif"
+   ],
+   "verdana": [
+    "Verdana",
+    "Tahoma, sans-serif"
+   ],
+   "segoe": [
+    "Segoe UI",
+    "Tahoma, sans-serif"
+   ],
+   "helvetica": [
+    "Helvetica",
+    "Arial, sans-serif"
+   ],
+   "georgia": [
+    "Georgia",
+    "\"Times New Roman\", serif"
+   ],
+   "serif": [
+    "Georgia",
+    "\"Times New Roman\", serif"
+   ],
+   "mono": [
+    "ui-monospace",
+    "\"SF Mono\", Menlo, Consolas, monospace"
+   ],
+   "courier": [
+    "Courier New",
+    "Courier, monospace"
+   ],
+   "rounded": [
+    "Nunito",
+    "\"Varela Round\", system-ui, sans-serif"
+   ],
+   "comic": [
+    "Comic Sans MS",
+    "\"Comic Neue\", cursive"
+   ]
+  },
+  "openFonts": {
+   "inter": {
+    "family": "Inter",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/inter"
+   },
+   "roboto": {
+    "family": "Roboto",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/roboto"
+   },
+   "poppins": {
+    "family": "Poppins",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/poppins"
+   },
+   "figtree": {
+    "family": "Figtree",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/figtree"
+   },
+   "dm-sans": {
+    "family": "DM Sans",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/dm-sans"
+   },
+   "manrope": {
+    "family": "Manrope",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/manrope"
+   },
+   "space-grotesk": {
+    "family": "Space Grotesk",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/space-grotesk"
+   },
+   "ibm-plex-sans": {
+    "family": "IBM Plex Sans",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/ibm-plex-sans"
+   },
+   "ibm-plex-mono": {
+    "family": "IBM Plex Mono",
+    "fallbacks": "ui-monospace, monospace",
+    "pkg": "@fontsource/ibm-plex-mono"
+   },
+   "jetbrains-mono": {
+    "family": "JetBrains Mono",
+    "fallbacks": "ui-monospace, monospace",
+    "pkg": "@fontsource/jetbrains-mono"
+   },
+   "nunito": {
+    "family": "Nunito",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/nunito"
+   },
+   "source-serif": {
+    "family": "Source Serif 4",
+    "fallbacks": "Georgia, serif",
+    "pkg": "@fontsource/source-serif-4"
+   },
+   "mona-sans": {
+    "family": "Mona Sans",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/mona-sans"
+   },
+   "geist": {
+    "family": "Geist Sans",
+    "fallbacks": "system-ui, sans-serif",
+    "pkg": "@fontsource/geist-sans"
+   },
+   "geist-mono": {
+    "family": "Geist Mono",
+    "fallbacks": "ui-monospace, monospace",
+    "pkg": "@fontsource/geist-mono"
+   }
+  },
+  "cardLike": [
+   "clickable-card",
+   "selectable-card"
+  ],
+  "wrappedParts": {
+   "chat-composer": {
+    "box": "the rounded composer body"
+   }
+  },
+  "groupRoles": [
+   "button-like",
+   "overlays",
+   "option-rows",
+   "selected-items",
+   "accent-fills",
+   "inset-fields",
+   "status-surfaces",
+   "overlay-headers",
+   "controls"
+  ],
+  "colorPropParts": [
+   "text",
+   "heading",
+   "link"
+  ],
+  "autoSpread": [
+   "inputs",
+   "checks"
+  ],
+  "commonStates": [
+   "hover",
+   "active",
+   "focus",
+   "focus-visible",
+   "focus-within",
+   "disabled"
+  ],
+  "liftParts": [
+   [
+    "item",
+    "selected",
+    "--color-accent-muted"
+   ],
+   [
+    "tree-list-item",
+    "selected",
+    "--color-accent-muted"
+   ],
+   [
+    "file-input",
+    "mode:dropzone",
+    "--color-accent-muted"
+   ],
+   [
+    "citation",
+    "variant:number",
+    "--color-accent-muted"
+   ],
+   [
+    "segmented-control-item",
+    "base",
+    "--color-neutral"
+   ],
+   [
+    "card",
+    "variant:blue",
+    "--color-background-blue"
+   ],
+   [
+    "card",
+    "variant:cyan",
+    "--color-background-cyan"
+   ],
+   [
+    "card",
+    "variant:green",
+    "--color-background-green"
+   ],
+   [
+    "card",
+    "variant:orange",
+    "--color-background-orange"
+   ],
+   [
+    "card",
+    "variant:pink",
+    "--color-background-pink"
+   ],
+   [
+    "card",
+    "variant:purple",
+    "--color-background-purple"
+   ],
+   [
+    "card",
+    "variant:red",
+    "--color-background-red"
+   ],
+   [
+    "card",
+    "variant:teal",
+    "--color-background-teal"
+   ],
+   [
+    "card",
+    "variant:yellow",
+    "--color-background-yellow"
+   ]
+  ]
+ },
  "showcaseGroups": [
   "actions",
   "inputs",

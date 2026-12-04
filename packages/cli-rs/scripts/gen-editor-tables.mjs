@@ -56,6 +56,7 @@ await imp('clients/cli/commands/experimental/theme.mjs');
 const normal = await imp('api/theme-edit/_normal.mjs');
 const mapping = await imp('api/theme/palette/generate/mapping.mjs');
 const check = await imp('api/theme-edit/_check.mjs');
+const palette = await imp('api/theme-edit/_palette.mjs');
 
 const docNames = {
   editor: 'experimental-theme-editor',
@@ -131,6 +132,23 @@ const data = {
   cssSizeKeywords: check.CSS_SIZE_KEYWORDS,
   // The color dials, each the seed of a palette.
   paletteDials: [...mapping.PALETTE_DIALS],
+  // What compileTheme reads: the looks the dials write, the fonts, the part
+  // lists it treats apart, and the parts secondary text is lifted on.
+  compile: {
+    surfaces: tables.SURFACES,
+    floatingSurfaces: tables.FLOATING_SURFACES,
+    floatingPanels: tables.FLOATING_PANELS,
+    surfaceParts: tables.SURFACE_PARTS,
+    fonts: tables.FONTS,
+    openFonts: tables.OPEN_FONTS,
+    cardLike: tables.CARD_LIKE,
+    wrappedParts: tables.WRAPPED_PARTS,
+    groupRoles: tables.GROUP_ROLES,
+    colorPropParts: tables.COLOR_PROP_PARTS,
+    autoSpread: tables.AUTO_SPREAD,
+    commonStates: tables.COMMON_STATES,
+    liftParts: palette.LIFT_PARTS,
+  },
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   cssProperties: [...css.cssProperties()],
   docs,
