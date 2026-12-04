@@ -4,6 +4,7 @@
 //! `node_modules/.cache/astryx-theme/<coreKey>/parts.json`.
 
 use super::cache::ThemeProject;
+use super::err::R;
 use super::jsr;
 use crate::json::{Map, Value};
 use indexmap::{IndexMap, IndexSet};
@@ -680,7 +681,7 @@ pub fn walk_markup(html: &str, decls: &std::collections::HashMap<String, Vec<Dec
 /// The theming targets by key, as `project.target` holds them.
 pub fn targets_of(project: &ThemeProject) -> Targets {
     let mut t = Targets::new();
-    for x in &project.targets {
+    for x in project.targets.borrow().iter() {
         let strs = |k: &str| x[k].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
         let key = x["key"].as_str().unwrap_or("").to_string();
         t.insert(key, (strs("props"), strs("states")));
@@ -909,4 +910,281 @@ fn starts_with_svg(after: &str) -> bool {
     let t = after.trim_start_matches(jsr::is_ws);
     let b = t.as_bytes();
     b.len() >= 4 && b[..4].eq_ignore_ascii_case(b"<svg") && b.get(4).map(|c| !(c.is_ascii_alphanumeric() || *c == b'_')).unwrap_or(true)
+}
+
+// ---- the render (renderGenerated) and the cache (partData) ----
+
+/// How long the editor's own pages may take to render: three times a page's.
+const EDITOR_RENDER_MS: u64 = 3 * 60_000;
+/// The file in a render folder that names the process that made it.
+const RENDER_OWNER: &str = ".astryx-render-owner.json";
+
+/// `RUN`: one name per process, so two commands at once never share a folder.
+fn run_name() -> String {
+    thread_local! {
+        static RUN: String = {
+            use std::hash::{BuildHasher, Hasher};
+            let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+            h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+            let mut n = h.finish();
+            let mut tag = String::new();
+            for _ in 0..6 {
+                tag.push(char::from_digit((n % 36) as u32, 36).unwrap());
+                n /= 36;
+            }
+            format!("{}-{tag}", std::process::id())
+        };
+    }
+    RUN.with(|r| r.clone())
+}
+
+/// `renderDir(project)`.
+pub fn render_dir(project: &ThemeProject) -> std::path::PathBuf {
+    project.cwd.join("themes").join(format!(".astryx-render-{}", run_name()))
+}
+
+thread_local! {
+    /// The renders of this process running now, which share its folder.
+    static IN_FLIGHT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// `processSpace()`: the host and the pid namespace.
+fn process_space() -> String {
+    let ns = std::fs::read_link("/proc/self/ns/pid").map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+    let host = std::fs::read_to_string("/proc/sys/kernel/hostname").map(|h| h.trim_end_matches('\n').to_string()).unwrap_or_default();
+    format!("{host}\0{ns}")
+}
+
+/// `renderOwnerGone(dir, pid)`.
+fn render_owner_gone(dir: &Path, pid: i64) -> bool {
+    let Some(owner) = std::fs::read_to_string(dir.join(RENDER_OWNER)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return false };
+    if owner.get("space").and_then(|s| s.as_str()) != Some(process_space().as_str()) || owner.get("pid").and_then(|p| p.as_i64()) != Some(pid) {
+        return false;
+    }
+    unsafe { libc::kill(pid as i32, 0) != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) }
+}
+
+/// `sweepRenders(themes)`: render folders a stopped command left.
+fn sweep_renders(themes: &Path) {
+    let Ok(rd) = std::fs::read_dir(themes) else { return };
+    let me = std::process::id() as i64;
+    for e in rd.flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        let Some(g) = jsr::exec(r"^\.astryx-render-(\d+)-[a-z0-9]+$", "", &n) else { continue };
+        let pid: i64 = g[1].as_deref().unwrap_or("0").parse().unwrap_or(0);
+        if pid == me {
+            continue;
+        }
+        let p = themes.join(&n);
+        let Ok(st) = std::fs::symlink_metadata(&p) else { continue };
+        if !st.is_dir() {
+            continue;
+        }
+        let age_ms = st.modified().ok().and_then(|m| std::time::SystemTime::now().duration_since(m).ok()).map(|d| d.as_millis()).unwrap_or(0);
+        if !render_owner_gone(&p, pid) && age_ms < 10 * 60_000 {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(&p);
+    }
+}
+
+/// `removeEmptyFolder(dir, {deep: true})`: the folder and, inside it first,
+/// every folder left empty; a folder with a file in it stays.
+fn remove_empty_folder(dir: &Path) -> bool {
+    let Ok(st) = std::fs::symlink_metadata(dir) else { return false };
+    if !st.is_dir() {
+        return false;
+    }
+    let mut empty = true;
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            let is_dir = std::fs::symlink_metadata(&p).map(|m| m.is_dir()).unwrap_or(false);
+            if !(is_dir && remove_empty_folder(&p)) {
+                empty = false;
+            }
+        }
+    }
+    empty && std::fs::remove_dir(dir).is_ok()
+}
+
+/// `renderGenerated(project, file, source, extra, opts)`: the page's HTML
+/// and its markup (the body, without the embedded source block).
+pub fn render_generated(project: &ThemeProject, file: &str, source: &str, open_layers: bool) -> R<(String, String)> {
+    let dir = render_dir(project);
+    let themes = dir.parent().unwrap().to_path_buf();
+    sweep_renders(&themes);
+    let made_themes = !themes.exists()
+        || std::fs::read_dir(&themes)
+            .map(|rd| {
+                let names: Vec<String> = rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+                !names.is_empty() && names.iter().all(|n| n.starts_with(".astryx-render-"))
+            })
+            .unwrap_or(false);
+    let _ = std::fs::create_dir_all(&dir);
+    let entry = dir.join(file);
+    IN_FLIGHT.with(|c| c.set(c.get() + 1));
+    let result = (|| -> R<(String, String)> {
+        let _ = std::fs::write(dir.join(RENDER_OWNER), format!("{}\n", serde_json::json!({"pid": std::process::id(), "space": process_space()})));
+        let stripped = crate::commands::template::source::replace_demo_media(source, "").map(|(s, _)| s).unwrap_or_else(|_| source.to_string());
+        let _ = std::fs::write(&entry, stripped);
+        let entry_s = super::project::s(&entry);
+        let page = render_page_of(&entry_s, file, open_layers);
+        let page = match page {
+            Ok(p) => p,
+            Err(e) => {
+                let missing = e.code == "ERR_RENDER_MISSING_DEPENDENCY";
+                let slow = e.code == "ERR_RENDER_TIMEOUT";
+                let message = if slow {
+                    format!("The components did not finish rendering within {} seconds, so the render was stopped. The theme files are written; only its pages were not rendered. The machine may be busy: run show again when it is less loaded.", EDITOR_RENDER_MS / 1000)
+                } else {
+                    format!(
+                        "Could not render the components with this project's React: {}{}",
+                        e.message,
+                        if missing { " The theme command renders components on the server, so react and react-dom must be installed." } else { "" }
+                    )
+                };
+                let suggestions = if missing { vec![super::err::sugg(super::project::install_line(&project.cwd, &["react".into(), "react-dom".into()]), "install them")] } else { vec![] };
+                return Err(super::err::aerr(message, suggestions, if missing { "ERR_RENDER_MISSING_DEPENDENCY" } else { "ERR_RENDER_FAILED" }));
+            }
+        };
+        let base = dir.file_name().unwrap().to_string_lossy().to_string();
+        let html = page.html.split(base.as_str()).collect::<Vec<_>>().join(".astryx-render");
+        let body = match html.find("<body>") {
+            Some(i) => &html[i + 6..],
+            None => &html[..],
+        };
+        let markup = match body.find("<script type=") {
+            Some(e) => body[..e].to_string(),
+            None => body.to_string(),
+        };
+        Ok((html, markup))
+    })();
+    let _ = std::fs::remove_file(&entry);
+    let left = IN_FLIGHT.with(|c| {
+        c.set(c.get() - 1);
+        c.get()
+    });
+    if left == 0 {
+        let _ = std::fs::remove_file(dir.join(RENDER_OWNER));
+    }
+    remove_empty_folder(if made_themes { &themes } else { &dir });
+    result
+}
+
+/// `renderPage(entry, {markupOnly, leaveLargeStyleAssets, openLayers})`.
+fn render_page_of(entry: &str, file: &str, open_layers: bool) -> Result<crate::commands::experimental::render::page::RenderedPage, crate::commands::experimental::render::page::RenderError> {
+    use crate::commands::experimental::render::{page, worker};
+    use crate::discovery::nodepath as np;
+    let dir = np::dirname(entry);
+    let served = if crate::discovery::release::run_choice(&dir).in_project {
+        None
+    } else {
+        crate::discovery::paths::require_core_dir(&dir).ok().map(|d| page::Served { dir: d, integrations: vec![] })
+    };
+    let root = {
+        let mut d = dir.clone();
+        loop {
+            if np::exists(&np::join2(&d, "package.json")) {
+                break d;
+            }
+            let up = np::dirname(&d);
+            if up == d {
+                break dir.clone();
+            }
+            d = up;
+        }
+    };
+    let title = jsr::replace(r"\.[^.]+$", "", file, "");
+    let msg = worker::run_worker_with(entry, &root, served.as_ref(), EDITOR_RENDER_MS, open_layers)?;
+    page::render_page(entry, Some(&title), &crate::cli::env::cli_version(), served.as_ref(), msg)
+}
+
+/// `buildPartData(project)`.
+pub fn build_part_data(project: &ThemeProject) -> R<Value> {
+    let (items, imports) = super::catalog::catalog_items(project);
+    let mut all = items;
+    all.push(super::catalog::Item { name: "sample-page".into(), label: String::new(), tree: super::catalog::sample_page() });
+    let source = super::catalog::page_source(&all, &imports, "catalog", "", "");
+    let (_, markup) = render_generated(project, "catalog.mjs", &source, true)?;
+    let css = core_stylesheet(project).unwrap_or_default();
+    let tokens: HashSet<String> = token_defaults(project).keys().cloned().collect();
+    let cli = crate::cli::env::cli_root();
+    Ok(part_data_of(project, &cli, &markup, &css, &tokens, all.len()))
+}
+
+/// Core's stylesheet (`@astryxdesign/core/astryx.css` as the app resolves it).
+fn core_stylesheet(project: &ThemeProject) -> Option<String> {
+    let from = super::project::s(&project.cwd.join("package.json"));
+    let file = crate::commands::experimental::render::page::resolve_served("@astryxdesign/core/astryx.css", &from, None)?;
+    std::fs::read_to_string(file).ok()
+}
+
+/// `partData(project)`: from the cache, or built and written there.
+pub fn part_data(project: &ThemeProject) -> R<Value> {
+    let Some(cache) = &project.cache_dir else { return build_part_data(project) };
+    let file = cache.join("parts.json");
+    if let Some(cached) = std::fs::read_to_string(&file).ok().and_then(|t| crate::js::jsonparse::parse(&t).ok()) {
+        let cli = crate::cli::env::cli_root();
+        let ok = cached.get("censusKey").and_then(|v| v.as_str()) == Some(census_key(&cli).as_str())
+            && cached.get("coreKey").and_then(|v| v.as_str()) == Some(project.core_key.as_str())
+            && cached.get("map").and_then(|m| m.as_object()).map(|m| m.values().all(|v| v.is_object())).unwrap_or(false)
+            && cached.get("pairs").map(|p| p.is_array()).unwrap_or(false);
+        if ok {
+            return Ok(cached);
+        }
+    }
+    let data = build_part_data(project)?;
+    if std::fs::create_dir_all(cache).is_ok() {
+        let part = cache.join(format!("parts.json.{}", run_name()));
+        if std::fs::write(&part, crate::json::stringify(&data, 0)).is_ok() {
+            let _ = std::fs::rename(&part, &file);
+        }
+    }
+    Ok(data)
+}
+
+/// `addCensusStates(project, parts)`: each `name=name` condition a part's own
+/// element is marked with that its doc does not list, less its visual props,
+/// joins the part's states.
+pub fn add_census_states(project: &ThemeProject, parts: &Value) {
+    let Some(map) = parts.get("map").and_then(|m| m.as_object()) else { return };
+    let mut named: Vec<(String, Vec<String>)> = vec![];
+    for (part, rec) in map {
+        let mut found: Vec<String> = vec![];
+        let attrs = rec.get("attrs").and_then(|a| a.as_object());
+        for by_cond in rec.get("at").and_then(|a| a.as_object()).map(|m| m.values().cloned().collect::<Vec<_>>()).unwrap_or_default() {
+            for cond in by_cond.as_object().map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default() {
+                let first = jsr::split(r"\s", "", &cond).into_iter().next().unwrap_or_default();
+                for pair in first.split(',') {
+                    if let Some(name) = jsr::group(r"^([a-z][\w-]*)=\1$", "", pair, 1) {
+                        if attrs.map(|a| a.contains_key(&name)).unwrap_or(false) && !found.contains(&name) {
+                            found.push(name);
+                        }
+                    }
+                }
+            }
+        }
+        if !found.is_empty() {
+            named.push((part.clone(), found));
+        }
+    }
+    let mut targets = project.targets.borrow_mut();
+    let mut census = project.census_states.borrow_mut();
+    for (part, names) in named {
+        let Some(t) = targets.iter_mut().find(|t| t["key"].as_str() == Some(part.as_str())) else { continue };
+        let props: Vec<String> = t["props"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+        for name in names {
+            let has = t["states"].as_array().map(|a| a.iter().any(|v| v.as_str() == Some(name.as_str()))).unwrap_or(false);
+            if !props.contains(&name) && !has {
+                if let Some(a) = t.get_mut("states").and_then(|v| v.as_array_mut()) {
+                    a.push(Value::String(name.clone()));
+                }
+                let seen = census.entry(part.clone()).or_default();
+                if !seen.contains(&name) {
+                    seen.push(name);
+                }
+            }
+        }
+    }
 }

@@ -10,6 +10,34 @@ use std::rc::Rc;
 
 pub struct Ctx {
     pub project: Rc<ThemeProject>,
+    pub parts: crate::json::Value,
+    /// Why the components could not be rendered, when they could not: the
+    /// checks that need the part data are then skipped, and say so.
+    pub unchecked: Option<String>,
+    pub unchecked_code: Option<String>,
+}
+
+/// `isRenderFailure(e)`.
+fn is_render_failure(e: &super::err::Fail) -> bool {
+    matches!(e.code(), Some("ERR_RENDER_FAILED" | "ERR_RENDER_MISSING_DEPENDENCY" | "ERR_RENDER_ASSET_TOO_LARGE"))
+}
+
+/// `reactCopies(project)`: the app's React and the one Core resolves, when
+/// they differ.
+fn react_copies(project: &ThemeProject) -> Option<(String, String)> {
+    use crate::commands::experimental::render::page::resolve_served;
+    let react_of = |from: &str| resolve_served("react/package.json", from, None).and_then(|f| std::fs::canonicalize(std::path::Path::new(&f).parent()?).ok()).map(|p| p.to_string_lossy().to_string());
+    let app = react_of(&super::project::s(&project.cwd.join("package.json")))?;
+    let core = react_of(&super::project::s(&project.core_dir.join("package.json")))?;
+    (app != core).then_some((app, core))
+}
+
+/// `renderCause(project, message)`.
+pub fn render_cause(project: &ThemeProject, message: &str) -> String {
+    match react_copies(project) {
+        Some((app, core)) => format!("{message} The likely cause: two copies of React, the app's ({app}) and the one Core resolves ({core}). Make Core resolve the app's React."),
+        None => message.to_string(),
+    }
 }
 
 /// `context(cwd)`.
@@ -17,11 +45,24 @@ pub fn context(cwd: &Path) -> R<Ctx> {
     require_project(cwd)?;
     refuse_themes_not_folder(cwd)?;
     let project = open_project(cwd)?;
-    if std::env::var("EDPROBE_CAT").is_ok() {
-        let (items, imports) = super::catalog::catalog_items(&project);
-        let mut all = items;
-        all.push(super::catalog::Item { name: "sample-page".into(), label: String::new(), tree: super::catalog::sample_page() });
-        std::fs::write("/tmp/edrs/catalog.mjs", super::catalog::page_source(&all, &imports, "catalog", "", "")).unwrap();
-    }
-    not_cloned("experimental theme editor: the part data of the installed Core")
+    let (parts, unchecked, unchecked_code) = match super::parts::part_data(&project) {
+        Ok(p) => {
+            super::parts::add_census_states(&project, &p);
+            (p, None, None)
+        }
+        Err(e) if is_render_failure(&e) => {
+            let a = e.astryx().unwrap();
+            let mut empty = crate::json::Map::new();
+            empty.insert("censusKey".into(), crate::json::Value::String(String::new()));
+            empty.insert("coreKey".into(), crate::json::Value::String(project.core_key.clone()));
+            empty.insert("map".into(), crate::json::Value::Object(crate::json::Map::new()));
+            empty.insert("pairs".into(), crate::json::Value::Array(vec![]));
+            empty.insert("rendered".into(), crate::json::Value::from(0));
+            empty.insert("items".into(), crate::json::Value::from(0));
+            (crate::json::Value::Object(empty), Some(render_cause(&project, &a.message)), Some(a.code.clone()))
+        }
+        Err(e) => return Err(e),
+    };
+    let _ = (&parts, &unchecked, &unchecked_code);
+    not_cloned("experimental theme editor: the compiler and the derived variables of the context")
 }

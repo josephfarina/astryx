@@ -11,6 +11,7 @@ use super::project::{install_line, plug_and_play_above, s};
 use crate::json::{Map, Value};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use indexmap::IndexMap;
 use std::rc::Rc;
 
 /// Bump when the shape of the cached component docs changes.
@@ -26,15 +27,17 @@ pub struct ThemeProject {
     /// The docs as cached: `{version, targets, vars, components}`.
     pub docs: Value,
     /// Each target with the value Core writes for each of its states.
-    pub targets: Vec<Value>,
+    pub targets: std::cell::RefCell<Vec<Value>>,
+    /// The states each target took from the census alone (addCensusStates).
+    pub census_states: std::cell::RefCell<IndexMap<String, Vec<String>>>,
 }
 
 impl ThemeProject {
     pub fn components(&self) -> &Map<String, Value> {
         self.docs["components"].as_object().expect("components")
     }
-    pub fn target(&self, key: &str) -> Option<&Value> {
-        self.targets.iter().find(|t| t["key"].as_str() == Some(key))
+    pub fn target(&self, key: &str) -> Option<Value> {
+        self.targets.borrow().iter().find(|t| t["key"].as_str() == Some(key)).cloned()
     }
 }
 
@@ -338,7 +341,7 @@ pub fn open_project(cwd: &Path) -> R<Rc<ThemeProject>> {
             t
         })
         .collect();
-    let project = Rc::new(ThemeProject { cwd: key.clone(), core_dir, core_version, core_key, cache_dir, theme_file, docs, targets });
+    let project = Rc::new(ThemeProject { cwd: key.clone(), core_dir, core_version, core_key, cache_dir, theme_file, docs, targets: std::cell::RefCell::new(targets), census_states: Default::default() });
     PROJECTS.with(|ps| ps.borrow_mut().push((key, project.clone())));
     Ok(project)
 }
