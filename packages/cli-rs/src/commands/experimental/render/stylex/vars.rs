@@ -32,7 +32,7 @@ pub fn var_ref(file_name: &str, export_name: &str, key: &str) -> String {
     if key.starts_with("--") {
         return format!("var({key})");
     }
-    format!("var(--x{})", hash(&format!("{file_name}//{export_name}.{key}")))
+    format!("var(--{}{})", super::CLASS_NAME_PREFIX, hash(&format!("{file_name}//{export_name}.{key}")))
 }
 
 fn collect(name_hash: &str, value: &Value, at_rules: &[String], out: &mut Vec<(String, Vec<String>)>) -> Result<(), StylexError> {
