@@ -3,11 +3,12 @@
 //! and page-worker.mjs's `drawLayers`, `drawOpenLayers` and `nestedLayers`,
 //! as the worker glue runs them in the native document (dom.rs).
 
-/// The module loaded before React: it counts the immediates the thread
-/// queues (so a read knows when React has no task left), gives the page the
-/// global that asks for a part drawn open in place, and puts a document in
-/// place while React DOM's client loads (`withLoadDocument`), which reads
-/// what the document supports as it loads.
+/// The module run before the page loads, on its own: it counts the
+/// immediates the thread queues (so a read knows when React has no task
+/// left), gives the page the global that asks for a part drawn open in
+/// place, and loads React DOM's client with a document in place
+/// (`withLoadDocument`), as the client reads what the document supports as
+/// it loads.
 pub const LAYER_PRE: &str = r#"const g = globalThis;
 const COUNTED = Symbol.for('astryx.render.counted-immediate');
 const nativeImmediate = g.setImmediate;
@@ -42,25 +43,27 @@ g.__astryxRenderLayer = (element, how = false) =>
 st.had = {window: Object.getOwnPropertyDescriptor(g, 'window'), document: Object.getOwnPropertyDescriptor(g, 'document')};
 st.timeStamp = Object.getOwnPropertyDescriptor(console, 'timeStamp');
 console.timeStamp = undefined;
-try {
-  const window = g.__astryxDom.install();
-  if (!('oninput' in window.document)) window.document.oninput = null;
-  g.window = window;
-  g.document = window.document;
-} catch {
-  // No document to load the client with: nothing is drawn with it either.
+// React DOM's client, loaded now, with the document in place; the globals
+// as they were after it.
+export async function run(clientSpec) {
+  try {
+    const window = g.__astryxDom.install();
+    if (!('oninput' in window.document)) window.document.oninput = null;
+    g.window = window;
+    g.document = window.document;
+    await import(clientSpec);
+  } catch {
+    // No client to load (no react-dom): nothing is drawn with it either.
+  } finally {
+    if (st.had.window) Object.defineProperty(g, 'window', st.had.window);
+    else delete g.window;
+    if (st.had.document) Object.defineProperty(g, 'document', st.had.document);
+    else delete g.document;
+    if (st.timeStamp) Object.defineProperty(console, 'timeStamp', st.timeStamp);
+    else delete console.timeStamp;
+  }
+  return true;
 }
-"#;
-
-/// The module loaded after React DOM's client: the globals as they were.
-pub const LAYER_POST: &str = r#"const g = globalThis;
-const st = g.__astryxLayerState;
-if (st.had.window) Object.defineProperty(g, 'window', st.had.window);
-else delete g.window;
-if (st.had.document) Object.defineProperty(g, 'document', st.had.document);
-else delete g.document;
-if (st.timeStamp) Object.defineProperty(console, 'timeStamp', st.timeStamp);
-else delete console.timeStamp;
 "#;
 
 /// The layer drawing, run after the server render. Needs `chartDocument`

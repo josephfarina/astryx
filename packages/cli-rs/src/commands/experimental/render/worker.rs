@@ -494,16 +494,12 @@ pub fn run_worker_with(entry: &str, root: &str, served: Option<&Served>, timeout
     };
     let spec_of = |name: &str| plan.aliases.iter().find(|(s, _)| s == name).map(|(_, f)| f.to_string_lossy().to_string()).or_else(|| resolve_file(name, entry)).unwrap_or_else(|| name.to_string());
     let pre = stubs.join("layer-pre.mjs");
-    let post = stubs.join("layer-post.mjs");
     std::fs::write(&pre, super::layers::LAYER_PRE).map_err(|e| rerr("ERR_RENDER_FAILED", format!("The page could not be rendered: {e}")))?;
-    std::fs::write(&post, super::layers::LAYER_POST).map_err(|e| rerr("ERR_RENDER_FAILED", format!("The page could not be rendered: {e}")))?;
-    // React DOM's client loads first, in a document of its own (the layer
-    // modules around it); the overlays are drawn with it after the render.
+    // React DOM's client loads first, in a document of its own (layer-pre,
+    // run before the page); the overlays are drawn with it after the render.
     let preamble = format!(
-        "import {};\nimport * as layerClient from {};\nimport {};\nimport {{flushSync as layerFlushSync}} from {};\n",
-        q(&pre.to_string_lossy()),
+        "import * as layerClient from {};\nimport {{flushSync as layerFlushSync}} from {};\n",
         q(&spec_of("react-dom/client")),
-        q(&post.to_string_lossy()),
         q(&spec_of("react-dom")),
     );
     let layer_code = format!("{}\n{}\n", if plan.has_charts { "" } else { super::charts::CHART_DRAW }, super::layers::LAYER_DRAW);
@@ -559,6 +555,7 @@ pub fn run_worker_with(entry: &str, root: &str, served: Option<&Served>, timeout
     super::dom::install_hooks();
     crate::js::capture_console(true);
     crate::js::record_loads(true);
+    let _ = crate::js::call_export(&pre, &["run"], &[crate::json::Value::String(spec_of("react-dom/client"))], &opts);
     let r = crate::js::call_export(&glue, &["run"], &args, &opts);
     let loads = crate::js::record_loads(false);
     let console = crate::js::capture_console(false);
