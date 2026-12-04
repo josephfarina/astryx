@@ -403,7 +403,7 @@ pub fn import_user_module(file: &str) -> Result<crate::js::Namespace, String> {
 pub fn load_manifest(file: &str, label: &str) -> Result<LoadedManifest, String> {
     let ns = import_user_module(file)?;
     let undefined = zod::undefined();
-    let raw = ns.get("default").cloned().unwrap_or_else(|| undefined.clone());
+    let raw = crate::js::default_export(&ns, std::path::Path::new(file)).unwrap_or_else(|| undefined.clone());
     if super::docmod::is_undefined(Some(&raw)) {
         return Err(no_default_export_message(file, label, &ns));
     }

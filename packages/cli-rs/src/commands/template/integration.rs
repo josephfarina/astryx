@@ -45,7 +45,7 @@ fn declared_replacement(doc_path: &str, id: &str) -> Option<String> {
         return str_of(&doc, "replaces");
     }
     if let Ok(ns) = crate::discovery::docmod::import_doc_module(doc_path) {
-        if let Some(raw) = ns.get("default") {
+        if let Some(raw) = &crate::js::default_export(&ns, std::path::Path::new(doc_path)) {
             if raw.is_object() && !crate::discovery::docmod::is_undefined(Some(raw)) {
                 return raw.get("replaces").and_then(|v| v.as_str()).map(String::from);
             }

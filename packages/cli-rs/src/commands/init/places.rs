@@ -384,7 +384,7 @@ pub fn read_project_places(project_root: &str) -> Vec<Place> {
     let config = (|| -> Result<Option<Value>, String> {
         let Some(path) = crate::discovery::project::find_config_path(project_root)? else { return Ok(None) };
         let ns = crate::discovery::docmod::with_fresh_imports(|| crate::discovery::integrations::import_user_module(&path))?;
-        let raw = ns.get("default").cloned().unwrap_or_else(crate::discovery::zod::undefined);
+        let raw = crate::js::default_export(&ns, std::path::Path::new(&path)).unwrap_or_else(crate::discovery::zod::undefined);
         crate::discovery::project::parse_config(&raw, "astryx.config").map(Some)
     })();
     match config {

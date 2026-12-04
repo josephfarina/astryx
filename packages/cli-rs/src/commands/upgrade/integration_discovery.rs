@@ -116,7 +116,7 @@ pub fn discover_integration_codemods(records: &[Record]) -> Result<Vec<(String, 
                 }
                 id_to_version.push((id.clone(), version.clone()));
                 let ns = integ::import_user_module(&file.display().to_string())?;
-                let def = ns.get("default").cloned().unwrap_or_else(zod::undefined);
+                let def = crate::js::default_export(&ns, &file).unwrap_or_else(zod::undefined);
                 let parsed = zod::safe_parse(&codemod_schema(), &def).map_err(|issues| zod::format_zod_error(&item_label, &issues))?;
                 let entry = IntegrationCodemod {
                     id: id.clone(),

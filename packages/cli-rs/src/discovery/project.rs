@@ -346,7 +346,7 @@ impl Project {
         let mut loaded: Vec<Record> = Vec::new();
         if let Some(cp) = &config_path {
             let ns = integ::import_user_module(cp)?;
-            let raw = ns.get("default").cloned().unwrap_or_else(zod::undefined);
+            let raw = crate::js::default_export(&ns, std::path::Path::new(cp)).unwrap_or_else(zod::undefined);
             config = parse_config(&raw, "astryx.config")?;
             with_handles(&mut config, cp);
             specs = config
