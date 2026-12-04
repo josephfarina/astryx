@@ -84,7 +84,7 @@ pub fn normal_value(thing: &str, value: &str) -> String {
 pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     let mut value: Option<String> = value.map(String::from);
     let dial = tables::dial(thing).is_some();
-    if dial {
+    if dial && (flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || flags.only || unset || thing == "headings") {
         return not_cloned("experimental theme editor: the checks of a dial with a scope");
     }
     if let (false, Some(v)) = (unset, value.clone()) {
@@ -96,8 +96,21 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
                 Extra::run([set_line(slug, thing, &format!("light-dark({}, {})", near[1].clone().unwrap_or_default(), near[2].clone().unwrap_or_default()), &Scope::of_flags(flags).without_mode(), false)]),
             ));
         }
-        if super::gate::color_opacities_as_css(&v).is_some() {
-            return not_cloned("experimental theme editor: a color typed with a Tailwind opacity");
+        if let Some((as_css, clear, unread)) = super::gate::color_opacities_as_css(&v) {
+            let names = |l: &[super::gate::Opacity]| l.iter().map(|x| format!("\"{}\"", x.typed)).collect::<Vec<_>>().join(", ");
+            let message = if !unread.is_empty() {
+                format!("{} {} with an opacity after the slash, as Tailwind writes it; CSS writes a color at an opacity as rgb(r g b / alpha), such as rgb(59 130 246 / 0.2). Give the color written out at that opacity.", names(&unread), if unread.len() > 1 { "are colors" } else { "is a color" })
+            } else {
+                format!(
+                    "{} {} with an opacity after the slash, as Tailwind writes it; CSS writes {} as {}.",
+                    names(&clear),
+                    if clear.len() > 1 { "are colors" } else { "is a color" },
+                    if clear.len() > 1 { "them" } else { "it" },
+                    clear.iter().map(|x| x.color.clone().unwrap_or_default()).collect::<Vec<_>>().join(", ")
+                )
+            };
+            let run = if !unread.is_empty() { format!("{} {thing}", how()) } else { set_line(slug, thing, &as_css, &Scope::of_flags(flags), false) };
+            return Err(refuse("ERR_THEME_BAD_VALUE", &message, Extra::run([run])));
         }
         if jsr::test(r"\b(?:NaN|undefined)\b", "", &v) {
             return Err(refuse(
@@ -140,7 +153,23 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
                 ));
             }
             if thing == "font-family" {
-                return not_cloned("experimental theme editor: the checks of a part's font-family as typed");
+                // A list with a comma missing before its generic family, or a
+                // generic written with a space: the list meant.
+                if let Some((fixed, why)) = tv::font_list_meant(&v) {
+                    return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{v}\" names a family that exists nowhere: {why}."), Extra::run([set_line(slug, thing, &fixed, &Scope::of_flags(flags), false)])));
+                }
+                // A font dial word that names no family: a part's
+                // font-family takes the stack it stands for.
+                let word = jsr::trim(&v).to_lowercase();
+                if let (Some(stack), Some((family, _))) = (super::font::font_stack(&word), super::font::font_preset(&word)) {
+                    if family.to_lowercase() != word && !super::font::is_system_family(&word) {
+                        return Err(refuse(
+                            "ERR_THEME_BAD_VALUE",
+                            &format!("\"{}\" is a font dial word, not a family: no font is named that. font-family takes the families it stands for ({stack}).", jsr::trim(&v)),
+                            Extra::run([set_line(slug, thing, &stack, &Scope::of_flags(flags), false)]),
+                        ));
+                    }
+                }
             }
         }
         value = Some(v);
@@ -365,14 +394,64 @@ fn check_one(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option
     if (s.contains_key("when") || s.contains_key("state")) && !s.contains_key("on") {
         return Err(refuse("ERR_MISSING_ARGUMENT", "--when and --state need --on <part>.", Extra::run([format!("{} --list parts", how())])));
     }
-    if s.contains_key("only") && !s.contains_key("on") {
-        return not_cloned("experimental theme editor: --only with no part");
+    if s.contains_key("only") {
+        return not_cloned("experimental theme editor: the checks of --only (onlyMeans, onlyFits)");
+    }
+    // A control that grows with its content takes its top and bottom
+    // padding from its size's height: those sides alone change nothing.
+    if let Some(on) = sv(&s, "on") {
+        if jsr::test(r"^padding-(top|bottom|block(-start|-end)?)$", "", &super::names::kebab(thing)) {
+            let when = sv(&s, "when");
+            let reached = super::compile::parts::parts_of(ctx, &s, None);
+            if !reached.is_empty() && reached.iter().all(|t| super::compile::parts::grows_with_content(ctx, t, when.as_deref()) && super::compile::parts::not_growing_whens(ctx, t, when.as_deref()).is_empty()) {
+                return Err(refuse(
+                    "ERR_THEME_NO_EFFECT",
+                    &format!("{on} keeps Core's top and bottom padding, so a theme's padding never makes it taller than the other controls at its size; {thing} changes nothing on it. Set its height instead: {P} set {slug} height <length> --on {on} (every control's height at that size; add --only for {on} alone)."),
+                    Extra::run([format!("{} height", how())]),
+                ));
+            }
+        }
+    }
+    // A control's height is the size every control shares: a word cannot
+    // be one, and a value that reads the size token would read itself.
+    if !unset && !flags.saved {
+        if let Some((size, token, own, setting)) = shared_control_height(ctx, &s) {
+            let on = sv(&s, "on").unwrap_or_default();
+            let typed = value.unwrap_or("");
+            if !super::missed::heights::control_height_value(typed) {
+                return Err(refuse(
+                    "ERR_THEME_BAD_VALUE",
+                    &format!(
+                        "{typed} is not a size, and a height on {on} {}: give a length, as in {P} set {slug} height <length> --on {on}{}.",
+                        if own { format!("is written as its own size token ({token})") } else { "is the size every control takes (buttons, inputs, selectors, input groups)".to_string() },
+                        if own { " --only" } else { "" }
+                    ),
+                    Extra::run([format!("{} height", how())]),
+                ));
+            }
+            let _ = size;
+            if let Some(path) = height_token_loop(data, &token, own, &setting, typed) {
+                let shown = if path.len() > 1 { format!("{}, which reads ", path[..path.len() - 1].join(", which reads ")) } else { String::new() };
+                return Err(refuse(
+                    "ERR_THEME_BAD_VALUE",
+                    &format!(
+                        "{typed} reads {shown}{token}, which is the token this height is written as, so it would read itself: give a length, as in {P} set {slug} height <length> --on {on}{}{}.",
+                        sv(&s, "when").map(|w| format!(" --when {w}")).unwrap_or_default(),
+                        if own { " --only" } else { "" }
+                    ),
+                    Extra::run([format!("{} height", how())]),
+                ));
+            }
+        }
     }
     if s.contains_key("on") {
         check_part::check_part_scope(ctx, slug, data, &mut s, flags, &v, unset)?;
     }
-    if !unset && (thing == "corners" || thing == "spacing") {
+    if !unset && (thing == "corners" || thing == "spacing") && jsr::test(r"^(rounder|softer|bigger|larger|curvier|more rounded|sharper|squarer|smaller|tighter|harder|less rounded|roomier|looser|wider|airier|more spacious|denser|narrower|more compact|closer)$", "", &v.to_lowercase()) {
         return not_cloned("experimental theme editor: a dial step word with a scope");
+    }
+    if tables::dial(thing).is_some() {
+        return dial_with_mode(slug, thing, &v, s);
     }
     let step = v == "more" || v == "less";
     if thing.starts_with("--") {
@@ -397,4 +476,105 @@ pub fn near_tokens(ctx: &Ctx, thing: &str, tokens: &Map<String, Value>) -> Vec<S
             !typed.iter().enumerate().any(|(i, w)| Some(w) != near_words.get(i) && known(&jsr::replace("s$", "", w, "")))
         })
         .collect()
+}
+
+/// The DIALS branch of `checkOne` for a whole-theme dial given --mode: a
+/// dial is the same in both modes, and a color dial makes both from one
+/// color, so --mode is refused with the line that takes it.
+fn dial_with_mode(slug: &str, thing: &str, v: &str, mut s: Map<String, Value>) -> R<Map<String, Value>> {
+    s.insert("source".into(), Value::String("dial".into()));
+    let Some(mode) = s.get("mode").and_then(|m| m.as_str()).map(String::from) else {
+        return not_cloned("experimental theme editor: the checks of a dial with a scope");
+    };
+    if ["surfaces", "buttons", "badges", "type"].contains(&thing) {
+        return Err(refuse("ERR_THEME_NO_MODE", &format!("{thing} is the same in light and dark; drop --mode."), Extra::run([format!("{P} set {slug} {thing} {}", q(v))])));
+    }
+    if tables::palette_dials().iter().any(|d| *d == thing) {
+        let token = crate::commands::theme_build::palette::mapping::palette_token(thing);
+        let value = q(if v.is_empty() { "#7c3aed" } else { v });
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            &format!("{thing} generates the colors of the whole theme, light and dark from one color; drop --mode. For an exact color on one part or in one mode, set the token itself."),
+            Extra::run([format!("{P} set {slug} {token} {value} --mode {mode}")]),
+        ));
+    }
+    let sc = Scope::of_setting(&s).without_mode();
+    Err(refuse("ERR_THEME_NO_MODE", &format!("{thing} is not a color, so it is the same in light and dark; drop --mode."), Extra::run([set_line(slug, thing, v, &sc, false)])))
+}
+
+/// `sharedControlHeight(ctx, {...s, source: 'property'})`: the size token a
+/// height set on a control is written as: (size, token, own, setting).
+fn shared_control_height(ctx: &Ctx, s: &Map<String, Value>) -> Option<(String, String, bool, Map<String, Value>)> {
+    let on = s.get("on").and_then(|v| v.as_str())?;
+    if s.contains_key("state") {
+        return None;
+    }
+    let mut as_prop = s.clone();
+    as_prop.insert("source".into(), Value::String("property".into()));
+    if !super::compile::parts::is_control_height(ctx, &as_prop) || !super::missed::heights::names_controls(ctx, on) {
+        return None;
+    }
+    let only = super::compile::js::truthy(s, "only");
+    let groups = super::compile::parts::groups_of(ctx);
+    if only && !groups.get("controls").map(|c| c.iter().any(|x| x == on)).unwrap_or(false) {
+        return None;
+    }
+    let size = match s.get("when").and_then(|v| v.as_str()) {
+        None => "md".to_string(),
+        Some(w) => jsr::exec(r"^size:(sm|md|lg)$", "", w)?[1].clone()?,
+    };
+    let token = format!("--size-element-{size}");
+    if !super::parts::token_defaults(&ctx.project).contains_key(&token) {
+        return None;
+    }
+    let mut setting = Map::new();
+    setting.insert("thing".into(), Value::String(token.clone()));
+    setting.insert("value".into(), Value::String(super::jsv::string(s.get("value"))));
+    setting.insert("source".into(), Value::String("token".into()));
+    setting.insert("on".into(), Value::String(if only { on.to_string() } else { "controls".to_string() }));
+    if only && super::compile::js::only_means(Some(on)) == "member" {
+        setting.insert("only".into(), Value::Bool(true));
+    }
+    if let Some(m) = s.get("mode") {
+        setting.insert("mode".into(), m.clone());
+    }
+    Some((size, token, only, setting))
+}
+
+/// `heightTokenLoop(data, asToken, value)`: the tokens a control height
+/// written as a size token reads on its way back to that token.
+fn height_token_loop(data: &ThemeData, token: &str, own: bool, setting: &Map<String, Value>, value: &str) -> Option<Vec<String>> {
+    let on = setting.get("on").and_then(|v| v.as_str()).unwrap_or("");
+    let scopes: Vec<&str> = if own { vec!["controls", on] } else { vec!["controls"] };
+    let mut held: indexmap::IndexMap<String, String> = indexmap::IndexMap::new();
+    for sc in &scopes {
+        for x in &data.settings {
+            if x.str("source") == Some("token") && x.str("on") == Some(*sc) && !super::compile::js::truthy(&x.fields, "when") && !super::compile::js::truthy(&x.fields, "state") && x.fields.get("mode").and_then(|m| m.as_str()) == setting.get("mode").and_then(|m| m.as_str()) {
+                held.insert(x.str("thing").unwrap_or("").to_string(), super::jsv::string(x.fields.get("value")));
+            }
+        }
+    }
+    held.insert(token.to_string(), value.to_string());
+    let refs = |v: &str| -> Vec<String> { jsr::match_all(&format!(r"var\(\s*({})", tv::CUSTOM_PROPERTY), "gi", v).into_iter().map(|m| m[1].clone().unwrap_or_default()).collect() };
+    let mut seen: Vec<String> = vec![];
+    fn walk(v: &str, path: Vec<String>, token: &str, held: &indexmap::IndexMap<String, String>, seen: &mut Vec<String>, refs: &dyn Fn(&str) -> Vec<String>) -> Option<Vec<String>> {
+        for t in refs(v) {
+            if t == token {
+                let mut p = path.clone();
+                p.push(t);
+                return Some(p);
+            }
+            if seen.contains(&t) || !held.contains_key(&t) {
+                continue;
+            }
+            seen.push(t.clone());
+            let mut p = path.clone();
+            p.push(t.clone());
+            if let Some(found) = walk(&held[&t], p, token, held, seen, refs) {
+                return Some(found);
+            }
+        }
+        None
+    }
+    walk(value, vec![], token, &held, &mut seen, &refs)
 }
