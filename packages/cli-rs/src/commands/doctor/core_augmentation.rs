@@ -1,9 +1,7 @@
 //! The files that augment Core's modules for a project's pages (port of
 //! `projectAugmentations` in `foundation/discovery/core-augmentation-points.mjs`,
-//! the part the Core props check reads: which files augment Core, and whether
-//! the read saw every place TypeScript reads).
-// TEMP: replace with the render lane's port of core-augmentation-points.mjs,
-// which also collects the keys each interface gains.
+//! which files augment Core, the keys each interface gains, and whether the
+//! read saw every place TypeScript reads).
 
 use super::ts_paths::program_roots_for;
 use crate::discovery::nodepath as np;
@@ -29,12 +27,15 @@ fn is_declaration_file(name: &str) -> bool {
 pub struct Augmentations {
     pub complete: bool,
     pub files: Vec<String>,
+    /// The keys each augmented Core interface gains, by interface name.
+    pub keys: indexmap::IndexMap<String, Vec<String>>,
 }
 
 struct State {
     candidates: usize,
     complete: bool,
     files: Vec<String>,
+    keys: indexmap::IndexMap<String, Vec<String>>,
 }
 
 #[derive(PartialEq)]
@@ -63,7 +64,7 @@ fn place_in_walk(project_dir: &str, target: &str) -> Place {
 /// `projectAugmentations(projectDir, file)`: the files that augment Core for
 /// the page `file`, and whether every place was read.
 pub fn project_augmentations(project_dir: &str, file: &str) -> Augmentations {
-    let mut state = State { candidates: 0, complete: true, files: vec![] };
+    let mut state = State { candidates: 0, complete: true, files: vec![], keys: indexmap::IndexMap::new() };
     let roots = program_roots_for(file).unwrap_or_default();
     if roots.iter().any(|root| place_in_walk(project_dir, root) == Place::Outside) {
         state.complete = false;
@@ -78,7 +79,7 @@ pub fn project_augmentations(project_dir: &str, file: &str) -> Augmentations {
         }
         match std::fs::metadata(root) {
             Ok(m) if m.is_dir() => read_tree(root, is_source_file, &mut state),
-            Ok(m) if m.is_file() && is_source_file(root) => match read_augmentations(root) {
+            Ok(m) if m.is_file() && is_source_file(root) => match read_augmentations(root, &mut state.keys) {
                 Read::Failed => state.complete = false,
                 Read::Read => state.files.push(root.clone()),
                 Read::None => {}
@@ -95,7 +96,7 @@ pub fn project_augmentations(project_dir: &str, file: &str) -> Augmentations {
         }
         read_tree(&dir, is_declaration_file, &mut state);
     }
-    Augmentations { complete: state.complete, files: state.files }
+    Augmentations { complete: state.complete, files: state.files, keys: state.keys }
 }
 
 /// `astryxDependencyDirs(projectDir)`: the declared packages that depend on
@@ -153,7 +154,7 @@ fn read_tree(root: &str, pattern: fn(&str) -> bool, state: &mut State) {
             if entry.is_dir {
                 folders.push(file);
             } else if pattern(&entry.name) && (entry.is_file || linked.as_ref().is_some_and(|m| m.is_file())) {
-                match read_augmentations(&file) {
+                match read_augmentations(&file, &mut state.keys) {
                     Read::None => continue,
                     Read::Failed => {
                         state.complete = false;
@@ -180,8 +181,9 @@ enum Read {
 }
 
 /// `readAugmentations(file, keys)`: whether a file can augment Core (its text
-/// names Core in a `declare module`) and parses.
-fn read_augmentations(file: &str) -> Read {
+/// names Core in a `declare module`) and parses, adding the keys each Core
+/// interface it augments gains.
+fn read_augmentations(file: &str, keys: &mut indexmap::IndexMap<String, Vec<String>>) -> Read {
     let Ok(bytes) = std::fs::read(file) else { return Read::Failed };
     let text = String::from_utf8_lossy(&bytes);
     if !text.contains(CORE_PACKAGE) || crate::doctor_re!(r"\bdeclare\s+module\b").find(&text).is_none() {
@@ -193,6 +195,43 @@ fn read_augmentations(file: &str) -> Read {
     let ret = oxc::parser::Parser::new(&alloc, &text, source_type).parse();
     if ret.fatal_error {
         return Read::Failed;
+    }
+    use oxc::ast::ast::{Declaration, PropertyKey, Statement, TSSignature};
+    for statement in &ret.program.body {
+        let Statement::TSExternalModuleDeclaration(module) = statement else { continue };
+        let target = module.id.value.as_str().unwrap_or("");
+        if target != CORE_PACKAGE && !target.starts_with("@astryxdesign/core/") {
+            continue;
+        }
+        let Some(block) = &module.body else { continue };
+        for member in &block.body {
+            let declaration = match member {
+                Statement::ExportDeclaration(e) => match &e.declaration {
+                    Declaration::TSInterfaceDeclaration(i) => i,
+                    _ => continue,
+                },
+                Statement::TSInterfaceDeclaration(i) => i,
+                _ => continue,
+            };
+            let added = keys.entry(declaration.id.name.to_string()).or_default();
+            for property in &declaration.body.body {
+                let TSSignature::TSPropertySignature(p) = property else { continue };
+                if p.computed {
+                    continue;
+                }
+                let key = match &p.key {
+                    PropertyKey::StringLiteral(s) => s.value.as_str().map(String::from),
+                    PropertyKey::StaticIdentifier(i) => Some(i.name.to_string()),
+                    PropertyKey::NumericLiteral(n) => Some(crate::json::js_number_to_string(n.value)),
+                    _ => None,
+                };
+                if let Some(key) = key {
+                    if !added.contains(&key) {
+                        added.push(key);
+                    }
+                }
+            }
+        }
     }
     Read::Read
 }
