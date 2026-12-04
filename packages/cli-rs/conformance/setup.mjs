@@ -469,6 +469,7 @@ export async function setup({force = false} = {}) {
   }
   if (fs.existsSync(path.join(FIXTURES, '.complete'))) {
     touchFixtures();
+    markCurrentFixtures();
     return false;
   }
   // Build beside the final folder, then rename it in: lanes share the box.
@@ -505,7 +506,18 @@ export async function setup({force = false} = {}) {
     fs.rmSync(tmp, {recursive: true, force: true});
     if (!fs.existsSync(path.join(FIXTURES, '.complete'))) throw e;
   }
+  markCurrentFixtures();
   return true;
+}
+
+/**
+ * Name the fixtures folder this checkout builds, for the crate's oracle tests:
+ * the folder name is a hash of the fixture sources, so it changes whenever any
+ * fixture does, and a test reads the current one rather than the one its
+ * recording was made on.
+ */
+function markCurrentFixtures() {
+  writeFile(path.join(DATA, 'fixtures-current'), `${path.basename(FIXTURES)}\n`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

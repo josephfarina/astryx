@@ -64,8 +64,13 @@ pub fn recording(module: &str, name: &str) -> (Value, Places) {
     std::fs::create_dir_all(&scratch).unwrap();
     let scratch = scratch.canonicalize().unwrap().to_string_lossy().into_owned();
     let repo = std::path::Path::new(&cli_root()).join("../..").canonicalize().unwrap().to_string_lossy().into_owned();
+    // The recording names the fixtures folder it was made on; any fixture
+    // change renames the folder, so read the one setup.mjs built last. A
+    // fixture change that alters a value fails the comparison, which asks for
+    // a new recording.
+    let current = std::fs::read_to_string(conformance_data().join("fixtures-current")).ok();
     let fixtures = rec["fixtures"].as_str().map(|f| {
-        let dir = conformance_data().join(f);
+        let dir = conformance_data().join(current.as_deref().map(str::trim).filter(|c| !c.is_empty()).unwrap_or(f));
         assert!(
             dir.join(".complete").exists(),
             "{} is not built: run conformance/setup.mjs, or rerun scripts/{name}-oracle.mjs if setup changed",
