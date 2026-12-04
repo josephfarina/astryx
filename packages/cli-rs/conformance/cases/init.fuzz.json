@@ -37,5 +37,13 @@
       "/tmp/x"
     ],
     "fixture": "app"
+  },
+  {
+    "id": "fuzz_init_--all@yarnpnpzip",
+    "args": [
+      "init",
+      "--all"
+    ],
+    "fixture": "yarnpnpzip"
   }
 ]
