@@ -149,10 +149,8 @@ pub fn made_by_editor(file: &Path) -> bool {
 
 /// `readHistory(file).steps.length`, for a history not there.
 pub fn history_steps(file: &Path) -> R<usize> {
-    if !exists(file) {
-        return Ok(0);
-    }
-    not_cloned("experimental theme editor: reading a theme's undo history")
+    let cwd = file.parent().and_then(|d| d.parent()).and_then(|d| d.parent()).unwrap_or(file);
+    Ok(super::load::read_history(cwd, file)?.len())
 }
 
 pub const NEW_MARKER: &str = ".astryx-new.json";
@@ -186,12 +184,14 @@ fn quote_slice(s: &str, n: usize) -> String {
     jsr::slice16(s, 0, n)
 }
 
-/// What `loadTheme` returns. Only its refusals are cloned so far.
-pub struct ThemeData;
-
 /// `loadTheme(cwd, slug, skip)`: the settings of a theme, or a refusal
 /// naming the command that makes it.
-pub fn load_theme(cwd: &Path, slug: &str) -> R<ThemeData> {
+pub fn load_theme(cwd: &Path, slug: &str) -> R<super::types::ThemeData> {
+    load_theme_skip(cwd, slug, &super::load::Skip::None)
+}
+
+/// `loadTheme(cwd, slug, skip)`.
+pub fn load_theme_skip(cwd: &Path, slug: &str, skip: &super::load::Skip) -> R<super::types::ThemeData> {
     refuse_themes_not_folder(cwd)?;
     if !slug_ok(slug) {
         return Err(bad_name(cwd, slug));
@@ -200,7 +200,7 @@ pub fn load_theme(cwd: &Path, slug: &str) -> R<ThemeData> {
     if !exists(&f.settings) {
         return Err(missing_theme(cwd, slug, &f)?);
     }
-    not_cloned("experimental theme editor: loading a theme's settings")
+    super::load::load_saved(cwd, slug, skip)
 }
 
 /// The refusal of a name that is no theme name (`loadTheme`'s first branch).

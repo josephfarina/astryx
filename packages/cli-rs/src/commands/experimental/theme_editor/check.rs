@@ -651,6 +651,11 @@ fn scale(key: &str) -> Vec<(String, f64)> {
     tables::data()[key].as_array().unwrap().iter().map(|r| (r[0].as_str().unwrap().to_string(), r[1].as_f64().unwrap())).collect()
 }
 
+/// `cornersPlain(v)`, for the settings loader.
+pub fn corners_plain_pub(v: &str) -> Option<String> {
+    corners_plain(v)
+}
+
 /// `cornersPlain(v)`: a rung, or a size in px.
 fn corners_plain(v: &str) -> Option<String> {
     let lower = jsr::trim(v).to_lowercase();

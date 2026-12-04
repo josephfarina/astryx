@@ -14,6 +14,7 @@ pub mod compile;
 pub mod compiler;
 pub mod parts;
 pub mod partvalues;
+pub mod load;
 pub mod preview;
 pub mod context;
 pub mod css;

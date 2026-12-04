@@ -194,6 +194,11 @@ pub fn only_fits(s: &Obj, ctx: Option<&Ctx>) -> bool {
     only_height_shape(s) && group(ctx, on).is_none() && is_control_height(ctx, s) && group(ctx, "controls").unwrap_or_default().iter().any(|x| x == on)
 }
 
+/// `onlyReadNote(s)`, for the settings loader.
+pub fn only_read_note_pub(s: &Obj) -> String {
+    only_read_note(s)
+}
+
 fn only_read_note(s: &Obj) -> String {
     let mut q = s.clone();
     q.insert("value".into(), Value::String("?".into()));
@@ -203,6 +208,11 @@ fn only_read_note(s: &Obj) -> String {
         templ(s.get("on")),
         auto_spread().join(" and ")
     )
+}
+
+/// `dropEarlierOfRead(data, read, notes)`, for the settings loader.
+pub fn drop_earlier_of_read_pub(data: &mut ThemeData, read: &[usize], notes: &mut Vec<String>) {
+    drop_earlier_of_read(data, read, notes)
 }
 
 fn drop_earlier_of_read(data: &mut ThemeData, read: &[usize], notes: &mut Vec<String>) {
