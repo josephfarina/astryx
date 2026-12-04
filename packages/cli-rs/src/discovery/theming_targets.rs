@@ -39,22 +39,20 @@ pub fn doc_files(dir: &Path) -> Vec<std::path::PathBuf> {
 }
 
 fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
-    let mut entries: Vec<_> = rd.flatten().collect();
+    // Through nodepath, so a Core inside a Plug'n'Play zip lists as PnP's fs shows it.
+    let Some(mut entries) = super::nodepath::read_dir(&dir.to_string_lossy()) else { return };
     // readdirSync lists names in byte order on the file systems the CLI runs on.
-    entries.sort_by_key(|e| e.file_name());
+    entries.sort_by(|a, b| a.name.as_bytes().cmp(b.name.as_bytes()));
     for e in entries {
-        let name = e.file_name().to_string_lossy().into_owned();
-        let full = e.path();
-        let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
-        if is_dir {
-            if name == "node_modules" || name == "__tests__" {
+        let full = dir.join(&e.name);
+        if e.is_dir {
+            if e.name == "node_modules" || e.name == "__tests__" {
                 continue;
             }
             walk(&full, out);
             continue;
         }
-        if name.ends_with(".doc.mjs") {
+        if e.name.ends_with(".doc.mjs") {
             out.push(full);
         }
     }
@@ -67,7 +65,7 @@ pub fn load_doc(file: &Path) -> Option<Value> {
 }
 
 pub fn collect_theming_targets(core_src: &Path) -> Vec<ThemingTarget> {
-    if !core_src.exists() {
+    if !super::nodepath::exists(&core_src.to_string_lossy()) {
         return Vec::new();
     }
     let docs: Vec<(std::path::PathBuf, Option<Value>)> = doc_files(core_src).into_iter().map(|f| {
