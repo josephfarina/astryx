@@ -229,7 +229,7 @@ fn match_with(value: &str, against: Against) -> Option<Node> {
 
 /// The CSS type of each unit a math function may hold (`UNIT_TYPES`).
 fn unit_type(unit: &str) -> Option<String> {
-    super::tables::data()["gate"]["units"].get(unit.to_lowercase()).and_then(|v| v.as_str()).map(String::from)
+    super::tables::data()["gate"]["unitTypes"].get(unit.to_lowercase()).and_then(|v| v.as_str()).map(String::from)
 }
 
 /// `TYPE_SAMPLES`.

@@ -118,6 +118,7 @@ const data = {
     // properties whose numbers are all whole (a comma there groups
     // thousands).
     units: Object.keys(css.UNIT_TYPES),
+    unitTypes: css.UNIT_TYPES,
     wholeNumberProperties: [...css.cssProperties()].filter(p => css.takesWholeNumbersOnly(p)),
   },
   dialWords: check.DIAL_WORDS,
