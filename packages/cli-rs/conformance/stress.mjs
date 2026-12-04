@@ -72,7 +72,8 @@ await pool(items, JOBS, async c => {
   const r = await runCase(c, RS);
   times.push(r.ms);
   const g = goldens.get(c.id);
-  if (r.exit === 'timeout') {
+  // A case whose golden is a timeout (a --watch run) is judged like any other.
+  if (r.exit === 'timeout' && g.exit !== 'timeout') {
     hangs++;
     report.push(`=== HANG ${c.id} after ${r.ms} ms (stdout ${r.stdout.length} B, stderr ${r.stderr.length} B)\n${r.stacks ?? ''}`);
   } else if (!sameResult(r, g)) {
