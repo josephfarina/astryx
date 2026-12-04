@@ -235,6 +235,7 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
         cwd,
         cut_font_faces: true,
         keep_class_names: false,
+        markup_only: false,
     };
     let mut rendered = render_page::render_page(input, &opts, msg).map_err(as_err)?;
     // The prop checks only warn: a project whose types cannot be read still

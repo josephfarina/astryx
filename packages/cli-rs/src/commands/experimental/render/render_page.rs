@@ -29,6 +29,9 @@ pub struct Options<'a> {
     pub cwd: &'a str,
     pub cut_font_faces: bool,
     pub keep_class_names: bool,
+    /// `markupOnly`: the theme editor's pages, which show each mode
+    /// themselves, keep both color schemes.
+    pub markup_only: bool,
 }
 
 /// `RenderedPage`.
@@ -806,11 +809,11 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     mode_input.extend(message.imported_css.iter().map(|(f, t)| super::color_mode::ThemeSheet { file: f.clone(), css: t.clone(), pkg: None, from: None }));
     let mode_sheets = super::color_mode::sheets_with_imports(&mode_input, served);
     let theme_name = root_theme_element(&markup).and_then(|a| attr_of(&a, "data-astryx-theme").map(String::from));
-    let mode: Option<&str> = super::color_mode::one_color_mode_of(
+    let mode: Option<&str> = if o.markup_only { None } else { super::color_mode::one_color_mode_of(
         theme_name.as_deref(),
         super::color_mode::root_theme_color_modes(theme_name.as_deref(), &mode_sheets, served),
         &mode_sheets.iter().map(|s| s.css.clone()).collect::<Vec<_>>(),
-    );
+    ) };
     let draws_charts = markup.contains("class=\"recharts-responsive-container\"");
     if script.is_some() && !o.keep_class_names {
         let token_set: HashSet<String> = tokens.iter().cloned().collect();
