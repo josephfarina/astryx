@@ -30,6 +30,8 @@ pub struct ThemeProject {
     pub targets: std::cell::RefCell<Vec<Value>>,
     /// The states each target took from the census alone (addCensusStates).
     pub census_states: std::cell::RefCell<IndexMap<String, Vec<String>>>,
+    /// `core.tokenDefaults`, read once from Core's theme module.
+    pub token_defaults: std::cell::OnceCell<Map<String, Value>>,
 }
 
 impl ThemeProject {
@@ -341,7 +343,7 @@ pub fn open_project(cwd: &Path) -> R<Rc<ThemeProject>> {
             t
         })
         .collect();
-    let project = Rc::new(ThemeProject { cwd: key.clone(), core_dir, core_version, core_key, cache_dir, theme_file, docs, targets: std::cell::RefCell::new(targets), census_states: Default::default() });
+    let project = Rc::new(ThemeProject { cwd: key.clone(), core_dir, core_version, core_key, cache_dir, theme_file, docs, targets: std::cell::RefCell::new(targets), census_states: Default::default(), token_defaults: Default::default() });
     PROJECTS.with(|ps| ps.borrow_mut().push((key, project.clone())));
     Ok(project)
 }

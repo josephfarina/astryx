@@ -895,6 +895,10 @@ pub fn part_data_of(project: &ThemeProject, cli_root: &Path, markup: &str, css: 
 
 /// `project.core.tokenDefaults`: Core's theme module's token defaults.
 pub fn token_defaults(project: &ThemeProject) -> Map<String, Value> {
+    project.token_defaults.get_or_init(|| read_token_defaults(project)).clone()
+}
+
+fn read_token_defaults(project: &ThemeProject) -> Map<String, Value> {
     crate::js::live::with_live(|s| {
         let Ok(ns) = s.import(&project.theme_file, &crate::js::ImportOptions::default()) else { return Map::new() };
         let td = s.get(&ns, "tokenDefaults");
