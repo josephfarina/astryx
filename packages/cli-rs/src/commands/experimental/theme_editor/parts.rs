@@ -1029,7 +1029,7 @@ pub fn render_generated(project: &ThemeProject, file: &str, source: &str, open_l
         let stripped = crate::commands::template::source::replace_demo_media(source, "").map(|(s, _)| s).unwrap_or_else(|_| source.to_string());
         let _ = std::fs::write(&entry, stripped);
         let entry_s = super::project::s(&entry);
-        let page = render_page_of(&entry_s, file, open_layers);
+        let page = render_page_of(&entry_s, file, open_layers, &super::project::s(&project.cwd));
         let page = match page {
             Ok(p) => p,
             Err(e) => {
@@ -1072,9 +1072,10 @@ pub fn render_generated(project: &ThemeProject, file: &str, source: &str, open_l
     result
 }
 
-/// `renderPage(entry, {markupOnly, leaveLargeStyleAssets, openLayers})`.
-fn render_page_of(entry: &str, file: &str, open_layers: bool) -> Result<crate::commands::experimental::render::page::RenderedPage, crate::commands::experimental::render::page::RenderError> {
-    use crate::commands::experimental::render::{page, worker};
+/// `renderPage(entry, {markupOnly, leaveLargeStyleAssets, openLayers})`:
+/// the page without its script.
+fn render_page_of(entry: &str, file: &str, open_layers: bool, cwd: &str) -> Result<crate::commands::experimental::render::render_page::Rendered, crate::commands::experimental::render::page::RenderError> {
+    use crate::commands::experimental::render::{page, render_page, worker};
     use crate::discovery::nodepath as np;
     let dir = np::dirname(entry);
     let served = if crate::discovery::release::run_choice(&dir).in_project {
@@ -1082,22 +1083,12 @@ fn render_page_of(entry: &str, file: &str, open_layers: bool) -> Result<crate::c
     } else {
         crate::discovery::paths::require_core_dir(&dir).ok().map(|d| page::Served { dir: d, integrations: vec![] })
     };
-    let root = {
-        let mut d = dir.clone();
-        loop {
-            if np::exists(&np::join2(&d, "package.json")) {
-                break d;
-            }
-            let up = np::dirname(&d);
-            if up == d {
-                break dir.clone();
-            }
-            d = up;
-        }
-    };
+    let root = render_page::project_of(&dir).unwrap_or_else(|| dir.clone());
     let title = jsr::replace(r"\.[^.]+$", "", file, "");
-    let msg = worker::run_worker_with(entry, &root, served.as_ref(), EDITOR_RENDER_MS, open_layers)?;
-    page::render_page(entry, Some(&title), &crate::cli::env::cli_version(), served.as_ref(), msg)
+    let msg = worker::run_worker_with(entry, &root, served.as_ref(), EDITOR_RENDER_MS, None, open_layers)?;
+    let version = crate::cli::env::cli_version();
+    let opts = render_page::Options { title: Some(&title), version: Some(&version), served: served.as_ref(), output: None, cwd, cut_font_faces: false, keep_class_names: false };
+    render_page::render_page(entry, &opts, msg)
 }
 
 /// `buildPartData(project)`.
