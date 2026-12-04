@@ -120,6 +120,8 @@ pub(crate) struct NumberFormat {
     digit_options: DigitFormatOptions,
     use_grouping: GroupingStrategy,
     sign_display: SignDisplay,
+    /// The cardinal plural rules a unit pattern is chosen by (unit style only).
+    plurals: Option<icu_plurals::PluralRules>,
     bound_format: Option<JsFunction>,
 }
 
@@ -152,6 +154,83 @@ impl NumberFormat {
         value.apply_sign_display(self.sign_display);
 
         self.formatter.format(value)
+    }
+
+    /// `FormatNumeric ( numberFormat, x )` as a string, with the percent and
+    /// unit styles' patterns (`patterns.tsv`) around the number.
+    pub(crate) fn format_to_string(&self, value: &mut Decimal) -> String {
+        if let UnitFormatOptions::Percent = self.unit_options {
+            // The percent style formats 100 times the number.
+            value.multiply_pow10(2);
+        }
+        let number = self.format(value).write_to_string().into_owned();
+        let language = self.locale.id.language.as_str();
+        let pattern = match &self.unit_options {
+            UnitFormatOptions::Percent => patterns::lookup(language, "percent", "*"),
+            UnitFormatOptions::Unit { unit, display } => {
+                let category = self
+                    .plurals
+                    .as_ref()
+                    .map(|rules| plural_name(rules.category_for(&*value)))
+                    .unwrap_or("other");
+                let kind = format!("{}/{}", unit.to_js_string().to_std_string_escaped(), display.to_js_string().to_std_string_escaped());
+                patterns::lookup(language, &kind, category)
+            }
+            _ => None,
+        };
+        match pattern {
+            Some(p) => p.replace("{0}", &number),
+            None => number,
+        }
+    }
+}
+
+fn plural_name(category: icu_plurals::PluralCategory) -> &'static str {
+    use icu_plurals::PluralCategory as C;
+    match category {
+        C::Zero => "zero",
+        C::One => "one",
+        C::Two => "two",
+        C::Few => "few",
+        C::Many => "many",
+        C::Other => "other",
+    }
+}
+
+/// The percent and unit patterns of `Intl.NumberFormat`, recorded from V8's
+/// ICU data by `scripts/gen-intl-number-patterns.mjs` (ICU4X has none):
+/// lines of language, kind (`percent`, or `<unit>/<display>`), plural
+/// category (`*` for all) and pattern, `{0}` where the number goes.
+mod patterns {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+
+    static TABLE: &str = include_str!("patterns.tsv");
+
+    type Key = (&'static str, &'static str);
+
+    fn index() -> &'static HashMap<Key, Vec<(&'static str, &'static str)>> {
+        static INDEX: OnceLock<HashMap<Key, Vec<(&'static str, &'static str)>>> = OnceLock::new();
+        INDEX.get_or_init(|| {
+            let mut map: HashMap<Key, Vec<(&'static str, &'static str)>> = HashMap::new();
+            for line in TABLE.lines() {
+                let mut f = line.splitn(4, '\t');
+                let (Some(lang), Some(kind), Some(category), Some(pattern)) = (f.next(), f.next(), f.next(), f.next()) else { continue };
+                map.entry((lang, kind)).or_default().push((category, pattern));
+            }
+            map
+        })
+    }
+
+    /// The pattern for a language (English where the table has none),
+    /// kind and plural category (`other` where the category has none).
+    pub(super) fn lookup(language: &str, kind: &str, category: &str) -> Option<&'static str> {
+        let index = index();
+        let list = index.get(&(language, kind)).or_else(|| index.get(&("en", kind)))?;
+        list.iter()
+            .find(|(c, _)| *c == "*" || *c == category)
+            .or_else(|| list.iter().find(|(c, _)| *c == "other"))
+            .map(|(_, p)| *p)
     }
 }
 
@@ -546,10 +625,19 @@ impl NumberFormat {
             (formatter, nu)
         };
 
+        let plurals = match unit_options {
+            UnitFormatOptions::Unit { .. } => icu_plurals::PluralRules::try_new_cardinal_with_buffer_provider(
+                context.intl_provider().erased_provider(),
+                (&locale).into(),
+            )
+            .ok(),
+            _ => None,
+        };
         Ok(NumberFormat {
             locale,
             numbering_system,
             formatter,
+            plurals,
             unit_options,
             digit_options,
             use_grouping,
@@ -619,7 +707,7 @@ impl NumberFormat {
                         let mut x = to_intl_mathematical_value(value, context)?;
 
                         // 5. Return FormatNumeric(nf, x).
-                        Ok(js_string!(nf.borrow().data().format(&mut x).write_to_string()).into())
+                        Ok(js_string!(nf.borrow().data().format_to_string(&mut x)).into())
                     },
                     nf_clone,
                 ),

@@ -93,6 +93,15 @@ pub(crate) struct DateTimeFormat {
     time_zone: FormatTimeZone,
     fieldset: CompositeFieldSet,
     formatter: DateTimeFormatter<CompositeFieldSet>,
+    /// The time zone's identifier as `resolvedOptions` reports it.
+    time_zone_id: String,
+    /// The format's components (`resolvedOptions`), with its time zone name.
+    components: (Vec<(&'static str, &'static str)>, Option<&'static str>),
+    /// Whether the format shows an hour.
+    has_hour: bool,
+    /// The numeric parts asked for as two digits, which ICU4X's field sets
+    /// cannot ask for: a one-digit value of one is written with a leading zero.
+    two_digit: Vec<&'static str>,
     bound_format: Option<JsFunction>,
     resolved_options: Option<JsObject>,
 }
@@ -421,7 +430,7 @@ impl DateTimeFormat {
                     let minutes = (seconds.abs() % 3600) / 60;
                     format!("{hours:+03}:{minutes:02}")
                 }
-                FormatTimeZone::Identifier((tz, _id)) => tz.to_string(),
+                FormatTimeZone::Identifier(_) => dtf.time_zone_id.clone(),
             };
             options.property(
                 js_string!("timeZone"),
@@ -429,7 +438,7 @@ impl DateTimeFormat {
                 Attribute::all(),
             );
 
-            if let Some(hc) = &dtf.hour_cycle {
+            if let Some(hc) = dtf.hour_cycle.as_ref().filter(|_| dtf.has_hour || dtf.time_style.is_some()) {
                 options.property(
                     js_string!("hourCycle"),
                     js_string!(hc.as_str()),
@@ -438,6 +447,12 @@ impl DateTimeFormat {
                 //h11/h12 -> true, h23/h24 -> false , because its h12 conversion time
                 let hour12 = matches!(hc, IcuHourCycle::H11 | IcuHourCycle::H12);
                 options.property(js_string!("hour12"), hour12, Attribute::all());
+            }
+
+            if dtf.date_style.is_none() && dtf.time_style.is_none() {
+                for (name, value) in &dtf.components.0 {
+                    options.property(JsString::from(*name), JsString::from(*value), Attribute::all());
+                }
             }
 
             // Per Table 15, fractionalSecondDigits is only reported when neither
@@ -450,6 +465,10 @@ impl DateTimeFormat {
                     fsd.digits(),
                     Attribute::all(),
                 );
+            }
+
+            if let Some(zone) = dtf.components.1.filter(|_| dtf.date_style.is_none() && dtf.time_style.is_none()) {
+                options.property(js_string!("timeZoneName"), JsString::from(zone), Attribute::all());
             }
 
             if let Some(ds) = dtf.date_style {
@@ -721,6 +740,7 @@ pub(crate) fn create_date_time_format(
     };
     // 18. If IsTimeZoneOffsetString(timeZone) is true, then
     let time_zone_string = time_zone.to_std_string_escaped();
+    let mut time_zone_id = String::new();
     // Note: Should a timezone enum be part of temporal_rs, icu_time, or an ECMA402 wrapper lib
     let time_zone = if let Ok(utc_offset) = UtcOffset::try_from_str(&time_zone_string) {
         //  a. Let parseResult be ParseText(StringToCodePoints(timeZone), UTCOffset).
@@ -742,6 +762,8 @@ pub(crate) fn create_date_time_format(
                     JsNativeError::error().with_message("Failed to init time zone data provider")
                 })?;
         let time_zone = parser.as_borrowed().parse(&time_zone_string);
+        // The primary identifier: UTC's aliases (Etc/UTC, Etc/GMT, GMT) are UTC.
+        time_zone_id = if time_zone.to_string() == "utc" { "UTC".to_string() } else { time_zone_string.clone() };
         let time_zone_id = context
             .timezone_provider()
             .get(time_zone_string.as_bytes())
@@ -873,6 +895,10 @@ pub(crate) fn create_date_time_format(
         time_zone,
         fieldset,
         formatter,
+        time_zone_id,
+        components: format_options.components(),
+        has_hour: format_options.has_hour(),
+        two_digit: format_options.two_digit_parts(),
         bound_format: None,
         resolved_options: None,
     })
@@ -965,8 +991,8 @@ pub(crate) fn format_timestamp_with_dtf(
     timestamp: f64,
     context: &mut Context,
 ) -> JsResult<JsValue> {
-    let zdt = zoned_date_time_for(dtf, timestamp, context)?;
-    let result = web_spaces(&dtf.formatter.format(&zdt).to_string());
+    let parts = format_timestamp_parts_with_dtf(dtf, timestamp, context)?;
+    let result = web_spaces(&parts.into_iter().map(|(_, v)| v).collect::<String>());
     Ok(JsString::from(result).into())
 }
 
@@ -1018,7 +1044,11 @@ pub(crate) fn format_timestamp_parts_with_dtf(
         if *start > at {
             out.push(("literal".to_string(), sink.text[at..*start].to_string()));
         }
-        out.push((kind.to_string(), sink.text[*start..*end].to_string()));
+        let mut value = sink.text[*start..*end].to_string();
+        if dtf.two_digit.contains(kind) && value.len() == 1 && value.as_bytes()[0].is_ascii_digit() {
+            value.insert(0, '0');
+        }
+        out.push((kind.to_string(), value));
         at = *end;
     }
     if at < sink.text.len() {
@@ -1064,6 +1094,7 @@ fn best_fit_date_time_format(format_options: &FormatOptions) -> JsResult<Composi
     builder.date_fields = format_options.to_date_fields();
     builder.time_precision = format_options.to_time_fields();
     builder.zone_style = format_options.to_zone_style();
+    builder.year_style = format_options.year_style();
     builder
         .build_composite()
         .map_err(|e| JsNativeError::range().with_message(e.to_string()).into())

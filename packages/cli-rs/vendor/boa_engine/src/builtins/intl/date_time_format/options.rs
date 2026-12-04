@@ -318,6 +318,93 @@ impl FormatOptions {
         }
     }
 
+    /// The year style a numeric year asks for: the whole year, as
+    /// ECMA-402's `numeric` writes it (never cut to two digits).
+    pub(super) fn year_style(&self) -> Option<icu_datetime::options::YearStyle> {
+        match self.year {
+            Some(Year::Numeric) => Some(icu_datetime::options::YearStyle::Full),
+            _ => None,
+        }
+    }
+
+    /// The numeric parts asked for as `2-digit`, by part type.
+    pub(super) fn two_digit_parts(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if matches!(self.month, Some(Month::TwoDigit)) {
+            out.push("month");
+        }
+        if matches!(self.day, Some(Day::TwoDigit)) {
+            out.push("day");
+        }
+        if matches!(self.hour, Some(Hour::TwoDigit)) {
+            out.push("hour");
+        }
+        if matches!(self.minute, Some(Minute::TwoDigit)) {
+            out.push("minute");
+        }
+        if matches!(self.second, Some(Second::TwoDigit)) {
+            out.push("second");
+        }
+        out
+    }
+
+    /// Whether the format shows an hour (`resolvedOptions` reports the hour
+    /// cycle only then).
+    pub(super) fn has_hour(&self) -> bool {
+        self.hour.is_some()
+    }
+
+    /// The format's components as `resolvedOptions` reports them, in Table
+    /// 15's order: those before `fractionalSecondDigits`, and the time zone
+    /// name, which follows it.
+    pub(super) fn components(&self) -> (Vec<(&'static str, &'static str)>, Option<&'static str>) {
+        let width3 = |n: &str| -> &'static str {
+            match n {
+                "narrow" => "narrow",
+                "short" => "short",
+                _ => "long",
+            }
+        };
+        let digits = |two: bool| if two { "2-digit" } else { "numeric" };
+        let mut out = Vec::new();
+        if let Some(w) = self.week_day {
+            out.push(("weekday", width3(match w { WeekDay::Narrow => "narrow", WeekDay::Short => "short", WeekDay::Long => "long" })));
+        }
+        if let Some(e) = self.era {
+            out.push(("era", width3(match e { Era::Narrow => "narrow", Era::Short => "short", Era::Long => "long" })));
+        }
+        if let Some(y) = self.year {
+            out.push(("year", digits(matches!(y, Year::TwoDigit))));
+        }
+        if let Some(m) = self.month {
+            out.push(("month", match m { Month::TwoDigit => "2-digit", Month::Numeric => "numeric", Month::Narrow => "narrow", Month::Short => "short", Month::Long => "long" }));
+        }
+        if let Some(d) = self.day {
+            out.push(("day", digits(matches!(d, Day::TwoDigit))));
+        }
+        if let Some(p) = self.day_period {
+            out.push(("dayPeriod", width3(match p { DayPeriod::Narrow => "narrow", DayPeriod::Short => "short", DayPeriod::Long => "long" })));
+        }
+        if let Some(h) = self.hour {
+            out.push(("hour", digits(matches!(h, Hour::TwoDigit))));
+        }
+        if let Some(m) = self.minute {
+            out.push(("minute", digits(matches!(m, Minute::TwoDigit))));
+        }
+        if let Some(s) = self.second {
+            out.push(("second", digits(matches!(s, Second::TwoDigit))));
+        }
+        let zone = self.time_zone_name.map(|z| match z {
+            TimeZoneName::Short => "short",
+            TimeZoneName::Long => "long",
+            TimeZoneName::ShortOffset => "shortOffset",
+            TimeZoneName::LongOffset => "longOffset",
+            TimeZoneName::ShortGeneric => "shortGeneric",
+            TimeZoneName::LongGeneric => "longGeneric",
+        });
+        (out, zone)
+    }
+
     /// Convert the current `FormatOptions` to a [`ZoneStyle`].
     pub(super) fn to_zone_style(&self) -> Option<ZoneStyle> {
         self.time_zone_name.map(TimeZoneName::to_zone_style)
