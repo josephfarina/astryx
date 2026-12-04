@@ -12,8 +12,29 @@
  */
 
 import * as fs from 'node:fs';
+import {register} from 'node:module';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
+
+// The value gate's documented readings and word tables are module-private
+// registries (filled as their modules load): a load hook exports them from
+// the modules that hold them, so they are read as the CLI fills them.
+const PRIVATE = {
+  'api/theme-edit/_normal.mjs': ['READINGS', 'NUMERIC_TABLES', 'RANGES', 'TYPO_WORDS', 'DECLARED_VALUES'],
+  'api/theme-edit/_check.mjs': ['DIAL_WORDS'],
+};
+register(
+  `data:text/javascript,${encodeURIComponent(`
+    const PRIVATE = ${JSON.stringify(PRIVATE)};
+    export async function load(url, context, next) {
+      const r = await next(url, context);
+      const rel = Object.keys(PRIVATE).find(k => url.endsWith('/' + k));
+      if (!rel) return r;
+      const src = String(r.source ?? '');
+      return {...r, source: src + '\\nexport {' + PRIVATE[rel].join(', ') + '};\\n'};
+    }
+  `)}`,
+);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cliRoot = process.env.ASTRYX_CLI_ROOT ?? path.resolve(here, '../../cli');
@@ -28,6 +49,8 @@ const css = await imp('api/theme-edit/_css.mjs');
 const {NAME_RULE} = await imp('api/theme-edit/_name-rule.mjs');
 const catalog = await imp('api/theme-edit/_catalog.mjs');
 const layers = await imp('foundation/render/layers.mjs');
+const normal = await imp('api/theme-edit/_normal.mjs');
+const check = await imp('api/theme-edit/_check.mjs');
 
 const docNames = {
   editor: 'experimental-theme-editor',
@@ -71,6 +94,22 @@ const data = {
   dials,
   families: tables.FAMILIES,
   groups: tables.GROUPS,
+  corners: tables.CORNERS,
+  typeStyles: tables.TYPE_STYLES,
+  headingWeights: tables.HEADING_WEIGHTS,
+  headingTracking: tables.HEADING_TRACKING,
+  // The value gate (`readsTyped`): the documented readings of a value, the
+  // numeric tables and ranges a number reads in, the words a typo may
+  // name, and the values a setting documents as fallbacks.
+  gate: {
+    readings: [...normal.READINGS].map(([k, v]) => [k, [...v]]),
+    numericTables: normal.NUMERIC_TABLES,
+    ranges: normal.RANGES,
+    typoWords: [...normal.TYPO_WORDS],
+    declaredValues: normal.DECLARED_VALUES,
+    weightWords: normal.WEIGHT_WORDS,
+  },
+  dialWords: check.DIAL_WORDS,
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   cssProperties: [...css.cssProperties()],
   docs,

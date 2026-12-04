@@ -280,6 +280,1326 @@
    "inline-size"
   ]
  },
+ "corners": [
+  [
+   "square",
+   0
+  ],
+  [
+   "small",
+   8
+  ],
+  [
+   "medium",
+   10
+  ],
+  [
+   "large",
+   12
+  ],
+  [
+   "round",
+   16
+  ],
+  [
+   "pill",
+   9999
+  ]
+ ],
+ "typeStyles": {
+  "compact": {
+   "ratio": 1.15,
+   "weight": "600",
+   "tracking": "0"
+  },
+  "standard": {
+   "ratio": 1.2,
+   "weight": null,
+   "tracking": null
+  },
+  "editorial": {
+   "ratio": 1.3,
+   "weight": "600",
+   "tracking": "-0.02em"
+  },
+  "display": {
+   "ratio": 1.4,
+   "weight": "800",
+   "tracking": "-0.035em"
+  }
+ },
+ "headingWeights": {
+  "light": "300",
+  "regular": "400",
+  "medium": "500",
+  "semibold": "600",
+  "bold": "700",
+  "heavy": "800"
+ },
+ "headingTracking": {
+  "tight": "-0.02em",
+  "tighter": "-0.04em",
+  "normal": "0",
+  "wide": "0.02em"
+ },
+ "gate": {
+  "readings": [
+   [
+    "more",
+    [
+     "less"
+    ]
+   ],
+   [
+    "less",
+    [
+     "more"
+    ]
+   ],
+   [
+    "rounded-none",
+    [
+     "square"
+    ]
+   ],
+   [
+    "rounded-sm",
+    [
+     "2px"
+    ]
+   ],
+   [
+    "rounded",
+    [
+     "4px",
+     "9999px",
+     "nunito, \"varela round\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "rounded-md",
+    [
+     "6px"
+    ]
+   ],
+   [
+    "rounded-lg",
+    [
+     "8px"
+    ]
+   ],
+   [
+    "rounded-xl",
+    [
+     "12px"
+    ]
+   ],
+   [
+    "rounded-2xl",
+    [
+     "16px"
+    ]
+   ],
+   [
+    "rounded-3xl",
+    [
+     "24px"
+    ]
+   ],
+   [
+    "rounded-full",
+    [
+     "pill"
+    ]
+   ],
+   [
+    "half",
+    [
+     "0.5"
+    ]
+   ],
+   [
+    "half-transparent",
+    [
+     "0.5"
+    ]
+   ],
+   [
+    "opaque",
+    [
+     "1"
+    ]
+   ],
+   [
+    "solid",
+    [
+     "1"
+    ]
+   ],
+   [
+    "caps",
+    [
+     "uppercase"
+    ]
+   ],
+   [
+    "all-caps",
+    [
+     "uppercase"
+    ]
+   ],
+   [
+    "upper",
+    [
+     "uppercase",
+     "caps"
+    ]
+   ],
+   [
+    "lower",
+    [
+     "lowercase"
+    ]
+   ],
+   [
+    "title",
+    [
+     "capitalize"
+    ]
+   ],
+   [
+    "no-caps",
+    [
+     "none"
+    ]
+   ],
+   [
+    "round",
+    [
+     "9999px"
+    ]
+   ],
+   [
+    "pill",
+    [
+     "9999px"
+    ]
+   ],
+   [
+    "circle",
+    [
+     "50%"
+    ]
+   ],
+   [
+    "square",
+    [
+     "0"
+    ]
+   ],
+   [
+    "thin",
+    [
+     "100",
+     "light"
+    ]
+   ],
+   [
+    "extralight",
+    [
+     "200",
+     "light"
+    ]
+   ],
+   [
+    "light",
+    [
+     "300",
+     "light",
+     "light-only"
+    ]
+   ],
+   [
+    "regular",
+    [
+     "400",
+     "regular"
+    ]
+   ],
+   [
+    "normal",
+    [
+     "400",
+     "0",
+     "regular"
+    ]
+   ],
+   [
+    "medium",
+    [
+     "500",
+     "14px",
+     "medium"
+    ]
+   ],
+   [
+    "semibold",
+    [
+     "600",
+     "semibold"
+    ]
+   ],
+   [
+    "bold",
+    [
+     "700",
+     "bold"
+    ]
+   ],
+   [
+    "heavy",
+    [
+     "800",
+     "heavy"
+    ]
+   ],
+   [
+    "extrabold",
+    [
+     "800",
+     "heavy"
+    ]
+   ],
+   [
+    "ultrabold",
+    [
+     "800",
+     "heavy"
+    ]
+   ],
+   [
+    "black",
+    [
+     "900",
+     "heavy"
+    ]
+   ],
+   [
+    "100",
+    [
+     "thin"
+    ]
+   ],
+   [
+    "200",
+    [
+     "extralight"
+    ]
+   ],
+   [
+    "300",
+    [
+     "light"
+    ]
+   ],
+   [
+    "400",
+    [
+     "regular",
+     "normal"
+    ]
+   ],
+   [
+    "500",
+    [
+     "medium"
+    ]
+   ],
+   [
+    "600",
+    [
+     "semibold"
+    ]
+   ],
+   [
+    "700",
+    [
+     "bold"
+    ]
+   ],
+   [
+    "800",
+    [
+     "heavy",
+     "extrabold",
+     "ultrabold"
+    ]
+   ],
+   [
+    "900",
+    [
+     "black"
+    ]
+   ],
+   [
+    "airy",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "loose",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "relaxed",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "comfortable",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "open",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "sparse",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "generous",
+    [
+     "roomy"
+    ]
+   ],
+   [
+    "dense",
+    [
+     "compact"
+    ]
+   ],
+   [
+    "cramped",
+    [
+     "compact"
+    ]
+   ],
+   [
+    "condensed",
+    [
+     "compact"
+    ]
+   ],
+   [
+    "packed",
+    [
+     "compact"
+    ]
+   ],
+   [
+    "system",
+    [
+     "system-ui, -apple-system, \"segoe ui\", roboto, sans-serif",
+     "both"
+    ]
+   ],
+   [
+    "tahoma",
+    [
+     "tahoma, verdana, \"segoe ui\", sans-serif"
+    ]
+   ],
+   [
+    "verdana",
+    [
+     "verdana, tahoma, sans-serif"
+    ]
+   ],
+   [
+    "segoe",
+    [
+     "\"segoe ui\", tahoma, sans-serif"
+    ]
+   ],
+   [
+    "helvetica",
+    [
+     "helvetica, arial, sans-serif"
+    ]
+   ],
+   [
+    "georgia",
+    [
+     "georgia, \"times new roman\", serif"
+    ]
+   ],
+   [
+    "serif",
+    [
+     "georgia, \"times new roman\", serif"
+    ]
+   ],
+   [
+    "mono",
+    [
+     "ui-monospace, \"sf mono\", menlo, consolas, monospace"
+    ]
+   ],
+   [
+    "courier",
+    [
+     "\"courier new\", courier, monospace"
+    ]
+   ],
+   [
+    "comic",
+    [
+     "\"comic sans ms\", \"comic neue\", cursive"
+    ]
+   ],
+   [
+    "inter",
+    [
+     "inter, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "roboto",
+    [
+     "roboto, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "poppins",
+    [
+     "poppins, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "figtree",
+    [
+     "figtree, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "dm-sans",
+    [
+     "\"dm sans\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "manrope",
+    [
+     "manrope, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "space-grotesk",
+    [
+     "\"space grotesk\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "ibm-plex-sans",
+    [
+     "\"ibm plex sans\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "ibm-plex-mono",
+    [
+     "\"ibm plex mono\", ui-monospace, monospace"
+    ]
+   ],
+   [
+    "jetbrains-mono",
+    [
+     "\"jetbrains mono\", ui-monospace, monospace"
+    ]
+   ],
+   [
+    "nunito",
+    [
+     "nunito, system-ui, sans-serif"
+    ]
+   ],
+   [
+    "source-serif",
+    [
+     "\"source serif 4\", georgia, serif"
+    ]
+   ],
+   [
+    "mona-sans",
+    [
+     "\"mona sans\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "geist",
+    [
+     "\"geist sans\", system-ui, sans-serif"
+    ]
+   ],
+   [
+    "geist-mono",
+    [
+     "\"geist mono\", ui-monospace, monospace"
+    ]
+   ],
+   [
+    "none",
+    [
+     "flat",
+     "normal",
+     "square",
+     "tight"
+    ]
+   ],
+   [
+    "off",
+    [
+     "flat",
+     "normal",
+     "tight"
+    ]
+   ],
+   [
+    "no",
+    [
+     "flat",
+     "normal",
+     "square",
+     "tight"
+    ]
+   ],
+   [
+    "0",
+    [
+     "flat",
+     "square",
+     "tight"
+    ]
+   ],
+   [
+    "false",
+    [
+     "flat",
+     "normal"
+    ]
+   ],
+   [
+    "flat",
+    [
+     "flat",
+     "square"
+    ]
+   ],
+   [
+    "true",
+    [
+     "dark-only",
+     "light-only"
+    ]
+   ],
+   [
+    "yes",
+    [
+     "dark-only",
+     "light-only"
+    ]
+   ],
+   [
+    "on",
+    [
+     "dark-only",
+     "light-only"
+    ]
+   ],
+   [
+    "1",
+    [
+     "dark-only",
+     "light-only"
+    ]
+   ],
+   [
+    "hand",
+    [
+     "pointer"
+    ]
+   ],
+   [
+    "small",
+    [
+     "13px"
+    ]
+   ],
+   [
+    "large",
+    [
+     "15px"
+    ]
+   ],
+   [
+    "larger",
+    [
+     "16px"
+    ]
+   ],
+   [
+    "tight",
+    [
+     "-0.02em"
+    ]
+   ],
+   [
+    "tighter",
+    [
+     "-0.04em"
+    ]
+   ],
+   [
+    "wide",
+    [
+     "0.02em"
+    ]
+   ],
+   [
+    "x-small",
+    [
+     "10"
+    ]
+   ],
+   [
+    "x-large",
+    [
+     "24"
+    ]
+   ],
+   [
+    "xx-large",
+    [
+     "32"
+    ]
+   ],
+   [
+    "0%",
+    [
+     "square"
+    ]
+   ],
+   [
+    "sharp",
+    [
+     "square"
+    ]
+   ],
+   [
+    "zero",
+    [
+     "square",
+     "tight"
+    ]
+   ],
+   [
+    "elevated",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "elevation",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "shadow",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "shadows",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "lifted",
+    [
+     "raised"
+    ]
+   ],
+   [
+    "frosted",
+    [
+     "glass"
+    ]
+   ],
+   [
+    "blur",
+    [
+     "glass"
+    ]
+   ],
+   [
+    "blurred",
+    [
+     "glass"
+    ]
+   ],
+   [
+    "translucent",
+    [
+     "glass"
+    ]
+   ],
+   [
+    "bordered",
+    [
+     "outlined",
+     "outline"
+    ]
+   ],
+   [
+    "border",
+    [
+     "outlined"
+    ]
+   ],
+   [
+    "borders",
+    [
+     "outlined"
+    ]
+   ],
+   [
+    "lined",
+    [
+     "outlined"
+    ]
+   ],
+   [
+    "outline",
+    [
+     "outlined"
+    ]
+   ],
+   [
+    "plain",
+    [
+     "flat"
+    ]
+   ],
+   [
+    "minimal",
+    [
+     "flat"
+    ]
+   ],
+   [
+    "tint",
+    [
+     "soft"
+    ]
+   ],
+   [
+    "tinted",
+    [
+     "soft"
+    ]
+   ],
+   [
+    "subtle",
+    [
+     "soft"
+    ]
+   ],
+   [
+    "outlined",
+    [
+     "outline"
+    ]
+   ],
+   [
+    "filled",
+    [
+     "solid"
+    ]
+   ],
+   [
+    "fill",
+    [
+     "solid"
+    ]
+   ],
+   [
+    "uppercase",
+    [
+     "caps"
+    ]
+   ],
+   [
+    "allcaps",
+    [
+     "caps"
+    ]
+   ],
+   [
+    "capitals",
+    [
+     "caps"
+    ]
+   ],
+   [
+    "ghost",
+    [
+     "outline"
+    ]
+   ],
+   [
+    "auto",
+    [
+     "both"
+    ]
+   ],
+   [
+    "default",
+    [
+     "both"
+    ]
+   ],
+   [
+    "dark",
+    [
+     "dark-only"
+    ]
+   ]
+  ],
+  "numericTables": [
+   {
+    "things": [
+     "type"
+    ],
+    "table": [
+     [
+      "compact",
+      1.15
+     ],
+     [
+      "standard",
+      1.2
+     ],
+     [
+      "editorial",
+      1.3
+     ],
+     [
+      "display",
+      1.4
+     ]
+    ],
+    "domain": [
+     1,
+     2
+    ]
+   },
+   {
+    "things": [
+     "headings",
+     "font-weight"
+    ],
+    "table": [
+     [
+      "light",
+      300
+     ],
+     [
+      "regular",
+      400
+     ],
+     [
+      "medium",
+      500
+     ],
+     [
+      "semibold",
+      600
+     ],
+     [
+      "bold",
+      700
+     ],
+     [
+      "heavy",
+      800
+     ]
+    ],
+    "domain": [
+     1,
+     1000
+    ]
+   },
+   {
+    "things": [
+     "spacing"
+    ],
+    "table": [
+     [
+      "tight",
+      0.75
+     ],
+     [
+      "compact",
+      0.875
+     ],
+     [
+      "medium",
+      1
+     ],
+     [
+      "roomy",
+      1.125
+     ],
+     [
+      "spacious",
+      1.25
+     ]
+    ],
+    "domain": [
+     null,
+     null
+    ]
+   },
+   {
+    "things": [
+     "text-size"
+    ],
+    "table": [
+     [
+      "small",
+      13
+     ],
+     [
+      "medium",
+      14
+     ],
+     [
+      "large",
+      15
+     ],
+     [
+      "larger",
+      16
+     ]
+    ],
+    "domain": [
+     null,
+     null
+    ]
+   }
+  ],
+  "ranges": [
+   {
+    "things": [
+     "font-weight",
+     "--font-weight-*"
+    ],
+    "min": 1,
+    "max": 1000
+   },
+   {
+    "things": [
+     "text-size"
+    ],
+    "min": 10,
+    "max": 32
+   },
+   {
+    "things": [
+     "vibrancy"
+    ],
+    "min": 0,
+    "max": 100
+   }
+  ],
+  "typoWords": [
+   "serif",
+   "sans-serif",
+   "monospace",
+   "system-ui",
+   "cursive",
+   "fantasy",
+   "ui-serif",
+   "ui-sans-serif",
+   "ui-monospace",
+   "ui-rounded",
+   "system",
+   "tahoma",
+   "verdana",
+   "segoe",
+   "helvetica",
+   "georgia",
+   "mono",
+   "courier",
+   "rounded",
+   "comic",
+   "inter",
+   "roboto",
+   "poppins",
+   "figtree",
+   "dm-sans",
+   "manrope",
+   "space-grotesk",
+   "ibm-plex-sans",
+   "ibm-plex-mono",
+   "jetbrains-mono",
+   "nunito",
+   "source-serif",
+   "mona-sans",
+   "geist",
+   "geist-mono",
+   "arial",
+   "arial black",
+   "courier new",
+   "times",
+   "times new roman",
+   "trebuchet ms",
+   "impact",
+   "comic sans ms",
+   "-apple-system",
+   "helvetica neue",
+   "apple color emoji",
+   "menlo",
+   "palatino",
+   "gill sans",
+   "snell roundhand",
+   "avenir",
+   "avenir next",
+   "avenir next condensed",
+   "optima",
+   "futura",
+   "didot",
+   "baskerville",
+   "bodoni 72",
+   "hoefler text",
+   "american typewriter",
+   "cochin",
+   "copperplate",
+   "rockwell",
+   "marker felt",
+   "noteworthy",
+   "chalkboard se",
+   "chalkduster",
+   "zapfino",
+   "papyrus",
+   "arial rounded mt bold",
+   "pingfang sc",
+   "pingfang tc",
+   "pingfang hk",
+   "hiragino sans",
+   "hiragino mincho pron",
+   "apple sd gothic neo",
+   "arial narrow",
+   "andale mono",
+   "blinkmacsystemfont",
+   "monaco",
+   "lucida grande",
+   "geneva",
+   "big caslon",
+   "iowan old style",
+   "athelas",
+   "seravek",
+   "skia",
+   "superclarendon",
+   "chalkboard",
+   "apple chancery",
+   "herculanum",
+   "phosphate",
+   "trattatello",
+   "hiragino sans gb",
+   "hiragino kaku gothic pron",
+   "segoe ui",
+   "segoe ui emoji",
+   "segoe ui symbol",
+   "segoe ui historic",
+   "segoe ui light",
+   "segoe ui semilight",
+   "segoe ui semibold",
+   "segoe ui black",
+   "segoe ui variable",
+   "segoe ui variable display",
+   "segoe ui variable text",
+   "segoe ui variable small",
+   "segoe print",
+   "segoe script",
+   "segoe fluent icons",
+   "segoe mdl2 assets",
+   "consolas",
+   "cambria",
+   "cambria math",
+   "calibri",
+   "calibri light",
+   "candara",
+   "corbel",
+   "constantia",
+   "bahnschrift",
+   "sitka",
+   "sitka text",
+   "sitka small",
+   "sitka heading",
+   "sitka display",
+   "sitka banner",
+   "sitka subheading",
+   "franklin gothic medium",
+   "gabriola",
+   "ebrima",
+   "gadugi",
+   "ink free",
+   "javanese text",
+   "leelawadee ui",
+   "lucida console",
+   "lucida sans unicode",
+   "microsoft sans serif",
+   "mv boli",
+   "myanmar text",
+   "nirmala ui",
+   "palatino linotype",
+   "sylfaen",
+   "symbol",
+   "webdings",
+   "wingdings",
+   "marlett",
+   "brush script mt",
+   "old english text mt",
+   "microsoft yahei",
+   "microsoft yahei ui",
+   "microsoft jhenghei",
+   "microsoft jhenghei ui",
+   "simsun",
+   "simhei",
+   "nsimsun",
+   "meiryo",
+   "yu gothic",
+   "yu mincho",
+   "ms gothic",
+   "ms mincho",
+   "malgun gothic",
+   "微软雅黑",
+   "宋体",
+   "黑体",
+   "noto color emoji",
+   "noto sans",
+   "noto serif",
+   "noto sans mono",
+   "liberation mono",
+   "liberation sans",
+   "liberation serif",
+   "dejavu sans",
+   "dejavu sans mono",
+   "cantarell",
+   "ubuntu",
+   "ubuntu mono",
+   "sf pro",
+   "sf pro text",
+   "sf pro display",
+   "sf pro rounded",
+   "sf compact",
+   "sf compact text",
+   "sf compact display",
+   "sf compact rounded",
+   "sf mono",
+   "new york",
+   "sfmono-regular"
+  ],
+  "declaredValues": {
+   "base": [
+    "none"
+   ],
+   "mode": [
+    "both",
+    "light-only",
+    "dark-only"
+   ]
+  },
+  "weightWords": {
+   "thin": "100",
+   "extralight": "200",
+   "light": "300",
+   "regular": "400",
+   "normal": "400",
+   "medium": "500",
+   "semibold": "600",
+   "bold": "700",
+   "heavy": "800",
+   "extrabold": "800",
+   "ultrabold": "800",
+   "black": "900"
+  }
+ },
+ "dialWords": {
+  "surfaces": {
+   "elevated": "raised",
+   "elevation": "raised",
+   "shadow": "raised",
+   "shadows": "raised",
+   "lifted": "raised",
+   "frosted": "glass",
+   "blur": "glass",
+   "blurred": "glass",
+   "translucent": "glass",
+   "bordered": "outlined",
+   "border": "outlined",
+   "borders": "outlined",
+   "lined": "outlined",
+   "outline": "outlined",
+   "plain": "flat",
+   "minimal": "flat"
+  },
+  "badges": {
+   "tint": "soft",
+   "tinted": "soft",
+   "subtle": "soft",
+   "outlined": "outline",
+   "bordered": "outline",
+   "filled": "solid",
+   "fill": "solid"
+  },
+  "buttons": {
+   "uppercase": "caps",
+   "upper": "caps",
+   "allcaps": "caps",
+   "capitals": "caps",
+   "tint": "soft",
+   "tinted": "soft",
+   "subtle": "soft",
+   "outlined": "outline",
+   "bordered": "outline",
+   "ghost": "outline",
+   "filled": "solid",
+   "fill": "solid"
+  },
+  "mode": {
+   "auto": "both",
+   "system": "both",
+   "default": "both",
+   "light": "light-only",
+   "dark": "dark-only"
+  }
+ },
  "showcaseGroups": [
   "actions",
   "inputs",
