@@ -1,0 +1,916 @@
+[
+ {
+  "id": "editor-show_after_new",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_new_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_new_accent_corners",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "#ff5500",
+    "--corners",
+    "pill"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_new_accent_corners_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "#ff5500",
+    "--corners",
+    "pill"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_set",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_set_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_two_sets",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "corners",
+    "pill"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_undo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "accent",
+    "red"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "corners",
+    "pill"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "undo",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_undo_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "accent",
+    "red"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "corners",
+    "pill"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "undo",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_dark-only",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--mode",
+    "dark-only",
+    "--accent",
+    "#3366ff"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_dark-only_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--mode",
+    "dark-only",
+    "--accent",
+    "#3366ff"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_light-only",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--mode",
+    "light-only"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_like_neutral",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--like",
+    "neutral",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_like_neutral_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--like",
+    "neutral",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_spacing",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--spacing",
+    "compact"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_neutral_dial",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red",
+    "--neutral",
+    "#334455"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_twice",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "show",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_after_new_@large",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "large",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_accent_@large_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--json"
+  ],
+  "fixture": "large",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand",
+    "--accent",
+    "red"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_unknown_theme",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "nope"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_unknown_theme_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "nope",
+   "--json"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_no_themes",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-show_no_project",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "empty",
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-show_bad_section",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand",
+   "--section",
+   "banana"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_damaged_settings",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_bad_value",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"both\",\n  \"settings\": [\n    {\n      \"thing\": \"corners\",\n      \"value\": \"banana\",\n      \"source\": \"dial\"\n    }\n  ]\n}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_typo_theme",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brnad"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ]
+ },
+ {
+  "id": "editor-show_damaged_entry_mode",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"both\",\n  \"settings\": [\n    {\n      \"thing\": \"accent\",\n      \"value\": \"red\",\n      \"source\": \"dial\",\n      \"mode\": \"lite\"\n    }\n  ]\n}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_listed_twice",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"both\",\n  \"settings\": [\n    {\n      \"thing\": \"accent\",\n      \"value\": \"red\",\n      \"source\": \"dial\"\n    },\n    {\n      \"thing\": \"accent\",\n      \"value\": \"blue\",\n      \"source\": \"dial\"\n    }\n  ]\n}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_field_mode",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"darkonly\",\n  \"settings\": [\n    {\n      \"thing\": \"accent\",\n      \"value\": \"red\",\n      \"source\": \"dial\"\n    }\n  ]\n}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_field_like",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"like\": \"neutrall\",\n  \"mode\": \"both\",\n  \"settings\": []\n}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_wrong_shape",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "[]\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_typo_value",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"both\",\n  \"settings\": [\n    {\n      \"thing\": \"corners\",\n      \"value\": \"pil\",\n      \"source\": \"dial\"\n    }\n  ]\n}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_value_with_unit",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"both\",\n  \"settings\": [\n    {\n      \"thing\": \"corners\",\n      \"value\": \"8 px\",\n      \"source\": \"dial\"\n    }\n  ]\n}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_number_value",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"both\",\n  \"settings\": [\n    {\n      \"thing\": \"accent\",\n      \"value\": 5,\n      \"source\": \"dial\"\n    }\n  ]\n}\n"
+   }
+  ]
+ },
+ {
+  "id": "editor-show_damaged_value_in_thing",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "show",
+   "brand"
+  ],
+  "fixture": "app",
+  "timeoutMs": 300000,
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.settings.json",
+    "text": "{\n  \"name\": \"brand\",\n  \"mode\": \"both\",\n  \"settings\": [\n    {\n      \"thing\": \"corners pill\",\n      \"value\": \"\",\n      \"source\": \"dial\"\n    }\n  ]\n}\n"
+   }
+  ]
+ }
+]
