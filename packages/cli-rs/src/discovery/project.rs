@@ -185,11 +185,28 @@ pub struct ProjectIssue {
     pub code: String,
     pub severity: String,
     pub message: String,
+    /// It compares a component with Core's components, which needs a Core to
+    /// be judged.
+    pub needs_core: bool,
+    /// It was found by resolving a catalog (component or template
+    /// replacements), which `doctor integration validate` does not do.
+    pub needs_catalog: bool,
 }
 
 impl ProjectIssue {
+    pub fn new(package: &str, code: &str, severity: &str, message: &str) -> Self {
+        ProjectIssue { package: package.into(), code: code.into(), severity: severity.into(), message: message.into(), needs_core: false, needs_catalog: false }
+    }
+
     pub fn to_json(&self) -> Value {
-        serde_json::json!({"package": self.package, "code": self.code, "severity": self.severity, "message": self.message})
+        let mut v = serde_json::json!({"package": self.package, "code": self.code, "severity": self.severity, "message": self.message});
+        if self.needs_core {
+            v["needsCore"] = Value::Bool(true);
+        }
+        if self.needs_catalog {
+            v["needsCatalog"] = Value::Bool(true);
+        }
+        v
     }
 }
 
@@ -199,8 +216,8 @@ pub type IntegrationValidator = fn(&Project, &Record) -> Result<Vec<(String, Str
 
 /// Passes `issues()` runs before the per-integration checks, for the
 /// catalogs whose resolution reports issues (templates, component
-/// replacements). Each returns `(package, code, severity, message)`.
-pub type CatalogIssuePass = fn(&Project) -> Vec<(String, String, String, String)>;
+/// replacements).
+pub type CatalogIssuePass = fn(&Project) -> Vec<ProjectIssue>;
 
 /// The validator `issues()` runs on each integration; filled by the module
 /// that ports `validate-contributions.mjs`.
@@ -436,11 +453,17 @@ impl Project {
 
     /// `#pushIssue(pkg, issue)`: dedupes by package, code and message.
     pub fn push_issue(&self, pkg: &str, code: &str, severity: &str, message: &str) {
+        self.push_project_issue(ProjectIssue::new(pkg, code, severity, message));
+    }
+
+    /// `#pushIssue(pkg, issue)` with the issue's `needsCore` and
+    /// `needsCatalog` marks.
+    pub fn push_project_issue(&self, issue: ProjectIssue) {
         let mut st = self.state.borrow_mut();
-        if st.0.iter().any(|e| e.package == pkg && e.code == code && e.message == message) {
+        if st.0.iter().any(|e| e.package == issue.package && e.code == issue.code && e.message == issue.message) {
             return;
         }
-        st.0.push(ProjectIssue { package: pkg.into(), code: code.into(), severity: severity.into(), message: message.into() });
+        st.0.push(issue);
     }
 
     /// `#collectIssues(integration)`: checks one loaded integration once.
@@ -490,14 +513,14 @@ impl Project {
             let has_templates = self.loaded_integrations.iter().any(|i| integ::s(i, "templates").map(np::exists).unwrap_or(false));
             if has_templates {
                 if let Some(pass) = TEMPLATE_ISSUES.get() {
-                    for (p, c, s, m) in pass(self) {
-                        self.push_issue(&p, &c, &s, &m);
+                    for issue in pass(self) {
+                        self.push_project_issue(issue);
                     }
                 }
             }
             if let Some(pass) = COMPONENT_REPLACEMENT_ISSUES.get() {
-                for (p, c, s, m) in pass(self) {
-                    self.push_issue(&p, &c, &s, &m);
+                for issue in pass(self) {
+                    self.push_project_issue(issue);
                 }
             }
             for r in &self.loaded_integrations {

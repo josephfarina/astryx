@@ -3,6 +3,7 @@
 //! friends in foundation/discovery/template-adapter.mjs and
 //! foundation/integrations/integration-warnings.mjs.
 
+use crate::discovery::project::ProjectIssue;
 use super::discovery::{find_doc_files_any, matched_suffix, Template, TemplateError};
 use super::fsutil;
 use crate::cli::command::{Invocation, Out};
@@ -231,7 +232,7 @@ pub fn load_template_doc_lenient(doc_path: &str) -> Option<Value> {
 }
 
 /// The template issue pass `Project::issues` runs (Project.templates()).
-pub fn template_issue_pass(project: &Project) -> Vec<(String, String, String, String)> {
+pub fn template_issue_pass(project: &Project) -> Vec<ProjectIssue> {
     let cli_root = crate::cli::env::cli_root();
     let mut templates: Vec<Template> = super::discovery::discover_core(&cli_root);
     let mut out = Vec::new();
@@ -240,11 +241,11 @@ pub fn template_issue_pass(project: &Project) -> Vec<(String, String, String, St
         let pkg = Project::package_label(r);
         let (ts, es) = for_one(r);
         for e in es {
-            out.push((
-                pkg.clone(),
-                e.code.clone().unwrap_or_else(|| "invalid_template".into()),
-                e.severity.clone().unwrap_or_else(|| "error".into()),
-                e.message.clone(),
+            out.push(ProjectIssue::new(
+                &pkg,
+                e.code.as_deref().unwrap_or("invalid_template"),
+                e.severity.as_deref().unwrap_or("error"),
+                &e.message,
             ));
             if e.replacement_target.is_some() {
                 replacement_errors.push(e);
@@ -254,7 +255,12 @@ pub fn template_issue_pass(project: &Project) -> Vec<(String, String, String, St
     }
     let (_, errors) = super::discovery::apply_replacements_with_errors(templates, replacement_errors);
     for e in errors {
-        out.push((e.package.clone(), e.code.clone().unwrap_or_default(), e.severity.clone().unwrap_or_default(), e.message.clone()));
+        // Found by resolving replacements, which `doctor integration
+        // validate` does not do.
+        out.push(ProjectIssue {
+            needs_catalog: true,
+            ..ProjectIssue::new(&e.package, e.code.as_deref().unwrap_or_default(), e.severity.as_deref().unwrap_or_default(), &e.message)
+        });
     }
     out
 }

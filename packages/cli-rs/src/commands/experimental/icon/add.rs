@@ -511,14 +511,7 @@ fn local_source_note(package_dir: &str, module: &str) -> Option<String> {
     ))
 }
 
-/// `shellArg(value)`.
-pub fn shell_arg(v: &str) -> String {
-    if !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric() || "@/._-".contains(c)) {
-        v.to_string()
-    } else {
-        format!("'{}'", v.replace('\'', "'\\''"))
-    }
-}
+pub use crate::text::shell_arg::shell_arg;
 
 fn look_variant_of(id: &str, wrapped_id: &str, positions: &Positions, set: &DiscoveredIconSet) -> Option<String> {
     let w1: Vec<String> = id.split('-').map(String::from).collect();

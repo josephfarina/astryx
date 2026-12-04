@@ -1007,13 +1007,14 @@ fn check_computer_integrations_outside(cwd: &str) -> Check {
                 .filter(|r| truthy(r.get("__computer")) && !has_load_error(&Value::Object((*r).clone())))
                 .map(name)
                 .collect();
-            // `pointsToDoctor`: never a duplicate provider. TEMP: discovery's
-            // issues do not carry `needsCore`, so none is left out where
-            // doctor reads no Core.
+            // The issues the everyday commands point at doctor for. Where
+            // doctor reads no Core, they name a comparison with Core
+            // components themselves.
+            let doctor_reads_core = p.core_dir().is_some();
             let issues = p
                 .issues()
                 .into_iter()
-                .filter(|i| used.contains(&i.package) && i.code != "duplicate_provider")
+                .filter(|i| used.contains(&i.package) && crate::discovery::integration_warnings::points_to_doctor(i, doctor_reads_core))
                 .map(|i| (i.package, i.message))
                 .collect();
             (used, p.loaded_integrations.iter().filter(|r| !truthy(r.get("__computer"))).map(name).collect(), issues)

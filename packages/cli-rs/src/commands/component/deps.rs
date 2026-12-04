@@ -90,7 +90,7 @@ pub fn load_integrations_safely(cwd: &Path) -> Vec<LoadedIntegration> {
 }
 
 /// The component-replacement issue pass `project.issues()` runs.
-pub fn component_replacement_issues(p: &crate::discovery::project::Project) -> Vec<(String, String, String, String)> {
+pub fn component_replacement_issues(p: &crate::discovery::project::Project) -> Vec<crate::discovery::project::ProjectIssue> {
     let ints: Vec<LoadedIntegration> = p.loaded_integrations.iter().map(integration_of).collect();
     let core = p.core_dir().map(PathBuf::from);
     let cmd = crate::cli::env::format_cli_command_at(Path::new(&p.cwd), "component --list");
@@ -98,7 +98,7 @@ pub fn component_replacement_issues(p: &crate::discovery::project::Project) -> V
         .findings
         .into_iter()
         .filter(|f| f.opted_in)
-        .map(|f| (f.package, f.code, f.severity, f.message))
+        .map(|f| crate::discovery::project::ProjectIssue { needs_core: f.needs_core, needs_catalog: true, ..crate::discovery::project::ProjectIssue::new(&f.package, &f.code, &f.severity, &f.message) })
         .collect()
 }
 

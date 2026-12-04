@@ -34,6 +34,8 @@ pub struct Finding {
     pub severity: String,
     pub message: String,
     pub opted_in: bool,
+    /// The finding compares the component with Core's components.
+    pub needs_core: bool,
 }
 
 /// `resolveComponentReplacements(...)` result.
@@ -127,7 +129,9 @@ pub fn resolve_component_replacements(core_dir: Option<&Path>, integrations: &[L
     let core_by_key: HashMap<String, String> = core_names.iter().map(|n| (n.to_lowercase(), n.clone())).collect();
     let core_set: HashSet<&String> = core_names.iter().collect();
     let findings = &mut result.findings;
-    let report = |findings: &mut Vec<Finding>, d: &Declaration, code: &str, message: String| {
+    // Every finding here compares the component with Core's components, but a
+    // malformed `replaces`.
+    let report_with = |findings: &mut Vec<Finding>, d: &Declaration, code: &str, message: String, needs_core: bool| {
         findings.push(Finding {
             package: d.rec.package.clone(),
             component: d.rec.name.clone(),
@@ -135,8 +139,10 @@ pub fn resolve_component_replacements(core_dir: Option<&Path>, integrations: &[L
             severity: if d.opted_in { "error".into() } else { "warning".into() },
             message,
             opted_in: d.opted_in,
+            needs_core,
         });
     };
+    let report = |findings: &mut Vec<Finding>, d: &Declaration, code: &str, message: String| report_with(findings, d, code, message, true);
     let mut valid_by_target: IndexMap<String, Vec<Declaration>> = IndexMap::new();
     let mut invalid_targets: HashSet<String> = HashSet::new();
     let mut failed_by_target: IndexMap<String, Vec<Declaration>> = IndexMap::new();
@@ -154,12 +160,13 @@ pub fn resolve_component_replacements(core_dir: Option<&Path>, integrations: &[L
                 severity: "warning".into(),
                 message: format!("Component \"{name}\" sets `replaces: {}`. {}", js_json(&Value::String(shown.clone())), inactive_tail(&name, &shown)),
                 opted_in: false,
+                needs_core: false,
             });
         }
         let rep = match &d.replaces {
             Value::String(s) if !s.trim().is_empty() => s.clone(),
             other => {
-                report(
+                report_with(
                     findings,
                     d,
                     "invalid_component_replacement",
@@ -167,10 +174,16 @@ pub fn resolve_component_replacements(core_dir: Option<&Path>, integrations: &[L
                         "Component \"{name}\" sets `replaces` to {}. Set it to the exact name of one Core component, such as \"SideNav\".",
                         js_json(other)
                     ),
+                    false,
                 );
                 continue;
             }
         };
+        // With no Core there is nothing to compare the target with: only the
+        // opt-in and value findings above are computed.
+        if core_dir.is_none() {
+            continue;
+        }
         if !core_set.contains(&rep) {
             let diff = core_by_key.get(&rep.to_lowercase()).cloned();
             let msg = match &diff {
@@ -266,6 +279,7 @@ pub fn resolve_component_replacements(core_dir: Option<&Path>, integrations: &[L
                 severity: "warning".into(),
                 message: format!("Core component \"{target}\" is replaced by {packages}. {reason}"),
                 opted_in: true,
+                needs_core: true,
             });
         }
         result.active.push(ActiveReplacement {
@@ -291,6 +305,7 @@ pub fn resolve_component_replacements(core_dir: Option<&Path>, integrations: &[L
                     winner.rec.name, winner.rec.package
                 ),
                 opted_in: true,
+                needs_core: true,
             });
         }
     }
