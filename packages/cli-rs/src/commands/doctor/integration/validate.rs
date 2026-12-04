@@ -299,8 +299,10 @@ fn validate_at_package_dir(package_dir: &str, name: &str, version: Option<Value>
         rec.insert(k.into(), manifest.get(src).cloned().unwrap_or(Value::Null));
     }
     rec.insert("__cliCommandError".into(), loaded.cli_command_error.clone().map(Value::String).unwrap_or(Value::Null));
+    rec.insert("__installGuidanceError".into(), loaded.install_guidance_error.clone().map(Value::String).unwrap_or(Value::Null));
     rec.insert("__agentDocsError".into(), loaded.agent_docs_error.clone().map(Value::String).unwrap_or(Value::Null));
     rec.insert("__unknownKeys".into(), Value::Array(loaded.unknown_keys.iter().cloned().map(Value::String).collect()));
+    rec.insert("__ignoredFields".into(), Value::Array(loaded.ignored_fields.iter().map(|f| f.to_json()).collect()));
     rec.insert("__declaredKeys".into(), Value::Array(loaded.declared_keys.iter().cloned().map(Value::String).collect()));
     rec.insert("__spec".into(), Value::String(name.into()));
     rec.insert("__declaredProviderId".into(), manifest.get("providerId").cloned().unwrap_or(Value::Null));
@@ -320,7 +322,7 @@ fn validate_at_package_dir(package_dir: &str, name: &str, version: Option<Value>
         let v = super::issue(&f.code, f.severity, f.message.clone());
         if f.listed {
             r.listed.push(v);
-        } else if f.code == "invalid_cli_command" {
+        } else if f.code == "invalid_cli_command" || f.code == "invalid_install_guidance" {
             let mut m = Map::new();
             m.insert("code".into(), Value::String(f.code));
             m.insert("message".into(), Value::String(f.message));
