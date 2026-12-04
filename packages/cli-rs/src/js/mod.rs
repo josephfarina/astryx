@@ -99,6 +99,12 @@ pub struct JitiOptions {
     /// transformed as that file would be, its imports resolved from the
     /// file's own place, and recorded under its path).
     pub source_overrides: Vec<(PathBuf, String)>,
+    /// jiti `interopDefault: false`. By default jiti hands back each module
+    /// it loads (the top-level one and every import in its graph) through
+    /// its default interop: a missing or nullish `default` reads as the
+    /// module itself, and a name the module lacks reads from its default
+    /// export.
+    pub raw_default: bool,
 }
 
 /// A loaded module's namespace: every export, converted to JSON values with

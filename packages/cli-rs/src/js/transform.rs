@@ -164,10 +164,12 @@ mod tests {
 
 /// jiti runs a module as CommonJS, so an imported name reads the exporting
 /// module's property when used: a name the module does not export is
-/// `undefined`, not a link error. Rewrite each default and named import to a
-/// namespace import and each use to a property read, `(0, ns.name)`, as
-/// babel's CommonJS transform does. Other bytes stay; `None` when nothing
-/// changes or oxc cannot parse the source.
+/// `undefined`, not a link error. Rewrite each import to a namespace import
+/// that jiti's default interop wraps (`__astryx_jiti`, as jiti's `require`
+/// hands back every module), and each use of a default or named import to
+/// a property read, `(0, ns.name)`, as babel's CommonJS transform does.
+/// Other bytes stay; `None` when nothing changes or oxc cannot parse the
+/// source.
 pub fn jiti_import_reads(source: &str) -> Option<String> {
     use oxc::ast::ast::{ImportDeclarationSpecifier, ImportOrExportKind, Statement};
     use oxc::ast::AstKind;
@@ -227,14 +229,13 @@ pub fn jiti_import_reads(source: &str) -> Option<String> {
             }
             !exported
         });
-        if rewritten.is_empty() {
+        if rewritten.is_empty() && ns_name.is_none() {
             continue;
         }
-        let ns = ns_name.clone().unwrap_or_else(|| {
-            n += 1;
-            format!("__jiti_import_{n}")
-        });
-        let mut decl = format!("import * as {ns} from {};", text(d.source.span));
+        n += 1;
+        let ns = ns_name.clone().unwrap_or_else(|| format!("__jiti_import_{n}"));
+        let raw = format!("__jiti_raw_{n}");
+        let mut decl = format!("import * as {raw} from {}; var {ns} = __astryx_jiti({raw}, import.meta);", text(d.source.span));
         if !kept.is_empty() {
             let keep: Vec<&str> = specs
                 .iter()
@@ -305,8 +306,12 @@ mod jiti_tests {
     fn imports_read_properties() {
         assert_eq!(
             jiti_import_reads("import d, {a, b as c} from './x';\nexport const v = [d, a(), {c}];\n").unwrap(),
-            "import * as __jiti_import_1 from './x';\nexport const v = [(0, __jiti_import_1.default), (0, __jiti_import_1.a)(), {c: (0, __jiti_import_1.b)}];\n"
+            "import * as __jiti_raw_1 from './x'; var __jiti_import_1 = __astryx_jiti(__jiti_raw_1, import.meta);\nexport const v = [(0, __jiti_import_1.default), (0, __jiti_import_1.a)(), {c: (0, __jiti_import_1.b)}];\n"
         );
-        assert_eq!(jiti_import_reads("import * as n from './x'; export default n;"), None);
+        assert_eq!(
+            jiti_import_reads("import * as n from './x'; export default n;").unwrap(),
+            "import * as __jiti_raw_1 from './x'; var n = __astryx_jiti(__jiti_raw_1, import.meta); export default n;"
+        );
+        assert_eq!(jiti_import_reads("import './x'; import type {T} from './t';"), None);
     }
 }

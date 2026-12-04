@@ -204,6 +204,10 @@ pub struct Profile {
     pub sync: bool,
     /// Real path -> source text used in place of the file's.
     pub overrides: Vec<(PathBuf, String)>,
+    /// jiti `interopDefault: false`: an import in the graph reads the
+    /// module's own exports, with no default interop (see the engine's
+    /// `__astryx_jiti`). Changes no resolution.
+    pub raw_default: bool,
 }
 
 thread_local! {

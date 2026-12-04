@@ -1044,6 +1044,16 @@ impl ModuleLoader for Loader {
             context,
         );
         let _ = import_meta.set(js_string!("dirname"), JsString::from(dir.as_str()), false, context);
+        // A graph loaded with jiti `interopDefault: false`: its imports read
+        // the modules' own exports (`__astryx_jiti` checks this marker).
+        let raw = self.info.borrow().get(module).is_some_and(|i| i.flavor.mode == Mode::Jiti && self.profile(i.flavor.profile).raw_default);
+        if raw {
+            let _ = import_meta.define_property_or_throw(
+                js_string!("__astryx_raw_default"),
+                boa_engine::property::PropertyDescriptor::builder().value(true).writable(false).enumerable(false).configurable(false),
+                context,
+            );
+        }
     }
 }
 
@@ -1082,6 +1092,45 @@ process.removeListener = () => process; process.listeners = () => [];
 const nodePow = Math.pow;
 Object.defineProperty(globalThis, '__astryx_pow', {
   value: (a, b) => (typeof a === 'bigint' || typeof b === 'bigint') ? a ** b : nodePow(+a, +b),
+  writable: false, enumerable: false, configurable: false,
+});
+// jiti's default interop (`interopDefault`, on unless a loader turns it
+// off), which jiti applies to every module it hands back: a missing or
+// nullish `default` reads as the module itself, a name the module lacks
+// reads from its default export, and each read is kept (the first read of
+// a binding a cycle has not set yet keeps undefined). `meta` is the
+// importing module's import.meta: a graph loaded with the interop off
+// marks it.
+Object.defineProperty(globalThis, '__astryx_jiti', {
+  value: (mod, meta) => {
+    if (meta !== undefined && meta.__astryx_raw_default === true) return mod;
+    const type = typeof mod;
+    if (mod === null || (type !== 'object' && type !== 'function')) return mod;
+    // A module still evaluating (an import cycle) has bindings not yet
+    // set: CommonJS, which jiti runs, reads them as undefined.
+    const own = key => { try { return mod[key]; } catch { return undefined; } };
+    const def = own('default');
+    const defType = typeof def;
+    const missing = def == null;
+    if (missing && mod instanceof Promise) return mod;
+    const fallback = (defType === 'object' || defType === 'function') && !(def instanceof Promise);
+    const read = new Map();
+    return new Proxy(mod, {
+      get(target, key) {
+        if (read.has(key)) return read.get(key);
+        let value;
+        if (key === '__esModule') value = true;
+        else if (key === 'default') value = missing ? mod : typeof def?.default === 'function' && mod.__esModule ? def.default : def;
+        else if (key in target) value = own(key);
+        else if (fallback) {
+          value = def[key];
+          if (typeof value === 'function') value = value.bind(def);
+        }
+        read.set(key, value);
+        return value;
+      },
+    });
+  },
   writable: false, enumerable: false, configurable: false,
 });
 const group = name => () => __astryx_host.loadGlobals(name);
@@ -1469,6 +1518,7 @@ impl Engine {
             virtuals: jiti.virtual_modules.clone(),
             sync: mode == Mode::Jiti && (jiti.sync || !jiti.virtual_modules.is_empty()),
             overrides: jiti.source_overrides.iter().map(|(p, t)| (resolve::real(p), t.clone())).collect(),
+            raw_default: mode == Mode::Jiti && jiti.raw_default,
         });
         let jsx = (opts.jsx || jiti.jsx_automatic) && mode == Mode::Jiti;
         Flavor { mode, jsx, profile, jsx_auto: jsx && jiti.jsx_automatic, gen: 0 }
@@ -1716,13 +1766,27 @@ impl Engine {
                 return Ok(ns.clone());
             }
         }
-        let (module, _, _) = self.load_with(path, opts, jiti)?;
-        let ns = module.namespace(&mut self.ctx);
+        let (module, flavor, _) = self.load_with(path, opts, jiti)?;
+        let mut ns: JsValue = module.namespace(&mut self.ctx).into();
+        let interop = flavor.mode == Mode::Jiti && !self.loader.profile(flavor.profile).raw_default;
+        if interop {
+            // jiti hands the module back through its default interop.
+            let wrap = self.ctx.global_object().get(js_string!("__astryx_jiti"), &mut self.ctx).expect("interop helper");
+            ns = wrap.as_object().expect("interop fn").call(&JsValue::undefined(), &[ns], &mut self.ctx).expect("interop wraps");
+        }
         let value = ph("convert", || self
             .conv
-            .convert(&ns.into(), &mut self.ctx))
+            .convert(&ns, &mut self.ctx))
             .map_err(|e| self.to_js_error(e, &abs))?;
-        let crate::json::Value::Object(map) = value else { unreachable!("namespace is an object") };
+        let crate::json::Value::Object(mut map) = value else { unreachable!("namespace is an object") };
+        if interop && !map.contains_key("default") {
+            // The interop answers `default` for a module with no default
+            // export too (with the module itself); a namespace read by key
+            // sees it.
+            let default = ns.as_object().expect("namespace").get(js_string!("default"), &mut self.ctx).map_err(|e| self.to_js_error(e, &abs))?;
+            let default = self.conv.convert(&default, &mut self.ctx).map_err(|e| self.to_js_error(e, &abs))?;
+            map.insert("default".to_string(), default);
+        }
         if !opts.fresh {
             self.namespaces.insert(key, map.clone());
         }
