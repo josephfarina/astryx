@@ -374,6 +374,15 @@ fn info_clash_notes(data: &ThemeData, base: &Value, slug: &str, accent: &str) ->
 /// `leftOutParts(ctx, slug, data, 'set', s)` for a whole-theme dial.
 fn left_out_parts(ctx: &Ctx, slug: &str, data: &ThemeData, x: &Obj) -> R<Vec<Value>> {
     let thing = super::compile::js::js_str(x.get("thing"));
+    let entry = |note: String, run: Vec<String>| -> Value {
+        let mut m = Map::new();
+        m.insert("note".into(), s(&note));
+        m.insert("run".into(), Value::Array(run.iter().map(|r| s(r)).collect()));
+        Value::Object(m)
+    };
+    if x.get("source").and_then(|v| v.as_str()) == Some("token") && thing == "--border-width" {
+        return Ok(border_width_left_out(ctx, slug, data, x, &entry));
+    }
     if thing != "corners" {
         return Ok(vec![]);
     }
@@ -381,6 +390,33 @@ fn left_out_parts(ctx: &Ctx, slug: &str, data: &ThemeData, x: &Obj) -> R<Vec<Val
     let plain = super::check::corners_plain_pub(&value);
     let sized = plain.as_deref().map(|p| super::jsr::test(r"^\d*\.?\d+px$", "", p) && super::compile::sizes::corner_px(p) < 9999.0).unwrap_or(false);
     let mut out = vec![];
+    // Whole-theme corners never reach a part the theme gives corners of
+    // its own: named as kept, with the lines that hand them back.
+    let own: Vec<&Setting> = data
+        .settings
+        .iter()
+        .filter(|y| super::compile::js::truthy(&y.fields, "on") && !super::compile::js::truthy(&y.fields, "state") && (y.str("thing") == Some("corners") || super::jsr::test(r"^border-(?:(?:top|bottom)-(?:left|right)-|(?:start|end)-(?:start|end)-)?radius$", "", y.str("thing").unwrap_or(""))))
+        .collect();
+    let mut parts: Vec<String> = vec![];
+    for y in &own {
+        let on = y.str("on").unwrap_or("").to_string();
+        if !parts.contains(&on) {
+            parts.push(on);
+        }
+    }
+    if !parts.is_empty() {
+        let many = parts.len() > 1;
+        out.push(entry(
+            format!(
+                "{} {} own corners (set on {} in this theme), which the corners dial does not change; {} back to the dial:",
+                parts.join(", "),
+                if many { "keep their" } else { "keeps its" },
+                if many { "them" } else { "it" },
+                if own.len() > 1 { "these hand them" } else { "this hands it" }
+            ),
+            own.iter().map(|y| format!("{P} undo {slug} {}", super::damaged::undo_args(&y.fields))).collect(),
+        ));
+    }
     if let Some(p) = plain {
         let square = p == "square" || p == "0px";
         if (square || sized) && !data.settings.iter().any(|y| y.str("thing") == Some("--radius-full") && !super::compile::js::truthy(&y.fields, "on")) {
@@ -1265,9 +1301,6 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
     } else {
         super::made::preview_and_route_pub(&ctx, slug, &data, png, super::undo::change_focus(&new.fields))?
     };
-    if !undo && thing == "--border-width" {
-        return not_cloned("experimental theme editor: what --border-width leaves out (borderFrames)");
-    }
     let left_out = if undo {
         vec![]
     } else if part {
@@ -1362,7 +1395,13 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
     d.insert("changedTokens".into(), strs(&changed_lines));
     d.insert("changedPartTokens".into(), strs(&r.changed_parts));
     d.insert("styled".into(), strs(&styled));
-    d.insert("kept".into(), Value::Array(if !undo && new.str("source") == Some("dial") { exact_wins.iter().map(|x| s(&describe(&x.fields))).collect() } else { vec![] }));
+    // (A whole-theme dial keeps the same dial set on a part, and exact
+    // tokens.)
+    let whole_set = !undo && new.str("source") == Some("dial") && !super::compile::js::truthy(&new.fields, "on");
+    d.insert(
+        "kept".into(),
+        Value::Array(if whole_set { data.settings.iter().filter(|x| x.str("thing") == new.str("thing") && super::compile::js::truthy(&x.fields, "on")).chain(exact_wins.iter()).map(|x| s(&describe(&x.fields))).collect() } else { vec![] }),
+    );
     d.insert("lifted".into(), strs(&r.lifted));
     d.insert("problems".into(), strs(&r.problems));
     let mut new_problems: Vec<Value> = r.new_problems.iter().map(super::undo::problem_line).collect();
@@ -1589,4 +1628,41 @@ fn now_applies_in(ctx: &Ctx, data: &ThemeData, removed: &Setting, base: &Value) 
         }
     }
     Ok("the base theme's value".to_string())
+}
+
+/// `leftOutParts` for --border-width: the surfaces that draw no border, the
+/// dividers that draw their rules at it, the parts that draw a box only
+/// when selected, and the indicator lines that keep their own thickness.
+fn border_width_left_out(ctx: &Ctx, slug: &str, data: &ThemeData, x: &Obj, entry: &dyn Fn(String, Vec<String>) -> Value) -> Vec<Value> {
+    use super::missed::census::{divider_parts, indicator_lines, selected_boxes};
+    let value = super::compile::js::js_str(x.get("value"));
+    let has = |p: &str| ctx.project.target(p).is_some();
+    let mut out = vec![];
+    let line = quote_command_argument(&format!("{value} solid var(--color-border)"));
+    let zero = super::jsr::test(r"^0(?:px|rem|em)?$", "", super::jsr::trim(&value));
+    let frames = if zero { vec![] } else { super::missed::border_frames(ctx, data, &format!("{value} solid var(--color-border)")) };
+    let bare: Vec<String> = frames.iter().map(|f| f.part.clone()).collect();
+    if !frames.is_empty() {
+        let run: Vec<String> = frames
+            .iter()
+            .flat_map(|f| f.steps.iter().map(|st| format!("{P} set {slug} border {} --on {}{}", quote_command_argument(&super::jsv::string(st.get("value"))), super::jsv::string(st.get("on")), st.get("when").filter(|w| super::jsv::truthy(Some(w))).map(|w| format!(" --when {}", super::jsv::string(Some(w)))).unwrap_or_default())))
+            .collect();
+        out.push(entry(format!("--border-width does not reach the surfaces that draw no border or a fixed line of their own ({}); these give each one:", bare.join(", ")), run));
+    }
+    let own = super::parts::token_defaults(&ctx.project).get("--border-width").map(|v| super::jsv::string(Some(v))).unwrap_or_else(|| "1px".into());
+    let pinned = |p: &str| data.settings.iter().any(|y| y.str("thing") == Some("--border-width") && y.str("on") == Some(p));
+    let dividers: Vec<String> = divider_parts(ctx).into_iter().filter(|p| has(p) && !bare.contains(p) && !pinned(p)).collect();
+    if !dividers.is_empty() && super::jsr::trim(&value) != own {
+        out.push(entry(format!("the dividers draw their rules at --border-width too, so they are {value} now ({}); these keep each at {own}:", dividers.join(", ")), dividers.iter().map(|p| format!("{P} set {slug} --border-width {own} --on {p}")).collect()));
+    }
+    let boxed = |p: &str| data.settings.iter().any(|y| y.str("on") == Some(p) && y.str("state") == Some("selected") && y.str("thing").map(|t| t.starts_with("border")).unwrap_or(false));
+    let selected: Vec<String> = if zero { vec![] } else { selected_boxes(ctx).into_iter().filter(|p| has(p) && !boxed(p)).collect() };
+    if !selected.is_empty() {
+        out.push(entry(format!("the parts that draw a box only when selected draw no border ({}); these give each one there:", selected.join(", ")), selected.iter().map(|p| format!("{P} set {slug} border {line} --on {p} --state selected")).collect()));
+    }
+    let lines: Vec<(String, &'static str)> = indicator_lines(ctx).into_iter().filter(|(p, side)| has(p) && !data.settings.iter().any(|y| y.str("on") == Some(p.as_str()) && y.str("thing") == Some(*side))).collect();
+    if !lines.is_empty() && super::jsr::trim(&value) != own {
+        out.push(entry(format!("the indicator lines keep their own thickness ({}); these draw each at {value}:", lines.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ")), lines.iter().map(|(p, side)| format!("{P} set {slug} {side} {value} --on {p}")).collect()));
+    }
+    out
 }
