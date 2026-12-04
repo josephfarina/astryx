@@ -51,7 +51,7 @@ pub fn find_config_path(cwd: &str) -> Result<Option<String>, String> {
 pub fn import_config_default(path: &str) -> Result<Option<String>, String> {
     // Node's own import(), as doctor makes it: a TypeScript config is
     // stripped by Node, not read through jiti.
-    let opts = crate::js::ImportOptions { native_ts: true, ..Default::default() };
+    let opts = crate::js::ImportOptions { node_native: true, ..Default::default() };
     let ns = crate::js::import_module(std::path::Path::new(path), &opts).map_err(|e| e.message)?;
     match ns.get("default") {
         None => Ok(None),

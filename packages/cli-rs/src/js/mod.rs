@@ -37,6 +37,19 @@ pub use call::{call_export, CallError, CallOptions, CallResult};
 pub use convert::to_json_data;
 pub use transform::is_typescript;
 
+/// A module's `default` as the JS CLI reads it from what its loader hands
+/// back: jiti (which loads a TypeScript file) answers a module with no
+/// default export, or a nullish one, with the module itself.
+pub fn default_export(ns: &Namespace, file: &Path) -> Option<crate::json::Value> {
+    let d = ns.get("default");
+    let nullish = matches!(d, None | Some(crate::json::Value::Null))
+        || matches!(d, Some(crate::json::Value::Object(m)) if m.len() == 1 && m.get("__js").and_then(|x| x.as_str()) == Some("undefined"));
+    if nullish && is_typescript(file) {
+        return Some(crate::json::Value::Object(ns.clone()));
+    }
+    d.cloned()
+}
+
 /// How a load failed, with the message the JS CLI would have seen.
 #[derive(Debug, Clone)]
 pub struct JsError {
@@ -72,9 +85,10 @@ pub struct ImportOptions {
     pub jsx: bool,
     /// Bypass the module cache (jiti `moduleCache: false`, fresh reads).
     pub fresh: bool,
-    /// Node's own `import()` of a TypeScript file: Node strips its types
-    /// (strip-only) and loads it as it loads JavaScript, with no jiti.
-    pub native_ts: bool,
+    /// Node's own `import()` (doctor's config check): a TypeScript file is
+    /// stripped by Node (strip-only), not read through jiti, and Node warns
+    /// when it reads a typeless `.js` or `.ts` as an ES module.
+    pub node_native: bool,
 }
 
 /// jiti options some loaders pass (theme build). The default changes

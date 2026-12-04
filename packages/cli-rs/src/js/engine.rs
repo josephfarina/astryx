@@ -272,6 +272,8 @@ pub struct Flavor {
     /// Module-cache generation: a fresh jiti load starts a new one, so its
     /// whole graph is read again (jiti `moduleCache: false`). 0: shared.
     pub gen: u32,
+    /// Node's own `import()` reads the graph (see `ImportOptions::node_native`).
+    pub native: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -409,7 +411,7 @@ impl Loader {
             Referrer::Module(m) => self.info.borrow().get(m).cloned(),
             _ => CALL_FLAVOR.with(|c| c.get()).map(ModInfo::new),
         }
-        .unwrap_or_else(|| ModInfo::new(Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen: 0 }))
+        .unwrap_or_else(|| ModInfo::new(Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen: 0, native: false }))
     }
 
     fn builtin(&self, name: &str, context: &mut Context) -> JsResult<Module> {
@@ -428,7 +430,7 @@ impl Loader {
         let module = Module::parse(Source::from_bytes(src).with_path(&path), None, context)?;
         self.info
             .borrow_mut()
-            .insert(module.clone(), ModInfo::new(Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen: 0 }));
+            .insert(module.clone(), ModInfo::new(Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen: 0, native: false }));
         self.builtins.borrow_mut().insert(name.to_string(), module.clone());
         Ok(module)
     }
@@ -492,7 +494,7 @@ impl Loader {
                     Some(done) => done,
                     None => (self.prepare(path, flavor, &original, context)?, None),
                 };
-                if prepared.esm && flavor.mode == Mode::Esm {
+                if prepared.esm && flavor.mode == Mode::Esm && flavor.native {
                     typeless_warning(path);
                 }
                 if prepared.esm {
@@ -710,7 +712,7 @@ impl Loader {
                 None => ph("cjsparse", || context.eval(Source::from_bytes(wrapped.as_str()).with_path(path))),
             }
             .map_err(|e| {
-                let flavor = Flavor { mode: if jiti { Mode::Jiti } else { Mode::Cjs }, jsx: false, profile: 0, jsx_auto: false, gen };
+                let flavor = Flavor { mode: if jiti { Mode::Jiti } else { Mode::Cjs }, jsx: false, profile: 0, jsx_auto: false, gen, native: false };
                 syntax_failure(&text, path, flavor, e, context)
             })?;
             let f = f.as_object().expect("wrapper is a function");
@@ -760,7 +762,7 @@ impl Loader {
             if super::bundler_files::active() {
                 let shown = path.to_string_lossy();
                 if super::bundler_files::is_stylesheet(&shown) || super::bundler_files::is_asset(&shown) {
-                    let flavor = Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen };
+                    let flavor = Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen, native: false };
                     let m = self.load_file(path, flavor, false, false, context)?;
                     evaluate_now(&m, context)?;
                     return Ok(m.namespace(context).into());
@@ -804,7 +806,7 @@ impl Loader {
                 if is_esm_source(&path, &text, context) {
                     // require(esm): the namespace, once evaluated.
                     let profile = self.profile_index(&sync);
-                    let flavor = Flavor { mode: if jiti { Mode::Jiti } else { Mode::Esm }, jsx: false, profile, jsx_auto: false, gen };
+                    let flavor = Flavor { mode: if jiti { Mode::Jiti } else { Mode::Esm }, jsx: false, profile, jsx_auto: false, gen, native: false };
                     let m = self.load_file(&path, flavor, false, true, context)?;
                     evaluate_now(&m, context)?;
                     let ns = m.namespace(context);
@@ -1597,7 +1599,7 @@ impl Engine {
     }
 
     fn flavor_for(&self, abs: &Path, opts: &ImportOptions, jiti: &JitiOptions) -> Flavor {
-        let mode = if (transform::is_typescript(abs) && !opts.native_ts) || jiti.force { Mode::Jiti } else { Mode::Esm };
+        let mode = if (transform::is_typescript(abs) && !opts.node_native) || jiti.force { Mode::Jiti } else { Mode::Esm };
         let profile = self.loader.profile_index(&resolve::Profile {
             aliases: jiti.aliases.clone(),
             extensions: jiti.extensions.clone(),
@@ -1607,7 +1609,7 @@ impl Engine {
             raw_default: mode == Mode::Jiti && jiti.raw_default,
         });
         let jsx = (opts.jsx || jiti.jsx_automatic) && mode == Mode::Jiti;
-        Flavor { mode, jsx, profile, jsx_auto: jsx && jiti.jsx_automatic, gen: 0 }
+        Flavor { mode, jsx, profile, jsx_auto: jsx && jiti.jsx_automatic, gen: 0, native: opts.node_native }
     }
 
     /// [`Self::load`] with jiti's options.
@@ -1753,7 +1755,7 @@ impl Engine {
             c.set(v);
             v
         });
-        self.loader.info.borrow_mut().insert(module.clone(), ModInfo::new(Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen: 0 }));
+        self.loader.info.borrow_mut().insert(module.clone(), ModInfo::new(Flavor { mode: Mode::Esm, jsx: false, profile: 0, jsx_auto: false, gen: 0, native: false }));
         self.loader.virtuals.borrow_mut().insert(id, module);
         Ok(id)
     }
