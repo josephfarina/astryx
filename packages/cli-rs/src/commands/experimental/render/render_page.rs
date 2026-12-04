@@ -556,6 +556,23 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
             message: format!("<{}> on line {} did not render the text \"{shown}\" it was given; it takes that text through a prop (often label=), so check its props.", t.component, t.line),
         });
     }
+    let mut screen: Vec<String> = vec![];
+    for q in &message.screen_queries {
+        if !screen.contains(q) {
+            screen.push(q.clone());
+        }
+    }
+    if !screen.is_empty() {
+        let calls = screen.join(", ");
+        ctx.warnings.push(Warning {
+            code: "screen-query",
+            message: if script.is_some() {
+                format!("The page asks {calls} in JavaScript: this file paints the server answer first and asks again when its script runs, and a viewer that blocks scripts keeps the server answer. To fit every screen from the first paint, fold the layout with CSS: Grid columns={{{{minWidth}}}}, or a StyleX @media or @container style.")
+            } else {
+                format!("The page asks {calls} in JavaScript, which this file never runs: readers on every screen get its server answer, so fold the layout with CSS: Grid columns={{{{minWidth}}}}, or a StyleX @media or @container style.")
+            },
+        });
+    }
     let count = |re: &str| regress::Regex::new(re).unwrap().find_iter(&markup).count();
     let blank = count(r#"<div class="recharts-responsive-container[" ][^>]*><div[^>]*><\/div><\/div>"#)
         + count(r#"<div\b[^>]*\bclass="recharts-wrapper"[^>]*><\/div>"#)

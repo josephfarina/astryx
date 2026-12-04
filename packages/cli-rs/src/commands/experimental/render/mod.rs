@@ -11,6 +11,7 @@ pub mod esbuild;
 pub mod page;
 pub mod file_header;
 pub mod html_reader;
+pub mod imports;
 pub mod rebuild;
 pub mod script;
 pub mod script_text;
@@ -298,7 +299,7 @@ fn as_astryx_error(e: page::RenderError, page_dir: &str, cwd: &str) -> RenderErr
     let mut suggestions = vec![];
     if e.code == "ERR_RENDER_MISSING_DEPENDENCY" {
         if let Some(pkg) = &e.package {
-            let packages = vec![pkg.clone()];
+            let packages = if e.packages.is_empty() { vec![pkg.clone()] } else { e.packages.clone() };
             let needs = format!("install {}, which this render needs", packages.join(", "));
             let what = if packages.len() == 1 { "install the package the page imports" } else { "install the packages the page imports" };
             let page_root = crate::discovery::paths::find_package_root(page_dir);
@@ -309,6 +310,7 @@ fn as_astryx_error(e: page::RenderError, page_dir: &str, cwd: &str) -> RenderErr
                 None => message = format!("{message}. Install {it} in the project that uses this page."),
                 Some(root) => {
                     let step = crate::commands::doctor::notices::install_command_for(&packages, page_dir);
+                    let _ = &what;
                     let guidance = if same_package { step.guidance.clone() } else { None };
                     if let Some(g) = guidance {
                         suggestions.push(Suggestion::new(g, needs));

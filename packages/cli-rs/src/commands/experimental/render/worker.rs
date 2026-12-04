@@ -75,6 +75,8 @@ pub struct Plan {
     /// Whether a module of the page imports a recharts chart.
     pub has_charts: bool,
     pub stylex_rules: Vec<super::stylex::Rule>,
+    /// Each media query the page's own code asks in JavaScript.
+    pub screen_queries: Vec<String>,
 }
 
 fn push_side(p: &mut Plan, owner: &str, f: String) {
@@ -127,6 +129,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         overrides: vec![],
         has_charts: false,
         stylex_rules: vec![],
+        screen_queries: vec![],
     };
     let paths = super::ts_paths::read_paths_in(root).unwrap_or_default();
     let stubs = stub_dir();
@@ -164,6 +167,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
             }
         };
         super::texts::collect(&source, &file, &mut p.texts, &mut p.fn_texts);
+        p.screen_queries.extend(super::imports::screen_queries(&source, &file));
         let charted = super::charts::set_charts_aside(&source, &file);
         if charted.is_some() {
             p.has_charts = true;
@@ -348,6 +352,7 @@ fn classify(message: &str, name: &str, paths: &[super::ts_paths::PathPattern]) -
                 code: "ERR_RENDER_MISSING_DEPENDENCY".into(),
                 message: format!("The page imports {pkg}, which is not installed"),
                 package: Some(pkg),
+                packages: vec![],
             };
         }
         return rerr("ERR_FILE_NOT_FOUND", format!("The page imports {spec}, which does not exist"));
@@ -377,6 +382,37 @@ pub struct ScriptBuild<'a> {
 
 pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: u64, build: Option<&ScriptBuild>) -> Result<WorkerOut, RenderError> {
     let served = served.filter(|_| crate::discovery::paths::find_node_modules_package(&np::dirname(entry), "@astryxdesign/core").is_none());
+    {
+        // Every package the page's modules import that is not installed, in
+        // one refusal, before the page loads.
+        let paths = super::ts_paths::read_paths_in(root).unwrap_or_default();
+        let scope = build.map_or(root, |b| b.scope);
+        let single_copy: Vec<String> = match served {
+            None => vec![],
+            Some(s) => {
+                let sp = np::join2(&s.dir, "package.json");
+                SINGLE_COPY.iter().filter(|n| resolve_file(&format!("{n}/package.json"), &sp).is_some()).map(|n| n.to_string()).collect()
+            }
+        };
+        let local = |f: &str| {
+            let prefix = if scope.ends_with('/') { scope.to_string() } else { format!("{scope}/") };
+            !f.contains("/node_modules/") && (f == entry || f.starts_with(&prefix))
+        };
+        let missing = super::imports::missing_packages(entry, &local, &paths, served, &single_copy);
+        if !missing.is_empty() {
+            let names = if missing.len() == 1 {
+                missing[0].clone()
+            } else {
+                format!("{} and {}", missing[..missing.len() - 1].join(", "), missing[missing.len() - 1])
+            };
+            return Err(RenderError {
+                code: "ERR_RENDER_MISSING_DEPENDENCY".into(),
+                message: format!("The page imports {names}, which {} not installed", if missing.len() == 1 { "is" } else { "are" }),
+                package: Some(missing[0].clone()),
+                packages: missing,
+            });
+        }
+    }
     let plan = plan(entry, root, served)?;
     let paths = super::ts_paths::read_paths_in(root).unwrap_or_default();
     let stubs = stub_dir();
@@ -529,6 +565,7 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
         charts_alone: v.get("chartsAlone").and_then(|x| x.as_str()).map(String::from),
         assets: plan.assets,
         files,
+        screen_queries: plan.screen_queries,
         texts: plan.texts,
         fn_texts: plan.fn_texts,
         logs,

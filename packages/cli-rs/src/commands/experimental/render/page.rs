@@ -17,10 +17,12 @@ pub struct RenderError {
     pub message: String,
     /// `detail.package` for a missing dependency.
     pub package: Option<String>,
+    /// `detail.packages`: every missing package, when more than one is named.
+    pub packages: Vec<String>,
 }
 
 pub fn rerr(code: &str, message: impl Into<String>) -> RenderError {
-    RenderError { code: code.into(), message: message.into(), package: None }
+    RenderError { code: code.into(), message: message.into(), package: None, packages: vec![] }
 }
 
 #[derive(Debug, Clone)]
@@ -72,6 +74,7 @@ pub struct WorkerOut {
     /// no script was built.
     pub astryx: Option<bool>,
     pub script_is_module: bool,
+    pub screen_queries: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -142,6 +145,7 @@ pub fn asset_data_uri(file: &str) -> Result<String, RenderError> {
         code: "ERR_FILE_NOT_FOUND".into(),
         message: format!("The page uses {file}, which does not exist"),
         package: None,
+        packages: vec![],
     })?;
     if meta.len() > MAX_ASSET_BYTES {
         return Err(rerr(
