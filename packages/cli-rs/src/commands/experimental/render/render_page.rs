@@ -44,6 +44,8 @@ pub struct Rendered {
     pub images: usize,
     pub warnings: Vec<Warning>,
     pub not_carried: Vec<String>,
+    /// The https images fetched, and those not fetched with why.
+    pub remote_images: Option<(Vec<String>, Vec<(String, String)>)>,
     pub from_set: Vec<(String, String)>,
     pub logs: Vec<(String, String)>,
     pub script_bytes: Option<usize>,
@@ -469,6 +471,15 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         srcsets: vec![],
         remote: None,
     };
+    // The https images the page names, fetched once so the file carries
+    // them; the markup's and the page's own CSS's are asked for together.
+    let mut remote = super::remote::RemoteImages::new();
+    let mut first = super::assets::remote_refs_in(&markup, super::assets::Kind::Html, &dir, &site);
+    if !message.css.is_empty() {
+        first.extend(super::assets::remote_refs_in(&message.css, super::assets::Kind::Css, &dir, &site));
+    }
+    remote.get(&first);
+    ctx.remote = Some(remote.results.clone());
     markup = super::assets::inline_assets(&markup, super::assets::Kind::Html, &mut ctx)?;
     markup = regex_replace(r#"<link rel="preload"[^>]*\/?>"#, "g", &markup, |_, _| Ok(String::new()))?;
     if regress::Regex::with_flags(r"<script\b", "i").unwrap().find(&markup).is_some() {
@@ -534,6 +545,8 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     for (file, cut) in &parts {
         let text = if o.cut_font_faces { super::css::cut_font_faces_unported(cut) } else { cut.clone() };
         let saved = std::mem::replace(&mut ctx.dir, np::dirname(file));
+        remote.get(&super::assets::remote_refs_in(&text, super::assets::Kind::Css, &ctx.dir, &ctx.root));
+        ctx.remote = Some(remote.results.clone());
         let inlined = super::assets::inline_assets(&text, super::assets::Kind::Css, &mut ctx);
         ctx.dir = saved;
         css_out.push_str(&inlined.map_err(|e| e)?);
@@ -904,6 +917,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         script_bytes: page_script.as_ref().filter(|p| !p.is_empty()).map(|p| p.len()),
         script_modules: message.script_modules,
         prop_names: message.prop_names.clone(),
+        remote_images: Some(remote.summary()).filter(|(f, x)| f.len() + x.len() > 0),
     })
 }
 

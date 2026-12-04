@@ -21,6 +21,7 @@ pub mod script_text;
 pub mod share_checks;
 pub mod srcset;
 pub mod render_page;
+pub mod remote;
 pub mod reverse;
 pub mod stylex;
 pub mod texts;
@@ -318,6 +319,25 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
     checks.insert("outside".into(), Value::Array(share_checks::outside_requests(&written).into_iter().map(Value::String).collect()));
     checks.insert("roundTrip".into(), share_checks::round_trip(&written, input, &rendered.files));
     d.insert("checks".into(), Value::Object(checks));
+    if let Some((fetched, failed)) = &rendered.remote_images {
+        let mut r = Map::new();
+        r.insert("fetched".into(), Value::Array(fetched.iter().cloned().map(Value::String).collect()));
+        r.insert(
+            "failed".into(),
+            Value::Array(
+                failed
+                    .iter()
+                    .map(|(url, reason)| {
+                        let mut f = Map::new();
+                        f.insert("url".into(), Value::String(url.clone()));
+                        f.insert("reason".into(), Value::String(reason.clone()));
+                        Value::Object(f)
+                    })
+                    .collect(),
+            ),
+        );
+        d.insert("remoteImages".into(), Value::Object(r));
+    }
     Ok(Value::Object(d))
 }
 
