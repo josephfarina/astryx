@@ -53,7 +53,7 @@ fn dial_ported(thing: &str) -> bool {
 /// `coreAtRest(part, prop, false, everyState)`: what Core writes for a
 /// part's property in every look it renders (at rest, or in every state),
 /// as written, when they all agree.
-fn core_at_rest(ctx: &Ctx, part: &str, prop: &str, every_state: bool) -> Option<String> {
+pub(crate) fn core_at_rest(ctx: &Ctx, part: &str, prop: &str, every_state: bool) -> Option<String> {
     let at = ctx.c.map.get(part).and_then(|m| m.get("at")).and_then(|a| a.get(prop)).and_then(|a| a.as_object())?;
     let rests: Vec<String> = at
         .iter()
@@ -69,7 +69,7 @@ fn core_at_rest(ctx: &Ctx, part: &str, prop: &str, every_state: bool) -> Option<
 }
 
 /// `drawnAtRest(part, prop)`.
-fn drawn_at_rest(ctx: &Ctx, part: &str, prop: &str) -> Option<String> {
+pub(crate) fn drawn_at_rest(ctx: &Ctx, part: &str, prop: &str) -> Option<String> {
     let rest = core_at_rest(ctx, part, prop, false);
     let r#ref = core_at_rest(ctx, part, prop, true)?;
     if rest.as_deref() == Some(r#ref.as_str()) && r#ref.contains("var(") {
@@ -79,7 +79,65 @@ fn drawn_at_rest(ctx: &Ctx, part: &str, prop: &str) -> Option<String> {
     }
 }
 
-fn styled_changes(ctx: &Ctx, before: &Value, after: &Value, base: &Value) -> R<Vec<String>> {
+pub(crate) fn styled_changes(ctx: &Ctx, before: &Value, after: &Value, base: &Value) -> R<Vec<String>> {
+    styled_changes_with(ctx, before, after, base, true)
+}
+
+/// `coreAtRest(part, prop, true)`: what Core writes for a part's property
+/// at rest, as drawn before the change (the theme's own token values
+/// first, then the base theme's and Core's), when every rest look agrees.
+pub(crate) fn core_at_rest_resolved(ctx: &Ctx, part: &str, prop: &str, compiled_before: &Value, base: &Value) -> Option<String> {
+    let at = ctx.c.map.get(part).and_then(|m| m.get("at")).and_then(|a| a.get(prop)).and_then(|a| a.as_object())?;
+    let rests: Vec<String> = at.iter().filter(|(k, _)| !super::jsr::test(r"[:\s]|state|open|pressed|checked|\b([\w-]+)=\1\b", "", k)).map(|(_, v)| super::jsv::string(Some(v))).collect();
+    if rests.is_empty() {
+        return None;
+    }
+    let empty = Map::new();
+    let own = compiled_before.get("tokens").and_then(|t| t.as_object()).unwrap_or(&empty);
+    let defaults = super::parts::token_defaults(&ctx.project);
+    let own_value = |m: &str, t: &str| -> Option<String> {
+        let v = own.get(t).filter(|v| !v.is_null())?;
+        if let Value::Array(a) = v {
+            return Some(super::jsv::string(a.get(if m == "dark" { 1 } else { 0 }).or(a.first())));
+        }
+        let text = super::jsv::string(Some(v));
+        match super::jsr::exec(r"^light-dark\(\s*([^,]+?)\s*,\s*(.+?)\s*\)$", "", &text) {
+            Some(p) => p[if m == "dark" { 2 } else { 1 }].clone(),
+            None => Some(text),
+        }
+    };
+    let resolve_one = |m: &str, rest: &str| -> String {
+        let mut v = rest.to_string();
+        for _ in 0..6 {
+            if !v.contains("var(") {
+                break;
+            }
+            v = super::jsr::replace_with(r"var\(\s*(--[a-z0-9-]+)\s*(?:,\s*([^()]*))?\)", "gi", &v, |g, _| {
+                let t = g[1].unwrap_or("");
+                own_value(m, t)
+                    .or_else(|| base.get(m).and_then(|b| b.get(t)).map(|x| super::jsv::string(Some(x))))
+                    .or_else(|| defaults.get(t).map(|x| super::jsv::string(Some(x))))
+                    .or_else(|| g[2].map(String::from))
+                    .unwrap_or_default()
+            });
+        }
+        super::jsr::trim(&v).to_string()
+    };
+    let mut all: Vec<String> = vec![];
+    for r in &rests {
+        for m in ["light", "dark"] {
+            let x = resolve_one(m, r);
+            if !all.contains(&x) {
+                all.push(x);
+            }
+        }
+    }
+    (all.len() == 1 && !all[0].is_empty()).then(|| all[0].clone())
+}
+
+/// `styledChanges(before, after, base, drawn?)`: with `drawn`, a part's
+/// plain rule that only writes what Core draws there already is left out.
+pub(crate) fn styled_changes_with(ctx: &Ctx, before: &Value, after: &Value, base: &Value, drawn: bool) -> R<Vec<String>> {
     let mut out: Vec<String> = vec![];
     let plain = |v: Option<&Value>| -> String {
         let t = match v {
@@ -122,7 +180,7 @@ fn styled_changes(ctx: &Ctx, before: &Value, after: &Value, base: &Value) -> R<V
                 if repeats_base(x.get(&prop), y.get(&prop), shown) {
                     continue;
                 }
-                if key == "base" && x.get(&prop).is_none() && shown.is_none() && !is_obj(y.get(&prop)) {
+                if drawn && key == "base" && x.get(&prop).is_none() && shown.is_none() && !is_obj(y.get(&prop)) {
                     let drawn = drawn_at_rest(ctx, &target, &css_name(&prop)).map(Value::String);
                     if repeats_base(None, y.get(&prop), drawn.as_ref()) {
                         continue;
