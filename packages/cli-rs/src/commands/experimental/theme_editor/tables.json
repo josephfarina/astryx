@@ -1280,8 +1280,8 @@
      ]
     ],
     "domain": [
-     null,
-     null
+     "-Infinity",
+     "Infinity"
     ]
    },
    {
@@ -1307,8 +1307,8 @@
      ]
     ],
     "domain": [
-     null,
-     null
+     "-Infinity",
+     "Infinity"
     ]
    }
   ],
@@ -1548,7 +1548,96 @@
    "extrabold": "800",
    "ultrabold": "800",
    "black": "900"
-  }
+  },
+  "units": [
+   "px",
+   "em",
+   "rem",
+   "ex",
+   "rex",
+   "ch",
+   "rch",
+   "cap",
+   "rcap",
+   "ic",
+   "ric",
+   "lh",
+   "rlh",
+   "vw",
+   "vh",
+   "vi",
+   "vb",
+   "vmin",
+   "vmax",
+   "svw",
+   "svh",
+   "svi",
+   "svb",
+   "svmin",
+   "svmax",
+   "lvw",
+   "lvh",
+   "lvi",
+   "lvb",
+   "lvmin",
+   "lvmax",
+   "dvw",
+   "dvh",
+   "dvi",
+   "dvb",
+   "dvmin",
+   "dvmax",
+   "cqw",
+   "cqh",
+   "cqi",
+   "cqb",
+   "cqmin",
+   "cqmax",
+   "cm",
+   "mm",
+   "q",
+   "in",
+   "pt",
+   "pc",
+   "s",
+   "ms",
+   "deg",
+   "grad",
+   "rad",
+   "turn",
+   "hz",
+   "khz",
+   "dpi",
+   "dpcm",
+   "dppx",
+   "x"
+  ],
+  "wholeNumberProperties": [
+   "box-flex-group",
+   "box-ordinal-group",
+   "column-count",
+   "counter-increment",
+   "counter-reset",
+   "counter-set",
+   "font-feature-settings",
+   "grid-area",
+   "grid-column",
+   "grid-column-end",
+   "grid-column-start",
+   "grid-row",
+   "grid-row-end",
+   "grid-row-start",
+   "hyphenate-limit-chars",
+   "line-clamp",
+   "math-depth",
+   "max-lines",
+   "order",
+   "orphans",
+   "reading-order",
+   "text-combine-upright",
+   "widows",
+   "z-index"
+  ]
  },
  "dialWords": {
   "surfaces": {

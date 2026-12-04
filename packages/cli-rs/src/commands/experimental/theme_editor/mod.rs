@@ -14,6 +14,7 @@ pub mod dials;
 pub mod edit;
 pub mod how;
 pub mod err;
+pub mod gate;
 pub mod jsr;
 pub mod jsv;
 pub mod names;

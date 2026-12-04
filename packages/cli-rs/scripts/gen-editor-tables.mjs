@@ -22,6 +22,7 @@ import {fileURLToPath} from 'node:url';
 const PRIVATE = {
   'api/theme-edit/_normal.mjs': ['READINGS', 'NUMERIC_TABLES', 'RANGES', 'TYPO_WORDS', 'DECLARED_VALUES'],
   'api/theme-edit/_check.mjs': ['DIAL_WORDS'],
+  'api/theme-edit/_css.mjs': ['UNIT_TYPES'],
 };
 register(
   `data:text/javascript,${encodeURIComponent(`
@@ -49,6 +50,9 @@ const css = await imp('api/theme-edit/_css.mjs');
 const {NAME_RULE} = await imp('api/theme-edit/_name-rule.mjs');
 const catalog = await imp('api/theme-edit/_catalog.mjs');
 const layers = await imp('foundation/render/layers.mjs');
+// The registries are filled by every module the editor command loads: the
+// command's own module graph is loaded first.
+await imp('clients/cli/commands/experimental/theme.mjs');
 const normal = await imp('api/theme-edit/_normal.mjs');
 const check = await imp('api/theme-edit/_check.mjs');
 
@@ -103,11 +107,17 @@ const data = {
   // name, and the values a setting documents as fallbacks.
   gate: {
     readings: [...normal.READINGS].map(([k, v]) => [k, [...v]]),
-    numericTables: normal.NUMERIC_TABLES,
+    // (An open end of a domain, Infinity, is written as its name.)
+    numericTables: normal.NUMERIC_TABLES.map(t => ({...t, domain: t.domain.map(x => (Number.isFinite(x) ? x : String(x)))})),
     ranges: normal.RANGES,
     typoWords: [...normal.TYPO_WORDS],
     declaredValues: normal.DECLARED_VALUES,
     weightWords: normal.WEIGHT_WORDS,
+    // The CSS units a number joins across a space (`20 px`), and the
+    // properties whose numbers are all whole (a comma there groups
+    // thousands).
+    units: Object.keys(css.UNIT_TYPES),
+    wholeNumberProperties: [...css.cssProperties()].filter(p => css.takesWholeNumbersOnly(p)),
   },
   dialWords: check.DIAL_WORDS,
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
