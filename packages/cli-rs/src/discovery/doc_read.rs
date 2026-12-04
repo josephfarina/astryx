@@ -99,7 +99,7 @@ fn load_authored(file: &str, opts: &ReadDocOptions) -> Authored {
         Some(e) => e.iter().map(|s| s.as_str()).collect(),
         None => doc_exports(&opts.root).to_vec(),
     };
-    let doc = docmod::first_export(&ns, &names).filter(|v| !docmod::is_undefined(Some(v))).cloned();
+    let doc = docmod::first_export_read(&ns, &names, docmod::interop(file, opts.loader)).filter(|v| !docmod::is_undefined(Some(v)));
     let overlay = match &opts.lang {
         Some(l) if opts.root == "components" || opts.root == "hooks" => translation_for(&ns, l),
         _ => None,

@@ -33,6 +33,7 @@ use std::path::{Path, PathBuf};
 
 pub use call::{call_export, CallError, CallOptions, CallResult};
 pub use convert::to_json_data;
+pub use transform::is_typescript;
 
 /// How a load failed, with the message the JS CLI would have seen.
 #[derive(Debug, Clone)]

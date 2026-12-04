@@ -1786,15 +1786,7 @@ impl Engine {
             .conv
             .convert(&ns, &mut self.ctx))
             .map_err(|e| self.to_js_error(e, &abs))?;
-        let crate::json::Value::Object(mut map) = value else { unreachable!("namespace is an object") };
-        if interop && !map.contains_key("default") {
-            // The interop answers `default` for a module with no default
-            // export too (with the module itself); a namespace read by key
-            // sees it.
-            let default = ns.as_object().expect("namespace").get(js_string!("default"), &mut self.ctx).map_err(|e| self.to_js_error(e, &abs))?;
-            let default = self.conv.convert(&default, &mut self.ctx).map_err(|e| self.to_js_error(e, &abs))?;
-            map.insert("default".to_string(), default);
-        }
+        let crate::json::Value::Object(map) = value else { unreachable!("namespace is an object") };
         if !opts.fresh {
             self.namespaces.insert(key, map.clone());
         }

@@ -139,10 +139,10 @@ fn is_obj(v: Option<&Value>) -> bool {
 }
 
 /// `componentDocProblems(mod, file, text)`.
-pub fn component_doc_problems(ns: &Map<String, Value>, file: &str, text: &str) -> Vec<Value> {
+pub fn component_doc_problems(ns: &Map<String, Value>, file: &str, text: &str, interop: bool) -> Vec<Value> {
     let mut issues = Vec::new();
-    let doc = match docmod::first_export(ns, &["default", "docs"]) {
-        Some(d) if is_obj(Some(d)) || matches!(d, Value::Array(_)) => d.clone(),
+    let doc = match docmod::first_export_read(ns, &["default", "docs"], interop) {
+        Some(d) if is_obj(Some(&d)) || matches!(d, Value::Array(_)) => d,
         _ => return issues,
     };
     let tables = prop_tables(&doc);
@@ -335,14 +335,14 @@ pub fn integration_doc_consistency(integration: &Record, package_dir: &str) -> V
     if let Some(c) = integ::s(integration, "components").filter(|c| !c.is_empty()) {
         for doc in files_under(c, &is_topic) {
             let Ok(ns) = docmod::import_doc_module(&doc) else { continue };
-            issues.extend(component_doc_problems(&ns, &rel(&doc), &np::read_text(&doc).unwrap_or_default()));
+            issues.extend(component_doc_problems(&ns, &rel(&doc), &np::read_text(&doc).unwrap_or_default(), docmod::interop(&doc, docmod::Loader::User)));
         }
     }
     if let Some(docs) = integ::s(integration, "docs").filter(|d| !d.is_empty() && np::exists(d)) {
         let mut topics: Vec<(String, Value)> = Vec::new();
         for f in files_under(docs, &is_topic) {
             if let Ok(ns) = docmod::import_doc_module(&f) {
-                let d = docmod::first_export(&ns, &["docs", "default"]).cloned().unwrap_or(Value::Null);
+                let d = docmod::first_export_read(&ns, &["docs", "default"], docmod::interop(&f, docmod::Loader::User)).unwrap_or(Value::Null);
                 topics.push((f, d));
             }
         }

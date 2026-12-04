@@ -72,8 +72,8 @@ pub fn builtin_guide_files() -> Vec<String> {
 /// `loadTopicModule(file)`: the authored doc value.
 pub fn load_topic_module(file: &str) -> Result<Value, String> {
     let ns = docmod::import_doc_module(file).map_err(|e| e.message)?;
-    match docmod::first_export(&ns, &["docs", "default"]) {
-        Some(v) if !docmod::is_nullish(Some(v)) => Ok(v.clone()),
+    match docmod::first_export_read(&ns, &["docs", "default"], docmod::interop(file, docmod::Loader::User)) {
+        Some(v) if !docmod::is_nullish(Some(&v)) => Ok(v),
         _ => Err(format!("{} exports no doc. A topic exports `docs` (or a default export).", np::basename(file))),
     }
 }

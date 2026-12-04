@@ -168,6 +168,30 @@ pub fn is_nullish(v: Option<&Value>) -> bool {
     matches!(v, Some(Value::Null)) || is_undefined(v)
 }
 
+/// Whether `loader` hands `file` back through jiti's default interop (a
+/// TypeScript module jiti loads).
+pub fn interop(file: &str, loader: Loader) -> bool {
+    loader != Loader::Native && crate::js::is_typescript(Path::new(file))
+}
+
+/// `a ?? b ?? ...` over a module's exports as its loader hands them back:
+/// through jiti's interop, `default` of a module with no default export
+/// reads as the module itself.
+pub fn first_export_read(ns: &Namespace, names: &[&str], interop: bool) -> Option<Value> {
+    let mut last = None;
+    for n in names {
+        let v = ns.get(*n);
+        if interop && *n == "default" && is_nullish(v) {
+            return Some(Value::Object(ns.clone()));
+        }
+        if !is_nullish(v) {
+            return v.cloned();
+        }
+        last = v;
+    }
+    last.cloned()
+}
+
 /// `a ?? b ?? ...` over namespace exports.
 pub fn first_export<'a>(ns: &'a Namespace, names: &[&str]) -> Option<&'a Value> {
     let mut last = None;
