@@ -546,3 +546,46 @@ pub fn part_size_notes(ctx: &Ctx, n: &PartNoteIn) -> Vec<String> {
     }
     notes
 }
+
+/// The notes of a whole-theme color dial or token set on a theme whose
+/// plain parts' own fills cover the paints it feeds (changeOnce's
+/// `sub === 'set' && !s.on` block): it no longer reaches those parts there.
+/// `tokens` are the tokens the change writes (the token itself, or the
+/// dial's).
+pub fn dial_covered_notes(ctx: &Ctx, data: &ThemeData, s: &Obj, tokens: &[String]) -> Vec<String> {
+    let mut notes = vec![];
+    let fill = |x: &Obj| jsr::test("^background(-color)?$", "", &js_str(x.get("thing")));
+    for x in data.settings.iter().map(|x| &x.fields) {
+        if x == s || !truthy(x, "on") || truthy(x, "state") || truthy(x, "when") || !fill(x) {
+            continue;
+        }
+        let lost = super::compile::js::uniq(
+            parts(ctx, x)
+                .iter()
+                .flat_map(|t| covered_paints(ctx, t, &js_str(x.get("thing"))).1)
+                .filter(|c| tokens.contains(&c.token))
+                .filter(|c| {
+                    !data.settings.iter().map(|y| &y.fields).any(|y| {
+                        y.get("on") == x.get("on") && fill(y) && c.flags.as_ref().map(|f| *f == format!("--when {}", js_str(y.get("when"))) || *f == format!("--state {}", js_str(y.get("state")))).unwrap_or(false)
+                    })
+                })
+                .map(|c| c.cond)
+                .collect::<Vec<_>>(),
+        );
+        if lost.is_empty() {
+            continue;
+        }
+        let mode = tf(x, "mode");
+        notes.push(format!(
+            "{}the fill set on {} ({}) covers {}, so {} does not reach {} there{}",
+            mode.map(|m| format!("in {m} mode, ")).unwrap_or_default(),
+            js_str(x.get("on")),
+            js_str(x.get("value")),
+            lost.join(", "),
+            js_str(s.get("thing")),
+            js_str(x.get("on")),
+            mode.map(|m| format!(" (it does in {} mode)", if m == "light" { "dark" } else { "light" })).unwrap_or_default()
+        ));
+    }
+    notes
+}
