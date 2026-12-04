@@ -119,7 +119,7 @@ pub const EXACT_KEYWORD_SCORE: f64 = 90.0;
 /// ({@link component_match_view}). A name Core already has keeps Core's doc.
 pub fn search_components(
     needle: &str,
-    core_dir: &Path,
+    core_dir: Option<&Path>,
     core_names: &[String],
     others: &[(String, Option<Value>)],
     doc_view: &(dyn Fn(&Path) -> Option<Value> + Sync),
@@ -205,8 +205,14 @@ pub fn search_components(
         }
     }
 
-    let src_dir = core_dir.join("src");
-    let core_views = doc_views(core_names.iter().map(|c| doc_path_of(&src_dir, c)).collect(), doc_view);
+    // A run that reads no Core scores only the components outside it.
+    let core_views = match core_dir {
+        Some(core_dir) => {
+            let src_dir = core_dir.join("src");
+            doc_views(core_names.iter().map(|c| doc_path_of(&src_dir, c)).collect(), doc_view)
+        }
+        None => Vec::new(),
+    };
     let views = core_views.into_iter().map(|v| v.and_then(|d| component_match_view(&d))).chain(other_views.iter().map(|(_, v)| (*v).clone()));
     for (comp, view) in all_names.iter().zip(views) {
         let Some(docs) = view else { continue };

@@ -105,7 +105,8 @@ pub type HookGroups = IndexMap<String, Vec<String>>;
 
 /// `hookDocs(coreDir)`: each hook's doc, by hook name: the `*.doc.mjs`
 /// files in src/hooks/, then the hook docs in the other folders of src/.
-pub fn hook_docs(core_dir: &Path) -> IndexMap<String, PathBuf> {
+pub fn hook_docs<'a>(core_dir: impl Into<Option<&'a Path>>) -> IndexMap<String, PathBuf> {
+    let Some(core_dir) = core_dir.into() else { return IndexMap::new() };
     let src_dir = core_dir.join("src");
     let hooks_dir = src_dir.join("hooks");
     let mut docs: IndexMap<String, PathBuf> = IndexMap::new();
@@ -147,7 +148,7 @@ pub fn hook_docs(core_dir: &Path) -> IndexMap<String, PathBuf> {
 
 /// `discoverHookKeywords(coreDir)`: each hook with the keywords its doc
 /// declares, in name order. The docs are read as text, not imported.
-pub fn discover_hook_keywords(core_dir: &Path) -> Vec<(String, Vec<String>)> {
+pub fn discover_hook_keywords<'a>(core_dir: impl Into<Option<&'a Path>>) -> Vec<(String, Vec<String>)> {
     let mut hooks: Vec<(String, PathBuf)> = hook_docs(core_dir).into_iter().collect();
     hooks.sort_by(|a, b| crate::text::compare_text::compare_text(&a.0, &b.0));
     hooks.into_iter().map(|(name, doc)| (name, read_hook_keywords(&doc))).collect()
@@ -165,7 +166,7 @@ fn read_hook_keywords(doc_path: &Path) -> Vec<String> {
 }
 
 /// `discoverHooks(coreDir)`.
-pub fn discover_hooks(core_dir: &Path) -> HookGroups {
+pub fn discover_hooks<'a>(core_dir: impl Into<Option<&'a Path>>) -> HookGroups {
     let cats: IndexMap<String, String> = hook_docs(core_dir)
         .into_iter()
         .map(|(name, doc)| {
@@ -196,7 +197,7 @@ pub fn discover_hooks(core_dir: &Path) -> HookGroups {
 }
 
 /// `getAllHookNames(coreDir)`.
-pub fn get_all_hook_names(core_dir: &Path) -> Vec<String> {
+pub fn get_all_hook_names<'a>(core_dir: impl Into<Option<&'a Path>>) -> Vec<String> {
     discover_hooks(core_dir).into_values().flatten().collect()
 }
 
@@ -210,7 +211,8 @@ fn upper_first(s: &str) -> String {
 }
 
 /// `findHookDoc(coreDir, name)`.
-pub fn find_hook_doc(core_dir: &Path, name: &str) -> Option<PathBuf> {
+pub fn find_hook_doc<'a>(core_dir: impl Into<Option<&'a Path>>, name: &str) -> Option<PathBuf> {
+    let core_dir = core_dir.into()?;
     let src_dir = core_dir.join("src");
     let hooks_dir = src_dir.join("hooks");
     let normalized = name.strip_prefix("use").unwrap_or(name);

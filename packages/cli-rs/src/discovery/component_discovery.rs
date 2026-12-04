@@ -459,8 +459,9 @@ fn groups_cache() -> &'static Mutex<HashMap<PathBuf, ComponentGroups>> {
     C.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// `discoverComponents(coreDir)`.
-pub fn discover_components(core_dir: &Path) -> ComponentGroups {
+/// `discoverComponents(coreDir)`: none in a run that reads no Core.
+pub fn discover_components<'a>(core_dir: impl Into<Option<&'a Path>>) -> ComponentGroups {
+    let Some(core_dir) = core_dir.into() else { return ComponentGroups::new() };
     if let Some(g) = groups_cache().lock().unwrap().get(core_dir) {
         return g.clone();
     }
@@ -471,7 +472,8 @@ pub fn discover_components(core_dir: &Path) -> ComponentGroups {
 
 /// `discoverComponents(coreDir)`, failing as Node's `readdirSync` fails
 /// when Core has no `src` folder.
-pub fn try_discover_components(core_dir: &Path) -> Result<ComponentGroups, String> {
+pub fn try_discover_components<'a>(core_dir: impl Into<Option<&'a Path>>) -> Result<ComponentGroups, String> {
+    let Some(core_dir) = core_dir.into() else { return Ok(ComponentGroups::new()) };
     let src = core_dir.join("src");
     if super::zipfs::is_special(&src.to_string_lossy()) {
         if !super::nodepath::is_dir(&src.to_string_lossy()) {
@@ -490,7 +492,7 @@ pub fn try_discover_components(core_dir: &Path) -> Result<ComponentGroups, Strin
 }
 
 /// Every Core component name, in group order.
-pub fn all_component_names(core_dir: &Path) -> Vec<String> {
+pub fn all_component_names<'a>(core_dir: impl Into<Option<&'a Path>>) -> Vec<String> {
     discover_components(core_dir).into_values().flatten().collect()
 }
 
@@ -605,8 +607,9 @@ fn read_component_groups(core_dir: &Path) -> ComponentGroups {
     order_groups(component_groups)
 }
 
-/// `findComponentReadme(coreDir, name)`.
-pub fn find_component_readme(core_dir: &Path, name: &str) -> Option<PathBuf> {
+/// `findComponentReadme(coreDir, name)`: none in a run that reads no Core.
+pub fn find_component_readme<'a>(core_dir: impl Into<Option<&'a Path>>, name: &str) -> Option<PathBuf> {
+    let core_dir = core_dir.into()?;
     let src_dir = core_dir.join("src");
     let exact = format!("{name}.doc.mjs");
     let xds = format!("XDS{name}.doc.mjs");
@@ -762,8 +765,9 @@ fn case_spelled_component_source(src_dir: &Path, name: &str) -> Option<PathBuf> 
     None
 }
 
-/// `findComponentSource(coreDir, name)`.
-pub fn find_component_source(core_dir: &Path, name: &str) -> Option<PathBuf> {
+/// `findComponentSource(coreDir, name)`: none in a run that reads no Core.
+pub fn find_component_source<'a>(core_dir: impl Into<Option<&'a Path>>, name: &str) -> Option<PathBuf> {
+    let core_dir = core_dir.into()?;
     let found = own_source_file(core_dir, name)?;
     if case_spelled_component_source(&core_dir.join("src"), name).is_none() {
         Some(found)
@@ -787,8 +791,10 @@ fn read_export_keys(core_dir: &Path) -> Vec<String> {
     }
 }
 
-/// `resolveImportPath(coreDir, componentName)`.
-pub fn resolve_import_path(core_dir: &Path, component_name: &str) -> String {
+/// `resolveImportPath(coreDir, componentName)`: the package name alone in a
+/// run that reads no Core.
+pub fn resolve_import_path<'a>(core_dir: impl Into<Option<&'a Path>>, component_name: &str) -> String {
+    let Some(core_dir) = core_dir.into() else { return CORE_PACKAGE.to_string() };
     let src_dir = core_dir.join("src");
     let keys = export_keys_of(core_dir);
     let want = format!("./{component_name}").to_lowercase();
@@ -1565,7 +1571,8 @@ pub struct OwnedComponent {
 }
 
 /// `discoverOwnedComponents(coreDir, loadedIntegrations)`.
-pub fn discover_owned_components(core_dir: &Path, integrations: &[LoadedIntegration]) -> Vec<OwnedComponent> {
+pub fn discover_owned_components<'a>(core_dir: impl Into<Option<&'a Path>>, integrations: &[LoadedIntegration]) -> Vec<OwnedComponent> {
+    let core_dir = core_dir.into();
     let mut out = Vec::new();
     for (key, members) in discover_components(core_dir) {
         let ungrouped = members.len() == 1 && members[0] == key;
