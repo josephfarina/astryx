@@ -98,5 +98,24 @@
       "--json"
     ],
     "fixture": "fuzzodd"
+  },
+  {
+    "id": "fuzz_theme_build_themes-gen-t58.js_pre_cdda22",
+    "args": [
+      "theme",
+      "build",
+      "themes/gen/t58.js"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "themes/gen/parent.ts",
+        "text": "enum Mode { Light = \"light\", Dark = \"dark\" }\nconst modeName: string = Mode.Light;\nconst {d59 = 'reef'} = {};\nfunction f60(x = `JetBrains Mono, monospace`) { switch (typeof x) { case 'string': return x; default: return String(x); } }\nexport const answer = 42;\nexport const otherTheme = ({ name: (1n + 3n > 1n ? d59 : 'x'), \"tokens\": { \"--font-family-heading\": f60(), \"--_private\": Object.freeze({ v: 'transparent' }).v, \"--radius-md\": (42 / 16).toFixed(4) + 'rem', [\"--color-background-body\"]: 'RED'.toLowerCase() === 'red' && 'RED' === `RED` ? 'red' : '' } } as any);\n"
+      },
+      {
+        "write": "themes/gen/t58.js",
+        "text": "\"use strict\";\nimport parent from './parent';\nimport * as T from '@astryxdesign/core/theme';\nconst {defineTheme} = T;\nfunction f62(x = `light-dark(#fff, #111)`) { switch (typeof x) { case 'string': return x; default: return String(x); } }\nconst v63 = '#0064e0';\nconst v65 = { widthBreakpoints: { md: 844, lg: 1046 }, rules: [{ when: { pointer: 'coarse', width: { below: 'lg' } }, value: { tokens: { \"--radius-md\": String(42n) + 'px' } } }] };\nexport default defineTheme({ extends: parent, ...{ \"name\": (() => { let s61 = ''; outer: for (const ch of `../up`) { for (;;) { s61 += ch; continue outer; } } return s61; })() }, \"tokens\": { \"--color-accent\": `#ggg`, \"--color-accent\": \"var(--color-accent)\", \"--_private\": new Map([[`k`, `#0064e0`]]).get('k'), \"--spacing-4\": 8 + 'px' }, get \"components\"() { return { [({ get v() { return 'link'; } }).v]: { [JSON.parse(\"\\\"type:hero\\\"\")]: { \"backgroundColor\": v63, ['BACKGROUNDCOLOR'.toLowerCase() === 'backgroundcolor' && `BACKGROUNDCOLOR` === 'BACKGROUNDCOLOR' ? `backgroundColor` : '']: \"red\", get \"paddingBlock\"() { return 1.33333 + 'px'; }, \":hover\": { borderRadius: f62() } } }, \"heading\": { base: { \"paddingBlock\": 5 + 'px', \"paddingInline\": (4 / 16).toFixed(1) + 'rem' }, \"variant:primary+size:large\": { ...{ \"notACssProp\": (1n + 9n > 1n ? \"color-mix(in srgb, red 30%, blue)\" : 'x') }, ...{ \"notACssProp\": `transparent` }, paddingBlock: '35px' } }, \"button\": { \"size:large\": { get \"backgroundColor\"() { return [\"r\", \"g\", \"b\", \"(\", \"1\", '2'].join('') + \" 34 56)\"; }, borderColor: new Map([[`k`, ['h', `s`, \"l\", \"(\", `2`, \"1\", '0', ` `, \"5\", '0', '%', ` `, `4`, \"0\", '%', `)`].join('')]]).get('k'), ...{ \"color\": `#000`.padStart(6, ' ').trim() } }, \"variant:secondary\": { notACssProp: 'color-mix(in srgb, red 30%, blue)'.padStart(35, ' ').trim(), [({ a: { b: undefined } })?.a?.b?.c ?? (() => { let s64 = ''; outer: for (const ch of \"borderRadius\") { for (;;) { s64 += ch; continue outer; } } return s64; })()]: (0.1 + 0.2) * 54 + 'px', notACssProp: \"#000\" } } }; }, typography: { heading: { family: (() => `Playfair Display`)(), fallbacks: 'Georgia, serif' } }, adaptations: v65 });\n"
+      }
+    ]
   }
 ]

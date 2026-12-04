@@ -192,5 +192,52 @@
     ],
     "fixture": "sweep-int",
     "cwd": "sweep-int/documented"
+  },
+  {
+    "id": "fuzz_integration_check@author_pre_903c54",
+    "args": [
+      "integration",
+      "check"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "src/components/FancyList/FancyList.tsx",
+        "text": "export function FancyList() { return null; }\n"
+      },
+      {
+        "write": "src/components/FancyList/FancyList.doc.ts",
+        "text": "class K5 { static v = \"Heading text.\"; #p = `g text.`; get w() { return 'Headin' + this.#p; } }\nconst v6 = \"Act\" + \"ions\";\nconst v7 = { description: (() => { let s4 = ''; outer: for (const ch of \"Shows a thing with {@link component:Button}.\") { for (;;) { s4 += ch; continue outer; } } return s4; })() };\nexport const doc = { \"type\": 'component', ...{ \"name\": Object.freeze({ v: `FancyList` }).v }, category: v6, \"usage\": v7, \"props\": [{ name: 'title', type: \"'a' | 'b'\", description: new K5().w }] };\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_integration_verify@author_pre_3de7ad",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "src/components/widget-card/widget-card.doc.ts",
+        "text": "const C147 = ({ a: { b: undefined } })?.a?.b?.c ?? \"\" + ``;\nconst v148 = { description: C147 };\nexport const doc = { [`type`]: 'component', \"name\": "
+      }
+    ]
+  },
+  {
+    "id": "fuzz_integration_pack_--check@author_pre_d9bf55",
+    "args": [
+      "integration",
+      "pack",
+      "--check"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "src/components/widget-card/widget-card.doc.ts",
+        "text": "class K281 { static v = `widget-card`; #p = 't-card'; get w() { return `widge` + this.#p; } }\nexport const doc = { type: `component`, \"name\": ({ a: { b: undefined } })?.a?.b?.c ?? new K281().w, \"category\": [...(function* () { yield `Data D`; yield `isplay`; })()].join(''), get \"usage\"() { return { description: String.raw`` }; }, get \"props\"() { return []; }, keywords: [(() => { let s282 = ''; outer: for (const ch of \"zorblax\") { for (;;) { s282 += ch; continue outer; } } return s282; })(), String.raw`card`] };\n"
+      }
+    ]
   }
 ]

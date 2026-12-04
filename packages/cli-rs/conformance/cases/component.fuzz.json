@@ -124,5 +124,20 @@
       "--blocks"
     ],
     "fixture": "app"
+  },
+  {
+    "id": "fuzz_component_Zorb_--json@integration_pre_0fc5a4",
+    "args": [
+      "component",
+      "Zorb",
+      "--json"
+    ],
+    "fixture": "integration",
+    "pre": [
+      {
+        "write": "node_modules/@acme/kit/components/Zorb.doc.ts",
+        "text": "class K47 { static v = `Zorb Display`; #p = \"isplay\"; get w() { return `Zorb D` + this.#p; } }\nexport const doc = { \"type\": `component`, get \"name\"() { return 'Zorb'; }, category: `Actions`, usage: { description: String.raw`Shows a thing with {@link component:Button}.` }, \"props\": [{ name: 'title', type: `'a' | 'b'`, description: 'Heading text.', required: true }], get \"displayName\"() { return new K47().w; } };\n"
+      }
+    ]
   }
 ]
