@@ -47,7 +47,11 @@ thread_local! {
     static MISSING: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
     /// The code `process.exit` was called with, until the caller reads it.
     static EXIT: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
-    static EPOCH: std::time::Instant = std::time::Instant::now();
+    /// The event loop's clock, in ms: it moves only to the time a timer is
+    /// due when the loop runs it, never with the time code takes to run. So
+    /// timers fire in one order whatever the machine's load, the order Node
+    /// gives them where running the code takes no time.
+    static CLOCK: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
     static MATH: RefCell<Vec<(&'static str, super::MathFn)>> = const { RefCell::new(Vec::new()) };
     /// The loader, for `require` (the engine is borrowed while code runs).
     static LOADER: RefCell<Option<Rc<Loader>>> = const { RefCell::new(None) };
@@ -90,7 +94,7 @@ fn print_phases() {
 const EXIT_MESSAGE: &str = "process.exit() was called";
 
 fn now_ms() -> f64 {
-    EPOCH.with(|e| e.elapsed().as_secs_f64() * 1000.0)
+    CLOCK.with(|c| c.get())
 }
 
 pub fn with_engine<R>(f: impl FnOnce(&mut Engine) -> R) -> R {
@@ -1189,14 +1193,15 @@ globalThis.queueMicrotask = fn => { Promise.resolve().then(fn); };
 __astryx_host.timersLoaded();
 globalThis.__astryx_timers = {
   next() { let min = -1; for (const t of timers.values()) if (min < 0 || t.due < min) min = t.due; return min; },
+  // Runs the one timer due first (the earliest set, of those due at once).
   fire() {
     const now = __astryx_host.now();
-    const due = [...timers.entries()].filter(([, t]) => t.due <= now).sort((a, b) => a[1].due - b[1].due || a[0] - b[0]);
-    for (const [id, t] of due) {
-      if (!timers.has(id)) continue;
-      if (t.every) t.due = now + t.every; else timers.delete(id);
-      t.fn(...t.args);
-    }
+    let first = null;
+    for (const [id, t] of timers) if (t.due <= now && (first === null || t.due < first[1].due)) first = [id, t];
+    if (first === null) return;
+    const [id, t] = first;
+    if (t.every) t.due = now + t.every; else timers.delete(id);
+    t.fn(...t.args);
   },
 };
 })();
@@ -1622,22 +1627,13 @@ impl Engine {
             if next < 0.0 {
                 return Settled::Unsettled;
             }
-            let wait = (next - now_ms()).max(0.0);
-            let mut wait = std::time::Duration::from_secs_f64(wait / 1000.0);
-            if let Some(d) = deadline {
-                let left = d.saturating_duration_since(std::time::Instant::now());
-                if left.is_zero() {
-                    return Settled::Timeout;
-                }
-                if left < wait {
-                    std::thread::sleep(left);
-                    return Settled::Timeout;
-                }
+            // The deadline is real time: code that never settles is stopped.
+            if deadline.is_some_and(|d| std::time::Instant::now() >= d) {
+                return Settled::Timeout;
             }
-            if wait > std::time::Duration::ZERO {
-                wait = wait.min(std::time::Duration::from_secs(3600));
-                std::thread::sleep(wait);
-            }
+            // Nothing else can run before the next timer: the clock moves to
+            // it, and it runs alone, its promise jobs before the next timer's.
+            CLOCK.with(|c| c.set(c.get().max(next)));
             let _ = self.timers_call("fire");
         }
     }
