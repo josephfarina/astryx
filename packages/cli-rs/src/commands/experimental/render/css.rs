@@ -961,6 +961,130 @@ fn js_trim(s: &str) -> &str {
 
 /// `cutCss(css, used)`.
 pub fn cut_css(css: &str, used: &std::collections::HashSet<String>) -> Result<String, String> {
+    cut_css_with(css, used, false)
+}
+
+/// What each state a page draws matches, beside the browser's own
+/// pseudo-class (`DRAWN_STATES`).
+fn drawn_state(state: &str) -> &'static str {
+    match state {
+        // A pointer over an element hovers it and every element around it;
+        // a press is active the same way.
+        "hover" => r#"[data-astryx-state~="hover"],[data-astryx-state~="hover"] *"#,
+        "active" => r#"[data-astryx-state~="active"],[data-astryx-state~="active"] *"#,
+        // Keyboard focus is on one element; `:focus-within` reaches those
+        // around it.
+        "focus-within" => r#"[data-astryx-state~="focus"],:has([data-astryx-state~="focus"])"#,
+        _ => r#"[data-astryx-state~="focus"]"#,
+    }
+}
+
+/// Each state pseudo-class of a selector replaced by `with(state)`
+/// (escapes kept), and whether one was.
+fn states_replaced(selector: &str, with: impl Fn(&str) -> String) -> (String, bool) {
+    let re = regress::Regex::with_flags(r"(\\.)|:(hover|active|focus-visible|focus-within|focus)(?![\w-])", "g").unwrap();
+    let mut out = String::new();
+    let mut last = 0;
+    let mut named = false;
+    for m in re.find_iter(selector) {
+        out.push_str(&selector[last..m.start()]);
+        match m.group(2) {
+            Some(g) => {
+                named = true;
+                out.push_str(&with(&selector[g]));
+            }
+            None => out.push_str(&selector[m.range()]),
+        }
+        last = m.end();
+    }
+    out.push_str(&selector[last..]);
+    (out, named)
+}
+
+/// `withDrawnStates(selector)`: a selector that also matches an element a
+/// page marks with the state it is drawn in.
+pub fn with_drawn_states(selector: &str) -> String {
+    states_replaced(selector, |st| format!(":is(:{st},{})", drawn_state(st))).0
+}
+
+/// `drawnStatesOnly(selector)`: a selector matching only elements a page
+/// draws in a state, or None when it names no state.
+fn drawn_states_only(selector: &str) -> Option<String> {
+    let (out, named) = states_replaced(selector, |st| format!(":is({})", drawn_state(st)));
+    named.then_some(out)
+}
+
+impl Tree {
+    /// `node.clone()`: a copy of a node and all it holds, unlinked.
+    fn clone_subtree(&mut self, id: usize) -> usize {
+        let mut n = self.nodes[id].clone();
+        n.parent = None;
+        n.removed = false;
+        let kids = n.nodes.clone();
+        let new = self.nodes.len();
+        self.nodes.push(n);
+        if let Some(kids) = kids {
+            let copies: Vec<usize> = kids.into_iter().map(|k| self.clone_subtree(k)).collect();
+            for &c in &copies {
+                self.nodes[c].parent = Some(new);
+            }
+            self.nodes[new].nodes = Some(copies);
+        }
+        new
+    }
+
+    /// `parent.insertAfter(exist, node)`.
+    fn insert_after(&mut self, exist: usize, node: usize) {
+        let Some(parent) = self.nodes[exist].parent else { return };
+        self.nodes[node].parent = Some(parent);
+        if let Some(list) = self.nodes[parent].nodes.as_mut() {
+            let at = list.iter().position(|&c| c == exist).map(|i| i + 1).unwrap_or(list.len());
+            list.insert(at, node);
+        }
+    }
+
+    fn is_media(&self, id: usize) -> bool {
+        matches!(&self.nodes[id].kind, Kind::AtRule { name, .. } if name.eq_ignore_ascii_case("media"))
+    }
+
+    /// `mediaGuards(rule)`: the media queries around a rule, innermost
+    /// first.
+    fn media_guards(&self, id: usize) -> Vec<usize> {
+        let mut out = vec![];
+        let mut p = self.nodes[id].parent;
+        while let Some(at) = p.filter(|&x| x != 0) {
+            if self.is_media(at) {
+                out.push(at);
+            }
+            p = self.nodes[at].parent;
+        }
+        out
+    }
+
+    /// `wrapIn(copy, rule, outer)`: the copy inside the grouping rules
+    /// between the rule and `outer` that are not media queries.
+    fn wrap_in(&mut self, copy: usize, rule: usize, outer: usize) -> usize {
+        let mut node = copy;
+        let mut p = self.nodes[rule].parent;
+        while let Some(at) = p.filter(|&x| x != outer) {
+            if matches!(self.nodes[at].kind, Kind::AtRule { .. }) && !self.is_media(at) {
+                let mut shell = self.nodes[at].clone();
+                shell.parent = None;
+                shell.nodes = Some(vec![node]);
+                let id = self.nodes.len();
+                self.nodes.push(shell);
+                self.nodes[node].parent = Some(id);
+                node = id;
+            }
+            p = self.nodes[at].parent;
+        }
+        node
+    }
+}
+
+/// `cutCss(css, used, {states})`: `states`, the page marks elements with
+/// the states they are drawn in, so each state's rules match them too.
+pub fn cut_css_with(css: &str, used: &std::collections::HashSet<String>, states: bool) -> Result<String, String> {
     let mut t = parse(css)?;
     for id in t.walk() {
         if matches!(t.nodes[id].kind, Kind::Comment { .. }) {
@@ -993,6 +1117,29 @@ pub fn cut_css(css: &str, used: &std::collections::HashSet<String>) -> Result<St
         } else if kept.len() != all.len() {
             if let Kind::Rule { selector, .. } = &mut t.nodes[id].kind {
                 *selector = kept.join(",");
+            }
+        }
+        if !kept.is_empty() && states {
+            let Kind::Rule { selector, .. } = &mut t.nodes[id].kind else { continue };
+            let real = selector.clone();
+            *selector = with_drawn_states(&real);
+            // A state rule behind media queries the picture's window
+            // answers true applies to an element drawn in that state,
+            // whatever the browser taking the picture reports about its
+            // pointer: a copy with the drawn states alone follows the
+            // outermost such query, in the same place.
+            let guards = t.media_guards(id);
+            let sure = guards.iter().all(|&at| matches!(&t.nodes[at].kind, Kind::AtRule { params, .. } if super::media::desktop_matches(params, true)));
+            if !guards.is_empty() && sure {
+                if let Some(drawn) = drawn_states_only(&real) {
+                    let copy = t.clone_subtree(id);
+                    if let Kind::Rule { selector, .. } = &mut t.nodes[copy].kind {
+                        *selector = drawn;
+                    }
+                    let outer = *guards.last().unwrap();
+                    let wrapped = t.wrap_in(copy, id, outer);
+                    t.insert_after(outer, wrapped);
+                }
             }
         }
     }

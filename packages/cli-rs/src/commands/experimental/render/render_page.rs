@@ -568,6 +568,10 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
             kept.extend(named);
         }
     }
+    // A page that draws elements in a state (hovered, focused, pressed)
+    // marks them; its stylesheet then applies those states' rules to them
+    // too.
+    let states = markup.contains(" data-astryx-state=\"");
     let layer_order = sheet_text.iter().map(|t| css::layer_order_of(t)).find(|s| !s.is_empty()).unwrap_or_default();
     let mut css_out = layer_order;
     let mut package_classes: HashSet<String> = HashSet::new();
@@ -584,7 +588,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     let class_re = regress::Regex::new(r"\.(-?[_a-zA-Z][\w-]*)").unwrap();
     for (file, text, astryx) in &all {
         let own = expand_imports(file, text, &mut imp, &mut ctx.warnings, served, &mut vec![file.clone()])?;
-        let cut = css::cut_css(&own, &kept).map_err(|reason| rerr("ERR_RENDER_COMPILE", format!("{} is not valid CSS: {reason}", np::relative(&dir, file))))?;
+        let cut = css::cut_css_with(&own, &kept, states).map_err(|reason| rerr("ERR_RENDER_COMPILE", format!("{} is not valid CSS: {reason}", np::relative(&dir, file))))?;
         if *astryx {
             for m in class_re.find_iter(&cut) {
                 package_classes.insert(cut[m.group(1).unwrap()].to_string());

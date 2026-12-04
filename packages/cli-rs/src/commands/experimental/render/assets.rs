@@ -41,10 +41,10 @@ pub struct AssetCtx {
 
 /// What a reference names (`assetRef`).
 pub enum AssetRef {
-    Remote { url: String },
+    Remote { clean: String, url: String },
     Missing { clean: String },
-    NotFile { clean: String },
-    Unreadable { clean: String },
+    NotFile { clean: String, file: String },
+    Unreadable { clean: String, file: String },
     File { clean: String, file: String },
 }
 
@@ -89,7 +89,7 @@ pub fn asset_ref(r: &str, dir: &str, root: &str) -> Option<AssetRef> {
         return None;
     }
     if is_remote(&clean) {
-        return Some(AssetRef::Remote { url: trimmed });
+        return Some(AssetRef::Remote { clean, url: trimmed });
     }
     let named = file_named(&clean);
     if !is_asset_path(&named) {
@@ -102,10 +102,10 @@ pub fn asset_ref(r: &str, dir: &str, root: &str) -> Option<AssetRef> {
     }
     let Ok(meta) = std::fs::metadata(&found) else { return Some(AssetRef::Missing { clean }) };
     if !meta.is_file() {
-        return Some(AssetRef::NotFile { clean });
+        return Some(AssetRef::NotFile { clean, file: found });
     }
     if std::fs::File::open(&found).is_err() {
-        return Some(AssetRef::Unreadable { clean });
+        return Some(AssetRef::Unreadable { clean, file: found });
     }
     Some(AssetRef::File { clean, file: found })
 }
@@ -126,7 +126,7 @@ pub fn inline_assets(text: &str, kind: Kind, ctx: &mut AssetCtx) -> Result<Strin
     let mut resolve = |r: &str, place: Option<(&str, &str)>, ctx: &mut AssetCtx| -> Result<Option<String>, RenderError> {
         let Some(named) = asset_ref(r, &ctx.dir, &ctx.root) else { return Ok(None) };
         let (clean, found) = match named {
-            AssetRef::Remote { url } => {
+            AssetRef::Remote { url, .. } => {
                 // The fetched images go only where an element shows an
                 // image, or in a CSS `url()`.
                 let shows = place.map_or(true, |(tag, attr)| shows_image(tag, attr));
@@ -159,11 +159,11 @@ pub fn inline_assets(text: &str, kind: Kind, ctx: &mut AssetCtx) -> Result<Strin
                         };
                         (clean, m)
                     }
-                    AssetRef::Unreadable { clean } => {
+                    AssetRef::Unreadable { clean, .. } => {
                         let m = format!("{clean} cannot be read (no permission), so it is left as is and will not show.");
                         (clean, m)
                     }
-                    AssetRef::NotFile { clean } => {
+                    AssetRef::NotFile { clean, .. } => {
                         let m = format!("{clean} is not a regular file (a pipe, a device or a folder), so it is not read and will not show.");
                         (clean, m)
                     }
@@ -215,7 +215,7 @@ pub fn inline_assets(text: &str, kind: Kind, ctx: &mut AssetCtx) -> Result<Strin
 }
 
 /// The CSS `url()` pattern (`CSS_URL`).
-fn css_url_re() -> regress::Regex {
+pub fn css_url_re() -> regress::Regex {
     regress::Regex::new(r#"url\(\s*(?:"([^"]*)"|'([^']*)'|([^'"()\s]+))\s*\)"#).unwrap()
 }
 
@@ -509,7 +509,7 @@ pub fn remote_refs_in(text: &str, kind: Kind, dir: &str, root: &str) -> Vec<Stri
                 return Ok(None);
             }
         }
-        if let Some(AssetRef::Remote { url }) = asset_ref(r, dir, root) {
+        if let Some(AssetRef::Remote { url, .. }) = asset_ref(r, dir, root) {
             let clean = url.split(['?', '#']).next().unwrap_or("").to_string();
             if not_an_image.find(&clean).is_none() && !found.contains(&url) {
                 found.push(url);
