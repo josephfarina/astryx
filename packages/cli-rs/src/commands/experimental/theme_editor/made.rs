@@ -59,7 +59,9 @@ fn preview_and_route(ctx: &Ctx, slug: &str, data: &ThemeData, png: bool, focus: 
     let pictures: Vec<String> = p.get("pictures").and_then(|x| x.as_array()).map(|a| a.iter().map(|x| super::jsv::string(Some(x))).collect()).unwrap_or_default();
     let picture_problem = if png && pictures.is_empty() { p.get("pictureProblem").and_then(|x| x.as_str()).map(String::from) } else { None };
     let see = super::see::see_line(cwd, slug, focus, shown_nc.as_ref(), picture_problem.as_deref(), &pictures, &stale);
-    p.shift_remove("cutShort");
+    if p.shift_remove("cutShort").and_then(|c| c.as_array().map(|a| !a.is_empty())).unwrap_or(false) {
+        return not_cloned("experimental theme editor: the note on pictures cut short");
+    }
     p.insert("previewStale".into(), Value::Array(stale.into_iter().map(Value::String).collect()));
     p.insert("see".into(), Value::String(see));
     if let Some(w) = wrote {
@@ -94,9 +96,7 @@ pub fn made_theme(ctx: &Ctx, name: &str, data: &mut ThemeData, given: &super::ne
     };
     let _ = std::fs::remove_file(&marker);
     let p = preview_and_route(ctx, name, data, png, "overview")?;
-    if data.settings.iter().any(|s| s.str("thing") == Some("font")) {
-        return not_cloned("experimental theme editor: the notes of the font dial");
-    }
+    let notes: Vec<String> = if data.settings.iter().any(|s| s.str("thing") == Some("font")) { super::writer::font_notes::font_notes(ctx, data)? } else { vec![] };
     if !data.settings.is_empty() {
         return not_cloned("experimental theme editor: what the settings did not reach (missedSummary)");
     }
@@ -116,7 +116,7 @@ pub fn made_theme(ctx: &Ctx, name: &str, data: &mut ThemeData, given: &super::ne
     }
     settings.extend(data.settings.iter().map(|x| s(&describe(x))));
     out.insert("settings".into(), Value::Array(settings));
-    out.insert("notes".into(), Value::Array(vec![]));
+    out.insert("notes".into(), Value::Array(notes.into_iter().map(Value::String).collect()));
     // Text it made unreadable, then the contrast checks its color dials
     // fail, as a change of that dial says them.
     let mut problems: Vec<Value> = r.problems.iter().map(|x| s(x)).collect();
