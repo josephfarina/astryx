@@ -13,6 +13,7 @@ pub mod commit;
 pub mod compile;
 pub mod compiler;
 pub mod parts;
+pub mod partvalues;
 pub mod preview;
 pub mod context;
 pub mod css;
@@ -677,7 +678,10 @@ pub fn show(inv: &Invocation, out: &mut Out) -> CmdResult {
             adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), true, Some(&again), |root, _ro| edit::theme_edit_show(root, &name, png, section.as_deref()))
         }
     };
-    run(inv, out, result)
+    run_with(inv, out, result, |v| match v.get("type").and_then(|t| t.as_str()) {
+        Some("themeEdit.showPart") => render::part_value_blocks(v),
+        _ => Err(Fail::NotCloned("experimental theme editor: the receipt of a change".into())),
+    })
 }
 
 /// `words(line, o)`: a command's own words after the CLI name, as the

@@ -226,3 +226,96 @@ pub fn new_text(v: &Value) -> super::err::R<Vec<Piece>> {
     )));
     Ok(out)
 }
+
+/// `valueText(v)`: a part value's final value as one short text.
+fn value_text(v: &Value) -> String {
+    match v {
+        Value::Null => "no value".into(),
+        Value::String(s) => s.clone(),
+        Value::Object(m) => ["light", "dark"]
+            .iter()
+            .filter(|k| m.contains_key(**k))
+            .map(|k| format!("{k} {}", m[*k].as_str().map(String::from).unwrap_or_else(|| "no value".into())))
+            .collect::<Vec<_>>()
+            .join(", "),
+        other => super::jsv::string(Some(other)),
+    }
+}
+
+/// `partValueBlocks(d)`: the text of `show --on`.
+pub fn part_value_blocks(v: &Value) -> super::err::R<Vec<Piece>> {
+    use crate::cli::format::{records_inline, Field, InlineOpts};
+    const VARIANT_LINES: usize = 4;
+    let d = &v["data"];
+    let values: Vec<&Value> = d["values"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
+    let drawn: Vec<&Value> = values.into_iter().filter(|x| !x["property"].as_str().unwrap_or("").starts_with("--")).collect();
+    let rest: Vec<&Value> = drawn.iter().copied().filter(|x| x["when"].is_null() && x["state"].is_null()).collect();
+    let rest_of = |p: &str| rest.iter().find(|x| x["property"].as_str() == Some(p)).map(|x| value_text(&x["value"]));
+    let variants: Vec<&Value> = drawn.iter().copied().filter(|x| (!x["when"].is_null() || !x["state"].is_null()) && Some(value_text(&x["value"])) != rest_of(x["property"].as_str().unwrap_or(""))).collect();
+    let id = |w: &str, x: &Value| format!("{w}|{}|{}|{}", super::jsv::string(Some(&x["state"])), super::jsv::string(Some(&x["property"])), value_text(&x["value"]));
+    let alone: std::collections::HashSet<String> = variants.iter().map(|x| id(&super::jsv::string(Some(&x["when"])), x)).collect();
+    let words_of = |x: &Value| -> Vec<String> {
+        let when = x["when"].as_str().unwrap_or("").to_string();
+        if super::jsv::truthy(x.get("notSettable")) {
+            when.split(' ').map(|w| w.replacen('=', ":", 1)).collect()
+        } else {
+            when.split('+').map(String::from).collect()
+        }
+    };
+    let shown: Vec<&Value> = variants.iter().copied().filter(|x| !words_of(x).iter().any(|w| Some(w.as_str()) != x["when"].as_str() && alone.contains(&id(w, x)))).collect();
+    let row = |x: &Value| -> Vec<(String, Field)> {
+        let mut r: Vec<(String, Field)> = vec![];
+        if !x["when"].is_null() || !x["state"].is_null() {
+            let parts: Vec<String> = [&x["when"], &x["state"]].iter().filter(|p| super::jsv::truthy(Some(p))).map(|p| super::jsv::string(Some(p))).collect();
+            r.push(("when".into(), Field::Str(format!("{}{}", parts.join(" "), if super::jsv::truthy(x.get("notSettable")) { " (not settable)" } else { "" }))));
+        }
+        r.push(("property".into(), Field::Str(super::jsv::string(Some(&x["property"])))));
+        r.push(("value".into(), Field::Str(value_text(&x["value"]))));
+        let toks: Vec<String> = match &x["tokens"] {
+            Value::Array(a) => a.iter().map(|t| super::jsv::string(Some(t))).collect(),
+            Value::Object(m) => {
+                let mut v: Vec<String> = vec![];
+                for k in ["light", "dark"] {
+                    for t in m.get(k).and_then(|a| a.as_array()).cloned().unwrap_or_default() {
+                        let t = super::jsv::string(Some(&t));
+                        if !v.contains(&t) {
+                            v.push(t);
+                        }
+                    }
+                }
+                v
+            }
+            _ => vec![],
+        };
+        r.push(("tokens".into(), Field::Str(toks.join(" "))));
+        r.push(("source".into(), Field::Str(super::jsv::string(Some(&x["source"])))));
+        r
+    };
+    let mut out = vec![
+        Piece::Block(section(
+            &format!(
+                "{} in {} ({} theme), at rest: {} value{}",
+                super::jsv::string(Some(&d["part"])),
+                super::jsv::string(Some(&d["theme"])),
+                super::jsv::string(Some(&d["kind"])),
+                rest.len(),
+                if rest.len() == 1 { "" } else { "s" }
+            ),
+            None,
+        )),
+        Piece::Block(records_inline(&rest.iter().map(|x| row(x)).collect::<Vec<_>>(), &InlineOpts::default())),
+    ];
+    if !shown.is_empty() {
+        out.push(Piece::Block(section(
+            &format!(
+                "in variants: {} value{} that differ{}",
+                shown.len(),
+                if shown.len() == 1 { "" } else { "s" },
+                if shown.len() > VARIANT_LINES { format!(", the first {VARIANT_LINES} here (--json lists every value)") } else { String::new() }
+            ),
+            None,
+        )));
+        out.push(Piece::Block(records_inline(&shown.iter().take(VARIANT_LINES).map(|x| row(x)).collect::<Vec<_>>(), &InlineOpts::default())));
+    }
+    Ok(out)
+}

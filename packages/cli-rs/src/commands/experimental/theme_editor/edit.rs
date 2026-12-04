@@ -584,7 +584,7 @@ fn theme_part_values(cwd: &Path, name: &str, part: &str) -> R<Value> {
             "ERR_RENDER_FAILED",
         ));
     }
-    not_cloned("experimental theme editor: a part's resolved values (show --on)")
+    super::partvalues::part_values_of(&ctx, cwd, name, &key)
 }
 
 /// The undo's options (`ThemeEditUndoOptions`).
