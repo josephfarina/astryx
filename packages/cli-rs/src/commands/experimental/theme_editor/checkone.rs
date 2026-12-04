@@ -176,7 +176,8 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
     }
     check_part::part_value_prelude(ctx, slug, data, thing, &mut value, flags, unset)?;
     if let (false, Some(v)) = (unset, value.clone()) {
-        if super::compiler::is_color_token(thing) {
+        let palette = tables::palette_dials().iter().any(|d| *d == thing);
+        if palette || super::compiler::is_color_token(thing) {
             if let Some((light, dark)) = super::gate::color_pair(&v) {
                 if super::css_color::color_problem(&light).is_none() && super::css_color::color_problem(&dark).is_none() {
                     let on = flags.on.as_ref().map(|o| format!(" --on {o}")).unwrap_or_default();
@@ -187,6 +188,13 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
                             &format!("\"{v}\" is a light and a dark color; this theme is {only} only, so it shows the {only} one."),
                             Extra::run([format!("{P} set {slug} {thing} {}{on}", q(half))]),
                         ));
+                    }
+                    if palette {
+                        let mut run = vec![format!("{P} set {slug} {thing} {}{on}", q(&light))];
+                        if thing == "accent" {
+                            run.push(format!("{P} set {slug} --color-accent {}{on}", q(&format!("light-dark({light}, {dark})"))));
+                        }
+                        return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{v}\" is a light and a dark color; {thing} takes one color and makes both modes from it."), Extra::run(run)));
                     }
                     return Err(refuse(
                         "ERR_THEME_BAD_VALUE",
@@ -201,10 +209,30 @@ pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: 
             }
         }
         // A value labeled with a word (`dark: red`, `hover: 4px`, another
-        // setting's name): its readings are not cloned yet. Every label
-        // form holds a colon or an equals sign.
-        if !thing.contains("content") && jsr::test("[:=]", "", &v) {
-            return not_cloned("experimental theme editor: a value labeled with a word");
+        // setting's name, the setting's own).
+        match super::labels::label_checks(ctx, slug, data, thing, &v, flags)? {
+            super::labels::Labeled::Recheck(rest) => return super::check::check_setting(ctx, slug, data, thing, Some(&rest), flags, unset),
+            super::labels::Labeled::Value(nv) => value = Some(nv),
+        }
+        // A font token's value pasted with its property name.
+        if thing.starts_with("--") && ctx.c.type_of(thing) == "font" {
+            let v = value.clone().unwrap_or_default();
+            match super::check::pasted_font(&v) {
+                Some(p) if p.is_empty() => {
+                    let on = flags.on.as_ref().map(|o| format!(" --on {}", q(o))).unwrap_or_default();
+                    return Err(refuse(
+                        "ERR_MISSING_ARGUMENT",
+                        &format!("\"{}\" names a font property but gives no font. Give the family after the colon, or alone.", jsr::trim(&v)),
+                        Extra::run([format!("{P} set {slug} {thing} {}{on}", q("Inter, sans-serif"))]),
+                    ));
+                }
+                Some(p) => value = Some(p),
+                None => {}
+            }
+        }
+        // A whole-theme dial with no scope: its own checks.
+        if dial && flags.on.is_none() && flags.when.is_none() && flags.state.is_none() && flags.mode.is_none() && !flags.only {
+            return super::check::check_dial(slug, &super::check::dial_data(ctx, data), thing, value.as_deref(), flags, false);
         }
     }
     let s = check_one(ctx, slug, data, thing, value.as_deref(), flags, unset)?;
@@ -283,6 +311,7 @@ fn check_one(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option
         }
     }
     let v = normal_value(thing, value.unwrap_or(""));
+    let v = if tables::dial(thing).is_some() { super::dials::dial_number(thing, &v) } else { v };
     if !unset {
         if let Some(bad) = tv::unknown_var_ref(&v, &tokens, thing, None) {
             let mut run: Vec<String> = vec![];

@@ -159,7 +159,10 @@ fn keep_typed_scope(mut e: super::err::AErr, ctx: &super::context::Ctx, slug: &s
 
 /// `checkTyped` for any setting, with no scope pass on its refusals.
 fn check_typed_any(ctx: &super::context::Ctx, slug: &str, data: &super::types::ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
-    let scoped = flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || (flags.mode.is_some() && tables::dial(thing).is_some());
+    // (A dial's value with a label, `dark: red` or `accent: red`, goes
+    // through the label reads first; the font dial reads its own.)
+    let labeled_dial = !unset && thing != "font" && tables::dial(thing).is_some() && value.map(|v| jsr::test("[:=]", "", v)).unwrap_or(false);
+    let scoped = flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || (flags.mode.is_some() && tables::dial(thing).is_some()) || labeled_dial;
     if scoped || (!thing.starts_with("--") && tables::dial(thing).is_none()) {
         return super::check_part::check_part(ctx, slug, data, thing, value, flags, unset);
     }
