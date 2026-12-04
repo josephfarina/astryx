@@ -702,7 +702,13 @@ fn undo_theme(cwd: &Path, theme: &str, o: &UndoOptions) -> R<Value> {
 }
 
 /// `themeEditNew(name, options)` at the project root.
-pub fn theme_edit_new(cwd: &Path, _name: &str, _like: Option<&str>, _settings: &[(String, Vec<String>)], _png: bool) -> R<Value> {
+pub fn theme_edit_new(cwd: &Path, name: &str, like: Option<&str>, settings: &[(String, Vec<String>)], png: bool) -> R<Value> {
+    if require_project(cwd).is_ok() && settings.is_empty() {
+        return match super::new::new_theme(cwd, name, like, png, false) {
+            Ok(()) => not_cloned("experimental theme editor: the answer of a new theme"),
+            Err(e) => Err(super::new::vet_new_lines(e, cwd, like)),
+        };
+    }
     match require_project(cwd) {
         // vetNewLines reads the project's context, which a folder with no
         // project has none of: the refusal stands as it is.

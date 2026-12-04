@@ -28,14 +28,20 @@ fn import(file: &Path) -> R<boa_engine::JsObject> {
     crate::js::live::with_live(|s| s.import(file, &crate::js::ImportOptions::default())).map_err(|e| super::err::plain(e.message.clone()))
 }
 
-/// `baseResolved(project, like)`: the base theme's tokens in both modes.
-pub fn base_resolved(project: &ThemeProject, like: Option<&str>) -> R<()> {
-    let core = import(&project.theme_file)?;
-    let _ = core;
+/// The loads `baseResolved(project, like)` makes, which are where it can
+/// fail: Core's theme module and the base's built module.
+pub fn base_check(project: &ThemeProject, like: Option<&str>) -> R<()> {
+    import(&project.theme_file)?;
     if let Some(like) = like {
         let file = base_theme_file(project, like)?;
-        let _module = import(&file)?;
+        import(&file)?;
     }
+    Ok(())
+}
+
+/// `baseResolved(project, like)`: the base theme's tokens in both modes.
+pub fn base_resolved(project: &ThemeProject, like: Option<&str>) -> R<()> {
+    base_check(project, like)?;
     not_cloned("experimental theme editor: the base theme's resolved tokens")
 }
 

@@ -16,6 +16,7 @@ pub mod err;
 pub mod jsr;
 pub mod jsv;
 pub mod names;
+pub mod new;
 pub mod normal;
 pub mod project;
 pub mod render;
