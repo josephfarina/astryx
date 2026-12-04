@@ -14,6 +14,8 @@ pub fn source(name: &str) -> Option<&'static str> {
         "os" => OS,
         "util" => UTIL,
         "async_hooks" => ASYNC_HOOKS,
+        "crypto" => CRYPTO,
+        "stream" => STREAM,
         _ => return None,
     })
 }
@@ -295,7 +297,8 @@ const UTIL: &str = r#"
 export function inspect(v) { return globalThis.__astryx_inspect(v); }
 export function format(...a) { return globalThis.__astryx_format(...a); }
 export function isDeepStrictEqual(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
-export default { inspect, format, isDeepStrictEqual };
+export const TextEncoder = globalThis.TextEncoder ?? class TextEncoder { get encoding() { return 'utf-8'; } encode(s = '') { return __astryx_host.utf8(String(s)); } };
+export default { inspect, format, isDeepStrictEqual, TextEncoder };
 "#;
 
 const ASYNC_HOOKS: &str = r#"
@@ -316,4 +319,21 @@ export class AsyncLocalStorage {
   disable() { this._store = undefined; }
 }
 export default { AsyncLocalStorage };
+"#;
+
+// What React's Node server build reads of these as it loads; using them
+// throws, as nothing a doc, config or rendered page calls needs them.
+const CRYPTO: &str = r#"
+function unavailable(name) { const e = new Error('crypto.' + name + ' is not available in this runtime'); e.code = 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM'; throw e; }
+export function createHash() { unavailable('createHash'); }
+export function randomUUID() { unavailable('randomUUID'); }
+export default { createHash, randomUUID };
+"#;
+
+const STREAM: &str = r#"
+function unavailable(name) { const e = new Error('stream.' + name + ' is not available in this runtime'); e.code = 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM'; throw e; }
+export class Readable { constructor() { unavailable('Readable'); } }
+export class Writable { constructor() { unavailable('Writable'); } }
+export class PassThrough { constructor() { unavailable('PassThrough'); } }
+export default { Readable, Writable, PassThrough };
 "#;
