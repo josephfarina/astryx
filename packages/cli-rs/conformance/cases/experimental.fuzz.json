@@ -208,5 +208,25 @@
         "src/theme"
       ]
     ]
+  },
+  {
+    "id": "fuzz_experimental_theme_list@doctor-integrations_5ab03b",
+    "args": [
+      "experimental",
+      "theme",
+      "list"
+    ],
+    "fixture": "doctor-integrations",
+    "cwd": "doctor-integrations/alias"
+  },
+  {
+    "id": "fuzz_experimental_theme_list@sweep-int_311c32",
+    "args": [
+      "experimental",
+      "theme",
+      "list"
+    ],
+    "fixture": "sweep-int",
+    "cwd": "sweep-int/manifests"
   }
 ]
