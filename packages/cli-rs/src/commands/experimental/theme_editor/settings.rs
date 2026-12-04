@@ -102,6 +102,23 @@ pub fn edited_themes(cwd: &Path) -> R<Vec<String>> {
     Ok(crate::commands::experimental::theme::context::edited_themes(&cwd.to_string_lossy())?)
 }
 
+/// `editedThemes(cwd, 'changed')`: the one changed last first (its history,
+/// its built source or its settings, whichever it has), then by name.
+pub fn edited_themes_changed(cwd: &Path) -> R<Vec<String>> {
+    let names = edited_themes(cwd)?;
+    let when = |d: &str| -> f64 {
+        let f = theme_files(cwd, d);
+        let t = [&f.history, &f.settings_ts, &f.settings].into_iter().find(|x| exists(x)).unwrap_or(&f.settings);
+        std::fs::metadata(t).and_then(|m| m.modified()).ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0)
+    };
+    let mut timed: Vec<(String, f64)> = names.into_iter().map(|d| {
+        let t = when(&d);
+        (d, t)
+    }).collect();
+    timed.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal).then_with(|| crate::text::compare_text::compare_text(&a.0, &b.0)));
+    Ok(timed.into_iter().map(|(d, _)| d).collect())
+}
+
 /// `usableNewName(cwd, name)`.
 pub fn usable_new_name(cwd: &Path, name: &str) -> String {
     let base = if like().iter().any(|l| l == name) { format!("my-{name}") } else { name.to_string() };

@@ -3,6 +3,7 @@
 //! readers and receipts) over the theme-edit API in `api/theme-edit/`.
 
 pub mod adapter;
+pub mod base;
 pub mod cache;
 pub mod catalog;
 pub mod parts;

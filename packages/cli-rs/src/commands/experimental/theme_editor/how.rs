@@ -230,7 +230,8 @@ fn answer(subject: &str, options: &HowOptions, cwd: &Path) -> R<Value> {
             }
         }
     }
-    let _ctx = super::context::context(cwd)?;
+    let ctx = super::context::context(cwd)?;
+    super::base::how_theme(&ctx, cwd, options.theme.as_deref())?;
     let _: Option<PathBuf> = None;
     not_cloned("experimental theme editor: how of a part, setting or question")
 }

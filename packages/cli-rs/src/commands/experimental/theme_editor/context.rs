@@ -63,6 +63,5 @@ pub fn context(cwd: &Path) -> R<Ctx> {
         }
         Err(e) => return Err(e),
     };
-    let _ = (&parts, &unchecked, &unchecked_code);
-    not_cloned("experimental theme editor: the compiler and the derived variables of the context")
+    Ok(Ctx { project, parts, unchecked, unchecked_code })
 }

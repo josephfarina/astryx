@@ -53,3 +53,9 @@ pub use crate::commands::experimental::theme::context::{Extra, Run};
 pub fn refuse(code: &str, message: &str, extra: Extra) -> Fail {
     Fail::A(crate::commands::experimental::theme::context::refuse(code, message, extra))
 }
+
+/// A plain `Error` (not an AstryxError), as the CLI prints one: its message
+/// alone.
+pub fn plain(message: impl Into<String>) -> Fail {
+    Fail::A(AErr::with(&message.into(), vec![], ""))
+}
