@@ -25,7 +25,11 @@ pub fn core_root(cli_root: &str) -> Option<PathBuf> {
 
 /// Every Core `.doc.mjs` under `src/`, loaded once.
 pub fn docs(cli_root: &str) -> Option<std::rc::Rc<Docs>> {
-    let src = core_root(cli_root)?.join("src");
+    docs_at(core_root(cli_root)?.join("src"))
+}
+
+/// Every `.doc.mjs` under a Core's `src/`, loaded once.
+fn docs_at(src: PathBuf) -> Option<std::rc::Rc<Docs>> {
     if !src.exists() {
         return None;
     }
@@ -180,13 +184,13 @@ fn to_pascal(name: &str) -> String {
 }
 
 /// `readComponentDeclarations(pascalName, {includeTypes})`.
-fn read_declarations(cli_root: &str, pascal: &str, include_types: bool) -> String {
-    let key = format!("{pascal}:{include_types}");
+fn read_declarations(core: Option<&Path>, pascal: &str, include_types: bool) -> String {
+    let key = format!("{}:{pascal}:{include_types}", core.map(|c| c.to_string_lossy().to_string()).unwrap_or_default());
     if let Some(v) = DECLS.with(|d| d.borrow().get(&key).cloned()) {
         return v;
     }
     let mut contents = String::new();
-    if let Some(root) = core_root(cli_root) {
+    if let Some(root) = core {
         let mut sets = vec![vec![root.join("dist").join(pascal).join("index.d.ts")], vec![root.join("src").join(pascal).join("index.ts")]];
         if include_types {
             sets[0].push(root.join("dist").join(pascal).join("types.d.ts"));
@@ -212,7 +216,12 @@ fn read_declarations(cli_root: &str, pascal: &str, include_types: bool) -> Strin
 
 /// `componentHasAugmentableInterface`.
 pub fn has_augmentable_interface(cli_root: &str, pascal: &str, interface: &str, include_types: bool) -> bool {
-    let decl = read_declarations(cli_root, pascal, include_types);
+    has_augmentable_interface_at(core_root(cli_root).as_deref(), pascal, interface, include_types)
+}
+
+/// `componentHasAugmentableInterface(coreRoot, ...)` for a given Core.
+pub fn has_augmentable_interface_at(core: Option<&Path>, pascal: &str, interface: &str, include_types: bool) -> bool {
+    let decl = read_declarations(core, pascal, include_types);
     if decl.is_empty() {
         return false;
     }
@@ -220,9 +229,9 @@ pub fn has_augmentable_interface(cli_root: &str, pascal: &str, interface: &str, 
     re.find(&decl).is_some()
 }
 
-fn augmentation_candidates(cli_root: &str, component: &str) -> Vec<(String, String)> {
+fn augmentation_candidates(core: Option<&Path>, component: &str) -> Vec<(String, String)> {
     let fallback = vec![(to_pascal(component), to_pascal(component))];
-    let Some(docs) = docs(cli_root) else { return fallback };
+    let Some(docs) = core.and_then(|c| docs_at(c.join("src"))) else { return fallback };
     let mut out: Vec<(String, String)> = Vec::new();
     let mut add = |m: String, i: String| {
         if !out.contains(&(m.clone(), i.clone())) {
@@ -257,17 +266,22 @@ fn augmentation_candidates(cli_root: &str, component: &str) -> Vec<(String, Stri
 
 /// `resolveAugmentationTarget(component, prop)`: `(moduleName, interfaceName)`.
 pub fn augmentation_target(cli_root: &str, component: &str, prop: &str) -> Option<(String, String)> {
+    augmentation_target_at(core_root(cli_root).as_deref(), component, prop)
+}
+
+/// `resolveAugmentationTarget(coreRoot, component, prop)` for a given Core.
+pub fn augmentation_target_at(core: Option<&Path>, component: &str, prop: &str) -> Option<(String, String)> {
     if component == "text" && prop == "type" {
-        return has_augmentable_interface(cli_root, "theme", "CustomTextTypes", true).then(|| ("theme".to_string(), "CustomTextTypes".to_string()));
+        return has_augmentable_interface_at(core, "theme", "CustomTextTypes", true).then(|| ("theme".to_string(), "CustomTextTypes".to_string()));
     }
     let mut c = prop.chars();
     let prop_pascal = match c.next() {
         Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
         None => String::new(),
     };
-    augmentation_candidates(cli_root, component).into_iter().find_map(|(m, i)| {
+    augmentation_candidates(core, component).into_iter().find_map(|(m, i)| {
         let iface = format!("{i}{prop_pascal}Map");
-        (iface != "IconVariantMap" && has_augmentable_interface(cli_root, &m, &iface, false)).then(|| (m, iface))
+        (iface != "IconVariantMap" && has_augmentable_interface_at(core, &m, &iface, false)).then(|| (m, iface))
     })
 }
 
