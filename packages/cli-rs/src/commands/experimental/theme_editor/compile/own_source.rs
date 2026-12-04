@@ -428,6 +428,28 @@ pub fn theme_source_file(cwd: &Path, slug: &str) -> Option<(PathBuf, String)> {
 /// `ownPageTokens(cwd, slug)`: the page-wide tokens the theme's own source
 /// sets, as written, each with its value when that is plain text.
 pub fn own_page_tokens(cwd: &Path, slug: &str) -> IndexMap<String, Option<String>> {
+    own_page_tokens_with(cwd, slug, None)
+}
+
+/// One `typography` entry of `ownTokenEntries`: a typography field's dotted
+/// key, and whether it holds fields (`block`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TypographyEntry {
+    pub key: String,
+    pub block: bool,
+}
+
+/// The `typography` entries of `ownTokenEntries(cwd, slug)`: each field of
+/// the theme's own `typography`, as written, in source order.
+pub fn own_typography_entries(cwd: &Path, slug: &str) -> Vec<TypographyEntry> {
+    let mut out = vec![];
+    own_page_tokens_with(cwd, slug, Some(&mut out));
+    out
+}
+
+/// `ownPageTokens(cwd, slug, detail)`, the typography entries of the detail
+/// taken when asked.
+fn own_page_tokens_with(cwd: &Path, slug: &str, mut typography: Option<&mut Vec<TypographyEntry>>) -> IndexMap<String, Option<String>> {
     let mut out = IndexMap::new();
     let Some((source_file, code)) = theme_source_file(cwd, slug) else { return out };
     let Some((ast, program)) = parse(&code, true) else { return out };
@@ -482,7 +504,6 @@ pub fn own_page_tokens(cwd: &Path, slug: &str) -> IndexMap<String, Option<String
         return out;
     }
     let tokens_props: Vec<N> = f.nodes(def, "properties").into_iter().filter(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some("tokens")).collect();
-    let Some(tokens_prop) = tokens_props.last().copied() else { return out };
     let program_body: Vec<N> = f.nodes(program, "body");
     // `imported(name, member)`.
     let imported = |f: &mut Forest, name: &str, member: Option<&str>| -> Option<Found> {
@@ -506,6 +527,44 @@ pub fn own_page_tokens(cwd: &Path, slug: &str) -> IndexMap<String, Option<String
         }
         None
     };
+    // The typography fields, as written: one read from a file beside the
+    // theme (`typography: brandType`) is read in that file.
+    if let Some(entries) = typography.as_deref_mut() {
+        let typo = f.nodes(def, "properties").into_iter().find(|p| f.ty(*p) == "ObjectProperty" && !f.flag(*p, "computed") && f.key_of(f.get(*p, "key")).as_deref() == Some("typography"));
+        #[allow(clippy::too_many_arguments)]
+        fn walk(f: &mut Forest, node: Option<N>, at: &[String], scope: usize, in_source: bool, page: usize, dir: &Path, imported: &dyn Fn(&mut Forest, &str, Option<&str>) -> Option<Found>, entries: &mut Vec<TypographyEntry>) {
+            let from = if in_source { imported_value(f, page, node, 0, dir, imported) } else { None };
+            let (obj, scope, in_source) = match from {
+                Some(x) => (x.obj, x.scope, false),
+                None => (f.unwrap(scope, node, 0), scope, in_source),
+            };
+            let Some(obj) = obj.filter(|o| f.ty(*o) == "ObjectExpression") else { return };
+            for p in f.nodes(obj, "properties") {
+                if f.ty(p) != "ObjectProperty" || f.flag(p, "computed") {
+                    continue;
+                }
+                let Some(k) = f.key_of(f.get(p, "key")) else { continue };
+                let value = f.get(p, "value");
+                let inner = if in_source { imported_value(f, page, value, 0, dir, imported) } else { None };
+                let v = match inner {
+                    Some(x) => x.obj,
+                    None => f.unwrap(scope, value, 0),
+                };
+                let mut key = at.to_vec();
+                key.push(k);
+                let block = v.is_some_and(|v| f.ty(v) == "ObjectExpression");
+                entries.push(TypographyEntry { key: key.join("."), block });
+                if block {
+                    walk(f, value, &key, scope, in_source, page, dir, imported, entries);
+                }
+            }
+        }
+        if let Some(t) = typo {
+            let value = f.get(t, "value");
+            walk(&mut f, value, &[], page, true, page, &dir, &imported, entries);
+        }
+    }
+    let Some(tokens_prop) = tokens_props.last().copied() else { return out };
     fn imported_value(f: &mut Forest, page: usize, node: Option<N>, depth: usize, dir: &Path, imported: &dyn Fn(&mut Forest, &str, Option<&str>) -> Option<Found>) -> Option<Found> {
         if depth > 12 {
             return None;
