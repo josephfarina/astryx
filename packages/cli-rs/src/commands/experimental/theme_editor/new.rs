@@ -130,10 +130,9 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Sett
         .collect();
     // Refused for no effect as new refuses it: vibrancy with no color that
     // is not a gray (a new theme has no other color to saturate).
-    let colors_given = settings.iter().any(|(k, v)| tables::palette_dials().contains(k) && !v.is_empty());
-    if colors_given && get(settings, "vibrancy").is_some() {
-        return not_cloned("experimental theme editor: new's vibrancy, read against the colors given");
-    }
+    let colors_given = settings.iter().any(|(k, v)| {
+        tables::palette_dials().contains(k) && v.iter().any(|x| !bad_value.iter().any(|(a, b)| a == k && b == x) && !super::check::seed_of(x).map(|s| !super::check::is_gray(&s)).map(|chromatic| !chromatic).unwrap_or(true))
+    });
     let no_effect: Vec<(String, String)> = match get(settings, "vibrancy") {
         Some(vs) if !colors_given => vs.iter().map(|x| ("vibrancy".to_string(), x.clone())).collect(),
         _ => vec![],

@@ -187,12 +187,57 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
         return Ok(s);
     }
     if thing == "vibrancy" {
-        // With no color to saturate, vibrancy changes nothing: the colors a
-        // theme holds are read only once one is set.
-        if data.dials.iter().any(|(k, _)| tables::palette_dials().contains(k)) {
-            return not_cloned("experimental theme editor: vibrancy on a theme with a color");
+        let step = v == "more" || v == "less";
+        if step {
+            return not_cloned("experimental theme editor: a step of vibrancy");
         }
-        return Err(refuse("ERR_THEME_NO_EFFECT", "vibrancy sets how saturated the generated colors are, and this theme sets no color yet. Set one first.", Extra::run([how("accent")])));
+        // The colors a theme sets, each the seed it grows from (a theme
+        // being made has no source of its own yet).
+        let colors: Vec<(String, String)> = data.dials.iter().filter(|(k, _)| tables::palette_dials().contains(k)).cloned().collect();
+        let mut in_effect: Vec<(String, String, String)> = vec![];
+        for dial in tables::palette_dials() {
+            if let Some((_, value)) = colors.iter().rev().find(|(k, _)| *k == dial) {
+                if let Some(seed) = seed_of(value) {
+                    in_effect.push((dial.clone(), seed, value.clone()));
+                }
+            }
+        }
+        let can_apply = in_effect.iter().any(|(dial, seed, _)| vibrancy_moves(dial, seed, 0.0, 100.0));
+        let whole = jsr::test(r"^\d{1,3}$", "", &v);
+        if can_apply && (!whole || super::catalog::js_number(&v) > 100.0) {
+            let bare = jsr::trim(&jsr::replace(r#"^(["'])(.*)\1$"#, "", jsr::trim(&v), "$2")).to_string();
+            let word = bare.to_lowercase();
+            let n = super::css_color::css_number(&super::gate::comma_numbers(&bare, false));
+            let scaled = n.as_ref().map(|(value, unit)| if unit.is_empty() && *value > 0.0 && *value < 1.0 { value * 100.0 } else { *value });
+            let near = if word == "more" || word == "less" {
+                Some(word.clone())
+            } else {
+                match (&n, scaled) {
+                    (Some((_, unit)), Some(x)) if unit.is_empty() || unit == "%" => Some(crate::json::js_number_to_string(x.round().clamp(0.0, 100.0))),
+                    _ => None,
+                }
+            };
+            return Err(refuse(
+                "ERR_THEME_BAD_VALUE",
+                &format!("vibrancy takes a whole number from 0 (gray) to 100 (most vivid), or more or less, not \"{v}\"."),
+                Extra::run([match near {
+                    Some(n) => format!("{P} set {slug} vibrancy {n}"),
+                    None => how("vibrancy"),
+                }]),
+            ));
+        } else if whole {
+            s.insert("value".into(), Value::String(crate::json::js_number_to_string(super::catalog::js_number(&v))));
+        }
+        if !can_apply {
+            let message = if !colors.is_empty() {
+                let shown: Vec<String> = if in_effect.is_empty() { colors.iter().map(|(k, x)| format!("{k} {x}")).collect() } else { in_effect.iter().map(|(d, _, x)| format!("{d} {x}")).collect() };
+                format!("vibrancy sets how saturated the generated colors are, and every color this theme shows ({}) comes out the same at every vibrancy: a gray with no hue to change, so it would change nothing. Set a color first.", shown.join("; "))
+            } else {
+                "vibrancy sets how saturated the generated colors are, and this theme sets no color yet. Set one first.".to_string()
+            };
+            return Err(refuse("ERR_THEME_NO_EFFECT", &message, Extra::run([how("accent")])));
+        }
+        return Ok(s);
     }
     if thing == "headings" {
         let weights = rung_map("headingWeights");
@@ -499,6 +544,42 @@ fn set_line(slug: &str, thing: &str, value: &str) -> String {
 /// The rungs of corners (`CORNERS`), by name.
 fn corner_rungs() -> Vec<String> {
     tables::data()["corners"].as_array().unwrap().iter().map(|c| c[0].as_str().unwrap().to_string()).collect()
+}
+
+/// `seedOf(value)`: the opaque color a color dial value grows from.
+pub fn seed_of(value: &str) -> Option<String> {
+    let rgb = super::css_color::parse_color(value)?;
+    (super::css_color::alpha_of(value) >= 1.0).then(|| super::css_color::hex(&rgb))
+}
+
+/// `isGray(seed)`: below this OKLCH chroma a seed reads as gray.
+pub fn is_gray(seed: &str) -> bool {
+    crate::commands::theme_build::palette::color::hex_to_oklch(seed).c < 0.02
+}
+
+/// `vibrancyMoves(dial, seed, from, to)`: whether the ramp the generator
+/// grows from a seed comes out different at two vibrancies.
+fn vibrancy_moves(dial: &str, seed: &str, from: f64, to: f64) -> bool {
+    if from == to {
+        return false;
+    }
+    let neutral = dial == "neutral" || is_gray(seed);
+    let ramp = |vibrancy: f64| -> Option<String> {
+        let mut input = Map::new();
+        input.insert("vibrancy".into(), Value::from(vibrancy));
+        if neutral {
+            input.insert("neutralProfile".into(), Value::String("custom".into()));
+        }
+        let mut fam = Map::new();
+        fam.insert("id".into(), Value::String("seed".into()));
+        fam.insert("seed".into(), Value::String(seed.into()));
+        fam.insert("kind".into(), Value::String(if neutral { "neutral" } else { "chromatic" }.into()));
+        input.insert("families".into(), Value::Array(vec![Value::Object(fam)]));
+        let r = crate::commands::theme_build::palette::generator::generate_palette_set(&Value::Object(input)).ok()?;
+        let f = r.families.into_iter().next()?;
+        Some(format!("{}|{:?}|{:?}", f.name, f.light.map(|x| x.colors), f.dark.map(|x| x.colors)))
+    };
+    ramp(from) != ramp(to)
 }
 
 /// A word table of the tables, each word with its value (`HEADING_WEIGHTS`).
