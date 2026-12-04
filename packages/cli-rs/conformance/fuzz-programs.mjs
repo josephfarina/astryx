@@ -4,10 +4,14 @@
 // case's `pre` steps and then read by a command. The values stay plausible so
 // most inputs get past validation; the syntax that builds them varies (getters,
 // spread, computed keys, template literals, classes, labeled loops, regex
-// flags, BigInt, optional chaining, generators, async functions).
+// flags, BigInt, optional chaining, generators, async functions). With
+// `broken`, a few sources are also cut short, so the parse errors the two
+// CLIs print are compared too.
 
-/** @param {{chance: (p: number) => boolean, pick: <T>(a: T[]) => T, int: (lo: number, hi: number) => number}} r */
-export function makePrograms({chance, pick, int}) {
+/** @param {{chance: (p: number) => boolean, pick: <T>(a: T[]) => T, int: (lo: number, hi: number) => number, broken?: boolean}} r */
+export function makePrograms({chance, pick, int, broken = false}) {
+  /** Cut a source short (a parse error), when broken sources are on. */
+  const maybeCut = (text, p) => (broken && chance(p) ? text.slice(0, int(1, text.length - 1)) : text);
   let n = 0;
   const id = p => `${p}${++n}`;
 
@@ -225,7 +229,7 @@ export function makePrograms({chance, pick, int}) {
     else if (style === 4) exportText = `export const answer = 42;\nexport const otherTheme${tsType} = ${expr};`;
     else exportText = `function make()${ts ? ': any' : ''} { return ${expr}; }\nexport default make();`;
     let text = `${head}${imports.join('\n')}${imports.length ? '\n' : ''}${decls.join('\n')}${decls.length ? '\n' : ''}${exportText}\n`;
-    if (chance(0.03)) text = text.slice(0, int(1, text.length - 1)); // cut short: a syntax error
+    text = maybeCut(text, 0.03);
     if (chance(0.02)) text = `throw new ${pick(['Error', 'TypeError', 'RangeError'])}(${q(pick(['boom', 'no theme here', '']))});\n${text}`;
     return text;
   }
@@ -284,7 +288,7 @@ export function makePrograms({chance, pick, int}) {
     const tsType = ts && head.includes('AstryxConfig') ? ': AstryxConfig' : ts && head.includes('Cfg') ? ': Cfg' : '';
     const exp = pick([`export default ${body};`, `const config${tsType} = ${body};\nexport default config;`, `export default (() => (${body}))();`, `export const config = ${body};`]);
     let text = `${head}${decls.join('\n')}${decls.length ? '\n' : ''}${exp}\n`;
-    if (chance(0.04)) text = text.slice(0, int(1, text.length - 1));
+    text = maybeCut(text, 0.04);
     return text;
   }
 
@@ -325,7 +329,7 @@ export function makePrograms({chance, pick, int}) {
     const body = objText(pairs, decls);
     const exp = pick([`export default ${body};`, `const doc${ts ? ': any' : ''} = ${body};\nexport default doc;`, `export const doc = ${body};`]);
     let text = `${kind === 'component' && !ts ? "/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */\n" : ''}${decls.join('\n')}${decls.length ? '\n' : ''}${exp}\n`;
-    if (chance(0.03)) text = text.slice(0, int(1, text.length - 1));
+    text = maybeCut(text, 0.03);
     return text;
   }
 
@@ -340,7 +344,7 @@ export function makePrograms({chance, pick, int}) {
     const body = objText(pairs, decls);
     const exp = pick([`export default ${body};`, `const manifest${ts ? ': any' : ''} = ${body};\nexport default manifest;`, `export default Object.freeze(${body});`]);
     let text = `${decls.join('\n')}${decls.length ? '\n' : ''}${exp}\n`;
-    if (chance(0.03)) text = text.slice(0, int(1, text.length - 1));
+    text = maybeCut(text, 0.03);
     return text;
   }
 

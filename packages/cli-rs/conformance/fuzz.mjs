@@ -84,7 +84,8 @@ function shuffle(a) {
   return a;
 }
 
-const programInput = makePrograms({chance, pick, int});
+// --broken-sources: some generated sources are cut short (parse errors).
+const programInput = makePrograms({chance, pick, int, broken: argv.includes('--broken-sources')});
 
 // ---- entities, read from the JS CLI ----
 function js(args, fixture = 'large') {

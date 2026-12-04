@@ -1,24 +1,26 @@
 #!/usr/bin/env node
 // Runs suite cases many times in parallel, in the suite sandbox, to catch
-// hangs and flaky output that show up only under load. A run that times out
-// gets the stacks of every process still alive in its sandbox (eu-stack)
-// before it is killed.
+// hangs and flaky output that show up only under load. Each run is compared
+// with its golden on stdout, stderr, exit code and files, as run.mjs compares
+// it; a run that times out gets the stacks of its live processes before it is
+// killed (lib.mjs runCase).
 //
-// Usage: node stress.mjs --bin <astryx> --command <file> --case <id>[,<id>]
-//          [--runs 300] [--jobs 64] [--timeout 20000] [--out stress-report.txt]
+// Usage: node stress.mjs --bin <astryx> --command <file> [--case <id>[,<id>]]
+//          [--runs 300 | --per-case n] [--jobs 64] [--timeout 20000] [--out stress-report.txt]
 //
-// Exit 0 only when every run matched its golden.
+// --per-case n runs every selected case n times (instead of --runs in all).
+// A case whose golden is marked nondeterministic is run but not judged.
+// Exit 0 only when every judged run matched its golden.
 
-import {spawn, spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {caseEnv, checkArgs, cloneCliRoot, ensureDirs, goldenPath, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
-import {FIXTURES, setup} from './setup.mjs';
+import {checkArgs, cloneCliRoot, ensureDirs, goldenPath, loadCases, pool, runCase, sameResult, SCRATCH} from './lib.mjs';
+import {setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
 checkArgs(argv, {
-  values: ['bin', 'case', 'command', 'jobs', 'out', 'runs', 'timeout'],
-  usage: 'usage: node stress.mjs --bin <astryx> --command <file> [--case ids] [--runs n] [--jobs n] [--timeout ms] [--out file]',
+  values: ['bin', 'case', 'command', 'jobs', 'out', 'per-case', 'runs', 'timeout'],
+  usage: 'usage: node stress.mjs --bin <astryx> --command <file> [--case ids] [--runs n | --per-case n] [--jobs n] [--timeout ms] [--out file]',
 });
 const opt = name => {
   const i = argv.indexOf(`--${name}`);
@@ -26,101 +28,66 @@ const opt = name => {
 };
 const bin = opt('bin') && path.resolve(opt('bin'));
 if (!bin || !opt('command')) {
-  console.error('usage: node stress.mjs --bin <astryx> --command <file> [--case ids] [--runs n] [--jobs n] [--timeout ms]');
+  console.error('usage: node stress.mjs --bin <astryx> --command <file> [--case ids] [--runs n | --per-case n] [--jobs n] [--timeout ms]');
   process.exit(2);
 }
-const RUNS = Number(opt('runs') ?? 300);
 const JOBS = Number(opt('jobs') ?? 64);
 const TIMEOUT = Number(opt('timeout') ?? 20000);
 const OUT = path.resolve(opt('out') ?? path.join(SCRATCH, `stress-${process.pid}.txt`));
-
-/** Every live descendant of pid (depth first). */
-function descendants(pid) {
-  const out = [];
-  const r = spawnSync('pgrep', ['-P', String(pid)], {encoding: 'utf8'});
-  for (const c of r.stdout.split('\n').filter(Boolean)) {
-    out.push(Number(c), ...descendants(Number(c)));
-  }
-  return out;
-}
-
-function stacksOf(pid) {
-  const parts = [];
-  for (const p of descendants(pid)) {
-    const comm = fs.readFileSync(`/proc/${p}/comm`, 'utf8').trim();
-    if (!comm.includes('astryx')) continue;
-    const r = spawnSync('eu-stack', ['-p', String(p), '-n', '60'], {encoding: 'utf8', timeout: 20000});
-    parts.push(`--- pid ${p} (${comm})\n${(r.stdout || '').replace(/::h[0-9a-f]{16}/g, '')}${r.stderr ? `\n${r.stderr}` : ''}`);
-  }
-  return parts.join('\n');
-}
-
-let seq = 0;
-async function runOnce(c) {
-  const scratch = path.join(SCRATCH, `stress-${process.pid}-${++seq}`);
-  fs.mkdirSync(path.join(scratch, 'u', 'home'), {recursive: true});
-  fs.mkdirSync(path.join(scratch, 'u', 'tmp'), {recursive: true});
-  fs.mkdirSync(path.join(scratch, 'w'), {recursive: true});
-  const cwd = path.join(WORK, c.cwd ?? c.fixture ?? 'app');
-  const script = `mount -t overlay overlay -o "lowerdir=${FIXTURES},upperdir=$1/u,workdir=$1/w,userxattr" "$2" && cd "$3" && shift 3 && exec unshare -U --map-user=${process.getuid()} --map-group=${process.getgid()} "$@"`;
-  const full = ['-rmn', 'sh', '-c', script, 'sh', scratch, WORK, cwd, bin, ...c.args];
-  const started = Date.now();
-  const res = await new Promise(resolve => {
-    const child = spawn('/usr/bin/unshare', full, {env: caseEnv(c), stdio: ['pipe', 'pipe', 'pipe']});
-    const out = [];
-    const err = [];
-    child.stdout.on('data', d => out.push(d));
-    child.stderr.on('data', d => err.push(d));
-    let stacks = null;
-    const timer = setTimeout(() => {
-      stacks = stacksOf(child.pid);
-      child.kill('SIGKILL');
-      for (const p of descendants(child.pid)) {
-        try {
-          process.kill(p, 'SIGKILL');
-        } catch {}
-      }
-    }, c.timeoutMs ?? TIMEOUT);
-    child.stdin.on('error', () => {});
-    child.stdin.end(c.stdin ?? undefined);
-    child.on('close', code => {
-      clearTimeout(timer);
-      resolve({code, stacks, stdout: Buffer.concat(out).toString(), stderr: Buffer.concat(err).toString()});
-    });
-  });
-  await fs.promises.rm(scratch, {recursive: true, force: true}).catch(() => {});
-  return {...res, ms: Date.now() - started};
-}
+const RS = {cmd: [bin], cliRoot: cloneCliRoot(bin), timeoutMs: TIMEOUT};
 
 await setup();
 ensureDirs();
-const cases = Object.values(loadCases({command: opt('command'), caseId: opt('case')})).flat().filter(c => !c.tty && !c.pre);
+const cases = Object.values(loadCases({command: opt('command'), caseId: opt('case')}))
+  .flat()
+  .filter(c => fs.existsSync(goldenPath(opt('command'), c.id)));
 if (!cases.length) {
-  console.error('no cases selected');
+  console.error('no cases with a golden selected');
   process.exit(2);
 }
 const goldens = new Map(cases.map(c => [c.id, JSON.parse(fs.readFileSync(goldenPath(opt('command'), c.id), 'utf8'))]));
+const perCase = opt('per-case') ? Number(opt('per-case')) : null;
+const RUNS = perCase != null ? perCase * cases.length : Number(opt('runs') ?? 300);
 const items = Array.from({length: RUNS}, (_, i) => cases[i % cases.length]);
 const report = [];
 let hangs = 0;
 let diffs = 0;
+let unjudged = 0;
 const times = [];
+
+/** Which parts of a run differ from its golden. */
+function differing(r, g) {
+  const parts = [];
+  for (const k of ['stdout', 'stderr', 'exit']) if (String(r[k]) !== String(g[k])) parts.push(k);
+  if (JSON.stringify(r.files) !== JSON.stringify(g.files)) {
+    const key = f => `${f.path}:${f.status}:${f.sha256 ?? ''}${f.text != null ? `:${f.text.length}` : ''}`;
+    const want = new Set(g.files.map(key));
+    const got = new Set(r.files.map(key));
+    parts.push(`files (want only: ${[...want].filter(k => !got.has(k)).join(' ') || '-'}; got only: ${[...got].filter(k => !want.has(k)).join(' ') || '-'})`);
+  }
+  return parts;
+}
+
 await pool(items, JOBS, async c => {
-  const r = await runOnce(c);
+  const r = await runCase(c, RS);
   times.push(r.ms);
   const g = goldens.get(c.id);
-  const cli = cloneCliRoot(bin);
-  const norm = s => s.split(cli).join('<cli>').split(fs.realpathSync(cli)).join('<cli>');
-  if (r.stacks !== null) {
+  if (r.exit === 'timeout') {
     hangs++;
-    report.push(`=== HANG ${c.id} after ${r.ms} ms (stdout ${r.stdout.length} B, stderr ${r.stderr.length} B)\n${r.stacks}`);
-  } else if (norm(r.stdout) !== g.stdout || norm(r.stderr) !== g.stderr || r.code !== g.exit) {
+    report.push(`=== HANG ${c.id} after ${r.ms} ms (stdout ${r.stdout.length} B, stderr ${r.stderr.length} B)\n${r.stacks ?? ''}`);
+  } else if (!sameResult(r, g)) {
+    if (g.nondeterministic) {
+      unjudged++;
+      return;
+    }
     diffs++;
-    report.push(`=== DIFF ${c.id} exit ${r.code} (want ${g.exit})\nstdout:\n${r.stdout.slice(0, 2000)}\nstderr:\n${r.stderr.slice(0, 2000)}`);
+    report.push(`=== DIFF ${c.id}: ${differing(r, g).join(', ')}\nexit ${r.exit} (want ${g.exit})\nstdout:\n${r.stdout.slice(0, 2000)}\nstderr:\n${r.stderr.slice(0, 2000)}`);
   }
-});
+}, () => {});
 times.sort((a, b) => a - b);
 fs.writeFileSync(OUT, report.join('\n\n'));
-console.log(`${RUNS} runs of ${cases.length} case(s) at --jobs ${JOBS}: ${hangs} hung, ${diffs} differed; median ${times[times.length >> 1]} ms, max ${times[times.length - 1]} ms`);
+console.log(
+  `${RUNS} runs of ${cases.length} case(s) at --jobs ${JOBS}: ${hangs} hung, ${diffs} differed${unjudged ? `, ${unjudged} differed on nondeterministic goldens (not judged)` : ''}; median ${times[times.length >> 1]} ms, max ${times[times.length - 1]} ms`,
+);
 if (report.length) console.log(`details: ${OUT}`);
 process.exit(hangs || diffs ? 1 : 0);

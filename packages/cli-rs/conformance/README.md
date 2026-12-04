@@ -123,6 +123,8 @@ transpiles for it): the clone loads modules without jiti.
 - `run.mjs`: as above.
 - `bench.mjs --bin <astryx>`: times the JS CLI and the clone on a representative
   set of cases in the same sandbox and writes `bench.md`.
-- `stress.mjs --bin <astryx> --command <file> [--case ids] [--runs 300] [--jobs 64]`:
-  runs cases many times in parallel to catch hangs and flaky output under load;
-  a run that times out gets the stacks of its live processes before it is killed.
+- `stress.mjs --bin <astryx> --command <file> [--case ids] [--runs 300 | --per-case n] [--jobs 64]`:
+  runs cases many times in parallel to catch hangs and flaky output under load,
+  each run compared with its golden as `run.mjs` compares it (files included);
+  a run that times out gets the stacks of its live processes before it is
+  killed. A nondeterministic golden is run but not judged.
