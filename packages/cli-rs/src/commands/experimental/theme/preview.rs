@@ -113,7 +113,7 @@ fn next_apps_under(cwd: &str) -> Vec<(String, String)> {
 }
 
 /// `nextRoutesOf(dir)`: a Next app's routes folder with a root layout.
-fn next_routes_of(dir: &str) -> Option<String> {
+pub fn next_routes_of(dir: &str) -> Option<String> {
     if !crate::discovery::next_routes::next_app_at(Path::new(dir)) {
         return None;
     }
@@ -817,7 +817,7 @@ fn recorded_previews(cwd: &str, slug: &str) -> Vec<String> {
 }
 
 /// `themePreviews(cwd, slug)`.
-fn theme_previews(cwd: &str, slug: &str) -> Vec<String> {
+pub fn theme_previews(cwd: &str, slug: &str) -> Vec<String> {
     let mut out = recorded_previews(cwd, slug);
     for d in previews_in(cwd) {
         if !out.contains(&d) {
@@ -878,7 +878,7 @@ pub fn next_base_path(cwd: &str) -> Option<String> {
 }
 
 /// `unservedWhy(cwd, dir)`.
-fn unserved_why(cwd: &str, dir: &str) -> Option<String> {
+pub fn unserved_why(cwd: &str, dir: &str) -> Option<String> {
     let app = routes_of(cwd, &At { dir: dir.to_string(), app: None })?;
     let served = [np::join2(cwd, "app"), np::join(&[cwd, "src", "app"])].into_iter().find(|r| is_dir(r));
     if let Some(s) = served.filter(|s| np::resolve1(&app) != np::resolve1(s)) {
