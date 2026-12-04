@@ -2119,6 +2119,382 @@
    ]
   ]
  },
+ "part": {
+  "colorProps": "^(color|background-color|border(-(top|right|bottom|left|block|inline))?-color|outline-color|fill|stroke|caret-color|text-decoration-color)$",
+  "obsoleteKeywords": {
+   "cursor": {
+    "hand": "pointer"
+   }
+  },
+  "propertyWords": {
+   "opacity": {
+    "half": "0.5",
+    "half-transparent": "0.5",
+    "opaque": "1",
+    "solid": "1"
+   },
+   "text-transform": {
+    "caps": "uppercase",
+    "all-caps": "uppercase",
+    "upper": "uppercase",
+    "lower": "lowercase",
+    "title": "capitalize",
+    "no-caps": "none"
+   },
+   "border-radius": {
+    "round": "9999px",
+    "rounded": "9999px",
+    "pill": "9999px",
+    "circle": "50%",
+    "square": "0"
+   }
+  },
+  "stateWords": [
+   "hover",
+   "active",
+   "focus",
+   "focus-visible",
+   "focus-within",
+   "disabled",
+   "pressed",
+   "selected",
+   "highlighted",
+   "checked",
+   "open",
+   "expanded",
+   "visited"
+  ],
+  "deviceWords": [
+   "phone",
+   "phones",
+   "mobile",
+   "tablet",
+   "tablets",
+   "desktop",
+   "laptop",
+   "ipad",
+   "iphone",
+   "android",
+   "ios",
+   "touch",
+   "small-screen",
+   "small-screens",
+   "large-screen",
+   "large-screens",
+   "print"
+  ],
+  "stateSynonyms": {
+   "pressed": [
+    "isPressed",
+    "active"
+   ],
+   "press": [
+    "isPressed",
+    "active"
+   ],
+   "on": [
+    "isPressed",
+    "checked",
+    "selected"
+   ],
+   "down": [
+    "active"
+   ],
+   "clicked": [
+    "active"
+   ],
+   "hovered": [
+    "hover"
+   ],
+   "focused": [
+    "focus-visible",
+    "focus-within",
+    "focus"
+   ],
+   "checked": [
+    "checked",
+    "selected"
+   ],
+   "selected": [
+    "selected",
+    "checked"
+   ],
+   "open": [
+    "open",
+    "expanded"
+   ],
+   "expanded": [
+    "expanded",
+    "open"
+   ],
+   "inactive": [
+    "disabled"
+   ]
+  },
+  "wholeThemeEquivalent": {
+   "border-radius": "corners",
+   "font-size": "text-size",
+   "font-family": "font",
+   "color": "--color-text-primary",
+   "background": "--color-background-body",
+   "background-color": "--color-background-body"
+  },
+  "colorDialWords": [
+   [
+    "brand",
+    [
+     "accent"
+    ]
+   ],
+   [
+    "primary",
+    [
+     "accent"
+    ]
+   ],
+   [
+    "gray",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "grey",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "warm",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "cool",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "slate",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "stone",
+    [
+     "neutral"
+    ]
+   ],
+   [
+    "ok",
+    [
+     "success"
+    ]
+   ],
+   [
+    "valid",
+    [
+     "success"
+    ]
+   ],
+   [
+    "positive",
+    [
+     "success"
+    ]
+   ],
+   [
+    "done",
+    [
+     "success"
+    ]
+   ],
+   [
+    "caution",
+    [
+     "warning"
+    ]
+   ],
+   [
+    "amber",
+    [
+     "warning"
+    ]
+   ],
+   [
+    "error",
+    [
+     "danger"
+    ]
+   ],
+   [
+    "destructive",
+    [
+     "danger"
+    ]
+   ],
+   [
+    "invalid",
+    [
+     "danger"
+    ]
+   ],
+   [
+    "negative",
+    [
+     "danger"
+    ]
+   ],
+   [
+    "information",
+    [
+     "info"
+    ]
+   ],
+   [
+    "notice",
+    [
+     "info"
+    ]
+   ],
+   [
+    "help",
+    [
+     "info"
+    ]
+   ],
+   [
+    "vibrant",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "saturation",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "saturated",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "colorful",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "colourful",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "vivid",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "dull",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "washed",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "pastel",
+    [
+     "vibrancy"
+    ]
+   ],
+   [
+    "intense",
+    [
+     "vibrancy"
+    ]
+   ]
+  ],
+  "dialValueWords": [
+   {
+    "words": "^(?:shadows?|elevation)$",
+    "values": [
+     "none",
+     "off",
+     "no",
+     "0",
+     "false",
+     "flat"
+    ],
+    "dial": "surfaces",
+    "value": "flat"
+   },
+   {
+    "words": "^(?:dark|darkmode)$",
+    "values": [
+     "true",
+     "yes",
+     "on",
+     "1"
+    ],
+    "dial": "mode",
+    "value": "dark-only"
+   },
+   {
+    "words": "^(?:light|lightmode)$",
+    "values": [
+     "true",
+     "yes",
+     "on",
+     "1"
+    ],
+    "dial": "mode",
+    "value": "light-only"
+   }
+  ],
+  "density": {
+   "roomy": [
+    "airy",
+    "airier",
+    "spacious",
+    "roomy",
+    "roomier",
+    "loose",
+    "looser",
+    "relaxed",
+    "comfortable",
+    "sparse",
+    "padded",
+    "generous",
+    "spread out"
+   ],
+   "dense": [
+    "dense",
+    "denser",
+    "compact",
+    "tight",
+    "tighter",
+    "condensed"
+   ],
+   "crowded": [
+    "cramped",
+    "crowded",
+    "packed"
+   ]
+  }
+ },
  "showcaseGroups": [
   "actions",
   "inputs",

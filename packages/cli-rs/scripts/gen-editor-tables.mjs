@@ -21,7 +21,7 @@ import {fileURLToPath} from 'node:url';
 // the modules that hold them, so they are read as the CLI fills them.
 const PRIVATE = {
   'api/theme-edit/_normal.mjs': ['READINGS', 'NUMERIC_TABLES', 'RANGES', 'TYPO_WORDS', 'DECLARED_VALUES'],
-  'api/theme-edit/_check.mjs': ['DIAL_WORDS', 'NO_ROUNDING', 'NO_SPACE', 'CSS_SIZE_KEYWORDS', 'GENERIC_FAMILIES'],
+  'api/theme-edit/_check.mjs': ['DIAL_WORDS', 'NO_ROUNDING', 'NO_SPACE', 'CSS_SIZE_KEYWORDS', 'GENERIC_FAMILIES', 'OBSOLETE_KEYWORDS', 'WHOLE_THEME_EQUIVALENT', 'DEVICE_WORDS', 'COLOR_DIAL_WORDS', 'DIAL_VALUE_WORDS'],
   'api/theme-edit/_tables.mjs': ['ONE_SYSTEM_FAMILIES'],
   'api/theme-edit/_css.mjs': ['UNIT_TYPES'],
 };
@@ -150,6 +150,19 @@ const data = {
     autoSpread: tables.AUTO_SPREAD,
     commonStates: tables.COMMON_STATES,
     liftParts: palette.LIFT_PARTS,
+  },
+  // What the checks of a setting on a part and of a part property read.
+  part: {
+    colorProps: tables.COLOR_PROPS.source,
+    obsoleteKeywords: check.OBSOLETE_KEYWORDS,
+    propertyWords: normal.PROPERTY_WORDS,
+    stateWords: check.STATE_WORDS,
+    deviceWords: check.DEVICE_WORDS,
+    stateSynonyms: tables.STATE_SYNONYMS,
+    wholeThemeEquivalent: check.WHOLE_THEME_EQUIVALENT,
+    colorDialWords: [...check.COLOR_DIAL_WORDS],
+    dialValueWords: check.DIAL_VALUE_WORDS.map(x => ({...x, words: x.words.source})),
+    density: tables.DENSITY,
   },
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   // The font dial's presets and the families the font readers know.
