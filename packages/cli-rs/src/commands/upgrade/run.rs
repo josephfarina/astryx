@@ -114,6 +114,26 @@ pub struct AgentDocsPlan {
     pub origin: Option<PathBuf>,
     pub rendered: Option<String>,
     pub summary: AgentDocsSummary,
+    /// The block refresh's own action (the summary's may change after).
+    block_action: Option<String>,
+    /// The project saves no `agents-md` and has no block: its skill files
+    /// give the status.
+    no_block: bool,
+    /// The saved skill places cannot be refreshed: the result says `error`.
+    skills_refused: bool,
+    /// The project skill's text and the copies to write.
+    skills: Option<(String, Vec<SkillWrite>)>,
+}
+
+/// The copies of one skill in one saved place that upgrade writes together:
+/// the project skill, an integration's skill, or a skill Astryx wrote for an
+/// integration the project no longer has (`remove`). `rows` are indexes
+/// into the summary's `skills`, by file.
+struct SkillWrite {
+    place: crate::commands::init::places::Place,
+    rows: Vec<(String, usize)>,
+    skill: Option<(String, String)>,
+    remove: bool,
 }
 
 fn init_advice(cwd: &Path, origin: Option<&Path>) -> String {
@@ -136,12 +156,175 @@ fn home_refusal_line(dir: &str, missing: bool) -> String {
     }
 }
 
+/// `prepareAgentDocsRefresh`: the block's refresh, then the saved skill
+/// places'. An Astryx block is refreshed wherever it is; only the advice to
+/// add one is for a project that saves `agents-md`.
 pub fn prepare_agent_docs_refresh(ui: &mut Ui, cwd: &Path, origin: Option<&Path>, installed: &str, apply: bool, cli_root: &Path) -> AgentDocsPlan {
+    use crate::commands::init::places::{read_project_places, Kind};
+    let places = read_project_places(&s(cwd));
+    let skill_places: Vec<_> = places.iter().filter(|p| matches!(p.kind, Kind::Skills | Kind::Folder { .. })).cloned().collect();
+    let nudge = places.iter().any(|p| matches!(p.kind, Kind::AgentsMd));
+    let mut plan = prepare_block_refresh(ui, cwd, origin, installed, apply, cli_root, nudge);
+    plan.block_action = Some(plan.summary.action.clone());
+    plan.summary.skills = Vec::new();
+    if !skill_places.is_empty() {
+        prepare_skill_refresh(ui, &mut plan, &skill_places, apply, cli_root);
+    }
+    plan
+}
+
+/// `refuseSkillRefresh(plan, reason)`.
+fn refuse_skill_refresh(ui: &mut Ui, plan: &mut AgentDocsPlan, reason: &str) {
+    plan.skills_refused = true;
+    plan.summary.action = "error".into();
+    if plan.no_block {
+        plan.summary.status = "stale".into();
+    }
+    ui.warn(reason);
+}
+
+/// `prepareSkillRefresh`: each file of the saved skill places this release's
+/// project skill would create or update, and each it keeps. A file is
+/// written only by `--apply`.
+fn prepare_skill_refresh(ui: &mut Ui, plan: &mut AgentDocsPlan, skill_places: &[crate::commands::init::places::Place], apply: bool, cli_root: &Path) {
+    use crate::commands::init::{agent_docs as ad, places as pl};
+    let cwd = plan.cwd.clone();
+    let cs = s(&cwd);
+    let block = match plan.rendered.clone().map(Ok).unwrap_or_else(|| ad::render_agent_docs_block(&cs, &s(cli_root))) {
+        Ok(b) => b,
+        Err(_) => {
+            plan.summary.action = "error".into();
+            ui.warn(&format!("Could not render the Astryx skill. Run {} to update it manually.", init_advice(&cwd, plan.origin.as_deref())));
+            return;
+        }
+    };
+    if ad::assert_agent_docs_target(&cs).is_err() {
+        refuse_skill_refresh(ui, plan, &home_refusal_line(&ad::real_dir(&cs), false));
+        return;
+    }
+    for place in skill_places {
+        if let Some(escape) = pl::skill_place_escape(place, &cs) {
+            refuse_skill_refresh(ui, plan, &format!("Did not refresh the Astryx skill: {escape}"));
+            return;
+        }
+    }
+    let Ok(text) = pl::render_project_skill(&block) else {
+        plan.summary.action = "error".into();
+        ui.warn(&format!("Could not render the Astryx skill. Run {} to update it manually.", init_advice(&cwd, plan.origin.as_deref())));
+        return;
+    };
+    let (declared, problems, keep, complete) = crate::commands::docs::skills::integration_skill_files(&cs);
+    for (package, message) in &problems {
+        ui.warn(&format!("Note: {package}: {message}"));
+    }
+    let shown_from = plan.origin.clone().unwrap_or_else(|| cwd.clone());
+    let shown = |file: &str| relative(&shown_from, Path::new(file));
+    let mut writes: Vec<SkillWrite> = Vec::new();
+    let mut created = 0usize;
+    let mut total = 0usize;
+    let row = |path: String, place: &pl::Place, skill: Option<&str>, action: &str, reason: Option<&str>| {
+        let mut m = o();
+        m.insert("path".into(), vs(&path));
+        m.insert("place".into(), vs(&pl::saved_name(place)));
+        if let Some(sk) = skill {
+            m.insert("skill".into(), vs(sk));
+        }
+        m.insert("action".into(), vs(action));
+        if let Some(r) = reason {
+            m.insert("reason".into(), vs(r));
+        }
+        Value::Object(m)
+    };
+    for place in skill_places {
+        let mut copies: Vec<(Option<(String, String)>, String)> = vec![(None, text.clone())];
+        for each in &declared {
+            copies.push((Some((each.name.clone(), each.text.clone())), each.text.clone()));
+        }
+        for (skill, skill_text) in copies {
+            let mut rows = Vec::new();
+            for planned in pl::plan_skill_place(place, Some(&cs), &skill_text, skill.as_ref().map(|k| k.0.as_str())) {
+                let action = match planned.plan {
+                    "create" => "would-create",
+                    "update" => "would-update",
+                    other => other,
+                };
+                if skill.is_none() {
+                    total += 1;
+                    if planned.state == "absent" {
+                        created += 1;
+                    }
+                }
+                plan.summary.skills.push(row(shown(&planned.file), place, skill.as_ref().map(|k| k.0.as_str()), action, planned.reason));
+                rows.push((planned.file.clone(), plan.summary.skills.len() - 1));
+            }
+            if rows.iter().any(|(_, i)| plan.summary.skills[*i]["action"].as_str().is_some_and(|a| a.starts_with("would-"))) {
+                writes.push(SkillWrite { place: place.clone(), rows, skill, remove: false });
+            }
+        }
+        if complete {
+            for file in pl::leftover_integration_skills(place, Some(&cs), &keep) {
+                let skill = crate::commands::swizzle::jspath::basename(&crate::commands::swizzle::jspath::dirname(&file));
+                plan.summary.skills.push(row(shown(&file), place, Some(&skill), "would-remove", None));
+                writes.push(SkillWrite { place: place.clone(), rows: vec![(file.clone(), plan.summary.skills.len() - 1)], skill: None, remove: true });
+            }
+        }
+    }
+    for r in &plan.summary.skills {
+        if r["action"].as_str() == Some("kept") {
+            let reason = r.get("reason").and_then(|v| v.as_str());
+            ui.log(&format!("[skip] Astryx skill: {} {}", r["path"].as_str().unwrap_or(""), pl::kept_text(reason, "delete it, then run init, to get the current text", &cs)));
+        }
+    }
+    if plan.no_block && total > 0 {
+        plan.summary.status = if created == total { "missing" } else if !writes.is_empty() { "stale" } else { "current" }.into();
+    }
+    let pending: Vec<String> = writes
+        .iter()
+        .flat_map(|w| w.rows.iter().map(|(_, i)| *i))
+        .filter(|i| plan.summary.skills[*i]["action"].as_str().is_some_and(|a| a.starts_with("would-")))
+        .map(|i| plan.summary.skills[i]["path"].as_str().unwrap_or("").to_string())
+        .collect();
+    let any = !writes.is_empty();
+    plan.skills = Some((text, writes));
+    if !any {
+        return;
+    }
+    if plan.summary.status == "current" {
+        plan.summary.status = "stale".into();
+    }
+    if plan.summary.action == "none" {
+        plan.summary.action = "would-refresh".into();
+    }
+    if !apply {
+        ui.warn(&format!("The Astryx skill differs from the installed Astryx and integration configuration. Re-run with --apply to refresh ({}).", pending.join(", ")));
+    }
+}
+
+/// `prepareBlockRefresh`: the AGENTS.md block's refresh. `nudge`: a missing
+/// block is advice to run init (the project saves `agents-md`).
+fn prepare_block_refresh(ui: &mut Ui, cwd: &Path, origin: Option<&Path>, installed: &str, apply: bool, cli_root: &Path, nudge: bool) -> AgentDocsPlan {
     use crate::commands::init::agent_docs as ad;
     let cs = s(cwd);
     let initial = ad::inspect_agent_docs(&cs, installed, None);
     let mut summary = AgentDocsSummary { status: initial.status.to_string(), installed_version: installed.into(), from_versions: initial.block_versions.clone(), files: vec![], refreshed: false, action: "none".into(), skills: vec![] };
-    let mk = |rendered: Option<String>, summary: AgentDocsSummary| AgentDocsPlan { cwd: cwd.to_path_buf(), origin: origin.map(|p| p.to_path_buf()), rendered, summary };
+    let mk = |rendered: Option<String>, summary: AgentDocsSummary| AgentDocsPlan {
+        cwd: cwd.to_path_buf(),
+        origin: origin.map(|p| p.to_path_buf()),
+        rendered,
+        summary,
+        block_action: None,
+        no_block: false,
+        skills_refused: false,
+        skills: None,
+    };
+    if initial.status == "missing" && !nudge {
+        // A project that keeps its guidance as a skill has no block to add;
+        // its skill files give the status.
+        summary.status = "current".into();
+        let mut plan = mk(None, summary);
+        plan.no_block = true;
+        return plan;
+    }
     if initial.status == "missing" {
         if ad::assert_agent_docs_target(&cs).is_err() {
             summary.action = "error".into();
@@ -180,11 +363,87 @@ pub fn prepare_agent_docs_refresh(ui: &mut Ui, cwd: &Path, origin: Option<&Path>
     mk(Some(rendered), summary)
 }
 
-pub fn apply_agent_docs_refresh(ui: &mut Ui, plan: AgentDocsPlan) -> AgentDocsSummary {
+/// `applyAgentDocsRefresh`: commit a prepared refresh, the block's and the
+/// skill places'.
+pub fn apply_agent_docs_refresh(ui: &mut Ui, mut plan: AgentDocsPlan) -> AgentDocsSummary {
+    let skills = plan.skills.take();
+    let refused = plan.skills_refused;
+    let cwd = plan.cwd.clone();
+    let mut summary = apply_block_refresh(ui, plan);
+    let refused = apply_skill_refresh(ui, &cwd, &mut summary, skills) || refused;
+    if refused {
+        summary.action = "error".into();
+    }
+    summary
+}
+
+/// `applySkillRefresh`: write the files of the saved skill places the plan
+/// names; a file a person edited since the plan was made is kept. True when
+/// a place could not be written.
+fn apply_skill_refresh(ui: &mut Ui, cwd: &Path, summary: &mut AgentDocsSummary, skills: Option<(String, Vec<SkillWrite>)>) -> bool {
+    use crate::commands::init::places as pl;
+    let Some((text, writes)) = skills else { return false };
+    let cs = s(cwd);
+    let mut refused = false;
+    for w in writes {
+        let result = if w.remove {
+            pl::remove_integration_skill_files(&w.rows.iter().map(|(f, _)| f.clone()).collect::<Vec<_>>())
+        } else if let Some((name, skill_text)) = &w.skill {
+            pl::write_skill_place(&w.place, Some(&cs), skill_text, Some(name))
+        } else {
+            pl::write_skill_place(&w.place, Some(&cs), &text, None)
+        };
+        let results = match result {
+            Ok(r) => r,
+            Err(e) => {
+                refused = true;
+                summary.action = "error".into();
+                ui.warn(&format!("Could not refresh the Astryx skill in {}: {}", pl::saved_name(&w.place), e.message));
+                for (_, i) in &w.rows {
+                    let row = &mut summary.skills[*i];
+                    if row["action"].as_str().is_some_and(|a| a.starts_with("would-")) {
+                        if let Value::Object(m) = row {
+                            m.insert("action".into(), vs("kept"));
+                            m.insert("reason".into(), vs("not-written"));
+                        }
+                        ui.log(&format!("[skip] Astryx skill: {} {}", row["path"].as_str().unwrap_or(""), pl::kept_text(Some("not-written"), "", &cs)));
+                    }
+                }
+                continue;
+            }
+        };
+        for r in results {
+            let Some((_, i)) = w.rows.iter().find(|(f, _)| *f == r.file) else { continue };
+            let Value::Object(m) = &mut summary.skills[*i] else { continue };
+            if r.action == "kept" {
+                m.insert("action".into(), vs("kept"));
+                if let Some(reason) = r.reason {
+                    m.insert("reason".into(), vs(reason));
+                }
+                continue;
+            }
+            let action = if matches!(r.action, "created" | "updated" | "removed") { r.action } else { "current" };
+            m.insert("action".into(), vs(action));
+            if action != "current" {
+                summary.refreshed = true;
+                let path = m["path"].as_str().unwrap_or("").to_string();
+                ui.log(&format!("[ok] Astryx skill {} -> {path}", if action == "removed" { "removed" } else { "refreshed" }));
+            }
+        }
+    }
+    if summary.refreshed && (summary.action == "would-refresh" || summary.action == "none") {
+        summary.action = "refreshed".into();
+    }
+    refused
+}
+
+/// `applyBlockRefresh`: commit a prepared refresh of the AGENTS.md block.
+fn apply_block_refresh(ui: &mut Ui, plan: AgentDocsPlan) -> AgentDocsSummary {
     use crate::commands::init::agent_docs as ad;
     let mut summary = plan.summary;
+    let block_action = plan.block_action.clone().unwrap_or_else(|| summary.action.clone());
     let rendered = match plan.rendered {
-        Some(r) if summary.action == "would-refresh" => r,
+        Some(r) if block_action == "would-refresh" => r,
         _ => return summary,
     };
     let mut skipped = Vec::new();
