@@ -84,9 +84,7 @@ pub fn normal_value(thing: &str, value: &str) -> String {
 pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     let mut value: Option<String> = value.map(String::from);
     let dial = tables::dial(thing).is_some();
-    if dial && (flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || unset) {
-        return not_cloned("experimental theme editor: the checks of a dial with a scope");
-    }
+
     if let (false, Some(v)) = (unset, value.clone()) {
         let v = super::check::dial_word_of(thing, &v).unwrap_or(v);
         if let Some(near) = jsr::exec(r"^\s*light-dark\(\s*([^,;/()]+?)\s*(?:\s\/\s|\/|;)\s*([^,;/()]+?)\s*\)\s*$", "i", &v) {
@@ -555,11 +553,32 @@ fn check_one(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option
         return not_cloned("experimental theme editor: a dial step word with a scope");
     }
     if tables::dial(thing).is_some() {
-        if flags.mode.is_none() && s.get("on").is_none() {
-            // (The dial reads its number from the value as typed.)
-            return super::check::check_dial_read(slug, &super::check::dial_data(ctx, data), thing, value, flags, false, true);
+        if s.get("on").map(|o| !o.is_null()).unwrap_or(false) {
+            return super::dial_scope::check_dial_on(ctx, slug, data, thing, &v, s, flags, unset);
         }
-        return dial_with_mode(slug, thing, &v, s);
+        let has_mode = s.get("mode").map(|m| !m.is_null()).unwrap_or(false);
+        if unset && (!has_mode || !["surfaces", "buttons", "badges", "type", "headings"].contains(&thing)) {
+            if thing == "headings" {
+                // (The half it names, as the whole-theme undo reads it.)
+                let mut r = super::check::check_setting(ctx, slug, data, thing, value, &Flags::default(), true)?;
+                if let Some(n) = s.get("note").cloned() {
+                    r.insert("note".into(), n);
+                }
+                return Ok(r);
+            }
+            s.insert("source".into(), Value::String("dial".into()));
+            return Ok(s);
+        }
+        if s.get("mode").map(|m| m.is_null()).unwrap_or(true) && s.get("on").is_none() {
+            // (The dial reads its number from the value as typed.)
+            let mut r = super::check::check_dial_read(slug, &super::check::dial_data(ctx, data), thing, value, &Flags::default(), false, true)?;
+            // (A note the prefix gave, such as a one-mode theme's own mode.)
+            if let (Some(n), false) = (s.get("note").cloned(), r.contains_key("note")) {
+                r.insert("note".into(), n);
+            }
+            return Ok(r);
+        }
+        return dial_with_mode(slug, thing, &v, s, unset);
     }
     let step = v == "more" || v == "less";
     if thing.starts_with("--") {
@@ -589,14 +608,16 @@ pub fn near_tokens(ctx: &Ctx, thing: &str, tokens: &Map<String, Value>) -> Vec<S
 /// The DIALS branch of `checkOne` for a whole-theme dial given --mode: a
 /// dial is the same in both modes, and a color dial makes both from one
 /// color, so --mode is refused with the line that takes it.
-fn dial_with_mode(slug: &str, thing: &str, v: &str, mut s: Map<String, Value>) -> R<Map<String, Value>> {
+fn dial_with_mode(slug: &str, thing: &str, v: &str, mut s: Map<String, Value>, unset: bool) -> R<Map<String, Value>> {
     s.insert("source".into(), Value::String("dial".into()));
     let Some(mode) = s.get("mode").and_then(|m| m.as_str()).map(String::from) else {
         return not_cloned("experimental theme editor: the checks of a dial with a scope");
     };
     if thing == "headings" {
-        super::check::headings_words_refusal(slug, v)?;
-        return Err(refuse("ERR_THEME_NO_MODE", "headings is the same in light and dark; drop --mode.", Extra::run([format!("{P} set {slug} headings{}", if v.is_empty() { String::new() } else { format!(" {}", q(v)) })])));
+        if !unset {
+            super::check::headings_words_refusal(slug, v)?;
+        }
+        return Err(refuse("ERR_THEME_NO_MODE", "headings is the same in light and dark; drop --mode.", Extra::run([format!("{P} {} {slug} headings{}", if unset { "undo" } else { "set" }, if v.is_empty() { String::new() } else { format!(" {}", q(v)) })])));
     }
     if ["surfaces", "buttons", "badges", "type"].contains(&thing) {
         return Err(refuse("ERR_THEME_NO_MODE", &format!("{thing} is the same in light and dark; drop --mode."), Extra::run([format!("{P} set {slug} {thing} {}", q(v))])));

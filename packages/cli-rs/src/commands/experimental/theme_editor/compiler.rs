@@ -244,7 +244,7 @@ impl Compiler {
         kept.into_iter().chain(std::iter::once(css_part)).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ")
     }
 
-    fn own(&self, target: &str) -> Option<&crate::json::Map<String, Value>> {
+    pub(crate) fn own(&self, target: &str) -> Option<&crate::json::Map<String, Value>> {
         self.map.get(target).and_then(|m| m.get("own")).and_then(|o| o.as_object())
     }
 

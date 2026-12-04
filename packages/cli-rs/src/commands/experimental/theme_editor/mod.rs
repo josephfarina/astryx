@@ -16,6 +16,8 @@ pub mod check_words;
 mod check_part_tests;
 #[cfg(test)]
 mod own_source_tests;
+#[cfg(test)]
+mod check_dial_tests;
 pub mod part_refusals;
 pub mod part_scope;
 pub mod part_value;
@@ -23,6 +25,7 @@ pub mod prop_problem;
 pub mod check_token;
 pub mod checkone;
 pub mod labels;
+pub mod dial_scope;
 pub mod stored;
 pub mod typed_value;
 pub mod part_words;

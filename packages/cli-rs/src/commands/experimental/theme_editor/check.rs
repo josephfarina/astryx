@@ -279,6 +279,12 @@ pub fn check_dial_read(slug: &str, data: &Data, thing: &str, value: Option<&str>
 
 /// `checkOne(...)` for a dial with no scope.
 fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map<String, Value>> {
+    check_one_in(slug, data, thing, value, &Default::default())
+}
+
+/// The DIALS branch of `checkOne` for a value; `sc`: the part scope its
+/// lines keep (a dial on a part: corners, spacing, a font role).
+pub fn check_one_in(slug: &str, data: &Data, thing: &str, value: Option<&str>, sc: &super::edit::Scope) -> R<Map<String, Value>> {
     let Some(value) = value.filter(|v| !jsr::trim(v).is_empty()) else {
         return Err(refuse("ERR_MISSING_ARGUMENT", &format!("Give a value for {thing}."), Extra::run([format!("{P} set --help")])));
     };
@@ -295,10 +301,10 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
             (r"^(roomier|looser|bigger|larger|wider|airier|more spacious)$", r"^(tighter|denser|smaller|narrower|more compact|closer)$")
         };
         if jsr::test(more, "", &w) {
-            return check_one(slug, data, thing, Some("more"));
+            return check_one_in(slug, data, thing, Some("more"), sc);
         }
         if jsr::test(less, "", &w) {
-            return check_one(slug, data, thing, Some("less"));
+            return check_one_in(slug, data, thing, Some("less"), sc);
         }
     }
     let d = tables::dial(thing).expect("a dial");
@@ -310,7 +316,7 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
         ));
     }
     if thing == "font" {
-        check_font(slug, &v, false, &mut s)?;
+        check_font_on(slug, &v, false, &mut s, sc.on.as_deref())?;
         return Ok(s);
     }
     if KEYWORD_DIALS.contains(&thing) {
@@ -471,7 +477,7 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
         if readings.len() > 1 {
             message.push_str(&format!(" \"{v}\" is as near {}.", readings.join(" as ")));
         }
-        let run: Vec<String> = if readings.is_empty() { vec![how("headings")] } else { readings.iter().map(|x| set_line(slug, "headings", x)).collect() };
+        let run: Vec<String> = if readings.is_empty() { vec![how("headings")] } else { readings.iter().map(|x| set_line_in(slug, sc, "headings", x)).collect() };
         return Err(refuse("ERR_THEME_BAD_VALUE", &message, Extra { run: crate::commands::experimental::theme::context::lines(run), did_you_mean: readings, ..Default::default() }));
     }
     if (thing == "corners" || thing == "spacing" || thing == "text-size") && (v == "more" || v == "less") {
@@ -481,7 +487,7 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
         let lower = v.to_lowercase();
         let debris = super::gate::without_copy_debris(&v);
         if debris != v && !debris.is_empty() {
-            return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{v}\" holds copy debris (a ;, a comment or !important); corners takes the value alone."), Extra::run([set_line(slug, "corners", &debris)])));
+            return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{v}\" holds copy debris (a ;, a comment or !important); corners takes the value alone."), Extra::run([set_line_in(slug, sc, "corners", &debris)])));
         }
         if let Some(plain) = corners_plain(&v) {
             s.insert("value".into(), Value::String(plain));
@@ -544,14 +550,14 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
             }
         );
         let run: Vec<String> = if bare_number && super::catalog::js_number(&lower) >= 1.0 {
-            vec![set_line(slug, "corners", &format!("{}px", crate::json::js_number_to_string(super::catalog::js_number(&lower)))), how("corners")]
+            vec![set_line_in(slug, sc, "corners", &format!("{}px", crate::json::js_number_to_string(super::catalog::js_number(&lower)))), how("corners")]
         } else {
             let mut r = vec![match &meant {
-                Some(m) => set_line(slug, "corners", m),
+                Some(m) => set_line_in(slug, sc, "corners", m),
                 None => how("corners"),
             }];
             if let Some(t) = &tailwind_too {
-                r.push(set_line(slug, "corners", t));
+                r.push(set_line_in(slug, sc, "corners", t));
             }
             r
         };
@@ -579,7 +585,7 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
             return Err(refuse(
                 "ERR_THEME_BAD_VALUE",
                 &format!("spacing takes {}, not \"{v}\"; the rung nearest that scale is {n} (x{}).", d.values, crate::json::js_number_to_string(k)),
-                Extra { run: crate::commands::experimental::theme::context::lines(vec![set_line(slug, "spacing", &n)]), did_you_mean: vec![n], ..Default::default() },
+                Extra { run: crate::commands::experimental::theme::context::lines(vec![set_line_in(slug, sc, "spacing", &n)]), did_you_mean: vec![n], ..Default::default() },
             ));
         }
         if word_list("noSpace").contains(&v.to_lowercase()) {
@@ -587,12 +593,12 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
             return Err(refuse(
                 "ERR_THEME_BAD_VALUE",
                 &format!("spacing scales the theme's space and never removes it; the tightest it goes is {first}. For no space on one part, set padding or gap 0 on it."),
-                Extra { run: crate::commands::experimental::theme::context::lines(vec![set_line(slug, "spacing", &first)]), did_you_mean: vec![first], ..Default::default() },
+                Extra { run: crate::commands::experimental::theme::context::lines(vec![set_line_in(slug, sc, "spacing", &first)]), did_you_mean: vec![first], ..Default::default() },
             ));
         }
         let near = nearest(&v, &names, 3);
         let run = match near.first() {
-            Some(n) => set_line(slug, "spacing", n),
+            Some(n) => set_line_in(slug, sc, "spacing", n),
             None => how("spacing"),
         };
         return Err(refuse("ERR_THEME_BAD_VALUE", &format!("spacing takes {}, not \"{v}\".", d.values), Extra { run: crate::commands::experimental::theme::context::lines(vec![run]), did_you_mean: near, ..Default::default() }));
@@ -716,6 +722,10 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
 }
 
 /// `setLine(slug, thing, value, {})`.
+fn set_line_in(slug: &str, sc: &super::edit::Scope, thing: &str, value: &str) -> String {
+    super::edit::set_line(slug, thing, value, sc, false)
+}
+
 fn set_line(slug: &str, thing: &str, value: &str) -> String {
     super::edit::set_line(slug, thing, value, &Default::default(), false)
 }
@@ -940,14 +950,20 @@ pub fn text_size_px_of(v: &str) -> Option<f64> {
 /// a shorthand or keyword refused, a step refused, the preset meant, and
 /// the family list's own refusals.
 fn check_font(slug: &str, v: &str, step: bool, s: &mut Map<String, Value>) -> R<()> {
+    check_font_on(slug, v, step, s, None)
+}
+
+/// `check_font` for the font dial on a role (`--on body|heading|code`).
+pub fn check_font_on(slug: &str, v: &str, step: bool, s: &mut Map<String, Value>, on: Option<&str>) -> R<()> {
+    let on_flag = on.map(|o| format!(" --on {o}")).unwrap_or_default();
     let parts = if step || jsr::test(r"\b(var|env)\(", "i", v) { None } else { super::css::font_shorthand_parts(v) };
     if let Some(fp) = parts.filter(|fp| fp.contains_key("repeat") || fp.contains_key("system") || fp.keys().any(|k| k != "font-family")) {
         let fam = fp.get("font-family").cloned();
-        let mut runs = vec![format!("{P} set {slug} font {}", quote_command_argument(fam.as_deref().unwrap_or("inter")))];
-        if let Some(size) = fp.get("font-size") {
+        let mut runs = vec![format!("{P} set {slug} font {}{on_flag}", quote_command_argument(fam.as_deref().unwrap_or("inter")))];
+        if let Some(size) = fp.get("font-size").filter(|_| on.map(|o| o == "body").unwrap_or(true)) {
             runs.push(format!("{P} set {slug} --font-size-base {}", quote_command_argument(size)));
         }
-        if let Some(w) = fp.get("font-weight") {
+        if let Some(w) = fp.get("font-weight").filter(|_| on.map(|o| o == "heading").unwrap_or(true)) {
             let num = if w == "bold" { Some(700.0) } else if w == "normal" { Some(400.0) } else { Some(super::catalog::js_number(w)).filter(|n| *n != 0.0 && !n.is_nan()) };
             if let Some(num) = num {
                 let rungs = rung_map("headingWeights");
@@ -965,7 +981,7 @@ fn check_font(slug: &str, v: &str, step: bool, s: &mut Map<String, Value>) -> R<
         return Err(refuse(
             "ERR_THEME_BAD_VALUE",
             &format!(
-                "font takes a family or a preset, and \"{v}\" {}: {} {}, and the text would fall back.",
+                "font{on_flag} takes a family or a preset, and \"{v}\" {}: {} {}, and the text would fall back.",
                 if fam.is_some() { "is a whole CSS font value" } else { "is no family" },
                 if others.is_empty() { "a keyword".to_string() } else { others.join(", ") },
                 if fam.is_some() { "would be read as part of the family name" } else { "would be read as a family name" }
@@ -1006,11 +1022,11 @@ fn check_font(slug: &str, v: &str, step: bool, s: &mut Map<String, Value>) -> R<
         return Err(refuse(
             "ERR_THEME_BAD_VALUE",
             &format!("\"{keyword}\" is a CSS keyword, not a font: inside a font list it makes the browser drop the whole font. Give a preset or a family name; to go back to the base theme's font, undo the font setting."),
-            Extra::run([format!("{P} set {slug} font system"), format!("{P} undo {slug} font")]),
+            Extra::run([format!("{P} set {slug} font system{on_flag}"), format!("{P} undo {slug} font{on_flag}")]),
         ));
     }
     if let Some(file) = super::font::font_file_reason(&value) {
-        return Err(refuse("ERR_THEME_BAD_VALUE", &file, Extra::run([format!("{P} set {slug} font inter")])));
+        return Err(refuse("ERR_THEME_BAD_VALUE", &file, Extra::run([format!("{P} set {slug} font inter{on_flag}")])));
     }
     if value.split(',').any(|f| jsr::len16(jsr::trim(f)) > 100) {
         return Err(refuse("ERR_THEME_BAD_VALUE", "A font family name is at most 100 characters.", Extra::run([format!("{P} set {slug} font inter")])));
