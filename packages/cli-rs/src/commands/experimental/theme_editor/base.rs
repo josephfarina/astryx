@@ -39,10 +39,43 @@ pub fn base_check(project: &ThemeProject, like: Option<&str>) -> R<()> {
     Ok(())
 }
 
+/// `baseResolved(project, like)` as the JS reads it, run on Core's own
+/// functions: the base theme's tokens in both modes, its own part styles
+/// and the tokens its dark media rule replaces.
+const BASE_RESOLVED: &str = r#"(core, m, like) => {
+  let theme = core.defineTheme({name: 'astryx-defaults'});
+  if (like) {
+    theme =
+      m[`${like}Theme`] ??
+      Object.values(m).find(v => v && typeof v === 'object' && typeof v.name === 'string');
+  }
+  return {
+    light: core.resolveThemeTokens(theme, {mode: 'light'}),
+    dark: core.resolveThemeTokens(theme, {mode: 'dark'}),
+    components: theme.components ?? {},
+    onDark: Object.fromEntries(
+      Object.entries(theme.__onDark?.tokens ?? {}).filter(([k, v]) => k.startsWith('--') && typeof v === 'string'),
+    ),
+  };
+}"#;
+
 /// `baseResolved(project, like)`: the base theme's tokens in both modes.
-pub fn base_resolved(project: &ThemeProject, like: Option<&str>) -> R<()> {
-    base_check(project, like)?;
-    not_cloned("experimental theme editor: the base theme's resolved tokens")
+pub fn base_resolved(project: &ThemeProject, like: Option<&str>) -> R<crate::json::Value> {
+    let core = import(&project.theme_file)?;
+    let m = match like {
+        Some(l) => Some(import(&base_theme_file(project, l)?)?),
+        None => None,
+    };
+    crate::js::live::with_live(|s| {
+        let f = s.ctx().eval(boa_engine::Source::from_bytes(BASE_RESOLVED)).map_err(|e| super::err::plain(e.to_string()))?;
+        let args = [
+            boa_engine::JsValue::from(core.clone()),
+            m.clone().map(boa_engine::JsValue::from).unwrap_or_default(),
+            like.map(|l| boa_engine::JsValue::from(boa_engine::JsString::from(l))).unwrap_or_default(),
+        ];
+        let out = s.call(&f, &args).map_err(|e| super::err::plain(s.error_message(&e).unwrap_or_else(|| s.string(&e))))?;
+        s.to_value(&out).map_err(super::err::plain)
+    })
 }
 
 /// `EXAMPLE_THEME`.
@@ -60,6 +93,7 @@ pub fn how_theme(ctx: &Ctx, cwd: &Path, name: Option<&str>) -> R<()> {
     let like = super::tables::like();
     let app_default = crate::commands::theme::state::read(&super::project::s(cwd)).ok().and_then(|s| s.default_slug).filter(|d| like.iter().any(|l| l == d));
     let start_like = app_default.clone().unwrap_or_else(|| like[0].clone());
+    base_check(&ctx.project, Some(&start_like))?;
     base_resolved(&ctx.project, Some(&start_like))?;
     not_cloned("experimental theme editor: the rest of howTheme")
 }
