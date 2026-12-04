@@ -486,6 +486,9 @@ fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str,
         d.insert("missingPackages".into(), Value::Array(needs.missing.iter().map(|n| s(n)).collect()));
         d.insert("installCommand".into(), needs.install_command.as_deref().map(s).unwrap_or(Value::Null));
         d.insert("components".into(), Value::Array(components.iter().map(|c| s(c)).collect()));
+        if let Some(g) = &needs.install_guidance {
+            d.insert("installGuidance".into(), s(g));
+        }
         if let Some(g) = &given_path {
             d.insert("givenPath".into(), s(g));
         }

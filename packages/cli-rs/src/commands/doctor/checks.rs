@@ -79,7 +79,7 @@ fn step_text((line, note): (String, Option<String>)) -> String {
 
 /// `peerInstallText(cwd, names, targets)`.
 fn peer_install_text(cwd: &str, names: &[String], targets: &[String]) -> String {
-    if let Some(guidance) = super::notices::install_command_for(names, cwd).guidance {
+    if let Some(guidance) = crate::discovery::install_step::install_command_for(names, cwd, cwd).guidance {
         let versioned: Vec<&String> = targets.iter().filter(|t| !names.contains(t)).collect();
         return if versioned.is_empty() {
             format!("`{guidance}`")
@@ -87,7 +87,7 @@ fn peer_install_text(cwd: &str, names: &[String], targets: &[String]) -> String 
             format!("`{guidance}`, at these versions: {}", versioned.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "))
         };
     }
-    step_text(super::notices::install_step_for(targets, cwd))
+    step_text(crate::discovery::install_step::install_step_for(targets, cwd))
 }
 
 pub fn check_node_version(node: &str) -> Check {
@@ -110,9 +110,9 @@ fn check_core_installed(ctx: &Ctx) -> Check {
             Check::new(id, label, Status::Pass, format!("@astryxdesign/core resolved{}.", v.map(|v| format!(" (v{v})")).unwrap_or_default()))
         }
         None => {
-            let fix = match super::notices::listed_package_install(&ctx.cwd, "@astryxdesign/core") {
+            let fix = match crate::cli::notices::listed_package_install(&ctx.cwd, "@astryxdesign/core") {
                 Some(install) => format!("Install the project's dependencies: `{install}`."),
-                None => format!("Install the design system: {}.", step_text(super::notices::install_step_for(&["@astryxdesign/core".to_string()], &ctx.cwd))),
+                None => format!("Install the design system: {}.", step_text(crate::discovery::install_step::install_step_for(&["@astryxdesign/core".to_string()], &ctx.cwd))),
             };
             Check::new(id, label, Status::Fail, "@astryxdesign/core could not be resolved from this project.").fix(fix)
         }
@@ -136,7 +136,7 @@ fn check_version_alignment(ctx: &Ctx) -> Check {
         );
     }
     if !ctx.own_cli {
-        let add = super::notices::add_cli_command_for(&ctx.cwd, &core);
+        let add = crate::cli::notices::add_cli_command_for(&ctx.cwd, &core);
         let matches = core == cli;
         let fix = match &add {
             Some((command, declared)) => Some(format!(
@@ -165,7 +165,7 @@ fn check_version_alignment(ctx: &Ctx) -> Check {
         .fix_opt(fix);
     }
     if core != cli {
-        let fix = match super::notices::align_cli_and_core(&ctx.cwd, &cli, &core) {
+        let fix = match crate::cli::notices::align_cli_and_core(&ctx.cwd, &cli, &core) {
             Some(c) => format!("To align them, run: {c}."),
             None => env::RUN_FROM_PROJECT.to_string(),
         };
@@ -1096,7 +1096,7 @@ fn check_computer_integrations_available(cwd: &str, loaded: &[String], declared:
             available.iter().map(|c| c.name.clone()).collect::<Vec<_>>().join(", ")
         ),
     );
-    let adds: Option<Vec<String>> = available.iter().map(|x| super::notices::project_add_command(cwd, &x.name)).collect();
+    let adds: Option<Vec<String>> = available.iter().map(|x| crate::cli::notices::project_add_command(cwd, &x.name)).collect();
     match adds {
         Some(adds) => c.fix(format!(
             "To use one in this project, run {}.",

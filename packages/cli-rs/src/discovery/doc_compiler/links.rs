@@ -25,118 +25,21 @@ pub fn doc_project() -> Option<String> {
     DOC_PROJECT.with(|d| d.borrow().clone())
 }
 
-const CORE_PACKAGE: &str = "@astryxdesign/core";
-const CLI_PACKAGE: &str = "@astryxdesign/cli";
-
-/// `isVersionRange(spec)`: a plain version range, nothing a shell reads.
-fn is_version_range(spec: &str) -> bool {
-    if spec.trim_matches(crate::cli::format::js_ws).is_empty() || spec.encode_utf16().count() > 256 {
-        return false;
-    }
-    if spec.chars().any(|c| !(c.is_ascii_alphanumeric() || ".-+^~<>=|* ".contains(c) || crate::cli::format::js_ws(c))) {
-        return false;
-    }
-    // One `|` alone (not `||`) is a pipe.
-    static PIPE: OnceLock<regress::Regex> = OnceLock::new();
-    PIPE.get_or_init(|| regress::Regex::with_flags(r"(?:^|[^|])\|(?:[^|]|$)", "u").unwrap()).find(spec).is_none()
-}
-
-/// `projectFacts(cwd)`: the release facts of the project a run in `cwd`
-/// belongs to.
-fn project_facts(cwd: &str) -> crate::discovery::release::ReleaseFacts {
-    use crate::discovery::release::{project_root_of, read_release_facts};
-    let here = read_release_facts(cwd);
-    let root = project_root_of(&here).unwrap_or_else(|| cwd.to_string());
-    if crate::discovery::nodepath::resolve1(&root) == crate::discovery::nodepath::resolve1(cwd) {
-        here
-    } else {
-        read_release_facts(&root)
-    }
-}
-
 /// `projectCoreRelease(facts)` for the project a run in `cwd` belongs to:
 /// the Core it installed or locked, else the one its package.json pins,
 /// else the plain Core range it declares; nothing when it names none.
 pub fn project_core_release(cwd: &str) -> Option<String> {
-    project_core_release_of(&project_facts(cwd))
-}
-
-fn project_core_release_of(facts: &crate::discovery::release::ReleaseFacts) -> Option<String> {
-    crate::discovery::release::core_version_of(facts).or_else(|| facts.declared_core_range.clone().filter(|d| is_version_range(d)))
-}
-
-/// `movesWithCore(name)`: Core, the CLI, and each package Astryx releases
-/// with Core; a name with a placeholder only when every official package it
-/// stands for is.
-fn moves_with_core(name: &str) -> bool {
-    if name == CORE_PACKAGE || name == CLI_PACKAGE {
-        return true;
-    }
-    let official = crate::commands::docs::model::official_packages();
-    static PLACEHOLDER: OnceLock<regress::Regex> = OnceLock::new();
-    let placeholder = PLACEHOLDER.get_or_init(|| regress::Regex::with_flags(r"<[\w-]+>", "u").unwrap());
-    if placeholder.find(name).is_none() {
-        return official.iter().any(|(n, with_core)| *with_core && n == name);
-    }
-    let mut pattern = String::from("^");
-    let mut last = 0;
-    for m in placeholder.find_iter(name) {
-        pattern.push_str(&regex_escape(&name[last..m.start()]));
-        pattern.push_str("[a-z0-9][a-z0-9.-]*");
-        last = m.end();
-    }
-    pattern.push_str(&regex_escape(&name[last..]));
-    pattern.push('$');
-    let Ok(filled) = regress::Regex::with_flags(&pattern, "u") else { return false };
-    let fills: Vec<&(String, bool)> = official.iter().filter(|(n, _)| filled.find(n).is_some()).collect();
-    !fills.is_empty() && fills.iter().all(|(_, with_core)| *with_core)
-}
-
-/// `str.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')`.
-fn regex_escape(s: &str) -> String {
-    let mut out = String::new();
-    for c in s.chars() {
-        if ".*+?^${}()|[]\\".contains(c) {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
+    crate::cli::notices::project_core_release_at(cwd)
 }
 
 /// `coreMatchedAdd(cwd, name, {projectOnly: true})`: the release the project
 /// adds `name` at, and whether it saves it exactly, when `name` moves with
 /// Core and the project names a Core release itself.
 fn core_matched_add(cwd: &str, name: &str) -> Option<(String, bool)> {
-    core_matched_add_with(cwd, name, true)
+    crate::cli::notices::core_matched_add(cwd, name, true)
 }
 
-/// `coreMatchedAdd(cwd, name, {projectOnly})`: without `project_only`, a
-/// project that names no Core release takes the answering CLI's release.
-pub fn core_matched_add_with(cwd: &str, name: &str, project_only: bool) -> Option<(String, bool)> {
-    use crate::discovery::release::pinned_version;
-    if !moves_with_core(name) {
-        return None;
-    }
-    let facts = project_facts(cwd);
-    let release = match project_core_release_of(&facts) {
-        Some(r) => r,
-        None if project_only => return None,
-        None => crate::cli::env::cli_version(),
-    };
-    let names_one = release == "latest" || pinned_version(Some(&release)).is_some();
-    let exact = names_one && pinned_version(facts.declared_core_range.as_deref().or(facts.declared_cli_range.as_deref())).is_some();
-    Some((release, exact))
-}
-
-/// `releaseSpec(name, release)`: a range is quoted.
-pub fn release_spec(name: &str, release: &str) -> String {
-    if crate::discovery::release::pinned_version(Some(release)).is_some() {
-        format!("{name}@{release}")
-    } else {
-        format!("\"{name}@{release}\"")
-    }
-}
+use crate::cli::notices::release_spec;
 
 /// The package manager `{@pm}` steps render for in this run
 /// (`docPackageManager(process.cwd())`).

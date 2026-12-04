@@ -161,7 +161,7 @@ fn declared_dependencies(env: &Env) -> HashSet<String> {
 /// package is saved as the package manager saves it.
 fn add_command(env: &Env, name: &str, version: Option<&str>, official: Option<&[CatalogPackage]>) -> String {
     let cwd = env.project_cwd().to_string_lossy().to_string();
-    let verb = |version: Option<&str>| add_verb_for(&cwd, version.filter(|_| name.starts_with("@astryxdesign/")));
+    let verb = |version: Option<&str>| crate::cli::notices::add_verb_for(&cwd, version.filter(|_| name.starts_with("@astryxdesign/")));
     if let Some(v) = version {
         return format!("{} {name}@{v}", verb(Some(v)));
     }
@@ -171,40 +171,6 @@ fn add_command(env: &Env, name: &str, version: Option<&str>, official: Option<&[
         Some(pin) if super::util::is_valid_semver(&pin) => format!("{} {name}@{pin}", verb(Some(&pin))),
         Some(pin) => format!("{} \"{name}@{pin}\"", verb(None)),
     }
-}
-
-// TEMP: replace with the shell lane's port of `addVerbFor` (foundation/release/notices).
-/// `addVerbFor(root, version)`: the package manager's add verb, with its
-/// save-exactly flag when `version` names one release and the project pins
-/// its Core (or, with no Core, its CLI) to one version.
-pub fn add_verb_for(root: &str, version: Option<&str>) -> String {
-    use crate::discovery::{package_manager, release};
-    let pm = package_manager::detect_package_manager(Some(root));
-    let add = match pm.as_str() {
-        "pnpm" => "pnpm add",
-        "yarn" => "yarn add",
-        "bun" => "bun add",
-        _ => "npm install",
-    };
-    let names_one_release = |v: Option<&str>| v == Some("latest") || pinned_version(v).is_some();
-    if !names_one_release(version) {
-        return add.to_string();
-    }
-    let facts = release::read_release_facts(root);
-    let declared = facts.declared_core_range.as_deref().or(facts.declared_cli_range.as_deref());
-    if pinned_version(declared).is_some() {
-        format!("{add} {}", if pm == "bun" { "--exact" } else { "-E" })
-    } else {
-        add.to_string()
-    }
-}
-
-/// `pinnedVersion(spec)` (foundation/release/choose).
-fn pinned_version(spec: Option<&str>) -> Option<String> {
-    let t = spec.unwrap_or("").trim_matches(crate::discovery::paths::js_ws);
-    let t = t.strip_prefix('=').unwrap_or(t);
-    let t = t.strip_prefix('v').unwrap_or(t);
-    crate::discovery::release::is_release_version(Some(t)).then(|| t.to_string())
 }
 
 fn official_first<T>(items: Vec<T>, official: &[CatalogPackage], name_of: impl Fn(&T) -> &str) -> Vec<T> {

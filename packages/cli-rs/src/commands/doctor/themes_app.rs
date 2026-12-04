@@ -127,7 +127,7 @@ fn refresh_command(project_dir: &str, run: &str, available: &[Theme], slug: &str
     let theme = available.iter().find(|c| c.slug == slug && c.import_package() == owner);
     if !crate::commands::theme::state::is_local_owner(owner) {
         if crate::discovery::paths::find_installed_package(project_dir, owner, 6).is_none() {
-            if let Some(install) = super::notices::listed_package_install(project_dir, owner) {
+            if let Some(install) = crate::cli::notices::listed_package_install(project_dir, owner) {
                 return install;
             }
         }
@@ -139,7 +139,7 @@ fn refresh_command(project_dir: &str, run: &str, available: &[Theme], slug: &str
             }
         }
         let add = if owners.len() > 1 { format!("{run} theme add {slug} --package {owner}") } else { format!("{run} theme add {slug}") };
-        return format!("{}; {add}", super::notices::add_matching_core(project_dir, owner));
+        return format!("{}; {add}", crate::cli::notices::add_matching_core(project_dir, owner));
     }
     let source = match theme {
         Some(t) => rel(project_dir, &np::join2(&t.source_dir, &t.entry)),
@@ -153,7 +153,7 @@ fn core_add_command(project_dir: &str, range: &str) -> String {
     let spec = format!("@astryxdesign/core@{range}");
     format!(
         "{} {}",
-        super::notices::add_verb_for(project_dir, Some(range)),
+        crate::cli::notices::add_verb_for(project_dir, Some(range)),
         if crate::discovery::semver::is_valid_semver(range) { spec } else { format!("'{spec}'") }
     )
 }

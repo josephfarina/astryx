@@ -1,7 +1,7 @@
-//! The install and upgrade commands doctor prints: the parts of
-//! `foundation/release/notices.mjs` and `foundation/discovery/template-needs.mjs`
-//! its checks read.
-// TEMP: replace with the shell lane's port of foundation/release/notices.mjs.
+//! The install and upgrade commands the CLI prints
+//! (`foundation/release/notices.mjs`): the add verb a project uses, the
+//! release a package that moves with Core is added at, and the commands that
+//! install or align Core and the CLI.
 
 use crate::discovery::package_manager as pm;
 use crate::discovery::release::{self, ReleaseFacts};
@@ -120,6 +120,11 @@ fn project_facts(cwd: &str) -> (String, ReleaseFacts) {
 
 fn project_core_release(facts: &ReleaseFacts) -> Option<String> {
     release::core_version_of(facts).or_else(|| facts.declared_core_range.clone().filter(|d| is_version_range(d)))
+}
+
+/// `projectCoreRelease(facts)` for the project a run in `cwd` belongs to.
+pub fn project_core_release_at(cwd: &str) -> Option<String> {
+    project_core_release(&project_facts(cwd).1)
 }
 
 fn core_release(facts: &ReleaseFacts) -> String {
@@ -307,134 +312,4 @@ pub fn project_install(target: &InstallFolder, root: &str, version: &str) -> Str
     } else {
         add
     }
-}
-
-/// `ADD_VERB` and the package manager of an install command
-/// (`resolveInstallVerb`): Err with the folder and its lockfiles when they
-/// disagree.
-fn resolve_install_verb(target: &str) -> Result<(&'static str, String), (String, Vec<String>)> {
-    let root = paths::find_workspace_root(target);
-    let mut dir = np::resolve1(target);
-    loop {
-        if let Some(decision) = pm::decide_package_manager_in(&dir) {
-            if decision.ambiguous {
-                return Err((dir, decision.lockfiles.iter().map(|l| l.file.to_string()).collect()));
-            }
-            let p = match decision.pm.as_str() {
-                "pnpm" | "yarn" | "bun" | "npm" => decision.pm.clone(),
-                _ => "npm".to_string(),
-            };
-            return Ok((add_word(&p), p));
-        }
-        let parent = np::dirname(&dir);
-        if dir == root || parent == dir {
-            break;
-        }
-        dir = parent;
-    }
-    Ok(("npm install", "npm".into()))
-}
-
-fn cli_package_ranges() -> Vec<(String, String)> {
-    let pkg = np::read_json(&np::join2(paths::cli_root(), "package.json"));
-    pkg.as_ref()
-        .and_then(|p| p.get("devDependencies"))
-        .and_then(|d| d.as_object())
-        .map(|m| m.iter().map(|(k, v)| (k.clone(), crate::cli::format::js_string(v))).collect())
-        .unwrap_or_default()
-}
-
-struct Plan {
-    resolved: Result<(&'static str, String), (String, Vec<String>)>,
-    specs: Vec<String>,
-    guided: Vec<String>,
-    exact: bool,
-}
-
-fn install_plan(packages: &[String], cwd: &str) -> Plan {
-    let ranges = cli_package_ranges();
-    let matched: Vec<Option<(String, bool)>> = packages.iter().map(|p| core_matched_add(cwd, p, false)).collect();
-    let specs = packages
-        .iter()
-        .zip(&matched)
-        .map(|(p, m)| {
-            if let Some((r, _)) = m {
-                return release_spec(p, r);
-            }
-            match ranges.iter().find(|(k, _)| k == p) {
-                Some((_, r)) if !r.is_empty() && r != "*" => format!("{p}@\"{r}\""),
-                _ => p.clone(),
-            }
-        })
-        .collect();
-    let guided = packages
-        .iter()
-        .zip(&matched)
-        .map(|(p, m)| match m {
-            Some((r, _)) => release_spec(p, r),
-            None => p.clone(),
-        })
-        .collect();
-    let exact = !matched.is_empty() && matched.iter().all(|m| matches!(m, Some((_, true))));
-    Plan { resolved: resolve_install_verb(cwd), specs, guided, exact }
-}
-
-/// `installCommandFor(packages, cwd).installGuidance`, and the command when the
-/// package manager is decided.
-pub struct InstallCommand {
-    pub command: Option<String>,
-    pub guidance: Option<String>,
-}
-
-fn plan_command(plan: &Plan, cwd: &str) -> InstallCommand {
-    if plan.specs.is_empty() {
-        return InstallCommand { command: None, guidance: None };
-    }
-    let guidance = pm::install_guidance_for(&plan.guided, cwd);
-    match &plan.resolved {
-        Ok((verb, p)) => {
-            let verb = if plan.exact { format!("{verb} {}", exact_add_flag(p)) } else { verb.to_string() };
-            InstallCommand { command: Some(format!("{verb} {}", plan.specs.join(" "))), guidance }
-        }
-        Err(_) => InstallCommand { command: None, guidance },
-    }
-}
-
-/// `installCommandFor(packages, cwd)`.
-pub fn install_command_for(packages: &[String], cwd: &str) -> InstallCommand {
-    if packages.is_empty() {
-        return InstallCommand { command: None, guidance: None };
-    }
-    plan_command(&install_plan(packages, cwd), cwd)
-}
-
-/// `installStepFor(packages, cwd)`: `(line, note)`.
-pub fn install_step_for(packages: &[String], cwd: &str) -> (String, Option<String>) {
-    let plan = install_plan(packages, cwd);
-    let cmd = plan_command(&plan, cwd);
-    if let Some(g) = cmd.guidance {
-        return (g, None);
-    }
-    if let Some(c) = cmd.command {
-        return (c, None);
-    }
-    let place = match &plan.resolved {
-        Err((dir, _)) => {
-            let r = np::relative(cwd, dir);
-            if r.is_empty() {
-                ".".to_string()
-            } else {
-                r
-            }
-        }
-        Ok(_) => ".".to_string(),
-    };
-    let flag = if plan.exact { format!("{} ", exact_add_flag("npm")) } else { String::new() };
-    (
-        format!("npm install {flag}{}", plan.specs.join(" ")),
-        Some(format!(
-            "the lockfiles in {} disagree; use the package manager this project uses",
-            if place == "." { "this folder".to_string() } else { place }
-        )),
-    )
 }

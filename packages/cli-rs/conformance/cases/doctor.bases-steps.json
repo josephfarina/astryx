@@ -1,0 +1,29 @@
+[
+  {
+    "id": "steps_doctor_--json_@guided",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/guided"
+  },
+  {
+    "id": "steps_doctor_--json_@ambiguous",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/ambiguous"
+  },
+  {
+    "id": "steps_doctor_--json_@plain",
+    "args": [
+      "doctor",
+      "--json"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/plain"
+  }
+]

@@ -1,0 +1,76 @@
+[
+  {
+    "id": "steps_template_fancy_src-Fancy.tsx_@guided",
+    "args": [
+      "template",
+      "fancy",
+      "src/Fancy.tsx"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/guided"
+  },
+  {
+    "id": "steps_template_fancy_src-Fancy.tsx_--json_@guided",
+    "args": [
+      "template",
+      "fancy",
+      "src/Fancy.tsx",
+      "--json"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/guided"
+  },
+  {
+    "id": "steps_template_fancy_src-Fancy.tsx_@ambiguous",
+    "args": [
+      "template",
+      "fancy",
+      "src/Fancy.tsx"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/ambiguous"
+  },
+  {
+    "id": "steps_template_fancy_src-Fancy.tsx_--json_@ambiguous",
+    "args": [
+      "template",
+      "fancy",
+      "src/Fancy.tsx",
+      "--json"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/ambiguous"
+  },
+  {
+    "id": "steps_template_fancy_src-Fancy.tsx_@plain",
+    "args": [
+      "template",
+      "fancy",
+      "src/Fancy.tsx"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/plain"
+  },
+  {
+    "id": "steps_template_fancy_src-Fancy.tsx_--json_@plain",
+    "args": [
+      "template",
+      "fancy",
+      "src/Fancy.tsx",
+      "--json"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/plain"
+  },
+  {
+    "id": "steps_template_fancy_src-deep-Fancy.tsx_--json_@guided",
+    "args": [
+      "template",
+      "fancy",
+      "src/deep/Fancy.tsx",
+      "--json"
+    ],
+    "fixture": "installsteps",
+    "cwd": "installsteps/guided"
+  }
+]

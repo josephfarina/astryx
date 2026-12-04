@@ -207,7 +207,7 @@ pub fn state_lock_holder() -> Option<(Option<i64>, Option<String>, f64)> {
     Some((pid, host, since))
 }
 
-pub use super::notices::{install_folder, InstallFolder, RUN_FROM_PROJECT};
+pub use crate::cli::notices::{install_folder, InstallFolder, RUN_FROM_PROJECT};
 
 pub fn inside_project_elsewhere(cwd: &str) -> bool {
     install_folder(cwd).map(|f| f.moved).unwrap_or(false)
@@ -247,7 +247,7 @@ pub fn project_lag(cwd: &str, given: &str) -> Option<ProjectLag> {
     if !is_behind(&current, &newest) {
         return None;
     }
-    let install = super::notices::project_install(&target, &root, &newest);
+    let install = crate::cli::notices::project_install(&target, &root, &newest);
     let opts = pm::InvocationOptions { installed: true, ..Default::default() };
     let stem = pm::get_cli_invocation_with(Some(&root), &opts);
     let up = format!("{stem} upgrade --from {current} --apply");
@@ -364,7 +364,7 @@ fn global_install_command(cli_root: &str, spec: &str) -> String {
 /// integration installed beside the CLI for the computer; None for an
 /// official package (it moves with the CLI) or a Volta install.
 pub fn global_update_beside_cli(cli_root: &str, name: &str) -> Option<String> {
-    if super::notices::official_package_names().iter().any(|n| n == name) {
+    if crate::cli::notices::official_package_names().iter().any(|n| n == name) {
         return None;
     }
     if is_volta_path(&np::realpath(cli_root).unwrap_or_else(|| cli_root.to_string())) {

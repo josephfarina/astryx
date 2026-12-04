@@ -11,7 +11,6 @@ pub mod core_augmentation;
 pub mod core_styles;
 pub mod fonts;
 pub mod icons;
-pub mod notices;
 pub mod source_files;
 pub mod checks;
 pub mod docs_checks;

@@ -712,19 +712,9 @@ pub fn project_script(cwd: &Path, word: &str) -> Option<String> {
 }
 
 /// `iconFeaturesOn()`: whether icon features are on where the run is.
-// TEMP: replace with the discovery lane's iconFeatureGate when it lands.
 pub fn icon_features_on(cwd: &Path) -> bool {
     let Ok(project) = crate::discovery::project::Project::load(&cwd.to_string_lossy()) else { return false };
-    let truthy = |v: Option<&Value>| match v {
-        None | Some(Value::Null) | Some(Value::Bool(false)) => false,
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Object(m)) => m.get("__js").and_then(|k| k.as_str()) != Some("undefined"),
-        Some(_) => true,
-    };
-    if truthy(project.config.get("experimental").and_then(|e| e.get("iconSet"))) {
-        return true;
-    }
-    project.loaded_integrations.iter().any(|r| truthy(r.get("iconSets")) && !truthy(r.get("__local")) && !truthy(r.get("__loadError")) && !truthy(r.get("__providerConflict")))
+    crate::discovery::icon_set_discovery::icon_feature_gate(&project)
 }
 
 /// `findEntry(name)`: which lookup command reads `name` in the project the

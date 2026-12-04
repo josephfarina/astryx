@@ -4,12 +4,14 @@
 use super::{fsutil, ApiError};
 use crate::cli::command::Invocation;
 use crate::json::Value;
-use std::path::Path;
 
 pub struct Needs {
     pub notes: Vec<String>,
     pub missing: Vec<String>,
     pub install_command: Option<String>,
+    /// How the project's integrations say to add the missing packages,
+    /// followed instead of `install_command`.
+    pub install_guidance: Option<String>,
 }
 
 const NODE_BUILTINS: &[&str] = &[
@@ -201,27 +203,6 @@ fn deps_of(pkg: &Value) -> Vec<String> {
     v
 }
 
-fn workspace_root(start: &str) -> String {
-    crate::discovery::paths::find_workspace_root(start)
-}
-
-/// `decidePackageManagerIn(dir)`: (pm, or None when the lockfiles tie and
-/// nothing decides; the lockfiles in the order the JS lists them).
-fn decide_in(dir: &str) -> Option<(Option<String>, Vec<String>)> {
-    let d = crate::discovery::package_manager::decide_package_manager_in(dir)?;
-    let locks = d.lockfiles.iter().map(|l| l.file.to_string()).collect();
-    Some((if d.ambiguous { None } else { Some(d.pm.clone()) }, locks))
-}
-
-fn add_verb(pm: &str) -> &'static str {
-    match pm {
-        "pnpm" => "pnpm add",
-        "yarn" => "yarn add",
-        "bun" => "bun add",
-        _ => "npm install",
-    }
-}
-
 fn detect_stylex(cwd: &str) -> bool {
     let Some(pkg) = read_json(&fsutil::join(cwd, "package.json")) else { return false };
     let deps = deps_of(&pkg);
@@ -234,26 +215,8 @@ fn detect_stylex(cwd: &str) -> bool {
     .any(|d| deps.iter().any(|x| x == d))
 }
 
-/// `installSpecs(packages, cwd).specs`: each package at the CLI workspace's
-/// range; a `*` range pins nothing, so the bare name says the same.
-// TEMP: replace with the release lane's `coreMatchedAdd` once the official
-// package list is ported: only Core, the CLI and packages released with Core
-// take the project's Core release, and template needs never name those.
-fn install_specs(inv: &Invocation, packages: &[String]) -> Vec<String> {
-    let ranges = read_json(&fsutil::path_str(&inv.cli_root.join("package.json")))
-        .and_then(|p| p.get("devDependencies").cloned())
-        .unwrap_or(Value::Null);
-    packages
-        .iter()
-        .map(|p| match ranges.get(p).and_then(|v| v.as_str()) {
-            Some(r) if !r.is_empty() && r != "*" => format!("{p}@\"{r}\""),
-            _ => p.clone(),
-        })
-        .collect()
-}
-
 /// `analyzeTemplateNeeds`.
-pub fn analyze(inv: &Invocation, source: &str, cwd: &str) -> Needs {
+pub fn analyze(_inv: &Invocation, source: &str, cwd: &str) -> Needs {
     let imported = imported_packages(source);
     let external: Vec<String> = imported
         .iter()
@@ -268,51 +231,21 @@ pub fn analyze(inv: &Invocation, source: &str, cwd: &str) -> Needs {
     // folder a project, so the missing packages are named for the project
     // that uses the page instead.
     let unpackaged = crate::discovery::paths::find_package_root(cwd).is_none();
-    let mut install = None;
-    let mut no_cmd = None;
-    if !missing.is_empty() && !unpackaged {
-        let specs = install_specs(inv, &missing);
-        let root = workspace_root(cwd);
-        let mut dir = fsutil::normalize(cwd);
-        let mut verb: Option<String> = Some("npm install".into());
-        loop {
-            if let Some((pm, locks)) = decide_in(&dir) {
-                match pm {
-                    Some(pm) => verb = Some(add_verb(&pm).to_string()),
-                    None => {
-                        verb = None;
-                        let r = fsutil::relative(cwd, &dir);
-                        let where_ = if r.is_empty() { ".".to_string() } else { r };
-                        no_cmd = Some(format!(
-                            "Install missing dependencies: {}. No install command: {where_} has {}, and nothing there says which package manager to use.",
-                            specs.join(" "),
-                            locks.join(" and ")
-                        ));
-                    }
-                }
-                break;
-            }
-            let p = fsutil::dirname(&dir);
-            if dir == root || p == dir {
-                break;
-            }
-            dir = p;
-        }
-        if let Some(v) = verb {
-            install = Some(format!("{v} {}", specs.join(" ")));
-        }
-    }
-    // TEMP: the install guidance an integration declares (`installGuidanceFor`)
-    // replaces the command once the shell lane reads declared CLI settings.
+    let planned = if unpackaged {
+        crate::discovery::install_step::InstallCommand::default()
+    } else {
+        crate::discovery::install_step::install_command_for(&missing, cwd, cwd)
+    };
     let uses_stylex = imported.iter().any(|x| x == "@stylexjs/stylex");
     let mut notes = Vec::new();
     if !missing.is_empty() {
         notes.push(if unpackaged {
             format!("Missing dependencies: {}. Install them in the project that uses this page.", missing.join(", "))
         } else {
-            match &install {
-                Some(c) => format!("Install missing dependencies: {c}"),
-                None => no_cmd.unwrap_or_default(),
+            match (&planned.guidance, &planned.command) {
+                (Some(g), _) => format!("Install missing dependencies: {g}"),
+                (None, Some(c)) => format!("Install missing dependencies: {c}"),
+                (None, None) => planned.no_command_reason.clone().unwrap_or_default(),
             }
         });
     }
@@ -322,7 +255,7 @@ pub fn analyze(inv: &Invocation, source: &str, cwd: &str) -> Needs {
             crate::cli::env::format_cli_command("docs styling-overview stylex-own-code")
         ));
     }
-    Needs { notes, missing, install_command: install }
+    Needs { notes, missing, install_command: planned.command, install_guidance: planned.guidance }
 }
 
 /// `writeFailed(path, cwd, err)`.

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// The project through discovery's `Project::load`.
 pub fn from_project(p: crate::discovery::project::Project) -> Project {
     let config_discover = handle(p.config.get("discover"), "the discover source from astryx.config");
-    let icon_sets = icon_feature_gate(&p);
+    let icon_sets = crate::discovery::icon_set_discovery::icon_feature_gate(&p);
     let docs = super::docs::project_docs(&p);
     let integrations = p
         .loaded_integrations
@@ -31,25 +31,6 @@ pub fn from_project(p: crate::discovery::project::Project) -> Project {
         None => PathBuf::from(&p.project_dir),
     };
     Project { cwd: PathBuf::from(&p.project_dir), root, config_discover, icon_sets, integrations }
-}
-
-// TEMP: replace with the shared port of `iconFeatureGate` (foundation/integrations/icon-features).
-/// `iconFeatureGate(project).on`: the project opts in, or loads an icon pack
-/// it installed.
-fn icon_feature_gate(p: &crate::discovery::project::Project) -> bool {
-    // A record keeps a JS `undefined` as a marker object, which is falsy.
-    let js_truthy = |v: Option<&Value>| {
-        crate::discovery::paths::js_truthy(v.filter(|x| x.get("__js").and_then(|k| k.as_str()) != Some("undefined")))
-    };
-    if js_truthy(p.config.get("experimental").and_then(|e| e.get("iconSet"))) {
-        return true;
-    }
-    p.loaded_integrations.iter().any(|i| {
-        js_truthy(i.get("iconSets"))
-            && !js_truthy(i.get("__local"))
-            && !js_truthy(i.get("__loadError"))
-            && !js_truthy(i.get("__providerConflict"))
-    })
 }
 
 fn handle(v: Option<&Value>, label: &str) -> Option<Box<dyn super::env::Source>> {
