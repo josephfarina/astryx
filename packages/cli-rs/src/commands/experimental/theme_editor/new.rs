@@ -94,7 +94,7 @@ fn dedupe(list: Vec<Suggestion>) -> Vec<Suggestion> {
 
 /// `newTheme(name, options, {check})` with no dial settings: Ok(true)
 /// when its checks pass (the theme is then made, which is not cloned yet).
-pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Settings, png: bool, check: bool, repairing: bool) -> R<()> {
+pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Settings, png: bool, check: bool, repairing: bool) -> R<Option<crate::json::Value>> {
     let like_list = tables::like();
     let like_word: Option<String> = like_opt.map(|l| {
         let w = base_word(l);
@@ -315,13 +315,16 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Sett
         return Err(e);
     }
     let mut data_mode = "both".to_string();
-    if let Err(e) = apply_new_settings(&name, like.as_deref(), &mut data_mode, settings, png, fixed_base) {
-        return Err(follow_new_line(e, &name, like.as_deref(), &data_mode)?);
-    }
+    let made = match apply_new_settings(&name, like.as_deref(), &mut data_mode, settings, png, fixed_base) {
+        Ok(m) => m,
+        Err(e) => return Err(follow_new_line(e, &name, like.as_deref(), &data_mode)?),
+    };
     if check {
-        return Ok(());
+        return Ok(None);
     }
-    not_cloned("experimental theme editor: the build of a new theme (commitTheme)")
+    ctx.run.borrow_mut().takes_pictures = if png { Some(None) } else { None };
+    let mut data = super::types::ThemeData { name: name.clone(), like: like.clone(), mode: data_mode, settings: made, ..Default::default() };
+    super::made::made_theme(&ctx, &name, &mut data, settings, png).map(Some)
 }
 
 /// `readNewLine(line)`: slug, like, png and the dial flags.
@@ -384,7 +387,7 @@ pub fn vet_new_lines(e: Fail, cwd: &Path, typed: &Settings, like: Option<&str>) 
         }
         let mut mode = "both".to_string();
         match apply_new_settings(slug, base, &mut mode, &settings, png, line_like) {
-            Ok(()) => Ok(None),
+            Ok(_) => Ok(None),
             Err(Fail::A(e)) => Ok(Some(Fail::A(e))),
             Err(other) => Err(other),
         }
@@ -580,7 +583,7 @@ impl IntoParts for (Vec<String>, Vec<(String, String)>, Vec<String>) {
 fn repaired_new_settings(cwd: &Path, like: &str, settings: &Settings, png: bool) -> R<Option<Vec<Settings>>> {
     let probe = usable_new_name(cwd, "my-theme");
     match new_theme(cwd, &probe, Some(like), settings, png, true, true) {
-        Ok(()) => Ok(Some(vec![settings.clone()])),
+        Ok(_) => Ok(Some(vec![settings.clone()])),
         Err(e) => {
             let vetted = vet_new_lines(e, cwd, settings, Some(like))?;
             let Fail::A(a) = vetted else { return Err(vetted) };
@@ -609,7 +612,8 @@ fn repaired_new_settings(cwd: &Path, like: &str, settings: &Settings, png: bool)
 
 /// `applyNewSettings(ctx, slug, data, settings, png, likeFlag)`: the dial
 /// settings of `new`, checked one at a time in dial order (mode first).
-fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settings: &Settings, png: bool, like_flag: Option<&str>) -> R<()> {
+fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settings: &Settings, png: bool, like_flag: Option<&str>) -> R<Vec<super::types::Setting>> {
+    let mut made: Vec<super::types::Setting> = vec![];
     let dials: Vec<String> = tables::dials().keys().cloned().collect();
     for (thing, v) in settings {
         if v.is_empty() {
@@ -657,10 +661,11 @@ fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settin
             } else {
                 seen.push((key, v.clone()));
                 data.dials.push((thing.clone(), v));
+                made.push(super::types::Setting::new(s));
             }
         }
     }
-    Ok(())
+    Ok(made)
 }
 
 /// `firstPerAxis(values)`: headings values with every later value for an
@@ -905,7 +910,7 @@ fn follow_new_line(e: Fail, slug: &str, like: Option<&str>, mode: &str) -> R<Fai
         }
         let mut m = mode.to_string();
         match apply_new_settings(slug, like, &mut m, &settings, png, line_like.as_deref().or(like)) {
-            Ok(()) => Ok(None),
+            Ok(_) => Ok(None),
             Err(Fail::A(e)) => Ok(Some(e)),
             Err(other) => Err(other),
         }

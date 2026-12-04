@@ -706,7 +706,7 @@ pub fn theme_edit_new(cwd: &Path, name: &str, like: Option<&str>, settings: &[(S
     if require_project(cwd).is_ok() {
         let settings: super::new::Settings = settings.to_vec();
         return match super::new::new_theme(cwd, name, like, &settings, png, false, false) {
-            Ok(()) => not_cloned("experimental theme editor: the answer of a new theme"),
+            Ok(v) => v.ok_or_else(|| super::err::Fail::NotCloned("experimental theme editor: a new theme with no answer".into())),
             Err(e) => {
                 // Settings typed where the name goes are typed settings too.
                 let mut typed: super::new::Settings = vec![];

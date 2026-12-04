@@ -9,6 +9,7 @@ pub mod built;
 pub mod cache;
 pub mod catalog;
 pub mod check;
+pub mod commit;
 pub mod compile;
 pub mod compiler;
 pub mod parts;
@@ -23,6 +24,7 @@ pub mod files;
 pub mod gate;
 pub mod jsr;
 pub mod jsv;
+pub mod made;
 pub mod media;
 pub mod names;
 pub mod new;
@@ -402,7 +404,7 @@ fn checked_option_lines(cwd: &Path, group: &str, sub: &str, line: &str) -> R<Vec
             i += 1;
         }
         let lines = match new::new_theme(cwd, &name, like.as_deref(), &settings, png, true, false) {
-            Ok(()) => vec![sugg(line.to_string(), "do this instead")],
+            Ok(_) => vec![sugg(line.to_string(), "do this instead")],
             Err(e) => match new::vet_new_lines(e, cwd, &settings, like.as_deref())? {
                 Fail::A(a) => a.suggestions,
                 other => return Err(other),
@@ -862,7 +864,7 @@ pub fn new_cmd(inv: &Invocation, out: &mut Out) -> CmdResult {
         let again = own_words(&format!("{} new {} {}", tables::P, quote_command_argument(&name), new_flag_list(like.as_deref(), &settings, png).join(" ")), false);
         adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), false, Some(&again), |root, _ro| edit::theme_edit_new(root, &name, like.as_deref(), &settings, png))
     })();
-    run(inv, out, result)
+    run_with(inv, out, result, render::new_text)
 }
 
 /// `experimental theme editor how [words...]`.

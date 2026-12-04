@@ -69,7 +69,7 @@ impl Given {
 /// else what new's refusal of it offers, vetted.
 pub fn checked_new_lines(cwd: &Path, line: &str, name: &str, like: Option<&str>, settings: &super::new::Settings, png: bool) -> R<Vec<Suggestion>> {
     let lines = match super::new::new_theme(cwd, name, like, settings, png, true, false) {
-        Ok(()) => vec![Suggestion { name: line.to_string(), reason: Some("do this instead".into()) }],
+        Ok(_) => vec![Suggestion { name: line.to_string(), reason: Some("do this instead".into()) }],
         Err(e) => match super::new::vet_new_lines(e, cwd, settings, like)? {
             Fail::A(a) => a.suggestions,
             other => return Err(other),

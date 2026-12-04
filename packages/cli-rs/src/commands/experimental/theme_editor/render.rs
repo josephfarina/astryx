@@ -151,3 +151,78 @@ fn is_falsy(v: &Value) -> bool {
         _ => false,
     }
 }
+
+/// `missedLine(d)`: the parts a change's settings still do not reach.
+fn missed_line(d: &Map<String, Value>) -> Vec<Piece> {
+    let num = |k: &str| d.get(k).and_then(|v| v.as_f64());
+    let missed = num("missed").unwrap_or(0.0);
+    let parts = num("missedParts").unwrap_or(missed);
+    let strs = |k: &str| d.get(k).and_then(|v| v.as_array()).map(|a| a.iter().map(|x| super::jsv::string(Some(x))).collect::<Vec<_>>()).unwrap_or_default();
+    let where_ = strs("missedWhere");
+    let named = if where_.is_empty() { strs("missedOn") } else { where_ };
+    let new = num("missedNew");
+    if missed == 0.0 || new == Some(0.0) {
+        return vec![];
+    }
+    let n = |x: f64| crate::json::js_number_to_string(x);
+    let text = format!(
+        "{}{} miss{} on {} part{} the theme's changes did not reach{}: each still shows the base theme's own look there. Keep each one, or bring it in line with your changes: show lists the first misses with their lines, and show --json has every one",
+        match new {
+            Some(k) if k != 0.0 => format!("this change left {} new miss{}; ", n(k), if k > 1.0 { "es" } else { "" }),
+            _ => String::new(),
+        },
+        n(missed),
+        if missed > 1.0 { "es" } else { "" },
+        n(parts),
+        if parts > 1.0 { "s" } else { "" },
+        if named.is_empty() {
+            String::new()
+        } else {
+            format!(" ({}{})", named.iter().take(6).cloned().collect::<Vec<_>>().join(", "), if named.len() > 6 { format!(", and {} more", named.len() - 6) } else { String::new() })
+        }
+    );
+    vec![Piece::Block(crate::cli::format::record(&[("missed".to_string(), crate::cli::format::Field::Str(text))]))]
+}
+
+/// `cappedList(items)`: the first problems, the rest counted.
+fn capped_list(items: &[Value]) -> Vec<Piece> {
+    const SHOWN: usize = 8;
+    let texts: Vec<String> = items.iter().take(SHOWN).map(|x| super::jsv::string(Some(x))).collect();
+    let mut out = vec![Piece::Block(list(&texts))];
+    if items.len() > SHOWN {
+        out.push(Piece::Text(format!("and {} more (--json lists every one)", items.len() - SHOWN)));
+    }
+    out
+}
+
+/// `changeFields(data)`: the plain fields, then the problems.
+fn change_fields(data: &Map<String, Value>) -> Vec<Piece> {
+    let rest: Map<String, Value> = data.iter().filter(|(k, _)| *k != "problems").map(|(k, v)| (k.clone(), v.clone())).collect();
+    let mut out = project(&rest);
+    if let Some(p) = data.get("problems").and_then(|p| p.as_array()).filter(|a| !a.is_empty()) {
+        out.push(Piece::Block(section("problems:", None)));
+        out.extend(capped_list(p));
+    }
+    out
+}
+
+/// The text of `new`'s answer.
+pub fn new_text(v: &Value) -> super::err::R<Vec<Piece>> {
+    let empty = Map::new();
+    let d = v.get("data").and_then(|d| d.as_object()).unwrap_or(&empty);
+    if d.get("problems").and_then(|p| p.as_array()).map(|a| a.iter().any(|x| x.is_array())).unwrap_or(false) {
+        return super::err::not_cloned("experimental theme editor: a problem shown with its fix");
+    }
+    let theme = super::jsv::string(d.get("theme"));
+    let like = d.get("like").filter(|l| super::jsv::truthy(Some(l))).map(|l| format!(" on top of {}", super::jsv::string(Some(l)))).unwrap_or_default();
+    let mut out = vec![Piece::Text(format!("[ok] made theme \"{theme}\"{like}"))];
+    out.extend(missed_line(d));
+    let rest: Map<String, Value> = d.iter().filter(|(k, _)| !["missed", "missedParts", "missedOn", "missedWhere"].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+    out.extend(change_fields(&rest));
+    let ed = super::tables::P;
+    out.push(Piece::Text(format!("Tip: {ed} set {theme} <thing> <value>, or {ed} how \"<what you want>\"")));
+    out.push(Piece::Text(format!(
+        "Look at it after each change (this changes nothing in your app): {ed} show {theme} --png writes themes/{theme}/preview.png (a sample page), sheet-overlays.png (each control at rest, hovered, focused and pressed at its top, then every menu, tooltip, popover and list, open) and a picture of each family of components the theme sets a part of (sheet-actions.png, the buttons, while it sets none) from real components, and --section <family> --png pictures any other family (actions, inputs, selection, navigation, feedback, data, containers); open the family pictures, preview.png and sheet-overlays.png and check them against the request"
+    )));
+    Ok(out)
+}
