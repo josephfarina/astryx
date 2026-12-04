@@ -627,7 +627,7 @@ pub fn render_preview(ctx: &Ctx, slug: &str, data: &ThemeData) -> R<String> {
     if rendered_from(&out, &key) {
         return Ok(super::settings::shown(&project.cwd, &out));
     }
-    let (html, _) = super::parts::render_generated(project, &format!("preview-{slug}.mjs"), &source, true)?;
+    let (html, _) = super::parts::render_generated(project, &format!("preview-{slug}.mjs"), &source, false)?;
     refuse_over_irregular(&project.cwd, &out, "the sample page")?;
     let theme = super::writer::theme_imports(ctx, slug, data, &super::parts::render_dir(project))?;
     let sides = super::media::media_surface_sides(ctx, slug, data)?;

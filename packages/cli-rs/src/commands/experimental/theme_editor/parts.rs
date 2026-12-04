@@ -1104,8 +1104,8 @@ fn render_page_of(entry: &str, file: &str, open_layers: bool, cwd: &str) -> Resu
     let root = render_page::project_of(&dir).unwrap_or_else(|| dir.clone());
     let title = jsr::replace(r"\.[^.]+$", "", file, "");
     let msg = worker::run_worker_with(entry, &root, served.as_ref(), EDITOR_RENDER_MS, None, open_layers)?;
-    let version = crate::cli::env::cli_version();
-    let opts = render_page::Options { title: Some(&title), version: Some(&version), served: served.as_ref(), output: None, cwd, cut_font_faces: false, keep_class_names: false };
+    // (renderPage is given no version: the page names no CLI release.)
+    let opts = render_page::Options { title: Some(&title), version: None, served: served.as_ref(), output: None, cwd, cut_font_faces: false, keep_class_names: false };
     render_page::render_page(entry, &opts, msg)
 }
 
