@@ -21,7 +21,8 @@ import {fileURLToPath} from 'node:url';
 // the modules that hold them, so they are read as the CLI fills them.
 const PRIVATE = {
   'api/theme-edit/_normal.mjs': ['READINGS', 'NUMERIC_TABLES', 'RANGES', 'TYPO_WORDS', 'DECLARED_VALUES'],
-  'api/theme-edit/_check.mjs': ['DIAL_WORDS', 'NO_ROUNDING', 'NO_SPACE', 'CSS_SIZE_KEYWORDS'],
+  'api/theme-edit/_check.mjs': ['DIAL_WORDS', 'NO_ROUNDING', 'NO_SPACE', 'CSS_SIZE_KEYWORDS', 'GENERIC_FAMILIES'],
+  'api/theme-edit/_tables.mjs': ['ONE_SYSTEM_FAMILIES'],
   'api/theme-edit/_css.mjs': ['UNIT_TYPES'],
 };
 register(
@@ -57,6 +58,7 @@ const normal = await imp('api/theme-edit/_normal.mjs');
 const mapping = await imp('api/theme/palette/generate/mapping.mjs');
 const check = await imp('api/theme-edit/_check.mjs');
 const palette = await imp('api/theme-edit/_palette.mjs');
+const fontWarning = await imp('api/theme/build/font-warning.mjs');
 
 const docNames = {
   editor: 'experimental-theme-editor',
@@ -150,6 +152,13 @@ const data = {
     liftParts: palette.LIFT_PARTS,
   },
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
+  // The font dial's presets and the families the font readers know.
+  fonts: tables.FONTS,
+  openFonts: tables.OPEN_FONTS,
+  cssWideKeywords: tables.CSS_WIDE_KEYWORDS,
+  fontGenerics: check.GENERIC_FAMILIES,
+  systemFamilies: fontWarning.systemFontFamilies(),
+  oneSystemFamilies: [...tables.ONE_SYSTEM_FAMILIES],
   cssProperties: [...css.cssProperties()],
   docs,
   // The pages the editor renders: their sample trees and the sheet's own

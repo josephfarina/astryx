@@ -56,10 +56,12 @@ const KEYWORD_DIALS: [&str; 4] = ["surfaces", "buttons", "badges", "type"];
 
 /// What the checks read of the theme's data: its mode and the dial
 /// settings it holds so far, as `{thing, value}`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Data {
     pub mode: String,
     pub dials: Vec<(String, String)>,
+    /// The project the checks read (the font packages it has).
+    pub project: Option<std::rc::Rc<super::cache::ThemeProject>>,
 }
 
 /// `checkSetting(ctx, slug, data, thing, value, flags, unset)`.
@@ -73,14 +75,14 @@ pub fn check_setting(slug: &str, data: &Data, thing: &str, value: Option<&str>, 
     if tables::dial(thing).is_none() {
         return not_cloned("experimental theme editor: the checks of a token or a part's property");
     }
-    if thing == "font" {
-        return not_cloned("experimental theme editor: the checks of the font dial");
-    }
+    // (A font with no value reads as none through the family readers: it
+    // is refused as a value not given, as any dial's is.)
     let value = value.map(|v| dial_word_of(thing, v).unwrap_or_else(|| v.to_string()));
     if let Some(v) = &value {
         // A value with a label, a pair, a function, quotes or several words
-        // takes the readers this port does not have yet.
-        if jsr::test(r#"[:=/,;(){}<>\[\]"'`\\]|\S\s+\S|(^|\s)#(\s|$)"#, "", v) {
+        // (or, for a font, a list split by `|`) takes the readers this port
+        // does not have yet.
+        if jsr::test(r#"[:=/,;(){}<>\[\]"'`\\]|\S\s+\S|(^|\s)#(\s|$)"#, "", v) || (thing == "font" && v.contains('|')) {
             return not_cloned("experimental theme editor: the checks of a value with marks or several words");
         }
         if jsr::test(r"\b(?:NaN|undefined)\b", "", v) {
@@ -91,9 +93,57 @@ pub fn check_setting(slug: &str, data: &Data, thing: &str, value: Option<&str>, 
             ));
         }
     }
-    let s = check_one(slug, data, thing, value.as_deref())?;
+    if thing == "font" {
+        if let Some(v) = value.as_deref().filter(|v| !jsr::trim(v).is_empty()) {
+            let Some(project) = data.project.clone() else { return not_cloned("experimental theme editor: the font dial checked with no project") };
+            if let Some(lp) = super::font::font_list_problem(v, &project, true, &mut vec![]) {
+                let mut run: Vec<String> = vec![];
+                if !lp.families.is_empty() {
+                    run.push(format!("{P} set {slug} font {}", quote_command_argument(&lp.families)));
+                }
+                if let Some(t) = &lp.as_typed {
+                    run.push(format!("{P} set {slug} font {}", quote_command_argument(t)));
+                }
+                if let Some(r) = &lp.rung {
+                    run.push(format!("{P} set {slug} headings {r}"));
+                }
+                if let Some(px) = lp.text_size {
+                    run.push(format!("{P} set {slug} text-size {}", crate::json::js_number_to_string(px)));
+                }
+                if lp.families.is_empty() {
+                    run.push(format!("{P} how {}", quote_command_argument("font")));
+                }
+                let extra = if lp.size {
+                    "; a size is set with text-size or a --font-size-* token"
+                } else if lp.rung.is_some() {
+                    "; a weight is set with headings, font-weight or a --font-weight-* token"
+                } else if lp.style.is_some() {
+                    "; a style is set with font-style on a part"
+                } else {
+                    ""
+                };
+                return Err(refuse(
+                    "ERR_THEME_BAD_VALUE",
+                    &format!("\"{}\" {}. font takes the families{}{extra}.", jsr::trim(v), lp.why, if lp.families.is_empty() { String::new() } else { format!(" ({})", lp.families) }),
+                    Extra::run(run),
+                ));
+            }
+            let meant = jsr::trim(&jsr::replace(r"\s+", "g", &jsr::replace(r";+\s*$", "", &jsr::replace(r"\s*!\s*important\s*$", "i", &jsr::replace(r";+\s*$", "", &typed_plain(v), ""), ""), ""), " ")).to_string();
+            if !meant.is_empty() && meant != jsr::trim(v) {
+                return not_cloned("experimental theme editor: a font typed with marks to read away");
+            }
+        }
+    }
+    let mut s = check_one(slug, data, thing, value.as_deref())?;
     if let Some(why) = value_problem(&s) {
         return Err(refuse("ERR_THEME_BAD_VALUE", &format!("{why}."), Extra::run([how(thing)])));
+    }
+    if thing == "font" && !s.contains_key("note") {
+        if let (Some(v), Some(project)) = (value.as_deref(), data.project.as_ref()) {
+            if let Some(n) = font_note(slug, v, project) {
+                s.insert("note".into(), Value::String(n));
+            }
+        }
     }
     Ok(s)
 }
@@ -129,6 +179,10 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
             &format!("\"{v}\" steps a dial with a scale (corners, spacing, text-size, vibrancy); {thing} takes one of {}.", d.values.replace('|', ", ")),
             Extra::run([how(thing)]),
         ));
+    }
+    if thing == "font" {
+        check_font(slug, &v, false, &mut s)?;
+        return Ok(s);
     }
     if KEYWORD_DIALS.contains(&thing) {
         let ok: Vec<String> = d.values.split('|').map(String::from).collect();
@@ -703,8 +757,12 @@ fn value_problem(s: &Map<String, Value>) -> Option<String> {
         words.contains(&value) || jsr::test(r"^\d+(\.\d+)?px$", "", value)
     } else if thing == "text-size" {
         words.contains(&value) || (jsr::test(r"^\d+(\.\d+)?$", "", value) && (10.0..=32.0).contains(&super::catalog::js_number(value)))
+    } else if thing == "vibrancy" {
+        jsr::test(r"^\d{1,3}$", "", value) && super::catalog::js_number(value) <= 100.0
     } else if palette {
         super::css_color::is_color_value(value)
+    } else if thing == "font" {
+        !jsr::trim(value).is_empty()
     } else {
         words.contains(&value)
     };
@@ -712,4 +770,161 @@ fn value_problem(s: &Map<String, Value>) -> Option<String> {
         return Some(format!("{thing} \"{value}\" is not a value {thing} takes ({})", d.values.replace("|more|less", "")));
     }
     None
+}
+
+/// `pastedDeclaration(v)`: a value pasted with its property name.
+pub fn pasted_declaration(v: &str) -> Option<(String, String)> {
+    let plain = typed_plain(v);
+    let m = jsr::exec(r"^(--[a-z0-9-]+|[a-z][a-z-]*)\s*:\s*(?!//)(.*)$", "i", &plain)?;
+    let prop = m[1].clone().unwrap_or_default();
+    if jsr::test("^(https?|data|file|blob)$", "i", &prop) {
+        return None;
+    }
+    let value = jsr::replace(r";+\s*$", "", &m[2].clone().unwrap_or_default(), "");
+    let value = jsr::replace(r"\s*!\s*important\s*$", "i", &value, "");
+    let value = jsr::trim(&jsr::replace(r";+\s*$", "", &value, "")).to_string();
+    Some((prop.to_lowercase(), value))
+}
+
+/// `pastedFont(v)`: the family list a font pasted with its property names.
+pub fn pasted_font(v: &str) -> Option<String> {
+    let (prop, rest) = pasted_declaration(v)?;
+    if !jsr::test("^font(-family)?$", "", &prop) {
+        return None;
+    }
+    if rest.is_empty() {
+        return Some(String::new());
+    }
+    if prop == "font-family" {
+        return Some(rest);
+    }
+    super::css::font_shorthand_parts(&rest).and_then(|p| p.get("font-family").cloned())
+}
+
+/// `textSizePx(v)` for the font readers.
+pub fn text_size_px_of(v: &str) -> Option<f64> {
+    text_size_px(v)
+}
+
+/// The font dial's own checks in `checkOne` (no part, state or condition):
+/// a shorthand or keyword refused, a step refused, the preset meant, and
+/// the family list's own refusals.
+fn check_font(slug: &str, v: &str, step: bool, s: &mut Map<String, Value>) -> R<()> {
+    let parts = if step || jsr::test(r"\b(var|env)\(", "i", v) { None } else { super::css::font_shorthand_parts(v) };
+    if let Some(fp) = parts.filter(|fp| fp.contains_key("repeat") || fp.contains_key("system") || fp.keys().any(|k| k != "font-family")) {
+        let fam = fp.get("font-family").cloned();
+        let mut runs = vec![format!("{P} set {slug} font {}", quote_command_argument(fam.as_deref().unwrap_or("inter")))];
+        if let Some(size) = fp.get("font-size") {
+            runs.push(format!("{P} set {slug} --font-size-base {}", quote_command_argument(size)));
+        }
+        if let Some(w) = fp.get("font-weight") {
+            let num = if w == "bold" { Some(700.0) } else if w == "normal" { Some(400.0) } else { Some(super::catalog::js_number(w)).filter(|n| *n != 0.0 && !n.is_nan()) };
+            if let Some(num) = num {
+                let rungs = rung_map("headingWeights");
+                if let Some(mut best) = rungs.first().cloned() {
+                    for r in rungs.iter().skip(1) {
+                        if (super::catalog::js_number(&r.1) - num).abs() < (super::catalog::js_number(&best.1) - num).abs() {
+                            best = r.clone();
+                        }
+                    }
+                    runs.push(format!("{P} set {slug} headings {}", best.0));
+                }
+            }
+        }
+        let others: Vec<String> = fp.keys().filter(|k| !["font-family", "repeat", "system"].contains(&k.as_str())).cloned().collect();
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            &format!(
+                "font takes a family or a preset, and \"{v}\" {}: {} {}, and the text would fall back.",
+                if fam.is_some() { "is a whole CSS font value" } else { "is no family" },
+                if others.is_empty() { "a keyword".to_string() } else { others.join(", ") },
+                if fam.is_some() { "would be read as part of the family name" } else { "would be read as a family name" }
+            ),
+            Extra::run(runs),
+        ));
+    }
+    if step {
+        let values = tables::dial("font").map(|d| d.values.clone()).unwrap_or_default();
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            "font takes a preset or a family name, not a step.",
+            Extra { fix: Some(format!("the values are {values}")), run: crate::commands::experimental::theme::context::lines(vec![format!("{P} set {slug} font inter"), how("font")]), ..Default::default() },
+        ));
+    }
+    let mut value = jsr::trim(v).to_string();
+    if jsr::test(r"[a-z-]+\(", "i", &value) {
+        return not_cloned("experimental theme editor: a function given to the font dial");
+    }
+    let from_package = jsr::exec(r"^@fontsource(?:-variable)?/([a-z0-9-]+)$", "i", &value).and_then(|m| m[1].clone());
+    if let Some(p) = &from_package {
+        if super::font::open_font(&p.to_lowercase()).is_some() {
+            value = p.to_lowercase();
+        }
+    }
+    let probe = from_package.clone().unwrap_or_else(|| value.clone()).to_lowercase();
+    let open_keys: Vec<String> = tables::data()["openFonts"].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    if let Some(k) = open_keys.iter().find(|k| super::font::open_font(k).map(|f| f.2.split('/').nth(1) == Some(probe.as_str())).unwrap_or(false)) {
+        value = k.clone();
+    }
+    let key = jsr::replace(r"[\s_-]+", "g", &value.to_lowercase(), "");
+    if let Some(preset) = super::font::presets().into_iter().find(|k| jsr::replace(r"[\s_-]+", "g", &k.to_lowercase(), "") == key) {
+        value = preset;
+    }
+    let family = |f: &str| jsr::test(r#"^"[^"]+"$"#, "", f) || jsr::test(r"^'[^']+'$", "", f) || jsr::test(r#"^[^"',\s][^"]*$"#, "", f);
+    let wide: Vec<String> = tables::data()["cssWideKeywords"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+    if let Some(keyword) = value.split(',').map(|f| jsr::replace(r#"^["']|["']$"#, "g", jsr::trim(f), "").to_lowercase()).find(|f| wide.contains(f)) {
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            &format!("\"{keyword}\" is a CSS keyword, not a font: inside a font list it makes the browser drop the whole font. Give a preset or a family name; to go back to the base theme's font, undo the font setting."),
+            Extra::run([format!("{P} set {slug} font system"), format!("{P} undo {slug} font")]),
+        ));
+    }
+    if let Some(file) = super::font::font_file_reason(&value) {
+        return Err(refuse("ERR_THEME_BAD_VALUE", &file, Extra::run([format!("{P} set {slug} font inter")])));
+    }
+    if value.split(',').any(|f| jsr::len16(jsr::trim(f)) > 100) {
+        return Err(refuse("ERR_THEME_BAD_VALUE", "A font family name is at most 100 characters.", Extra::run([format!("{P} set {slug} font inter")])));
+    }
+    let unescaped = super::css_color::without_css_escapes(&value);
+    if value.is_empty() || jsr::test(r"[;{}<>\\\n]", "", &unescaped) || !value.split(',').all(|f| family(jsr::trim(f))) {
+        let values = tables::dial("font").map(|d| d.values.clone()).unwrap_or_default();
+        return Err(refuse(
+            "ERR_THEME_BAD_VALUE",
+            &format!("\"{v}\" is not a font: give a preset ({values}) or a family list such as \"Inter, sans-serif\"."),
+            Extra::run([format!("{P} set {slug} font inter")]),
+        ));
+    }
+    s.insert("value".into(), Value::String(value));
+    Ok(())
+}
+
+/// The note a font setting keeps when a family kept as typed is near a
+/// font a system ships, or ends in a weight or style word.
+fn font_note(slug: &str, value: &str, project: &super::cache::ThemeProject) -> Option<String> {
+    let mut near = vec![];
+    super::font::font_list_problem(value, project, true, &mut near);
+    if near.is_empty() {
+        return None;
+    }
+    Some(
+        near.iter()
+            .map(|n| {
+                format!(
+                    "\"{}\" is kept as typed: the editor does not know that family, and {}; if {} meant: {P} set {slug} font {}{}",
+                    n.name,
+                    match &n.words {
+                        Some(w) => format!("its last words ({w}) name a {}", if n.rung.is_some() { "weight" } else { "style" }),
+                        None => "a font a system ships is spelled near it".to_string(),
+                    },
+                    match &n.words {
+                        Some(w) => format!("{w} was"),
+                        None => "that was".to_string(),
+                    },
+                    quote_command_argument(&value.replacen(&n.name, &n.near, 1)),
+                    n.rung.as_ref().map(|r| format!(" and {P} set {slug} headings {r}")).unwrap_or_default()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; "),
+    )
 }

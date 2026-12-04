@@ -315,9 +315,9 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Sett
         return Err(e);
     }
     let mut data_mode = "both".to_string();
-    let made = match apply_new_settings(&name, like.as_deref(), &mut data_mode, settings, png, fixed_base) {
+    let made = match apply_new_settings(&name, like.as_deref(), &mut data_mode, settings, png, fixed_base, Some(ctx.project.clone())) {
         Ok(m) => m,
-        Err(e) => return Err(follow_new_line(e, &name, like.as_deref(), &data_mode)?),
+        Err(e) => return Err(follow_new_line(e, &name, like.as_deref(), &data_mode, &ctx.project)?),
     };
     if check {
         return Ok(None);
@@ -386,7 +386,7 @@ pub fn vet_new_lines(e: Fail, cwd: &Path, typed: &Settings, like: Option<&str>) 
             super::base::base_check(&ctx.project, None)?;
         }
         let mut mode = "both".to_string();
-        match apply_new_settings(slug, base, &mut mode, &settings, png, line_like) {
+        match apply_new_settings(slug, base, &mut mode, &settings, png, line_like, Some(ctx.project.clone())) {
             Ok(_) => Ok(None),
             Err(Fail::A(e)) => Ok(Some(Fail::A(e))),
             Err(other) => Err(other),
@@ -612,7 +612,7 @@ fn repaired_new_settings(cwd: &Path, like: &str, settings: &Settings, png: bool)
 
 /// `applyNewSettings(ctx, slug, data, settings, png, likeFlag)`: the dial
 /// settings of `new`, checked one at a time in dial order (mode first).
-fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settings: &Settings, png: bool, like_flag: Option<&str>) -> R<Vec<super::types::Setting>> {
+fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settings: &Settings, png: bool, like_flag: Option<&str>, project: Option<std::rc::Rc<super::cache::ThemeProject>>) -> R<Vec<super::types::Setting>> {
     let mut made: Vec<super::types::Setting> = vec![];
     let dials: Vec<String> = tables::dials().keys().cloned().collect();
     for (thing, v) in settings {
@@ -631,7 +631,7 @@ fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settin
     let mut order = vec!["mode".to_string()];
     order.extend(dials.iter().filter(|d| *d != "mode").cloned());
     let mut seen: Vec<(String, String)> = vec![];
-    let mut data = super::check::Data { mode: mode.clone(), dials: vec![] };
+    let mut data = super::check::Data { mode: mode.clone(), dials: vec![], project };
     for thing in &order {
         let Some(values) = get(settings, thing) else { continue };
         for (index, value) in values.iter().enumerate() {
@@ -878,7 +878,7 @@ fn new_color_pair(e: Fail, slug: &str, settings: &Settings, like: Option<&str>, 
 
 /// `followNewLine(e, ctx, slug, data)`: the first `new` line a refusal
 /// offers, followed through its own refusals' repairs.
-fn follow_new_line(e: Fail, slug: &str, like: Option<&str>, mode: &str) -> R<Fail> {
+fn follow_new_line(e: Fail, slug: &str, like: Option<&str>, mode: &str, project: &std::rc::Rc<super::cache::ThemeProject>) -> R<Fail> {
     let Fail::A(mut a) = e else { return Ok(e) };
     let prefix = format!("{P} new {slug}");
     let is_new = |n: &str| n == prefix || n.starts_with(&format!("{prefix} "));
@@ -909,7 +909,7 @@ fn follow_new_line(e: Fail, slug: &str, like: Option<&str>, mode: &str) -> R<Fai
             j += 1;
         }
         let mut m = mode.to_string();
-        match apply_new_settings(slug, like, &mut m, &settings, png, line_like.as_deref().or(like)) {
+        match apply_new_settings(slug, like, &mut m, &settings, png, line_like.as_deref().or(like), Some(project.clone())) {
             Ok(_) => Ok(None),
             Err(Fail::A(e)) => Ok(Some(e)),
             Err(other) => Err(other),

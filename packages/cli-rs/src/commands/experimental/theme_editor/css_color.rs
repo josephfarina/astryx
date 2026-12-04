@@ -756,3 +756,8 @@ pub fn ratio(a: &Rgb, b: &Rgb) -> f64 {
     let (x, y) = (luminance(&hex(a)), luminance(&hex(b)));
     (x.max(y) + 0.05) / (x.min(y) + 0.05)
 }
+
+/// `withoutCssEscapes(v)`: each CSS escape as one plain character.
+pub fn without_css_escapes(v: &str) -> String {
+    jsr::replace(r"\\(?:[0-9a-fA-F]{1,6}[ \t]?|[^\n\r\f0-9a-fA-F])", "g", v, "x")
+}

@@ -2130,6 +2130,847 @@
   "overlays",
   "pages"
  ],
+ "fonts": {
+  "system": [
+   "system-ui",
+   "-apple-system, \"Segoe UI\", Roboto, sans-serif"
+  ],
+  "tahoma": [
+   "Tahoma",
+   "Verdana, \"Segoe UI\", sans-serif"
+  ],
+  "verdana": [
+   "Verdana",
+   "Tahoma, sans-serif"
+  ],
+  "segoe": [
+   "Segoe UI",
+   "Tahoma, sans-serif"
+  ],
+  "helvetica": [
+   "Helvetica",
+   "Arial, sans-serif"
+  ],
+  "georgia": [
+   "Georgia",
+   "\"Times New Roman\", serif"
+  ],
+  "serif": [
+   "Georgia",
+   "\"Times New Roman\", serif"
+  ],
+  "mono": [
+   "ui-monospace",
+   "\"SF Mono\", Menlo, Consolas, monospace"
+  ],
+  "courier": [
+   "Courier New",
+   "Courier, monospace"
+  ],
+  "rounded": [
+   "Nunito",
+   "\"Varela Round\", system-ui, sans-serif"
+  ],
+  "comic": [
+   "Comic Sans MS",
+   "\"Comic Neue\", cursive"
+  ]
+ },
+ "openFonts": {
+  "inter": {
+   "family": "Inter",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/inter"
+  },
+  "roboto": {
+   "family": "Roboto",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/roboto"
+  },
+  "poppins": {
+   "family": "Poppins",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/poppins"
+  },
+  "figtree": {
+   "family": "Figtree",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/figtree"
+  },
+  "dm-sans": {
+   "family": "DM Sans",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/dm-sans"
+  },
+  "manrope": {
+   "family": "Manrope",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/manrope"
+  },
+  "space-grotesk": {
+   "family": "Space Grotesk",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/space-grotesk"
+  },
+  "ibm-plex-sans": {
+   "family": "IBM Plex Sans",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/ibm-plex-sans"
+  },
+  "ibm-plex-mono": {
+   "family": "IBM Plex Mono",
+   "fallbacks": "ui-monospace, monospace",
+   "pkg": "@fontsource/ibm-plex-mono"
+  },
+  "jetbrains-mono": {
+   "family": "JetBrains Mono",
+   "fallbacks": "ui-monospace, monospace",
+   "pkg": "@fontsource/jetbrains-mono"
+  },
+  "nunito": {
+   "family": "Nunito",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/nunito"
+  },
+  "source-serif": {
+   "family": "Source Serif 4",
+   "fallbacks": "Georgia, serif",
+   "pkg": "@fontsource/source-serif-4"
+  },
+  "mona-sans": {
+   "family": "Mona Sans",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/mona-sans"
+  },
+  "geist": {
+   "family": "Geist Sans",
+   "fallbacks": "system-ui, sans-serif",
+   "pkg": "@fontsource/geist-sans"
+  },
+  "geist-mono": {
+   "family": "Geist Mono",
+   "fallbacks": "ui-monospace, monospace",
+   "pkg": "@fontsource/geist-mono"
+  }
+ },
+ "cssWideKeywords": [
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "revert-layer",
+  "default"
+ ],
+ "fontGenerics": [
+  "serif",
+  "sans-serif",
+  "monospace",
+  "system-ui",
+  "cursive",
+  "fantasy",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded"
+ ],
+ "systemFamilies": [
+  "helvetica",
+  "arial",
+  "arial black",
+  "courier",
+  "courier new",
+  "georgia",
+  "times",
+  "times new roman",
+  "verdana",
+  "tahoma",
+  "trebuchet ms",
+  "impact",
+  "comic sans ms",
+  "-apple-system",
+  "helvetica neue",
+  "apple color emoji",
+  "menlo",
+  "palatino",
+  "gill sans",
+  "snell roundhand",
+  "avenir",
+  "avenir next",
+  "avenir next condensed",
+  "optima",
+  "futura",
+  "didot",
+  "baskerville",
+  "bodoni 72",
+  "hoefler text",
+  "american typewriter",
+  "cochin",
+  "copperplate",
+  "rockwell",
+  "marker felt",
+  "noteworthy",
+  "chalkboard se",
+  "chalkduster",
+  "zapfino",
+  "papyrus",
+  "arial rounded mt bold",
+  "pingfang sc",
+  "pingfang tc",
+  "pingfang hk",
+  "hiragino sans",
+  "hiragino mincho pron",
+  "apple sd gothic neo",
+  "arial narrow",
+  "andale mono",
+  "blinkmacsystemfont",
+  "monaco",
+  "lucida grande",
+  "geneva",
+  "big caslon",
+  "iowan old style",
+  "athelas",
+  "seravek",
+  "skia",
+  "superclarendon",
+  "chalkboard",
+  "apple chancery",
+  "herculanum",
+  "phosphate",
+  "trattatello",
+  "hiragino sans gb",
+  "hiragino kaku gothic pron",
+  "segoe ui",
+  "segoe ui emoji",
+  "segoe ui symbol",
+  "segoe ui historic",
+  "segoe ui light",
+  "segoe ui semilight",
+  "segoe ui semibold",
+  "segoe ui black",
+  "segoe ui variable",
+  "segoe ui variable display",
+  "segoe ui variable text",
+  "segoe ui variable small",
+  "segoe print",
+  "segoe script",
+  "segoe fluent icons",
+  "segoe mdl2 assets",
+  "consolas",
+  "cambria",
+  "cambria math",
+  "calibri",
+  "calibri light",
+  "candara",
+  "corbel",
+  "constantia",
+  "bahnschrift",
+  "sitka",
+  "sitka text",
+  "sitka small",
+  "sitka heading",
+  "sitka display",
+  "sitka banner",
+  "sitka subheading",
+  "franklin gothic medium",
+  "gabriola",
+  "ebrima",
+  "gadugi",
+  "ink free",
+  "javanese text",
+  "leelawadee ui",
+  "lucida console",
+  "lucida sans unicode",
+  "microsoft sans serif",
+  "mv boli",
+  "myanmar text",
+  "nirmala ui",
+  "palatino linotype",
+  "sylfaen",
+  "symbol",
+  "webdings",
+  "wingdings",
+  "marlett",
+  "brush script mt",
+  "old english text mt",
+  "microsoft yahei",
+  "microsoft yahei ui",
+  "microsoft jhenghei",
+  "microsoft jhenghei ui",
+  "simsun",
+  "simhei",
+  "nsimsun",
+  "meiryo",
+  "yu gothic",
+  "yu mincho",
+  "ms gothic",
+  "ms mincho",
+  "malgun gothic",
+  "微软雅黑",
+  "宋体",
+  "黑体",
+  "roboto",
+  "noto color emoji",
+  "noto sans",
+  "noto serif",
+  "noto sans mono",
+  "liberation mono",
+  "liberation sans",
+  "liberation serif",
+  "dejavu sans",
+  "dejavu sans mono",
+  "cantarell",
+  "ubuntu",
+  "ubuntu mono",
+  "sf pro",
+  "sf pro text",
+  "sf pro display",
+  "sf pro rounded",
+  "sf compact",
+  "sf compact text",
+  "sf compact display",
+  "sf compact rounded",
+  "sf mono",
+  "new york",
+  "sfmono-regular"
+ ],
+ "oneSystemFamilies": [
+  [
+   "-apple-system",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "helvetica neue",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "apple color emoji",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "menlo",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "palatino",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "gill sans",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "snell roundhand",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "avenir",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "avenir next",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "avenir next condensed",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "optima",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "futura",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "didot",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "baskerville",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "bodoni 72",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "hoefler text",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "american typewriter",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "cochin",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "copperplate",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "rockwell",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "marker felt",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "noteworthy",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "chalkboard se",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "chalkduster",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "zapfino",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "papyrus",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "arial rounded mt bold",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "pingfang sc",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "pingfang tc",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "pingfang hk",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "hiragino sans",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "hiragino mincho pron",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "apple sd gothic neo",
+   "Apple platforms (macOS, iOS and iPadOS)"
+  ],
+  [
+   "arial narrow",
+   "macOS"
+  ],
+  [
+   "andale mono",
+   "macOS"
+  ],
+  [
+   "blinkmacsystemfont",
+   "macOS"
+  ],
+  [
+   "monaco",
+   "macOS"
+  ],
+  [
+   "lucida grande",
+   "macOS"
+  ],
+  [
+   "geneva",
+   "macOS"
+  ],
+  [
+   "big caslon",
+   "macOS"
+  ],
+  [
+   "iowan old style",
+   "macOS"
+  ],
+  [
+   "athelas",
+   "macOS"
+  ],
+  [
+   "seravek",
+   "macOS"
+  ],
+  [
+   "skia",
+   "macOS"
+  ],
+  [
+   "superclarendon",
+   "macOS"
+  ],
+  [
+   "chalkboard",
+   "macOS"
+  ],
+  [
+   "apple chancery",
+   "macOS"
+  ],
+  [
+   "herculanum",
+   "macOS"
+  ],
+  [
+   "phosphate",
+   "macOS"
+  ],
+  [
+   "trattatello",
+   "macOS"
+  ],
+  [
+   "hiragino sans gb",
+   "macOS"
+  ],
+  [
+   "hiragino kaku gothic pron",
+   "macOS"
+  ],
+  [
+   "segoe ui",
+   "Windows"
+  ],
+  [
+   "segoe ui emoji",
+   "Windows"
+  ],
+  [
+   "segoe ui symbol",
+   "Windows"
+  ],
+  [
+   "segoe ui historic",
+   "Windows"
+  ],
+  [
+   "segoe ui light",
+   "Windows"
+  ],
+  [
+   "segoe ui semilight",
+   "Windows"
+  ],
+  [
+   "segoe ui semibold",
+   "Windows"
+  ],
+  [
+   "segoe ui black",
+   "Windows"
+  ],
+  [
+   "segoe ui variable",
+   "Windows"
+  ],
+  [
+   "segoe ui variable display",
+   "Windows"
+  ],
+  [
+   "segoe ui variable text",
+   "Windows"
+  ],
+  [
+   "segoe ui variable small",
+   "Windows"
+  ],
+  [
+   "segoe print",
+   "Windows"
+  ],
+  [
+   "segoe script",
+   "Windows"
+  ],
+  [
+   "segoe fluent icons",
+   "Windows"
+  ],
+  [
+   "segoe mdl2 assets",
+   "Windows"
+  ],
+  [
+   "consolas",
+   "Windows"
+  ],
+  [
+   "cambria",
+   "Windows"
+  ],
+  [
+   "cambria math",
+   "Windows"
+  ],
+  [
+   "calibri",
+   "Windows"
+  ],
+  [
+   "calibri light",
+   "Windows"
+  ],
+  [
+   "candara",
+   "Windows"
+  ],
+  [
+   "corbel",
+   "Windows"
+  ],
+  [
+   "constantia",
+   "Windows"
+  ],
+  [
+   "bahnschrift",
+   "Windows"
+  ],
+  [
+   "sitka",
+   "Windows"
+  ],
+  [
+   "sitka text",
+   "Windows"
+  ],
+  [
+   "sitka small",
+   "Windows"
+  ],
+  [
+   "sitka heading",
+   "Windows"
+  ],
+  [
+   "sitka display",
+   "Windows"
+  ],
+  [
+   "sitka banner",
+   "Windows"
+  ],
+  [
+   "sitka subheading",
+   "Windows"
+  ],
+  [
+   "franklin gothic medium",
+   "Windows"
+  ],
+  [
+   "gabriola",
+   "Windows"
+  ],
+  [
+   "ebrima",
+   "Windows"
+  ],
+  [
+   "gadugi",
+   "Windows"
+  ],
+  [
+   "ink free",
+   "Windows"
+  ],
+  [
+   "javanese text",
+   "Windows"
+  ],
+  [
+   "leelawadee ui",
+   "Windows"
+  ],
+  [
+   "lucida console",
+   "Windows"
+  ],
+  [
+   "lucida sans unicode",
+   "Windows"
+  ],
+  [
+   "microsoft sans serif",
+   "Windows"
+  ],
+  [
+   "mv boli",
+   "Windows"
+  ],
+  [
+   "myanmar text",
+   "Windows"
+  ],
+  [
+   "nirmala ui",
+   "Windows"
+  ],
+  [
+   "palatino linotype",
+   "Windows"
+  ],
+  [
+   "sylfaen",
+   "Windows"
+  ],
+  [
+   "symbol",
+   "Windows"
+  ],
+  [
+   "webdings",
+   "Windows"
+  ],
+  [
+   "wingdings",
+   "Windows"
+  ],
+  [
+   "marlett",
+   "Windows"
+  ],
+  [
+   "brush script mt",
+   "Windows"
+  ],
+  [
+   "old english text mt",
+   "Windows"
+  ],
+  [
+   "microsoft yahei",
+   "Windows"
+  ],
+  [
+   "microsoft yahei ui",
+   "Windows"
+  ],
+  [
+   "microsoft jhenghei",
+   "Windows"
+  ],
+  [
+   "microsoft jhenghei ui",
+   "Windows"
+  ],
+  [
+   "simsun",
+   "Windows"
+  ],
+  [
+   "simhei",
+   "Windows"
+  ],
+  [
+   "nsimsun",
+   "Windows"
+  ],
+  [
+   "meiryo",
+   "Windows"
+  ],
+  [
+   "yu gothic",
+   "Windows"
+  ],
+  [
+   "yu mincho",
+   "Windows"
+  ],
+  [
+   "ms gothic",
+   "Windows"
+  ],
+  [
+   "ms mincho",
+   "Windows"
+  ],
+  [
+   "malgun gothic",
+   "Windows"
+  ],
+  [
+   "微软雅黑",
+   "Windows"
+  ],
+  [
+   "宋体",
+   "Windows"
+  ],
+  [
+   "黑体",
+   "Windows"
+  ],
+  [
+   "roboto",
+   "Android and ChromeOS"
+  ],
+  [
+   "noto color emoji",
+   "Android and ChromeOS"
+  ],
+  [
+   "noto sans",
+   "Android, ChromeOS and Linux"
+  ],
+  [
+   "noto serif",
+   "Android, ChromeOS and Linux"
+  ],
+  [
+   "noto sans mono",
+   "Android, ChromeOS and Linux"
+  ],
+  [
+   "liberation mono",
+   "Linux"
+  ],
+  [
+   "liberation sans",
+   "Linux"
+  ],
+  [
+   "liberation serif",
+   "Linux"
+  ],
+  [
+   "dejavu sans",
+   "Linux"
+  ],
+  [
+   "dejavu sans mono",
+   "Linux"
+  ],
+  [
+   "cantarell",
+   "Linux"
+  ],
+  [
+   "ubuntu",
+   "Linux"
+  ],
+  [
+   "ubuntu mono",
+   "Linux"
+  ]
+ ],
  "cssProperties": [
   "accent-color",
   "align-content",
