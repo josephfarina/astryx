@@ -63,8 +63,28 @@ fn first_error(source: &str, dialect: Dialect, ts: bool, jsx: bool) -> Option<Fo
         }
     }
     let first = ret.diagnostics.iter().find(|d| !lenient(&d.message));
+    let spans = |d: &oxc::diagnostics::OxcDiagnostic| -> Vec<(usize, usize)> { d.labels.iter().map(|l| (l.offset() as usize, l.len() as usize)).collect() };
     let (message, labels): (String, Vec<(usize, usize)>) = match first {
-        Some(d) => (d.message.to_string(), d.labels.iter().map(|l| (l.offset() as usize, l.len() as usize)).collect()),
+        Some(d) => {
+            let parse_at = spans(d).first().map(|l| l.0).unwrap_or(0);
+            // babel stops at the first error in the source, and it checks
+            // labels while it parses: a label error before oxc's parse error
+            // is the one babel reports.
+            let earlier = if dialect == Dialect::Jiti {
+                SemanticBuilder::new()
+                    .with_check_syntax_error(true)
+                    .build(&ret.program)
+                    .diagnostics
+                    .into_iter()
+                    .find(|e| babel_checks_while_parsing(&e.message) && spans(e).first().is_some_and(|l| l.0 < parse_at))
+            } else {
+                None
+            };
+            match earlier {
+                Some(e) => (e.message.to_string(), spans(&e)),
+                None => (d.message.to_string(), spans(d)),
+            }
+        }
         None => {
             let sem = SemanticBuilder::new().with_check_syntax_error(true).build(&ret.program);
             let d = sem.diagnostics.into_iter().next()?;
@@ -770,6 +790,15 @@ fn regex_can_start(src: &str, prev: Option<(usize, usize)>) -> bool {
     }
 }
 
+/// The label errors babel raises while it parses (oxc finds them after).
+fn babel_checks_while_parsing(message: &str) -> bool {
+    message.starts_with("Use of undefined label")
+        || message.starts_with("Jump target cannot cross function boundary")
+        || message.starts_with("Illegal break statement")
+        || message.starts_with("Illegal continue statement")
+        || (message.starts_with("Label `") && message.ends_with("has already been declared"))
+}
+
 /// Where babel stops `a ?? b && c` (MixingCoalesceWithLogical): the first
 /// `??`, `&&` or `||` outside brackets in the span that mixes with an
 /// earlier one of the other kind.
@@ -798,9 +827,73 @@ fn mixed_logical_at(src: &str, start: usize, len: usize) -> Option<usize> {
     None
 }
 
-/// The innermost bracket still open at the end of `src`, with the token
-/// before it.
-fn open_bracket_at_end(src: &str) -> Option<(char, Option<String>)> {
+/// Is the string literal at `at` (its quote) cut off by a line end or the
+/// end of the source?
+fn string_unterminated(src: &str, at: usize) -> bool {
+    let b = src.as_bytes();
+    let end = skip_quoted(b, at);
+    end > b.len() || b.get(end - 1) != Some(&b[at]) || end - 1 == at
+}
+
+/// A `break label` or `continue label` that ends the source and names no
+/// enclosing label (for `continue`, no enclosing labeled loop): babel's
+/// "Unsyntactic" error at the statement, which it raises before it reaches
+/// the end of the source.
+fn unsyntactic_jump_at_end(src: &str) -> Option<(String, usize)> {
+    let tokens = lex(src, 0, src.len());
+    let text = |k: usize| &src[tokens[k].0..tokens[k].1];
+    let mut last = tokens.len().checked_sub(1)?;
+    if text(last) == ";" {
+        last = last.checked_sub(1)?;
+    }
+    let kw = text(last.checked_sub(1)?);
+    let name = text(last);
+    if !(kw == "break" || kw == "continue") || !name.starts_with(is_id_start) || KEYWORDS.contains(&name) {
+        return None;
+    }
+    // Labels whose statement is still open: (name, bracket depth, labels a loop, entered).
+    let mut labels: Vec<(&str, usize, bool, bool)> = Vec::new();
+    let mut depth = 0usize;
+    for k in 0..last - 1 {
+        match text(k) {
+            "(" | "[" | "{" => {
+                depth += 1;
+                for l in labels.iter_mut().filter(|l| depth > l.1) {
+                    l.3 = true;
+                }
+            }
+            ")" | "]" | "}" => {
+                depth = depth.saturating_sub(1);
+                labels.retain(|l| !(l.3 && depth <= l.1 && text(k) == "}"));
+            }
+            ":" if k > 0 && text(k - 1).starts_with(is_id_start) && (k < 2 || matches!(text(k - 2), ";" | "{" | "}" | ")" | ":")) => {
+                let iteration = k + 1 < tokens.len() && matches!(text(k + 1), "for" | "while" | "do");
+                labels.push((text(k - 1), depth, iteration, false));
+            }
+            _ => {}
+        }
+    }
+    let found = labels.iter().any(|l| l.0 == name && (kw == "break" || l.2));
+    if found {
+        return None;
+    }
+    Some((format!("Unsyntactic {kw}."), tokens[last - 1].0))
+}
+
+/// Can the token `t` end an expression (so a list may go on after it)?
+fn ends_value(t: &str) -> bool {
+    if t.starts_with(is_id_start) {
+        return !KEYWORDS.contains(&t) || matches!(t, "this" | "null" | "true" | "false" | "super");
+    }
+    matches!(t, ")" | "]" | "}" | "++" | "--") || t.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '\'' | '"' | '`' | '/' | '.'))
+}
+
+/// babel's message where the source ends inside a bracket: a list (object
+/// literal, array, arguments, parenthesized expression, import or export
+/// names) after a complete item expects a comma; a computed member and a
+/// statement header expect their closing bracket; anything else is an
+/// unexpected token.
+fn babel_at_eof(src: &str) -> Option<String> {
     let tokens = lex(src, 0, src.len());
     let mut stack: Vec<usize> = Vec::new();
     for (k, (s, e)) in tokens.iter().enumerate() {
@@ -812,20 +905,46 @@ fn open_bracket_at_end(src: &str) -> Option<(char, Option<String>)> {
             _ => {}
         }
     }
-    let k = *stack.last()?;
-    let (s, _) = tokens[k];
-    let prev = k.checked_sub(1).map(|p| src[tokens[p].0..tokens[p].1].to_string());
-    Some((src[s..].chars().next()?, prev))
-}
-
-/// Does a `{` after the token `prev` open an object literal (not a block,
-/// a function body or a class body)?
-fn brace_opens_object(prev: Option<&str>) -> bool {
-    let Some(t) = prev else { return false };
-    if t.starts_with(is_id_start) {
-        return matches!(t, "return" | "typeof" | "instanceof" | "in" | "of" | "delete" | "void" | "throw" | "case" | "yield" | "await");
+    let open = *stack.last()?;
+    let text = |k: usize| &src[tokens[k].0..tokens[k].1];
+    let bracket = text(open);
+    let prev = open.checked_sub(1).map(text);
+    let last = tokens.len() - 1;
+    let unexpected = Some("Unexpected token".to_string());
+    if last == open || !ends_value(text(last)) {
+        return unexpected;
     }
-    !matches!(t, ")" | "]" | "}" | "{" | ";" | "=>") && !t.starts_with(|c: char| c.is_ascii_digit() || c == '\'' || c == '"' || c == '`')
+    let comma = Some("Unexpected token, expected \",\"".to_string());
+    let prev_ends_value = prev.is_some_and(|p| ends_value(p) && p != "}");
+    match bracket {
+        "{" => {
+            let list = match prev {
+                Some("export" | "import") => true,
+                Some(p) if p.starts_with(is_id_start) => matches!(p, "return" | "typeof" | "instanceof" | "in" | "of" | "delete" | "void" | "throw" | "case" | "yield" | "await"),
+                Some(p) => !matches!(p, ")" | "]" | "}" | "{" | ";" | "=>") && !p.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '\'' | '"' | '`')),
+                None => false,
+            };
+            if !list {
+                return unexpected;
+            }
+            // A key alone: an identifier reads as shorthand; any other key
+            // needs its value.
+            let before_last = text(last - 1);
+            if (before_last == "{" || before_last == ",") && !text(last).starts_with(is_id_start) {
+                return unexpected;
+            }
+            comma
+        }
+        "[" if prev_ends_value => {
+            Some("Unexpected token, expected \"]\"".to_string())
+        }
+        "[" => comma,
+        "(" if matches!(prev, Some("if" | "while" | "for" | "switch" | "catch" | "with")) => {
+            Some("Unexpected token, expected \")\"".to_string())
+        }
+        "(" => comma,
+        _ => unexpected,
+    }
 }
 
 fn babel_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize) -> (String, usize) {
@@ -846,6 +965,28 @@ fn babel_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize)
     if m.starts_with("Invalid Character") || m.starts_with("Invalid character") {
         let c = src[at..].chars().next().unwrap_or(' ');
         return (format!("Unexpected character '{c}'."), at);
+    }
+    if m.starts_with("Use of undefined label") || m.starts_with("Jump target cannot cross function boundary") {
+        // babel: a `break` or `continue` whose label no enclosing statement
+        // of the function has, at the statement.
+        let kw = word_before(src, at);
+        if kw == "break" || kw == "continue" {
+            let start = src[..at].trim_end().len() - kw.len();
+            return (format!("Unsyntactic {kw}."), start);
+        }
+    }
+    if m.starts_with("Illegal break statement") {
+        return ("Unsyntactic break.".into(), at);
+    }
+    if m.starts_with("Illegal continue statement") {
+        return ("Unsyntactic continue.".into(), at);
+    }
+    if m.starts_with("Label `") && m.ends_with("has already been declared") {
+        let name = quoted_name(m).unwrap_or_default();
+        return (format!("Label '{name}' is already declared."), labels.get(1).map(|l| l.0).unwrap_or(at));
+    }
+    if m.starts_with("Expected `") && matches!(src[at..].chars().next(), Some('\'' | '"')) && string_unterminated(src, at) {
+        return ("Unterminated string constant.".into(), at);
     }
     if m.starts_with("Logical expressions and coalesce expressions cannot be mixed") {
         let (start, len) = labels.first().copied().unwrap_or((at, 0));
@@ -870,16 +1011,38 @@ fn babel_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize)
     if m == "Unexpected token" && word_before(src, at) == "export" && matches!(token_at(src, at), Tok::Ident(_)) {
         return ("Unexpected token, expected \"{\"".into(), at);
     }
-    if m == "Expected `}` but found `EOF`" {
-        // babel reads the next property of an object literal after a comma.
-        if let Some(('{', prev)) = open_bracket_at_end(src) {
-            if brace_opens_object(prev.as_deref()) {
-                return ("Unexpected token, expected \",\"".into(), at);
-            }
+    if m.starts_with("Expected `") && m.ends_with("but found `EOF`") {
+        // babel checks a `break` or `continue` label before it reaches the end.
+        if let Some((msg, pos)) = unsyntactic_jump_at_end(src) {
+            return (msg, pos);
+        }
+        if let Some(msg) = babel_at_eof(src) {
+            return (msg, at);
         }
     }
     if m.starts_with("Missing initializer in const declaration") {
-        return ("Missing initializer in const declaration.".into(), at + labels.first().map(|l| l.1).unwrap_or(0));
+        // babel stops at the end of the declarator: after its type
+        // annotation, when it has one.
+        let id_end = at + labels.first().map(|l| l.1).unwrap_or(0);
+        let tokens = lex(src, id_end, src.len());
+        if tokens.first().is_some_and(|t| &src[t.0..t.1] == ":") {
+            let mut depth = 0i32;
+            let mut end = tokens[0].1;
+            for (k, t) in tokens.iter().enumerate().skip(1) {
+                let tok = &src[t.0..t.1];
+                if depth == 0 && k > 1 && matches!(tok, ";" | "," | ")" | "}") {
+                    break;
+                }
+                match tok {
+                    "(" | "[" | "{" | "<" => depth += 1,
+                    ")" | "]" | "}" | ">" => depth -= 1,
+                    _ => {}
+                }
+                end = t.1;
+            }
+            return ("Missing initializer in const declaration.".into(), end);
+        }
+        return ("Missing initializer in const declaration.".into(), id_end);
     }
     if m.starts_with("Invalid assignment in object literal") {
         let eq = src[at..].find('=').map(|i| at + i).unwrap_or(at);
