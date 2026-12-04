@@ -1116,6 +1116,10 @@ fn babel_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize)
     if m == "Unexpected token" && word_before(src, at) == "export" && matches!(token_at(src, at), Tok::Ident(_)) {
         return ("Unexpected token, expected \"{\"".into(), at);
     }
+    if m.starts_with("Unexpected end of file") && src[..at].trim_end().ends_with('#') {
+        // babel stops at a `#` that starts no private name.
+        return ("Unexpected token".into(), src[..at].trim_end().len() - 1);
+    }
     if m == "Expected `(` but found `EOF`" {
         return ("Unexpected token, expected \"(\"".into(), at);
     }
