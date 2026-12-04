@@ -52,9 +52,8 @@ pub struct ThemeData {
     pub entry_notes: Option<Vec<String>>,
 }
 
-/// What a build step writes, recorded for a rollback (`ctx.wrote`): each
-/// file and what it held before (None: it was not there).
-pub type Wrote = indexmap::IndexMap<std::path::PathBuf, Option<Vec<u8>>>;
+/// What a run wrote (`ctx.wrote`): see `files::Wrote`.
+pub type Wrote = super::files::Wrote;
 
 /// The base theme as `baseResolved` gives it: `{light, dark, components,
 /// onDark}`, each token map name to value.

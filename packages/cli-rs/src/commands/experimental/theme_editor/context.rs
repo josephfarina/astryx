@@ -36,6 +36,15 @@ pub struct CtxRun {
     pub derived: Option<crate::json::Value>,
     /// `{sheet}` when a --png takes the pictures again after the build.
     pub takes_pictures: Option<Option<String>>,
+    /// `ctx.unchecked` as a change sets it once it is saved (`??=`).
+    pub unchecked: Option<String>,
+}
+
+impl Ctx {
+    /// `ctx.unchecked`: why the change is not checked, if it is not.
+    pub fn unchecked_now(&self) -> Option<String> {
+        self.unchecked.clone().or_else(|| self.run.borrow().unchecked.clone())
+    }
 }
 
 /// `isRenderFailure(e)`.

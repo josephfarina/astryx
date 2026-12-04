@@ -632,7 +632,7 @@ pub fn render_preview(ctx: &Ctx, slug: &str, data: &ThemeData) -> R<String> {
     let theme = super::writer::theme_imports(ctx, slug, data, &super::parts::render_dir(project))?;
     let sides = super::media::media_surface_sides(ctx, slug, data)?;
     let page = with_render_key(&super::media::settle_media_sides(&html, &sides, &theme.mode), &key);
-    super::files::write_whole(ctx, &out, &page)?;
+    super::files::write_whole(&out, &page)?;
     Ok(super::settings::shown(&project.cwd, &out))
 }
 

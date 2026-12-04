@@ -52,7 +52,7 @@ fn mark_sheet_stale(ctx: &Ctx, file: &Path, slug: &str, cwd: &Path) -> bool {
     if made.is_some() && made == build_hash(cwd, slug) {
         if html.contains(STALE_MARK) {
             let clean = jsr::replace(&format!("{}<div[^>]*>[\\s\\S]*?</div>", jsr::escape(STALE_MARK)), "", &html, "");
-            let _ = super::files::write_whole(ctx, file, &clean);
+            let _ = super::files::write_whole(file, &clean);
         }
         return false;
     }
@@ -70,7 +70,7 @@ fn mark_sheet_stale(ctx: &Ctx, file: &Path, slug: &str, cwd: &Path) -> bool {
     } else {
         format!("{banner}{html}")
     };
-    let _ = super::files::write_whole(ctx, file, &next);
+    let _ = super::files::write_whole(file, &next);
     true
 }
 
@@ -79,7 +79,7 @@ fn mark_sheet_stale(ctx: &Ctx, file: &Path, slug: &str, cwd: &Path) -> bool {
 pub fn preview_after(ctx: &Ctx, slug: &str, data: &ThemeData, png: bool) -> R<Map<String, Value>> {
     let cwd = &ctx.project.cwd;
     let mut preview: Option<String> = None;
-    let mut cause = ctx.unchecked.clone();
+    let mut cause = ctx.unchecked_now();
     let f = theme_files(cwd, slug);
     let in_way = page_in_the_way(&f.preview).filter(|k| ["file", "link", "other"].contains(k));
     if let Some(k) = in_way {

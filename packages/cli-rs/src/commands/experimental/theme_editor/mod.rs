@@ -5,6 +5,7 @@
 pub mod adapter;
 pub mod after;
 pub mod base;
+pub mod built;
 pub mod cache;
 pub mod catalog;
 pub mod check;
