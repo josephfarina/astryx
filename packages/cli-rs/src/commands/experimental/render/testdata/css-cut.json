@@ -1,5 +1,5 @@
 {"inputs": {"files":{},"dirs":[]},
-"fixtures": "fixtures-cf8b9eb795a2",
+"fixtures": "fixtures-a28a51cdf2ee",
 "value": [
 {"file":"<fixtures>/app/node_modules/@astryxdesign/core/dist/astryx.css","layer":"@layer reset, astryx-base, astryx-theme;"},
 {"file":"<fixtures>/app/node_modules/@astryxdesign/core/dist/astryx.css","every":0,"result":{"sha256":"12e10cb0790f6210"}},

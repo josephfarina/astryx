@@ -1,5 +1,5 @@
 {"inputs": {"files":{},"dirs":[]},
-"fixtures": "fixtures-cf8b9eb795a2",
+"fixtures": "fixtures-a28a51cdf2ee",
 "value": [
 {"file":"<repo>/packages/cli/assets/icons/definitions/activity.doc.mjs","type":"IconDefinitionDoc","data":true,"result":{"sha256":"269305c79076eeb8","value":{"value":{"type":"icon-definition","name":"activity","description":"Activity or live status over time.","words":["pulse","live"]}}}},
 {"file":"<repo>/packages/cli/assets/icons/definitions/add.doc.mjs","type":"IconDefinitionDoc","data":true,"result":{"sha256":"58fcfc832ba62fb6"}},
