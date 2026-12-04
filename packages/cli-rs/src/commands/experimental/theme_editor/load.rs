@@ -823,11 +823,24 @@ fn refuse_unreadable(cwd: &Path, files: &[std::path::PathBuf]) -> R<()> {
                 "ERR_FILE_EXISTS",
             ));
         }
-        if std::fs::OpenOptions::new().read(true).write(true).open(file).is_err() {
-            return not_cloned("experimental theme editor: a built file without read and write permission");
+        if let Err(e) = std::fs::OpenOptions::new().read(true).write(true).open(file) {
+            let code = match errno_name(&e) {
+                "unknown error" => "EACCES",
+                c => c,
+            };
+            return Err(aerr(
+                format!("{rel} cannot be read or replaced ({code}: its permissions), so the theme cannot be built. Give yourself read and write permission on it (chmod u+rw {rel}), then run the command again. Nothing was changed."),
+                vec![sugg(format!("ls -la {}", crate::discovery::package_manager::quote_command_argument(&rel)), "see its permissions")],
+                "ERR_WRITE_FAILED",
+            ));
         }
     }
     Ok(())
+}
+
+/// `refuseUnreadable(cwd, files)`, for the build's checks.
+pub fn refuse_unreadable_pub(cwd: &Path, files: &[std::path::PathBuf]) -> R<()> {
+    refuse_unreadable(cwd, files)
 }
 
 /// `refuseUnreadableFiles(cwd, slug)`.
@@ -921,6 +934,8 @@ pub fn load_saved(cwd: &Path, slug: &str, skip: &Skip) -> R<ThemeData> {
     out.lifted = d.get("lifted").and_then(|l| l.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect());
     out.palette = d.get("palette").and_then(|p| p.as_str()).map(String::from);
     out.entry_notes = Some(notes);
+    out.order = d.keys().cloned().collect();
+    out.extra = d.iter().filter(|(k, _)| !TOP_FIELDS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
     // What its colors come from as saved, for a palette kept as saved.
     super::palette::note_saved_colors(cwd, slug, &data);
     Ok(out)

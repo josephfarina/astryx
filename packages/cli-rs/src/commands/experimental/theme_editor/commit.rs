@@ -133,8 +133,9 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
     let kept = ctx.run.borrow().keep_stops.clone();
     let tokens = super::parts::token_defaults(&ctx.project);
     let pal = super::palette::keep_shades(super::palette::palette_mapping(&cwd, slug, data, &base, &tokens)?, kept.as_ref(), &base)?;
-    if f.settings_ts.exists() {
-        // moduleKeptAsSaved reads the module a newer CLI wrote.
+    // A settings module a newer CLI wrote for a palette kept as saved is
+    // kept while it is current for these settings.
+    if super::stale::module_kept_as_saved(&cwd, slug, data) && super::palette::palette_kept_as_saved(&cwd, slug, data, &base)? {
         return not_cloned("experimental theme editor: a settings module kept as saved");
     }
     let base_parts = base.get("components").filter(|v| !v.is_null()).cloned();
@@ -162,9 +163,11 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
         Ok(())
     })?;
     let receipt = files::track(&f.dir, wrote, || super::writer::run_build(ctx, slug, data))?;
-    let has_components = theme.get("components").and_then(|c| c.as_object()).map(|m| !m.is_empty()).unwrap_or(false);
-    if has_components {
-        return not_cloned("experimental theme editor: a part setting repeated on the variants that override it (findOverrides)");
+    // A plain part setting a more specific rule of the built stylesheet
+    // beats is repeated on that rule, and the theme built again.
+    let css_text = std::fs::read_to_string(&f.css).unwrap_or_default();
+    if !super::overrides::overrides_to_repeat(&cwd, slug, &css_text, &theme, &base).is_empty() {
+        return not_cloned("experimental theme editor: a part setting repeated on the variants that override it");
     }
     for out in [&f.css, &f.js] {
         if out.exists() {
@@ -175,6 +178,28 @@ fn build_theme_steps(ctx: &Ctx, slug: &str, data: &mut ThemeData, wrote: &mut Wr
     let mut warnings: Vec<String> = list("warnings").iter().chain(list("notices").iter()).map(|w| super::jsv::string(Some(w))).collect();
     warnings.retain(|w| !w.starts_with("Font \""));
     Ok(Built { warnings, lifted: vec![], notes, removed_pictures: vec![] })
+}
+
+/// `buildThemeHeld(ctx, slug, data)`: the theme built from its settings
+/// and what it wrote, with the files as they were put back when the build
+/// fails. A change around the build (commitTheme, with `ctx.wrote`) owns
+/// the rollback itself.
+pub fn build_theme_held(ctx: &Ctx, slug: &str, data: &mut ThemeData) -> R<(Built, Wrote, files::DirSnapshot)> {
+    let dir = theme_files(&ctx.project.cwd, slug).dir;
+    let was = files::snapshot_dir(&dir);
+    let mut wrote = Wrote::new();
+    match build_theme_steps(ctx, slug, data, &mut wrote) {
+        Ok(b) => Ok((b, wrote, was)),
+        Err(e) => {
+            files::restore_written(&was, &wrote);
+            Err(e)
+        }
+    }
+}
+
+/// `buildTheme(ctx, slug, data)`.
+pub fn build_theme(ctx: &Ctx, slug: &str, data: &mut ThemeData) -> R<Built> {
+    Ok(build_theme_held(ctx, slug, data)?.0)
 }
 
 /// What `commitTheme` gives.
@@ -226,6 +251,7 @@ pub fn commit_new_theme(ctx: &Ctx, slug: &str, data: &mut ThemeData) -> R<Commit
                 "ERR_THEME_BAD_VALUE",
             ));
         }
+        data.touch("lifted");
         data.lifted = Some(built.lifted.clone());
         files::track(&f.dir, &mut wrote, || {
             let saved = super::writer::saved_form(data)?;

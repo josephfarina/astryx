@@ -324,6 +324,7 @@ pub fn new_theme(cwd: &Path, name: &str, like_opt: Option<&str>, settings: &Sett
     }
     ctx.run.borrow_mut().takes_pictures = if png { Some(None) } else { None };
     let mut data = super::types::ThemeData { name: name.clone(), like: like.clone(), mode: data_mode, settings: made, ..Default::default() };
+    data.order = ["name", "like", "mode", "settings"].iter().filter(|k| **k != "like" || data.like.is_some()).map(|k| k.to_string()).collect();
     super::made::made_theme(&ctx, &name, &mut data, settings, png).map(Some)
 }
 
