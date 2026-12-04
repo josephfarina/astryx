@@ -229,8 +229,8 @@ fn assert_target_free(t: &Theme, dir: &str, cwd: &str, project_dir: &str, fork_n
     if !Path::new(dir).is_dir() {
         return Ok(());
     }
-    let Ok(rd) = std::fs::read_dir(dir) else { return Ok(()) };
-    let entries: Vec<String> = rd.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    // `readdirSync` order: the first other theme found is the one named.
+    let Some(entries) = crate::discovery::nodepath::list_dir(dir) else { return Ok(()) };
     let rel = rel_or_dot(cwd, dir);
     let is_default = fsutil::resolve(project_dir, &default_target(&t.slug)) == fsutil::resolve("/", dir);
     let suggestion = if is_default { Vec::new() } else { vec![fork_into(&t.slug, cwd)] };
