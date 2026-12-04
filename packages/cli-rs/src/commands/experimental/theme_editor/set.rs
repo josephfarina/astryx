@@ -397,7 +397,7 @@ pub fn change_dial(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Option
             dials: data.settings.iter().enumerate().filter(|(j, _)| j != i).map(|(_, x)| (x.str("thing").unwrap_or("").to_string(), super::jsv::string(x.fields.get("value")))).collect(),
             project: Some(ctx.project.clone()),
         };
-        match super::check::check_setting(slug, &others, "font", Some(v), &super::check::Flags::default(), false) {
+        match super::check::check_dial(slug, &others, "font", Some(v), &super::check::Flags::default(), false) {
             Ok(_) => {}
             Err(Fail::NotCloned(w)) => return Err(Fail::NotCloned(w)),
             Err(Fail::A(_)) => return not_cloned("experimental theme editor: a saved font the checks refuse (storedProblems)"),
@@ -415,7 +415,7 @@ pub fn change_dial(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Option
         Setting::new(m)
     } else {
         // `checkSetting(ctx, slug, data, thing, value, {sides: true})`.
-        Setting::new(super::check::check_setting(slug, &check_data, thing, value, &super::check::Flags::default(), false)?)
+        Setting::new(super::check::check_dial(slug, &check_data, thing, value, &super::check::Flags::default(), false)?)
     };
     if !whole_dial(&new.fields) || !dial_ported(new.str("thing").unwrap_or("")) {
         return not_cloned("experimental theme editor: a dial the checks read as another setting");

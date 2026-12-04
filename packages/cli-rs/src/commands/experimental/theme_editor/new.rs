@@ -643,7 +643,7 @@ fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settin
         for (index, value) in values.iter().enumerate() {
             let typed = super::normal::normalize_entry(thing, Some(value)).value;
             data.mode = mode.clone();
-            let checked = super::check::check_setting(slug, &data, thing, Some(typed.as_deref().unwrap_or(value)), &super::check::Flags::default(), false);
+            let checked = super::check::check_dial(slug, &data, thing, Some(typed.as_deref().unwrap_or(value)), &super::check::Flags::default(), false);
             let s = match checked {
                 Ok(s) => s,
                 Err(Fail::A(e)) => {
@@ -711,8 +711,8 @@ pub fn vet_suggestions(e: Fail, slug: &str, data: &super::check::Data) -> R<Fail
     }
     let refusal = |name: &str| -> R<Option<super::err::AErr>> {
         let Some(line) = super::edit::read_set_line(name, slug) else { return Ok(None) };
-        let flags = super::check::Flags { on: line.flags.on.clone(), when: line.flags.when.clone(), state: line.flags.state.clone(), mode: line.flags.mode.clone(), only: line.flags.only };
-        match super::check::check_setting(slug, data, &line.thing, Some(&line.value), &flags, false) {
+        let flags = super::check::Flags { on: line.flags.on.clone(), when: line.flags.when.clone(), state: line.flags.state.clone(), mode: line.flags.mode.clone(), only: line.flags.only, ..Default::default() };
+        match super::check::check_dial(slug, data, &line.thing, Some(&line.value), &flags, false) {
             Ok(_) => Ok(None),
             Err(Fail::A(e)) => Ok(Some(e)),
             Err(other) => Err(other),

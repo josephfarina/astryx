@@ -22,6 +22,11 @@ pub struct Flags {
     pub state: Option<String>,
     pub mode: Option<String>,
     pub only: bool,
+    /// `sides`: set's own value, where a box shorthand that one length
+    /// works for is written as its sides (never a saved entry).
+    pub sides: bool,
+    /// `{saved: true}`: a saved entry checked as storedProblems checks it.
+    pub saved: bool,
 }
 
 fn how(thing: &str) -> String {
@@ -64,8 +69,41 @@ pub struct Data {
     pub project: Option<std::rc::Rc<super::cache::ThemeProject>>,
 }
 
-/// `checkSetting(ctx, slug, data, thing, value, flags, unset)`.
-pub fn check_setting(slug: &str, data: &Data, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
+/// `checkSetting(ctx, slug, data, thing, value, flags, unset)`: the one
+/// check of a setting, as `set` and `undo` read it. A whole-theme dial is
+/// checked here; a token by `check_token`; a setting on a part (`--on`,
+/// `--when`, `--state`) and a part property by `check_part`.
+pub fn check_setting(ctx: &super::context::Ctx, slug: &str, data: &super::types::ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
+    let scoped = flags.on.is_some() || flags.when.is_some() || flags.state.is_some();
+    if scoped || (!thing.starts_with("--") && tables::dial(thing).is_none()) {
+        return super::check_part::check_part(ctx, slug, data, thing, value, flags, unset);
+    }
+    if thing.starts_with("--") {
+        return super::check_token::check_token(ctx, slug, data, thing, value, flags, unset);
+    }
+    if unset && flags.mode.is_none() && !flags.only && thing != "headings" {
+        // A whole-theme dial named as it is: the dial, with the value typed
+        // (trimmed), or none.
+        let mut m = Map::new();
+        m.insert("thing".into(), Value::String(thing.into()));
+        m.insert("value".into(), Value::String(jsr::trim(value.unwrap_or("")).to_string()));
+        m.insert("source".into(), Value::String("dial".into()));
+        return Ok(m);
+    }
+    check_dial(slug, &dial_data(ctx, data), thing, value, flags, unset)
+}
+
+/// The settings a dial is checked against (`Data`), from the theme's data.
+pub fn dial_data(ctx: &super::context::Ctx, data: &super::types::ThemeData) -> Data {
+    Data {
+        mode: data.mode.clone(),
+        dials: data.settings.iter().map(|x| (x.str("thing").unwrap_or("").to_string(), super::jsv::string(x.fields.get("value")))).collect(),
+        project: Some(ctx.project.clone()),
+    }
+}
+
+/// `checkSetting(...)` for a whole-theme dial, against the dials so far.
+pub fn check_dial(slug: &str, data: &Data, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     if unset {
         return not_cloned("experimental theme editor: the checks of an undo");
     }

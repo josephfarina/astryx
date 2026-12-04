@@ -9,6 +9,8 @@ pub mod built;
 pub mod cache;
 pub mod catalog;
 pub mod check;
+pub mod check_part;
+pub mod check_token;
 pub mod commit;
 pub mod compile;
 pub mod compiler;
