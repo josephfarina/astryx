@@ -373,8 +373,9 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
         return super::err::not_cloned("experimental theme editor: the receipt of a change");
     }
     let notes: Vec<String> = d.get("notes").and_then(|n| n.as_array()).map(|a| a.iter().map(|x| super::jsv::string(Some(x))).collect()).unwrap_or_default();
-    if notes.iter().any(|n| n.starts_with("no change: ")) {
-        return super::err::not_cloned("experimental theme editor: the receipt of a change that changed nothing");
+    let unchanged = notes.iter().any(|n| n.starts_with("no change: "));
+    if notes.iter().any(|n| n.starts_with("no change: ") && n.contains(" already draws ")) {
+        return super::err::not_cloned("experimental theme editor: the receipt of a part setting already drawn");
     }
     let mut setting = d.get("setting").and_then(|x| x.as_object()).cloned().unwrap_or_default();
     if setting.get("source").and_then(|x| x.as_str()) == Some("dial") && super::jsv::truthy(setting.get("on")) {
@@ -388,9 +389,13 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
         setting.insert("value".into(), Value::String(escaped));
     }
     let theme = super::jsv::string(d.get("theme"));
-    let done = match d.get("was").filter(|w| !w.is_null()) {
+    let done = if unchanged {
+        format!("[ok] {theme}: {} was already set; nothing changed", super::compile::saved::describe(&setting))
+    } else {
+        match d.get("was").filter(|w| !w.is_null()) {
         Some(w) => format!("[ok] {theme}: {} {} -> {}", super::jsv::string(setting.get("thing")), super::jsv::string(Some(w)), super::jsv::string(setting.get("value"))),
         None => format!("[ok] {theme}: {}", super::compile::saved::describe(&setting)),
+    }
     };
     let arr = |k: &str| d.get(k).and_then(|x| x.as_array()).cloned().unwrap_or_default();
     let new = arr("newProblems");

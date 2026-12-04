@@ -703,7 +703,7 @@ fn first_per_axis(values: &[String]) -> Vec<String> {
 /// `vetSuggestions(e, ctx, slug, data)`: each `set` suggestion of a refusal
 /// that `set` itself would refuse is followed through its repairs or left
 /// out.
-fn vet_suggestions(e: Fail, slug: &str, data: &super::check::Data) -> R<Fail> {
+pub fn vet_suggestions(e: Fail, slug: &str, data: &super::check::Data) -> R<Fail> {
     let Fail::A(mut a) = e else { return Ok(e) };
     let list = a.suggestions.clone();
     if list.is_empty() {

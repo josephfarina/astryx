@@ -103,9 +103,7 @@ pub fn step_back(cwd: &Path, theme: &str, png: bool) -> R<Value> {
         Err(Fail::A(e)) if e.code == "ERR_THEME_INVALID" => return not_cloned("experimental theme editor: an undo of a damaged theme"),
         Err(e) => return Err(e),
     };
-    if refused_after(cwd, theme, &f.history).is_some() {
-        return not_cloned("experimental theme editor: an undo after a refused change");
-    }
+    let refused_since = refused_after(cwd, theme, &f.history);
     let (mut history, dropped) = super::load::read_history_dropped(cwd, &f.history)?;
     if history.is_empty() && dropped > 0 {
         return Err(refuse(
@@ -259,6 +257,9 @@ pub fn step_back(cwd: &Path, theme: &str, png: bool) -> R<Value> {
     d.insert("theme".into(), s(theme));
     d.insert("action".into(), s("step"));
     d.insert("undid".into(), s(&undid));
+    if let Some(c) = &refused_since {
+        d.insert("refusedBefore".into(), s(&format!("the last command ({c}) was refused and changed nothing, so this undid the change before it")));
+    }
     d.insert("undone".into(), strs(&undone));
     if let Some(n) = next {
         d.insert("next".into(), s(&n));

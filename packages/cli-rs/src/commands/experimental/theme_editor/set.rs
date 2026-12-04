@@ -24,6 +24,17 @@ fn strs(l: &[String]) -> Value {
     Value::Array(l.iter().map(|x| s(x)).collect())
 }
 
+thread_local! {
+    /// `seen`: the settings a refused set was checked against, once the
+    /// theme loaded and its context was read.
+    static SEEN: std::cell::RefCell<Option<(super::check::Data, Option<String>)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// `seen.data`, taken: the settings a refusal was checked against.
+pub fn take_seen() -> Option<(super::check::Data, Option<String>)> {
+    SEEN.with(|x| x.borrow_mut().take())
+}
+
 /// A setting that applies to the whole theme as a dial, with no scope.
 fn whole_dial(x: &Obj) -> bool {
     let t = |k: &str| super::compile::js::truthy(x, k);
@@ -257,7 +268,14 @@ pub fn set_dial(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, png: b
         dials: data.settings.iter().map(|x| (x.str("thing").unwrap_or("").to_string(), super::jsv::string(x.fields.get("value")))).collect(),
         project: Some(ctx.project.clone()),
     };
-    let checked = super::check::check_setting(slug, &check_data, thing, value, &super::check::Flags::default(), false)?;
+    let checked = match super::check::check_setting(slug, &check_data, thing, value, &super::check::Flags::default(), false) {
+        Ok(c) => c,
+        Err(e) => {
+            // (`seen.data`: the refusal's lines are vetted against it.)
+            SEEN.with(|x| *x.borrow_mut() = Some((check_data, data.like.clone())));
+            return Err(e);
+        }
+    };
     let mut new = Setting::new(checked);
     if !whole_dial(&new.fields) || !dial_ported(new.str("thing").unwrap_or("")) {
         return not_cloned("experimental theme editor: a dial the checks read as another setting");
@@ -272,13 +290,16 @@ pub fn set_dial(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, png: b
     let notes_before: Vec<String> = ctx.run.borrow().compile_notes.clone();
     let tokens = super::parts::token_defaults(&ctx.project);
     let failed_before: Vec<String> = super::palette::palette_mapping(cwd, slug, &data, &base, &tokens).map(|p| super::palette::palette_failed_keys(&p)).unwrap_or_default();
-    if let (Some(p), Some(i)) = (&prev, prev_idx) {
-        if crate::json::stringify(&Value::Object(saved_setting(p).fields), 0) == crate::json::stringify(&Value::Object(saved_setting(&new).fields), 0) && !data.settings[i + 1..].iter().any(|x| x.str("thing") == new.str("thing")) {
-            return not_cloned("experimental theme editor: a set of the value already saved");
+    let same_again = match (&prev, prev_idx) {
+        (Some(p), Some(i)) => crate::json::stringify(&Value::Object(saved_setting(p).fields), 0) == crate::json::stringify(&Value::Object(saved_setting(&new).fields), 0) && !data.settings[i + 1..].iter().any(|x| x.str("thing") == new.str("thing")),
+        _ => false,
+    };
+    if !same_again {
+        if let Some(i) = prev_idx {
+            data.settings.remove(i);
         }
-        data.settings.remove(i);
+        data.settings.push(new.clone());
     }
-    data.settings.push(new.clone());
     // A setting listed twice by hand keeps only the entry this command left.
     let last = data.settings.iter().rposition(|x| key_of(&x.fields) == k);
     let also_replaced: Vec<Setting> = data.settings.iter().enumerate().filter(|(i, x)| key_of(&x.fields) == k && Some(*i) != last).map(|(_, x)| x.clone()).collect();
@@ -286,9 +307,6 @@ pub fn set_dial(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, png: b
         return not_cloned("experimental theme editor: a set of a setting listed twice");
     }
     let mut r = commit_theme(&ctx, slug, &mut data, CommitOpts { history: true, ..Default::default() })?;
-    if r.unchanged {
-        return not_cloned("experimental theme editor: a change that changed nothing");
-    }
     say_next_step_clears(&ctx, slug, &new.fields, &mut r)?;
     let compiled_after = super::compile::compile_theme(&ctx, &mut data.clone(), &base)?;
     let compile_notes: Vec<String> = ctx.run.borrow().compile_notes.iter().filter(|n| !notes_before.contains(n)).cloned().collect();
@@ -305,6 +323,9 @@ pub fn set_dial(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, png: b
     notes.extend(compile_notes);
     if !r.unchanged && r.changed.is_empty() && styled.is_empty() && last_build_compared && ctx.unchecked_now().is_none() {
         notes.push(format!("this changes nothing you see: the theme already shows {} (it is saved, and stays when the base theme changes)", describe(&new.fields)));
+    }
+    if r.unchanged {
+        notes.push(format!("no change: {} is already set, so nothing was built and no undo step was added", describe(&new.fields)));
     }
     notes.extend(r.notes.iter().cloned());
     if let Some(n) = new.fields.get("note").filter(|n| super::jsv::truthy(Some(n))) {
@@ -380,7 +401,28 @@ pub fn set_dial(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, png: b
             }
         }
     }
-    let p = super::made::preview_and_route_pub(&ctx, slug, &data, png, super::undo::change_focus(&new.fields))?;
+    let f0 = super::settings::theme_files(cwd, slug);
+    if r.unchanged {
+        let fonts = super::writer::fonts::copy_fonts_css(&ctx, slug, &data)?;
+        if super::writer::app_copy::app_copy_behind(cwd, slug, Some(&fonts)).is_some() {
+            super::writer::app_copy::write_app_copy(&ctx, slug, &data)?;
+        }
+    }
+    let p = if r.unchanged && !png && f0.preview.exists() && super::preview::preview_is_current(&ctx, slug, &data) {
+        let mut m = Map::new();
+        m.insert("preview".into(), s(&super::settings::shown(cwd, &f0.preview)));
+        m.insert("pictures".into(), Value::Array(vec![]));
+        m.insert("pictureProblem".into(), Value::Null);
+        m.insert("notChecked".into(), Value::Null);
+        m.insert("previewStale".into(), Value::Array(vec![]));
+        m.insert("see".into(), s(&super::see::see_line(cwd, slug, super::undo::change_focus(&new.fields), None, None, &[], &[])));
+        for (k, v) in super::writer::app_copy_stale(cwd, slug)? {
+            m.insert(k, v);
+        }
+        m
+    } else {
+        super::made::preview_and_route_pub(&ctx, slug, &data, png, super::undo::change_focus(&new.fields))?
+    };
     let left_out = left_out_parts(&ctx, slug, &data, &new.fields)?;
     let mut d = Map::new();
     d.insert("theme".into(), s(slug));
@@ -408,11 +450,14 @@ pub fn set_dial(cwd: &Path, slug: &str, thing: &str, value: Option<&str>, png: b
     if !r.left_problems.is_empty() {
         d.insert("leftProblems".into(), Value::Array(r.left_problems.iter().map(super::undo::problem_line).collect()));
     }
+    // (The JS prior is `{data: r.before, res: r.resBefore}`, given even
+    // when both are missing, as after a change that changed nothing.)
+    let (no_data, no_res) = (ThemeData::default(), super::types::Resolved::default());
     let prior = match (&r.before, &r.res_before) {
-        (Some(b), Some(rb)) => Some((b, rb)),
-        _ => None,
+        (Some(b), Some(rb)) => (b, rb),
+        _ => (&no_data, &no_res),
     };
-    for (k, v) in super::missed::missed_summary(&ctx, slug, &data, &r.res, prior)? {
+    for (k, v) in super::missed::missed_summary(&ctx, slug, &data, &r.res, Some(prior))? {
         d.insert(k, v);
     }
     d.insert("warnings".into(), strs(&r.warnings));

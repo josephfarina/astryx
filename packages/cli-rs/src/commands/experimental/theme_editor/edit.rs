@@ -376,10 +376,8 @@ fn change(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &ChangeOpt
     match change_once(sub, slug, &thing, value.as_deref(), o, cwd, &typed_thing) {
         Ok(v) => Ok(v),
         Err(Fail::A(e)) => {
-            // noteRefused: only for a theme that exists.
-            if slug_ok(slug) && exists(&theme_files(cwd, slug).settings) {
-                return not_cloned("experimental theme editor: noting a refused change");
-            }
+            let seen = super::set::take_seen();
+            note_refused(cwd, slug, sub, &typed_thing, typed_value.as_deref(), &o.scope);
             let named = e.code == "ERR_UNKNOWN_THEME"
                 || (e.code == "ERR_INVALID_ARGUMENT" && e.suggestions.iter().any(|x| x.reason.as_deref() == Some("did you mean") && slug_ok(&x.name) && x.name != slug && exists(&theme_files(cwd, &x.name).settings)));
             if named {
@@ -390,7 +388,15 @@ fn change(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &ChangeOpt
                 return Err(Fail::A(e));
             }
             if exists(&theme_files(cwd, slug).settings) {
-                return not_cloned("experimental theme editor: a refused change of a theme whose settings are saved");
+                // The refusal of a check, after the theme loaded: its lines
+                // vetted against the settings it was checked with
+                // (vetSuggestions; withSavedRepair passes it as it is), the
+                // typed value carried, and no misplaced entry to lead with
+                // in a theme of whole-theme dials.
+                let Some((data, like)) = seen else { return not_cloned("experimental theme editor: a refused change of a theme whose settings are saved") };
+                let e = super::new::vet_suggestions(Fail::A(e), slug, &data)?;
+                let sv = SavedValues { dials: data.dials.clone(), like, built_on: super::damaged::built_on_base(cwd, slug), mode: Some(data.mode.clone()) };
+                return if read_from_text { carry_typed_with(e, sub, &thing, value.as_deref(), Some(&sv)) } else { carry_typed_with(e, sub, &typed_thing, typed_value.as_deref(), Some(&sv)) };
             }
             let e = saved_damage_refusal(Fail::A(e));
             if read_from_text {
@@ -403,26 +409,118 @@ fn change(sub: &str, slug: &str, thing: &str, value: Option<&str>, o: &ChangeOpt
     }
 }
 
+/// `noteRefused(cwd, slug, command)`: a refused change of a theme that
+/// exists is noted, for a later undo to say so.
+fn note_refused(cwd: &Path, slug: &str, sub: &str, thing: &str, value: Option<&str>, sc: &Scope) {
+    if !slug_ok(slug) || !exists(&theme_files(cwd, slug).settings) {
+        return;
+    }
+    let Some(root) = super::adapter::theme_cache_root(cwd) else { return };
+    let mut words = vec![format!("{} {sub} {slug}", P.trim_start_matches("astryx "))];
+    for w in [Some(thing), value].into_iter().flatten().filter(|w| !w.is_empty()) {
+        words.push(quote_command_argument(w));
+    }
+    for (k, v) in [("on", &sc.on), ("when", &sc.when), ("state", &sc.state), ("mode", &sc.mode)] {
+        if let Some(v) = v.as_ref().filter(|v| !v.is_empty()) {
+            words.push(format!("--{k} {v}"));
+        }
+    }
+    if sc.only {
+        words.push("--only".into());
+    }
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0);
+    let mut m = crate::json::Map::new();
+    m.insert("at".into(), crate::json::num(at));
+    m.insert("command".into(), Value::String(words.join(" ")));
+    let file = root.join("refused").join(format!("{slug}.json"));
+    let _ = std::fs::create_dir_all(root.join("refused"));
+    let _ = std::fs::write(file, crate::json::stringify(&Value::Object(m), 0));
+}
+
 /// `carryTyped(e, sub, slug, thing, typed, data)`: every set line a
 /// refusal offers carries the value typed.
 fn carry_typed(e: Fail, sub: &str, thing: &str, typed: Option<&str>) -> R<Value> {
+    carry_typed_with(e, sub, thing, typed, None)
+}
+
+/// The saved values a refusal's set lines may carry (`carryTyped`'s
+/// `saved`): each setting's values, the base (the file's and the one the
+/// module was built on) and the mode.
+pub struct SavedValues {
+    pub dials: Vec<(String, String)>,
+    pub like: Option<String>,
+    pub built_on: Option<String>,
+    pub mode: Option<String>,
+}
+
+/// `carryTyped(e, sub, slug, thing, typed, data, cwd)`: every set line a
+/// refusal offers carries the value typed (or a saved one), through the
+/// gate; the rest are dropped, and a refusal left with no line that works
+/// offers how.
+fn carry_typed_with(e: Fail, sub: &str, thing: &str, typed: Option<&str>, saved: Option<&SavedValues>) -> R<Value> {
     let Fail::A(mut a) = e else { return Err(e) };
     let Some(typed) = typed else { return Err(Fail::A(a)) };
     if sub != "set" || a.suggestions.is_empty() {
         return Err(Fail::A(a));
     }
     let head = r"^.* set \S+ (?:'([^']+)'|(\S+)) (?:'((?:[^']|'\\'')*)'|(\S+))";
-    if a.suggestions.iter().any(|x| jsr::test(head, "", &x.name)) {
-        return not_cloned("experimental theme editor: the typed value carried into a refusal's set lines");
+    let typed_text = if !jsr::trim(typed).is_empty() { typed.to_string() } else { thing.to_string() };
+    let mut map: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    if let Some(sv) = saved {
+        for (k, v) in &sv.dials {
+            map.entry(k.clone()).or_default().push(v.clone());
+        }
+        map.insert("base".into(), [sv.like.clone(), sv.built_on.clone()].into_iter().flatten().filter(|b| !b.is_empty()).collect());
+        if let Some(m) = sv.mode.clone().filter(|m| !m.is_empty()) {
+            map.insert("mode".into(), vec![m]);
+        }
+    } else {
+        map.insert("base".into(), vec![]);
     }
-    let _ = typed;
-    let runnable = a.suggestions.iter().any(|x| x.reason.as_deref() != Some("did you mean") && !jsr::test(r" --help$", "", &x.name));
-    if runnable {
+    let unquote = |t: &str| jsr::replace(r"^'(.*)'$", "", t, "$1");
+    let offered_of = |name: &str| -> Option<String> { jsr::exec(head, "", name).map(|m| m[3].clone().or(m[4].clone()).unwrap_or_default()) };
+    let reads: Vec<Option<super::gate::Reads>> = a
+        .suggestions
+        .iter()
+        .map(|x| {
+            let m = jsr::exec(head, "", &x.name)?;
+            let offered = m[3].clone().or(m[4].clone()).unwrap_or_default();
+            let line_thing = unquote(&m[1].clone().or(m[2].clone()).unwrap_or_default());
+            let mode = jsr::exec(r" --mode (light|dark)\b", "", &x.name).and_then(|m| m[1].clone()).unwrap_or_default();
+            let on = jsr::exec(r" --on '?([a-z][a-z0-9-]*)", "", &x.name).and_then(|m| m[1].clone());
+            let state = jsr::exec(r" --state '?([a-z][a-z0-9-]*)", "", &x.name).and_then(|m| m[1].clone());
+            Some(super::gate::reads_typed(&super::gate::Line { offered: &offered, typed: &typed_text, thing: &line_thing, typed_thing: thing, saved: Some(&map), mode: &mode, on: on.as_deref(), state: state.as_deref() }))
+        })
+        .collect();
+    let read_list: Vec<super::gate::Reads> = reads.iter().map(|r| r.clone().unwrap_or(super::gate::Reads::Whole)).collect();
+    let offered: Vec<Option<String>> = a.suggestions.iter().map(|x| offered_of(&x.name)).collect();
+    let covered = super::gate::covers_typed(&read_list, &typed_text, thing, &offered);
+    let mut dropped: Vec<String> = vec![];
+    let mut lines: Vec<Suggestion> = vec![];
+    for (x, r) in a.suggestions.iter().zip(reads.iter()) {
+        let keep = match r {
+            None | Some(super::gate::Reads::Whole) => true,
+            Some(super::gate::Reads::No) => false,
+            Some(_) => covered,
+        };
+        if keep {
+            lines.push(x.clone());
+        } else if let Some(o) = offered_of(&x.name) {
+            dropped.push(o.to_lowercase());
+        }
+    }
+    let kept: Vec<Suggestion> = lines.into_iter().filter(|x| !(x.reason.as_deref() == Some("did you mean") && dropped.contains(&x.name.to_lowercase()))).collect();
+    let runnable = kept.iter().any(|x| x.reason.as_deref() != Some("did you mean") && !jsr::test(r" --help$", "", &x.name));
+    if kept.len() == a.suggestions.len() && runnable {
         return Err(Fail::A(a));
     }
-    let mut kept: Vec<Suggestion> = a.suggestions.iter().filter(|x| !jsr::test(r" --help$", "", &x.name)).cloned().collect();
-    kept.push(if !jsr::trim(thing).is_empty() { sugg(format!("{P} how {}", quote_command_argument(thing)), "what it takes") } else { sugg(format!("{P} how --list dials"), "the settings it takes") });
-    a.suggestions = kept;
+    a.suggestions = if runnable {
+        kept
+    } else {
+        let mut k: Vec<Suggestion> = kept.into_iter().filter(|x| !jsr::test(r" --help$", "", &x.name)).collect();
+        k.push(if !jsr::trim(thing).is_empty() { sugg(format!("{P} how {}", quote_command_argument(thing)), "what it takes") } else { sugg(format!("{P} how --list dials"), "the settings it takes") });
+        k
+    };
     Err(Fail::A(a))
 }
 
