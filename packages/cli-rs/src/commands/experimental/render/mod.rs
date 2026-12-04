@@ -8,6 +8,7 @@ pub mod browser;
 pub mod carry_script;
 pub mod charts;
 pub mod class_alias;
+pub mod color_mode;
 pub mod css;
 pub mod dom;
 pub mod esbuild;

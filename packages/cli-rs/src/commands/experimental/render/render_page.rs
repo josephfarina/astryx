@@ -404,6 +404,8 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     }
     let mut script_sheets: Vec<String> = vec![];
     let mut script_names_astryx = false;
+    // The package stylesheets the page imports itself, such as a theme's.
+    let mut theme_sheets: Vec<super::color_mode::ThemeSheet> = vec![];
     for (spec, from) in &message.package_css {
         let file = resolve_served(spec, from, served);
         match &file {
@@ -417,6 +419,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         match file.and_then(|f| std::fs::read_to_string(&f).ok().map(|t| (f, t))) {
             Some((f, t)) => {
                 sheets.push(spec.clone());
+                theme_sheets.push(super::color_mode::ThemeSheet { file: f.clone(), css: t.clone(), pkg: Some(super::color_mode::spec_package_of(spec)), from: Some(from.clone()) });
                 sheet_text.push(t);
                 sheet_files.push(f);
                 sheet_is_astryx.push(spec.starts_with("@astryxdesign/"));
@@ -751,9 +754,17 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
         },
     };
     let generator = format!("<meta name=\"generator\" content=\"Astryx{}\">", o.version.map(|v| format!(" {}", escape_html(v))).unwrap_or_default());
-    // TEMP: a theme that draws in one color mode (oneColorModeOf) is not
-    // read yet; every page follows the viewer's scheme.
-    let mode: Option<&str> = None;
+    // A written file shows the theme's one mode; the theme's stylesheet may
+    // come through the page's own CSS, by an `@import` the file inlines.
+    let mut mode_input = theme_sheets.clone();
+    mode_input.extend(message.imported_css.iter().map(|(f, t)| super::color_mode::ThemeSheet { file: f.clone(), css: t.clone(), pkg: None, from: None }));
+    let mode_sheets = super::color_mode::sheets_with_imports(&mode_input, served);
+    let theme_name = root_theme_element(&markup).and_then(|a| attr_of(&a, "data-astryx-theme").map(String::from));
+    let mode: Option<&str> = super::color_mode::one_color_mode_of(
+        theme_name.as_deref(),
+        super::color_mode::root_theme_color_modes(theme_name.as_deref(), &mode_sheets, served),
+        &mode_sheets.iter().map(|s| s.css.clone()).collect::<Vec<_>>(),
+    );
     let draws_charts = markup.contains("class=\"recharts-responsive-container\"");
     if script.is_some() && !o.keep_class_names {
         let token_set: HashSet<String> = tokens.iter().cloned().collect();
