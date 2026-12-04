@@ -58,11 +58,6 @@ fn compile_theme_matches_the_recording() {
     let mut bad = 0usize;
     let mut shown = 0usize;
     let mut ran = 0usize;
-    // A call whose path reaches a port that has not landed yet (said as not
-    // cloned: the palette mapping) is counted apart and named; with
-    // COMPILE_THEME_STRICT=1 it fails as a difference.
-    let allow_blocked = std::env::var_os("COMPILE_THEME_STRICT").is_none();
-    let mut blocked = 0usize;
     for (i, e) in entries.iter().enumerate().take(limit) {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -88,10 +83,6 @@ fn compile_theme_matches_the_recording() {
         };
         let text = crate::json::stringify(&result, 0);
         ran += 1;
-        if allow_blocked && text.contains("NotCloned(") {
-            blocked += 1;
-            continue;
-        }
         if hex_of(&Sha256::digest(text.as_bytes())) != e["expect"].as_str().unwrap() {
             bad += 1;
             if shown < show {
@@ -101,7 +92,7 @@ fn compile_theme_matches_the_recording() {
         }
     }
     let _ = std::fs::remove_dir_all(&scratch);
-    eprintln!("compile_theme: {ran} calls, {bad} differ, {blocked} blocked on an unported path");
+    eprintln!("compile_theme: {ran} calls, {bad} differ");
     assert_eq!(bad, 0, "{bad} of {ran} calls differ from the recording");
 }
 
