@@ -1,0 +1,6 @@
+[
+  {"id": "sweep_upgrade_skills_place_apply", "args": ["upgrade", "--from", "0.6.0", "--apply"], "fixture": "app", "pre": [{"write": "astryx.config.mjs", "text": "export default { skills: { to: 'skills' } };\n"}]},
+  {"id": "sweep_upgrade_skills_and_folder_apply_json", "args": ["upgrade", "--from", "0.6.0", "--apply", "--json"], "fixture": "app", "pre": [{"write": "astryx.config.mjs", "text": "export default { skills: { to: ['skills', './team'] } };\n"}, ["init"]]},
+  {"id": "sweep_upgrade_block_and_skills_json", "args": ["upgrade", "--json"], "fixture": "app", "pre": [{"write": "astryx.config.mjs", "text": "export default { skills: { to: ['agents-md', 'skills'] } };\n"}]},
+  {"id": "sweep_upgrade_skills_after_init", "args": ["upgrade", "--from", "0.6.0"], "fixture": "app", "pre": [{"write": "astryx.config.mjs", "text": "export default { skills: { to: 'skills' } };\n"}, ["init"]]}
+]

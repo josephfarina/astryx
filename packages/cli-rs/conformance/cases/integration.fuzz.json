@@ -239,5 +239,19 @@
         "text": "class K281 { static v = `widget-card`; #p = 't-card'; get w() { return `widge` + this.#p; } }\nexport const doc = { type: `component`, \"name\": ({ a: { b: undefined } })?.a?.b?.c ?? new K281().w, \"category\": [...(function* () { yield `Data D`; yield `isplay`; })()].join(''), get \"usage\"() { return { description: String.raw`` }; }, get \"props\"() { return []; }, keywords: [(() => { let s282 = ''; outer: for (const ch of \"zorblax\") { for (;;) { s282 += ch; continue outer; } } return s282; })(), String.raw`card`] };\n"
       }
     ]
+  },
+  {
+    "id": "fuzz_integration_verify@author_pre_157182",
+    "args": [
+      "integration",
+      "verify"
+    ],
+    "fixture": "author",
+    "pre": [
+      {
+        "write": "docs/topic3251.doc.ts",
+        "text": "const {d3252 = \"Widget guide.\"} = {};\nconst doc: a"
+      }
+    ]
   }
 ]

@@ -29,5 +29,36 @@
     ],
     "fixture": "bases",
     "cwd": "bases/twobases"
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.6.0_--json_pre_99ba4d",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.6.0",
+      "--json"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.ts",
+        "text": "type Cfg = {integrations?: string[]};\nexport default (() => ({ \"integrations\": [\"nope-pkg\"], \"issuesUrl\": (({ a: { b: undefined } })?.a?.b?.c ?? `https://github.com/acme/kit/issues/new`), [`skills`.padStart(9, ' ').trim()]: { to: 'skills' } }))();\n"
+      }
+    ]
+  },
+  {
+    "id": "fuzz_upgrade_--from_0.6.0_pre_37eeee",
+    "args": [
+      "upgrade",
+      "--from",
+      "0.6.0"
+    ],
+    "fixture": "app",
+    "pre": [
+      {
+        "write": "astryx.config.mjs",
+        "text": "export default { [(JSON.parse('\"ski\"') + \"lls\")]: { to: 'skills' } };\n"
+      }
+    ]
   }
 ]
