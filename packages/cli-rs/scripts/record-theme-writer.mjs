@@ -55,7 +55,7 @@ const pick = list => list[Math.floor(rand() * list.length)];
 const editDir = path.join(cliRoot, 'api', 'theme-edit');
 const WRAPS = {
   [pathToFileURL(path.join(editDir, '_settings.mjs')).href]: ['settingsSource', 'runBuild'],
-  [pathToFileURL(path.join(editDir, '_preview.mjs')).href]: ['writeAppCopyAt'],
+  [pathToFileURL(path.join(editDir, '_preview.mjs')).href]: ['writeAppCopyAt', 'copyFontsCss'],
 };
 nodeModule.registerHooks({
   load(url, context, next) {
@@ -98,6 +98,45 @@ for (const n of fs.readdirSync(path.join(app, 'node_modules'))) {
 }
 const BASES = ['neutral', 'butter', 'stone'];
 for (const b of BASES) writeFixtureBaseTheme(cwd, b);
+// Font packages, so the fonts a theme loads are more than none: static
+// faces with a stylesheet per weight, a variable package, one with an
+// index stylesheet only; and a base theme that ships a fonts stylesheet.
+const fakePackage = (name, files) => {
+  const dir = path.join(scratchRoot, 'node_modules', ...name.split('/'));
+  fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify({name, version: '5.0.0'}, null, 2)}\n`);
+  for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), text);
+};
+const face = (family, w, style = 'normal') =>
+  `@font-face {\n  font-family: '${family}';\n  font-style: ${style};\n  font-weight: ${w};\n  src: url(./files/x-${w}.woff2) format('woff2');\n}\n`;
+fakePackage('@fontsource/inter', {
+  'index.css': face('Inter', 400),
+  ...Object.fromEntries([400, 500, 600, 700].map(w => [`${w}.css`, face('Inter', w)])),
+  '400-italic.css': face('Inter', 400, 'italic'),
+});
+fakePackage('@fontsource/geist-sans', {'index.css': face('Geist', 400) + face('Geist', 700)});
+fakePackage('@fontsource-variable/inter-tight', {
+  'index.css': face('Inter Tight Variable', '100 900'),
+  'wght-italic.css': face('Inter Tight Variable', '100 900', 'italic'),
+});
+fakePackage('@fontsource/source-sans-3', {'400.css': face('Source Sans 3', 400), '700.css': face('Source Sans 3', 700)});
+{
+  const butter = path.join(scratchRoot, 'node_modules', '@astryxdesign', 'theme-butter');
+  const manifest = JSON.parse(fs.readFileSync(path.join(butter, 'package.json'), 'utf8'));
+  manifest.exports['./fonts.css'] = './fonts.css';
+  fs.writeFileSync(path.join(butter, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  fs.writeFileSync(
+    path.join(butter, 'fonts.css'),
+    "@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=Fraunces:opsz,wght@9..144,400&display=swap');\n" +
+      face('Butter Sans', 400) + face('Butter Sans', 600),
+  );
+  // The built module names the families, as a base whose fonts apply does.
+  const built = path.join(butter, 'built.js');
+  fs.writeFileSync(
+    built,
+    fs.readFileSync(built, 'utf8').replace('"tokens": {', '"tokens": {\n    "--font-family-body": "Figtree, system-ui, sans-serif",'),
+  );
+}
 process.env.HOME = path.join(scratchRoot, 'home');
 fs.mkdirSync(process.env.HOME, {recursive: true});
 
@@ -135,7 +174,7 @@ const prunedBaseParts = (theme, baseParts) => {
   return out;
 };
 
-const rec = {settingsSource: [], runBuild: [], appCopy: []};
+const rec = {settingsSource: [], runBuild: [], appCopy: [], fonts: []};
 const seen = new Set();
 const once = (kind, value) => {
   const key = `${kind}\0${JSON.stringify(value)}`;
@@ -178,7 +217,7 @@ globalThis.__writerRecorder = (name, fn, a) => {
     const folder = () =>
       Object.fromEntries(
         Object.entries(filesUnder(dir)).filter(
-          ([p]) => !/\.(png|html)$|\.(settings|history|pictures)\.json$|palette\.config\.json$/.test(p),
+          ([p]) => !/\.(png|html)$|\.(settings|history|pictures)\.json$|palette\.config\.json$|\.receipt\.json$/.test(p),
         ),
       );
     const before = folder();
@@ -203,19 +242,36 @@ globalThis.__writerRecorder = (name, fn, a) => {
       },
     );
   }
+  if (name === 'copyFontsCss') {
+    const [, slug, data] = a;
+    const out = fn(...a);
+    const css = path.join(cwd, 'themes', slug, `${slug}.css`);
+    once('fonts', {
+      slug,
+      data: json(data),
+      css: fs.existsSync(css) ? fs.readFileSync(css, 'utf8') : null,
+      out: json(out),
+    });
+    return out;
+  }
   if (name === 'writeAppCopyAt') {
     const [at, slug, fontsCss] = a;
     const dir = path.join(at, 'themes', slug);
     const copy = path.join(at, 'src', 'themes', slug);
-    const inputs = {...filesUnder(dir), ...filesUnder(copy)};
+    // What the copy reads: the build's outputs, the theme folder's modules
+    // they import, and the copy as it is.
+    const read = filesUnder(dir);
+    const built = new Set(APP_COPY_ENDINGS.map(e => rel(path.join(dir, `${slug}${e}`))));
+    const locals = new Set(preview.themeLocalModules(at, slug).files.map(({file}) => rel(file)));
+    const inputs = {
+      ...Object.fromEntries(Object.entries(read).filter(([p]) => built.has(p) || locals.has(p))),
+      ...filesUnder(copy),
+    };
     const result = fn(...a);
     once('appCopy', {
       slug,
       fontsCss: json(fontsCss),
-      // (Its own files and the build's: not the settings, history or pictures.)
-      inputs: Object.fromEntries(
-        Object.entries(inputs).filter(([p]) => !/\.(png|html)$|\.(settings|history|pictures)\.json$/.test(p)),
-      ),
+      inputs,
       result: result == null ? null : rel(result),
       outputs: filesUnder(copy),
     });
@@ -247,14 +303,18 @@ console.error(`corpus: ${sets.length} sets, ${news.length} news`);
 
 // Fuzzed values beside the literal ones: colors and the dials' own words.
 const hex = () => `#${Math.floor(rand() * 0xffffff).toString(16).padStart(6, '0')}`;
+const FONTS = ['Inter', 'inter', 'geist', 'Inter Tight', 'Inter Tight Variable', 'Source Sans 3', 'Georgia', 'Merriweather, Lora, serif', 'system', 'Butter Sans'];
 const fuzz = s => {
   const r = rand();
+  if (r > 0.9) return {thing: 'font', value: pick(FONTS), ...(rand() < 0.3 ? {on: 'heading'} : {})};
   if (r < 0.15 && /^#[0-9a-f]{3,8}$/i.test(s.value)) return {...s, value: hex()};
   if (r < 0.25) return {...s, mode: pick(['light', 'dark'])};
   return s;
 };
 
 const theme = await import(pathToFileURL(path.join(editDir, 'theme-edit.mjs')).href);
+const preview = await import(pathToFileURL(path.join(editDir, '_preview.mjs')).href);
+const {APP_COPY_BUILT: APP_COPY_ENDINGS} = await import(pathToFileURL(path.join(editDir, '_settings.mjs')).href);
 const quiet = async fn => {
   const {log, error, warn} = console;
   console.log = console.error = console.warn = () => {};
@@ -286,7 +346,7 @@ for (let t = 0; t < (reuse ? 0 : THEMES); t++) {
   }
   if (rand() < 0.3) await quiet(() => theme.themeEditUndo(slug, {cwd}));
   console.error(
-    `${slug}: ${rec.settingsSource.length} modules, ${rec.runBuild.length} builds, ${rec.appCopy.length} copies`,
+    `${slug}: ${rec.settingsSource.length} modules, ${rec.runBuild.length} builds, ${rec.appCopy.length} copies, ${rec.fonts.length} font lists`,
   );
 }
 
@@ -323,6 +383,7 @@ const shaped = {
   })),
   runBuild: rec.runBuild.map(e => stored(e)),
   appCopy: rec.appCopy.map(e => stored(e)),
+  fonts: rec.fonts.map(e => ({...stored(e), data: stored(e.data, true)})),
   bases: rec.bases,
 };
 // In the order first seen: a theme's next module or build follows its last.
