@@ -82,6 +82,8 @@ pub enum Z {
     Disc(&'static str, Vec<Z>),
     Record { key: Box<Z>, value: Box<Z>, refines: Vec<(Refine, Option<String>)> },
     Lazy(fn() -> Z),
+    /// `z.preprocess(fn, schema)`: the schema parses what `fn` returns.
+    Preprocess(fn(&Value) -> Value, Box<Z>),
 }
 
 /// A string check, run in order.
@@ -358,6 +360,7 @@ pub fn any_aborted(issues: &[Issue]) -> bool {
 fn parse(z: &Z, v: &Value, path: &[Seg], issues: &mut Vec<Issue>) -> Value {
     match z {
         Z::Lazy(f) => parse(&f(), v, path, issues),
+        Z::Preprocess(f, inner) => parse(inner, &f(v), path, issues),
         Z::Optional(inner) => {
             if is_undef(v) {
                 v.clone()

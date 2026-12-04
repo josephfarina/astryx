@@ -5,12 +5,13 @@
 //!
 //! A loaded integration is a [`Record`]: the JS record's fields, by name, as
 //! JSON values (`name`, `providerId`, `version`, `components`, `templates`,
-//! `codemods`, `docs`, `themes`, `iconSets`, `issuesUrl`, `agentDocs`,
-//! `cliCommand`, and the `__`-prefixed internals `__spec`, `__packageDir`,
-//! `__manifestFile`, `__loadError`, `__providerConflict`, `__unknownKeys`,
+//! `codemods`, `docs`, `themes`, `themeProvider`, `iconSets`, `issuesUrl`,
+//! `logo`, `agentDocs`, `cliCommand`, `installGuidance`, `base`, and the
+//! `__`-prefixed internals `__spec`, `__packageDir`, `__manifestFile`,
+//! `__loadError`, `__providerConflict`, `__unknownKeys`, `__ignoredFields`,
 //! `__declaredKeys`, `__packageExports`, `__local`, `__autolinked`,
 //! `__dependencyField`, `__computer`, `__gapReportError`, `__discoverError`,
-//! `__agentDocsError`, `__cliCommandError`). A function export (`__debug`,
+//! `__agentDocsError`, `__cliCommandError`, `__installGuidanceError`). A function export (`__debug`,
 //! `__discover`, `__gapReport.handle`) is a handle object
 //! `{"__js":"function","name":..,"module":<manifest file>,"export":<name>}`
 //! (plus `"path":["handle"]` for a member), so a caller can call it through
@@ -143,12 +144,117 @@ fn integration_base_schema() -> Z {
             ("codemods", opt(string())),
             ("docs", opt(string())),
             ("themes", opt(string())),
+            ("themeProvider", Z::Preprocess(|v| read_theme_provider(v).0, Box::new(opt(theme_provider_schema())))),
             ("experimental", opt(object(vec![("iconSets", opt(string()))], Mode::Strip))),
             ("issuesUrl", opt(string().check(StrCheck::Url))),
             ("docsiteUrl", opt(string().check(StrCheck::Url))),
+            ("logo", opt(object(vec![("light", string()), ("dark", opt(string()))], Mode::Strip))),
+            (
+                "base",
+                opt(object(
+                    vec![("adapters", opt(Z::Record { key: Box::new(string()), value: Box::new(string()), refines: vec![] }))],
+                    Mode::Strip,
+                )),
+            ),
         ],
         Mode::Strip,
     )
+}
+
+fn theme_provider_schema() -> Z {
+    object(
+        vec![("export", string()), ("from", string()), ("themeProp", opt(string())), ("modeProp", opt(string()))],
+        Mode::Strip,
+    )
+}
+
+/// The keys `themeProvider` takes; any other inner key is reported as unknown.
+const THEME_PROVIDER_KEYS: [&str; 4] = ["export", "from", "themeProp", "modeProp"];
+
+/// A manifest field this CLI drops because it cannot use it.
+#[derive(Debug, Clone)]
+pub struct IgnoredField {
+    pub field: String,
+    pub why: String,
+}
+
+impl IgnoredField {
+    fn new(field: &str, why: &str) -> IgnoredField {
+        IgnoredField { field: field.into(), why: why.into() }
+    }
+
+    pub fn to_json(&self) -> Value {
+        let mut m = Map::new();
+        m.insert("field".into(), Value::String(self.field.clone()));
+        m.insert("why".into(), Value::String(self.why.clone()));
+        Value::Object(m)
+    }
+}
+
+fn js_test(re: &str, s: &str) -> bool {
+    regress::Regex::with_flags(re, "u").unwrap().find(s).is_some()
+}
+
+/// `readThemeProvider(value)`: the hint with the parts this CLI cannot use
+/// dropped (the whole hint when its export or from is unusable), and what
+/// was dropped.
+fn read_theme_provider(value: &Value) -> (Value, Vec<IgnoredField>) {
+    if super::docmod::is_undefined(Some(value)) {
+        return (value.clone(), vec![]);
+    }
+    let Some(v) = value.as_object().filter(|_| is_plain(value)) else {
+        return (zod::undefined(), vec![IgnoredField::new("themeProvider", "it is not an object")]);
+    };
+    if !v.get("export").and_then(|x| x.as_str()).is_some_and(|e| js_test(r"^[A-Z_$][\w$]*$", e)) {
+        return (zod::undefined(), vec![IgnoredField::new("themeProvider", "its export does not name a component")]);
+    }
+    if !v.get("from").and_then(|x| x.as_str()).is_some_and(|f| !f.trim_matches(paths::js_ws).is_empty()) {
+        return (zod::undefined(), vec![IgnoredField::new("themeProvider", "its from is blank")]);
+    }
+    let names = |x: &Value| x.as_str().is_some_and(|s| js_test(r"^[A-Za-z_$][\w$]*$", s));
+    let defined = |m: &Map<String, Value>, k: &str| m.get(k).is_some_and(|x| !super::docmod::is_undefined(Some(x)));
+    let mut out = v.clone();
+    let mut dropped = Vec::new();
+    if defined(&out, "themeProp") && !names(&out["themeProp"]) {
+        out.remove("themeProp");
+        dropped.push(IgnoredField::new("themeProvider.themeProp", "it names no prop"));
+    }
+    if defined(&out, "modeProp") {
+        if !names(&out["modeProp"]) {
+            out.remove("modeProp");
+            dropped.push(IgnoredField::new("themeProvider.modeProp", "it names no prop"));
+        } else if !defined(&out, "themeProp") {
+            out.remove("modeProp");
+            dropped.push(IgnoredField::new("themeProvider.modeProp", "it needs themeProp beside it"));
+        }
+    }
+    (Value::Object(out), dropped)
+}
+
+/// `ignoredIntegrationFields(input)`.
+pub fn ignored_integration_fields(v: &Value) -> Vec<IgnoredField> {
+    match v {
+        Value::Object(m) if is_plain(v) => read_theme_provider(m.get("themeProvider").unwrap_or(&zod::undefined())).1,
+        _ => vec![],
+    }
+}
+
+/// `unknownCapabilityKeys(manifest)` (foundation/bases/steps.mjs): the
+/// `base.adapters` keys that name no capability this CLI knows.
+pub fn unknown_capability_keys(v: &Value) -> Vec<String> {
+    let Some(adapters) = v.get("base").and_then(|b| b.get("adapters")) else { return vec![] };
+    let known = |c: &str| crate::cli::bases::BASE_STEPS.iter().any(|s| s.split('.').next() == Some(c));
+    own_keys(adapters).into_iter().filter(|c| !known(c)).map(|c| format!("base.adapters.{c}")).collect()
+}
+
+/// `Object.keys(value)` for a value whose `typeof` is "object" (none for
+/// anything else).
+fn own_keys(v: &Value) -> Vec<String> {
+    match v {
+        Value::Array(a) => (0..a.len()).map(|i| i.to_string()).collect(),
+        Value::Object(m) if is_plain(v) => m.keys().cloned().collect(),
+        _ => vec![],
+    }
 }
 
 fn agent_docs_schema() -> Z {
@@ -167,18 +273,22 @@ fn agent_docs_schema() -> Z {
 }
 
 /// `KNOWN_INTEGRATION_KEYS`.
-pub const KNOWN_INTEGRATION_KEYS: [&str; 11] = [
+pub const KNOWN_INTEGRATION_KEYS: [&str; 15] = [
     "providerId",
     "components",
     "templates",
     "codemods",
     "docs",
     "themes",
+    "themeProvider",
     "experimental",
     "issuesUrl",
     "docsiteUrl",
+    "logo",
+    "base",
     "agentDocs",
     "cliCommand",
+    "installGuidance",
 ];
 
 fn run(z: &Z, v: &Value, label: &str) -> Result<Value, String> {
@@ -197,17 +307,34 @@ pub fn parse_agent_docs_field(v: &Value, label: &str) -> Result<Value, String> {
 pub fn parse_cli_command_field(v: &Value, label: &str) -> Result<Value, String> {
     run(&string().check(StrCheck::RefineMsg(cli_command_check)), v, label)
 }
+/// `parseInstallGuidanceField`.
+pub fn parse_install_guidance_field(v: &Value, label: &str) -> Result<Value, String> {
+    run(&string().check(StrCheck::RefineMsg(invalid_agent_doc_line)), v, label)
+}
 
 fn is_plain(v: &Value) -> bool {
     matches!(v, Value::Object(_)) && zod::received(v) == "object"
 }
 
 /// `unknownIntegrationKeys(input)`.
+/// Its inner keys are reported too for `themeProvider`, the one object field
+/// whose shape a newer CLI may widen.
 pub fn unknown_integration_keys(v: &Value) -> Vec<String> {
-    match v {
-        Value::Object(m) if is_plain(v) => m.keys().filter(|k| !KNOWN_INTEGRATION_KEYS.contains(&k.as_str())).cloned().collect(),
-        _ => vec![],
+    let Value::Object(m) = v else { return vec![] };
+    if !is_plain(v) {
+        return vec![];
     }
+    m.iter()
+        .flat_map(|(k, value)| {
+            if !KNOWN_INTEGRATION_KEYS.contains(&k.as_str()) {
+                return vec![k.clone()];
+            }
+            if k != "themeProvider" {
+                return vec![];
+            }
+            own_keys(value).into_iter().filter(|n| !THEME_PROVIDER_KEYS.contains(&n.as_str())).map(|n| format!("{k}.{n}")).collect()
+        })
+        .collect()
 }
 
 fn is_function(v: Option<&Value>) -> bool {
@@ -249,6 +376,7 @@ pub fn parse_discover_source(v: &Value, label: &str) -> Result<Value, String> {
 pub struct LoadedManifest {
     pub manifest: Map<String, Value>,
     pub unknown_keys: Vec<String>,
+    pub ignored_fields: Vec<IgnoredField>,
     pub declared_keys: Vec<String>,
     pub debug: Option<Value>,
     pub gap_report: Option<Value>,
@@ -257,6 +385,7 @@ pub struct LoadedManifest {
     pub discover_error: Option<String>,
     pub agent_docs_error: Option<String>,
     pub cli_command_error: Option<String>,
+    pub install_guidance_error: Option<String>,
 }
 
 /// `importUserModule(file)`: a user module, its stdout sent to stderr.
@@ -317,6 +446,15 @@ pub fn load_manifest(file: &str, label: &str) -> Result<LoadedManifest, String> 
             }
         }
     }
+    let mut install_guidance = None;
+    if let Some(ig) = raw_obj.and_then(|m| m.get("installGuidance")) {
+        if !super::docmod::is_undefined(Some(ig)) {
+            match parse_install_guidance_field(ig, &format!("{label} field \"installGuidance\"")) {
+                Ok(v) => install_guidance = Some(v),
+                Err(e) => out.install_guidance_error = Some(e),
+            }
+        }
+    }
     let mut manifest = base.as_object().cloned().unwrap_or_default();
     if let Some(a) = agent_docs.filter(|v| !v.is_null()) {
         manifest.insert("agentDocs".into(), a);
@@ -324,8 +462,13 @@ pub fn load_manifest(file: &str, label: &str) -> Result<LoadedManifest, String> 
     if let Some(c) = cli_command.filter(|v| !v.is_null()) {
         manifest.insert("cliCommand".into(), c);
     }
+    if let Some(g) = install_guidance.filter(|v| !v.is_null()) {
+        manifest.insert("installGuidance".into(), g);
+    }
     out.manifest = manifest;
     out.unknown_keys = unknown_integration_keys(&raw);
+    out.unknown_keys.extend(unknown_capability_keys(&raw));
+    out.ignored_fields = ignored_integration_fields(&raw);
     out.declared_keys = match &raw {
         Value::Object(m) => m.keys().cloned().collect(),
         Value::Array(a) => (0..a.len()).map(|i| i.to_string()).collect(),
@@ -438,13 +581,19 @@ fn build_record(
     put_u(&mut r, "codemods", root(m.get("codemods")));
     put_u(&mut r, "docs", root(m.get("docs")));
     put_u(&mut r, "themes", root(m.get("themes")));
+    put_u(&mut r, "themeProvider", m.get("themeProvider").cloned());
     put_u(&mut r, "iconSets", root(m.get("experimental").and_then(|e| e.get("iconSets"))));
     put_u(&mut r, "issuesUrl", m.get("issuesUrl").cloned());
+    put_u(&mut r, "logo", m.get("logo").cloned());
     put_u(&mut r, "agentDocs", m.get("agentDocs").cloned());
     put_u(&mut r, "cliCommand", m.get("cliCommand").cloned());
+    put_u(&mut r, "installGuidance", m.get("installGuidance").cloned());
+    put_u(&mut r, "base", m.get("base").cloned());
     put_u(&mut r, "__cliCommandError", opt_str(lm.cli_command_error));
+    put_u(&mut r, "__installGuidanceError", opt_str(lm.install_guidance_error));
     put_u(&mut r, "__agentDocsError", opt_str(lm.agent_docs_error));
     r.insert("__unknownKeys".into(), Value::Array(lm.unknown_keys.into_iter().map(Value::String).collect()));
+    r.insert("__ignoredFields".into(), Value::Array(lm.ignored_fields.iter().map(IgnoredField::to_json).collect()));
     r.insert("__declaredKeys".into(), Value::Array(lm.declared_keys.into_iter().map(Value::String).collect()));
     put_u(&mut r, "__debug", lm.debug);
     put_u(&mut r, "__gapReport", lm.gap_report);

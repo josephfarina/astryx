@@ -569,6 +569,15 @@ pub fn all_findings(r: &Record) -> Vec<Finding> {
     }
     let mut out = Vec::new();
     check_unknown_keys(r, &mut out);
+    if let Some(Value::Array(fields)) = r.get("__ignoredFields") {
+        for f in fields {
+            let text = |k: &str| super::paths::js_string(f.get(k));
+            out.push(warn(
+                "ignored_manifest_field",
+                format!("This CLI ignores the manifest field \"{}\" because {}; the rest of {} loads.", text("field"), text("why"), manifest_name(r)),
+            ));
+        }
+    }
     if !nullish(r.get("__agentDocsError")) {
         out.push(err("invalid_agent_docs", super::paths::js_string(r.get("__agentDocsError"))));
     }
@@ -578,6 +587,15 @@ pub fn all_findings(r: &Record) -> Vec<Finding> {
             format!(
                 "{}. The command is ignored; printed commands use the package-manager prefix.",
                 super::paths::js_string(r.get("__cliCommandError"))
+            ),
+        ));
+    }
+    if !nullish(r.get("__installGuidanceError")) {
+        out.push(warn(
+            "invalid_install_guidance",
+            format!(
+                "{}. The guidance is ignored; printed install steps use the package manager's command.",
+                super::paths::js_string(r.get("__installGuidanceError"))
             ),
         ));
     }
