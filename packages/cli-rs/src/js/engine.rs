@@ -1090,6 +1090,7 @@ for (const n of ['AbortSignal', 'AbortController']) lazy(n, group('abort'));
 for (const n of ['TextEncoder', 'TextDecoder']) lazy(n, group('text'));
 for (const n of ['MessagePort', 'MessageChannel']) lazy(n, group('message'));
 for (const n of ['structuredClone', '__astryx_revive']) lazy(n, group('clone'));
+lazy('performance', group('performance'));
 })();
 "#;
 
@@ -1254,6 +1255,25 @@ class MessageChannel {
 }
 globalThis.MessagePort = MessagePort;
 globalThis.MessageChannel = MessageChannel;
+})();
+"#;
+/// Node's `performance`: a monotonic clock from the engine's start, and the
+/// user-timing calls, which record nothing.
+const GLOBALS_PERFORMANCE: &str = r#"(() => {
+const timeOrigin = Date.now();
+const performance = {
+  timeOrigin,
+  now: () => __astryx_host.now(),
+  mark: () => undefined,
+  measure: () => undefined,
+  clearMarks() {},
+  clearMeasures() {},
+  getEntries: () => [],
+  getEntriesByName: () => [],
+  getEntriesByType: () => [],
+  toJSON: () => ({timeOrigin}),
+};
+globalThis.performance = performance;
 })();
 "#;
 const GLOBALS_CLONE: &str = r#"(() => {
@@ -1993,6 +2013,7 @@ fn install_host(ctx: &mut Context) {
                     "abort" => GLOBALS_ABORT,
                     "text" => GLOBALS_TEXT,
                     "message" => GLOBALS_MESSAGE,
+                    "performance" => GLOBALS_PERFORMANCE,
                     _ => GLOBALS_CLONE,
                 };
                 ctx.eval(Source::from_bytes(src))?;
