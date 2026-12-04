@@ -103,6 +103,11 @@ impl Compiler {
             };
             types.insert(k.clone(), ty.to_string());
         }
+        Compiler::from_types(types, project, parts)
+    }
+
+    /// The compiler over part data, with the type of every token given.
+    pub fn from_types(types: IndexMap<String, String>, project: &ThemeProject, parts: &Value) -> Compiler {
         // The aspect group of each property: the first group that lists it.
         let mut group_of_prop = HashMap::new();
         for (g, ps) in super::tables::groups().iter().rev() {
@@ -371,5 +376,383 @@ impl Compiler {
             }
         }
         out
+    }
+}
+
+// ---- the text pairs and their contrast (`contrast`, `gradientStops`) ----
+
+/// `PaintSide`: one side of a text pair, the part that paints it and the
+/// tokens it reads, or the raw value it paints.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaintSide {
+    pub target: Option<String>,
+    pub tokens: Vec<String>,
+    pub raw: Option<String>,
+}
+
+impl PaintSide {
+    /// A census side, `{target, tokens, raw}`.
+    pub fn of(v: &Value) -> PaintSide {
+        PaintSide { target: v.get("target").and_then(|x| x.as_str()).map(String::from), tokens: strs(&v["tokens"]), raw: v.get("raw").and_then(|x| x.as_str()).map(String::from) }
+    }
+}
+
+/// `TextPair`, with the fields the contrast check adds to the census's
+/// pairs. A JS pair is an object: `id` stands for its identity (a spread
+/// copy is a new object, with a new id), and a side is shared by `Rc` as
+/// the JS shares one object.
+#[derive(Debug, Clone)]
+pub struct TextPair {
+    pub id: usize,
+    pub text: String,
+    pub sample: String,
+    pub fg: std::rc::Rc<PaintSide>,
+    pub bg: std::rc::Rc<PaintSide>,
+    pub over: Option<std::rc::Rc<PaintSide>>,
+    pub within: Vec<String>,
+    pub when: Option<String>,
+    pub ground_when: Option<String>,
+    pub own_color: bool,
+    /// The id of the census pair this one is measured in place of.
+    pub replaces: Option<usize>,
+    pub media_of: Option<String>,
+    pub drawn_in: Option<String>,
+    pub page_of: Option<std::rc::Rc<TextPair>>,
+}
+
+thread_local! {
+    static PAIR_IDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl TextPair {
+    /// A new pair object's identity.
+    pub fn next_id() -> usize {
+        PAIR_IDS.with(|c| {
+            let n = c.get() + 1;
+            c.set(n);
+            n
+        })
+    }
+    /// A census pair (`{text, fg, bg, sample, within, over?}`).
+    pub fn of(v: &Value) -> TextPair {
+        TextPair {
+            id: TextPair::next_id(),
+            text: js_string(&v["text"]),
+            sample: js_string(&v["sample"]),
+            fg: std::rc::Rc::new(PaintSide::of(&v["fg"])),
+            bg: std::rc::Rc::new(PaintSide::of(&v["bg"])),
+            over: v.get("over").filter(|o| o.is_object()).map(|o| std::rc::Rc::new(PaintSide::of(o))),
+            within: strs(&v["within"]),
+            when: v.get("when").and_then(|x| x.as_str()).map(String::from),
+            ground_when: None,
+            own_color: false,
+            replaces: None,
+            media_of: None,
+            drawn_in: None,
+            page_of: None,
+        }
+    }
+    /// `{...p}`: the same fields in a new object.
+    pub fn spread(&self) -> TextPair {
+        TextPair { id: TextPair::next_id(), ..self.clone() }
+    }
+}
+
+/// A value as the JS checks hold it: `undefined`, `null` or a string.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Jv {
+    Undef,
+    Null,
+    S(String),
+}
+
+impl Jv {
+    /// `String(v)`.
+    pub fn js(&self) -> String {
+        match self {
+            Jv::Undef => "undefined".into(),
+            Jv::Null => "null".into(),
+            Jv::S(s) => s.clone(),
+        }
+    }
+    /// `String(v ?? '')`.
+    pub fn or_empty(&self) -> &str {
+        match self {
+            Jv::S(s) => s,
+            _ => "",
+        }
+    }
+    /// The string, when it is one.
+    pub fn str(&self) -> Option<&str> {
+        match self {
+            Jv::S(s) => Some(s),
+            _ => None,
+        }
+    }
+    /// `v != null`.
+    pub fn is_some(&self) -> bool {
+        matches!(self, Jv::S(_))
+    }
+    /// `!!v`.
+    pub fn truthy(&self) -> bool {
+        matches!(self, Jv::S(s) if !s.is_empty())
+    }
+    /// `a ?? b`.
+    pub fn or_else(self, f: impl FnOnce() -> Jv) -> Jv {
+        if self.is_some() {
+            self
+        } else {
+            f()
+        }
+    }
+    pub fn from_opt(v: Option<&str>) -> Jv {
+        v.map(|s| Jv::S(s.to_string())).unwrap_or(Jv::Undef)
+    }
+}
+
+/// One text the theme made too faint (`contrast`'s problem).
+#[derive(Debug, Clone)]
+pub struct Measured {
+    pub part: String,
+    pub mode: String,
+    pub ratio: f64,
+    pub sample: String,
+    pub fg: String,
+    pub bg_part: Option<String>,
+    pub over: Option<String>,
+    pub bg: String,
+    pub fg_token: Option<String>,
+    pub text_part: Option<String>,
+    pub when: Option<String>,
+    pub ground: super::css_color::Rgb,
+    pub pair: std::rc::Rc<TextPair>,
+    pub base: bool,
+}
+
+/// The helpers `contrast` measures with (`page`, `drawnByRule`).
+pub struct ContrastHelpers<'a> {
+    pub page: &'a dyn Fn(&str) -> Jv,
+    pub drawn_by_rule: &'a dyn Fn(&TextPair, &str, &str) -> bool,
+}
+
+impl Compiler {
+    /// `gradientStops(v)`: the color stops of a background made of
+    /// gradients, or None when a layer is an image or a stop has no color.
+    pub fn gradient_stops(v: &str) -> Option<Vec<String>> {
+        let top = |x: &str| -> Vec<String> { super::css_color::split_top(x, ',').into_iter().map(|p| jsr::trim(&p).to_string()).filter(|p| !p.is_empty()).collect() };
+        let mut stops = vec![];
+        for layer in top(v) {
+            let Some(m) = jsr::exec(r"^(?:repeating-)?(?:linear|radial|conic)-gradient\((.*)\)$", "s", &layer) else {
+                if jsr::test(r"url\(|gradient\(", "", &layer) {
+                    return None;
+                }
+                stops.push(layer);
+                continue;
+            };
+            for arg in top(m[1].as_deref().unwrap_or("")) {
+                if jsr::test(r"^(to\b|at\b|from\b|-?[\d.]+(deg|turn|rad|grad)\b|circle\b|ellipse\b|closest|farthest)", "", &arg) {
+                    continue;
+                }
+                let color = jsr::trim(&jsr::replace(r"(\s+-?[\d.]+(%|px|rem|em)?)+$", "", &arg, "")).to_string();
+                if color.is_empty() || jsr::test(r"^-?[\d.]+(%|px|rem|em)?$", "", &color) {
+                    continue;
+                }
+                stops.push(color);
+            }
+        }
+        (!stops.is_empty()).then_some(stops)
+    }
+
+    /// `colorBehindText(v)`: the color a one-layer linear or radial
+    /// gradient has where centered text sits, or None.
+    fn color_behind_text(v: &str) -> Option<String> {
+        use super::css_color::{alpha_of, js_round, parse_color, split_top};
+        let n = crate::json::js_number_to_string;
+        let t = jsr::trim(v);
+        let m = jsr::exec(r"^(linear|radial)-gradient\((.*)\)$", "s", t)?;
+        if split_top(t, ',').len() != 1 {
+            return None;
+        }
+        let mut args: Vec<String> = split_top(m[2].as_deref().unwrap_or(""), ',').iter().map(|x| jsr::trim(x).to_string()).collect();
+        if args.first().map(|a| !a.is_empty() && jsr::test(r"^(to\b|at\b|-?[\d.]+(deg|turn|rad|grad)\b|circle\b|ellipse\b|closest|farthest)", "", a)).unwrap_or(false) {
+            args.remove(0);
+        }
+        struct Stop {
+            c: super::css_color::Rgb,
+            a: f64,
+            at: Option<f64>,
+        }
+        let mut stops: Vec<Stop> = vec![];
+        for arg in &args {
+            let pos = jsr::group(r"\s(-?[\d.]+)%$", "", arg, 1);
+            let color = jsr::trim(&jsr::replace(r"(\s+-?[\d.]+(%|px|rem|em)?)+$", "", arg, "")).to_string();
+            let c = parse_color(&color)?;
+            stops.push(Stop { c, a: alpha_of(&color), at: pos.map(|p| super::catalog::js_number(&p) / 100.0) });
+        }
+        if stops.len() < 2 {
+            return None;
+        }
+        let len = stops.len();
+        for (i, x) in stops.iter_mut().enumerate() {
+            if x.at.is_none() {
+                x.at = Some(i as f64 / (len - 1) as f64);
+            }
+        }
+        let at = if m[1].as_deref() == Some("linear") { 0.5 } else { 0.0 };
+        // (`at >= x` is false for NaN, as in the JS.)
+        let i = stops.iter().position(|x| x.at.unwrap() >= at);
+        let rgba = |c: &[f64], a: f64| format!("rgba({}, {})", c.iter().map(|v| n(*v)).collect::<Vec<_>>().join(", "), n(a));
+        match i {
+            None | Some(0) => Some(rgba(&stops[0].c, stops[0].a)),
+            Some(i) => {
+                let (lo, hi) = (&stops[i - 1], &stops[i]);
+                let span = hi.at.unwrap() - lo.at.unwrap();
+                let f = if span > 0.0 { (at - lo.at.unwrap()) / span } else { 0.0 };
+                let mix: Vec<f64> = (0..3).map(|k| js_round(lo.c[k] + (hi.c[k] - lo.c[k]) * f)).collect();
+                Some(rgba(&mix, lo.a + (hi.a - lo.a) * f))
+            }
+        }
+    }
+
+    /// `contrast(value, baseValue, modes, helpers, extra)`: every text pair
+    /// below 4.5:1 now and not as low in the base theme, and the values set
+    /// that have no fixed color to check.
+    pub fn contrast(&self, value: &dyn Fn(&TextPair, &str, &str) -> Jv, base_value: &dyn Fn(&TextPair, &str, &str) -> Jv, modes: &[String], h: &ContrastHelpers, census: &[std::rc::Rc<TextPair>], extra: &[std::rc::Rc<TextPair>]) -> (Vec<Measured>, Vec<String>) {
+        use super::css_color::{alpha_of, composite_over, parse_color, ratio, Rgb};
+        let page = h.page;
+        let drawn = |fg: &Jv, bg: &Jv, m: &str, beneath: &Jv, on_page: bool| -> Option<(Rgb, Rgb)> {
+            let page_color = parse_color(page(m).or_empty()).unwrap_or(if m == "dark" { [0.0; 3] } else { [255.0; 3] });
+            let region = parse_color(beneath.or_empty());
+            let ground = match region {
+                None => page_color,
+                Some(r) if on_page => composite_over(&r, alpha_of(beneath.or_empty()), &page_color),
+                Some(r) => r,
+            };
+            let bg_alpha = alpha_of(bg.or_empty());
+            let back = parse_color(bg.or_empty());
+            let under = if bg_alpha == 0.0 { Some(ground) } else { back.map(|b| composite_over(&b, bg_alpha, &ground)) };
+            let top = parse_color(fg.or_empty());
+            let (under, top) = (under?, top?);
+            Some((composite_over(&top, alpha_of(fg.or_empty()), &under), under))
+        };
+        let mut out: Vec<Measured> = vec![];
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut unchecked: IndexMap<String, ()> = IndexMap::new();
+        let replaced: HashSet<usize> = extra.iter().filter_map(|x| x.replaces).collect();
+        for p in census.iter().chain(extra.iter()) {
+            if replaced.contains(&p.id) {
+                continue;
+            }
+            if jsr::test(r"^--color-(text|icon)-disabled$", "", p.fg.tokens.first().map(|s| s.as_str()).unwrap_or("undefined")) {
+                continue;
+            }
+            if p.fg.target != p.bg.target && p.bg.target.as_deref().map(|t| !t.is_empty()).unwrap_or(false) && !p.own_color && !self.part_reads(p.bg.target.as_deref().unwrap(), Some("text")).is_empty() {
+                continue;
+            }
+            for m in modes {
+                let m = m.as_str();
+                let fg = value(p, "fg", m);
+                let whole = value(p, "bg", m);
+                let region = p.over.as_ref().map(|o| TextPair { bg: o.clone(), ..p.spread() });
+                let beneath = match &region {
+                    Some(r) => value(r, "bg", m),
+                    None => page(m),
+                };
+                let base_beneath = match &region {
+                    Some(r) => base_value(r, "bg", m),
+                    None => page(m),
+                };
+                let whole_s = whole.js();
+                if region.is_some() && p.media_of.is_none() && alpha_of(whole.or_empty()) >= 1.0 && !jsr::test(r"gradient|url\(", "", &whole_s) {
+                    continue;
+                }
+                let behind = if jsr::test("gradient", "", &whole_s) { Compiler::color_behind_text(&whole_s) } else { None };
+                let stops: Option<Vec<Jv>> = match &behind {
+                    Some(b) => Some(vec![Jv::S(b.clone())]),
+                    None if jsr::test(r"gradient|url\(", "", &whole_s) => Compiler::gradient_stops(&whole_s).map(|v| v.into_iter().map(Jv::S).collect()),
+                    None => Some(vec![whole.clone()]),
+                };
+                let Some(stops) = stops else {
+                    if whole != base_value(p, "bg", m) {
+                        unchecked.insert(whole_s, ());
+                    }
+                    continue;
+                };
+                let on_page = p.media_of.is_none();
+                let measured: Vec<(Jv, Option<(Rgb, Rgb)>)> = stops.iter().map(|stop| (stop.clone(), drawn(&fg, stop, m, &beneath, on_page))).collect();
+                if stops.len() > 1 && measured.iter().any(|x| x.1.is_none()) {
+                    if whole != base_value(p, "bg", m) {
+                        unchecked.insert(whole_s, ());
+                    }
+                    continue;
+                }
+                let mut worst = 0;
+                for b in 1..measured.len() {
+                    if let (Some(a), Some(bb)) = (&measured[worst].1, &measured[b].1) {
+                        if ratio(&bb.0, &bb.1) < ratio(&a.0, &a.1) {
+                            worst = b;
+                        }
+                    }
+                }
+                let bg = measured[worst].0.clone();
+                let Some(pair) = measured[worst].1 else {
+                    for (v, side) in [(&fg, "fg"), (&bg, "bg")] {
+                        if v.truthy() && parse_color(v.or_empty()).is_none() && alpha_of(v.or_empty()) != 0.0 && *v != base_value(p, side, m) {
+                            unchecked.insert(v.js(), ());
+                        }
+                    }
+                    continue;
+                };
+                let r = ratio(&pair.0, &pair.1);
+                if r >= 4.5 {
+                    continue;
+                }
+                let was = drawn(&base_value(p, "fg", m), &base_value(p, "bg", m), m, &base_beneath, true);
+                let base_drawn = fg == base_value(p, "fg", m) && bg == base_value(p, "bg", m) && beneath == base_beneath;
+                if let Some(w) = &was {
+                    if ratio(&w.0, &w.1) <= r + 0.05 && !base_drawn {
+                        continue;
+                    }
+                }
+                let base = was.map(|w| ratio(&w.0, &w.1) <= r + 0.05).unwrap_or(false);
+                let key = format!("{}|{}|{}|{}|{}|{}|{}", p.text, p.fg.tokens.first().map(|s| s.as_str()).unwrap_or(""), p.bg.target.as_deref().unwrap_or(""), fg.js(), bg.js(), beneath.js(), m);
+                if !seen.insert(key) {
+                    continue;
+                }
+                let fg_name = if fg != base_value(p, "fg", m) || (h.drawn_by_rule)(p, "fg", m) { fg.js() } else { p.fg.tokens.first().cloned().unwrap_or_else(|| fg.js()) };
+                let over = if region.is_some() && alpha_of(bg.or_empty()) < 1.0 {
+                    let o = p.over.as_ref().unwrap();
+                    Some(format!("{}'s {}", o.target.clone().unwrap_or_else(|| "null".into()), if beneath != base_beneath { beneath.js() } else { o.tokens.first().cloned().unwrap_or_else(|| beneath.js()) }))
+                } else {
+                    None
+                };
+                let bg_name = if behind.is_some() {
+                    format!("{}, its gradient where the text sits", bg.js())
+                } else if stops.len() > 1 {
+                    format!("{}, a stop of its gradient", bg.js())
+                } else if bg != base_value(p, "bg", m) || (h.drawn_by_rule)(p, "bg", m) {
+                    bg.js()
+                } else {
+                    p.bg.tokens.first().cloned().unwrap_or_else(|| bg.js())
+                };
+                out.push(Measured {
+                    part: p.text.clone(),
+                    mode: m.to_string(),
+                    ratio: crate::commands::theme_build::palette::color::ratio_down(r),
+                    sample: p.sample.clone(),
+                    fg: fg_name,
+                    bg_part: p.bg.target.clone(),
+                    over,
+                    bg: bg_name,
+                    fg_token: p.fg.tokens.first().cloned(),
+                    text_part: p.fg.target.clone(),
+                    when: p.when.clone(),
+                    ground: pair.1,
+                    pair: p.clone(),
+                    base,
+                });
+            }
+        }
+        (out, unchecked.into_keys().collect())
     }
 }
