@@ -3468,6 +3468,555 @@
    "Table",
    "StatusDot"
   ],
+  "sampleControls": [
+   {
+    "tree": {
+     "__element": "Text",
+     "props": {
+      "weight": "bold"
+     },
+     "children": [
+      "Open Items"
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 1
+     },
+     "children": [
+      {
+       "__element": "TopNavItem",
+       "props": {
+        "label": "Inbox",
+        "href": "#",
+        "isSelected": true
+       }
+      }
+     ]
+    },
+    "label": "selected"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 1
+     },
+     "children": [
+      {
+       "__element": "TopNavItem",
+       "props": {
+        "label": "Projects",
+        "href": "#"
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "Button",
+     "props": {
+      "label": "New item",
+      "variant": "primary",
+      "size": "sm"
+     }
+    },
+    "label": "primary sm"
+   },
+   {
+    "tree": {
+     "__element": "SideNav",
+     "props": {
+      "label": "Sections"
+     },
+     "children": [
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "My tasks",
+        "href": "#",
+        "isSelected": true
+       }
+      }
+     ]
+    },
+    "label": "selected"
+   },
+   {
+    "tree": {
+     "__element": "SideNav",
+     "props": {
+      "label": "Sections"
+     },
+     "children": [
+      {
+       "__element": "SideNavItem",
+       "props": {
+        "label": "Team",
+        "href": "#"
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 1
+     },
+     "children": [
+      {
+       "__element": "Heading",
+       "props": {
+        "level": 1,
+        "type": "display-2"
+       },
+       "children": [
+        "Plan the week ahead"
+       ]
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "Text",
+     "props": {
+      "type": "supporting"
+     },
+     "children": [
+      {
+       "__element": "Link",
+       "props": {
+        "href": "#"
+       },
+       "children": [
+        "See the plan"
+       ]
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 4
+     },
+     "children": [
+      {
+       "__element": "Banner",
+       "props": {
+        "status": "info",
+        "title": "Weekly sync moved to Thursday",
+        "description": "The agenda doc is updated.",
+        "collapsible": false
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "TabList",
+     "props": {
+      "value": "open"
+     },
+     "children": [
+      {
+       "__element": "Tab",
+       "props": {
+        "value": "open",
+        "label": "Open"
+       }
+      }
+     ]
+    },
+    "label": "selected"
+   },
+   {
+    "tree": {
+     "__element": "TabList",
+     "props": {
+      "value": "open"
+     },
+     "children": [
+      {
+       "__element": "Tab",
+       "props": {
+        "value": "done",
+        "label": "Done"
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "info",
+        "label": "Draft"
+       }
+      }
+     ]
+    },
+    "label": "info"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "neutral",
+        "label": "Personal"
+       }
+      }
+     ]
+    },
+    "label": "neutral"
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "TextInput",
+       "props": {
+        "label": "Title",
+        "value": "Prepare launch notes"
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "Switch",
+       "props": {
+        "label": "Notify my team",
+        "value": true
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "CheckboxInput",
+       "props": {
+        "label": "Add to calendar",
+        "value": true
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "ProgressBar",
+       "props": {
+        "label": "Progress",
+        "value": 60,
+        "hasValueLabel": true
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "wrap": "wrap"
+     },
+     "children": [
+      {
+       "__element": "Button",
+       "props": {
+        "label": "Save",
+        "variant": "primary"
+       }
+      }
+     ]
+    },
+    "label": "primary"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "wrap": "wrap"
+     },
+     "children": [
+      {
+       "__element": "Button",
+       "props": {
+        "label": "Preview",
+        "variant": "secondary"
+       }
+      }
+     ]
+    },
+    "label": "secondary"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "wrap": "wrap"
+     },
+     "children": [
+      {
+       "__element": "Button",
+       "props": {
+        "label": "Cancel",
+        "variant": "ghost"
+       }
+      }
+     ]
+    },
+    "label": "ghost"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "wrap": "wrap"
+     },
+     "children": [
+      {
+       "__element": "Button",
+       "props": {
+        "label": "Delete",
+        "variant": "destructive"
+       }
+      }
+     ]
+    },
+    "label": "destructive"
+   },
+   {
+    "tree": {
+     "__element": "VStack",
+     "props": {
+      "gap": 3
+     },
+     "children": [
+      {
+       "__element": "Table",
+       "props": {
+        "data": [
+         {
+          "id": 1,
+          "task": "Review Q4 roadmap",
+          "owner": "Alex",
+          "status": "In progress"
+         },
+         {
+          "id": 2,
+          "task": "Ship onboarding flow",
+          "owner": "Sam",
+          "status": "Done"
+         },
+         {
+          "id": 3,
+          "task": "Fix login timeout",
+          "owner": "Riley",
+          "status": "Blocked"
+         }
+        ],
+        "idKey": "id",
+        "isStriped": true,
+        "columns": [
+         {
+          "key": "task",
+          "header": "Task"
+         },
+         {
+          "key": "owner",
+          "header": "Owner"
+         },
+         {
+          "key": "status",
+          "header": "Status"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "label": ""
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "StatusDot",
+       "props": {
+        "variant": "success",
+        "label": "ok"
+       }
+      }
+     ]
+    },
+    "label": "success"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "success",
+        "label": "2 done"
+       }
+      }
+     ]
+    },
+    "label": "success"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "StatusDot",
+       "props": {
+        "variant": "warning",
+        "label": "risk"
+       }
+      }
+     ]
+    },
+    "label": "warning"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "warning",
+        "label": "1 at risk"
+       }
+      }
+     ]
+    },
+    "label": "warning"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "StatusDot",
+       "props": {
+        "variant": "error",
+        "label": "blocked"
+       }
+      }
+     ]
+    },
+    "label": "error"
+   },
+   {
+    "tree": {
+     "__element": "HStack",
+     "props": {
+      "gap": 2,
+      "align": "center"
+     },
+     "children": [
+      {
+       "__element": "Badge",
+       "props": {
+        "variant": "error",
+        "label": "1 blocked"
+       }
+      }
+     ]
+    },
+    "label": "error"
+   }
+  ],
   "topBarComponents": [
    "TopNav",
    "TopNavHeading",

@@ -141,6 +141,7 @@ const data = {
     openScenes: catalog.OPEN_SCENES,
     sheetCss: catalog.SHEET_CSS,
     sheetOrder: catalog.SHEET_ORDER,
+    sampleControls: catalog.sampleControls(),
     topBarComponents: catalog.TOP_BAR_COMPONENTS,
     pageFunctions: [String(catalog.openGroupOf), String(catalog.sheetGroups), String(catalog.sheetSectionClass)],
     layerGlobal: layers.LAYER_GLOBAL,

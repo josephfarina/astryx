@@ -744,3 +744,15 @@ fn js_number(text: &str) -> f64 {
     }
     text.parse::<f64>().unwrap_or(f64::NAN)
 }
+
+/// `compositeOver(over, alpha, under)`.
+pub fn composite_over(over: &Rgb, alpha: f64, under: &Rgb) -> Rgb {
+    [0, 1, 2].map(|n| over[n] * alpha + under[n] * (1.0 - alpha))
+}
+
+/// `ratio(a, b)`: the WCAG contrast ratio of two colors.
+pub fn ratio(a: &Rgb, b: &Rgb) -> f64 {
+    use crate::commands::theme_build::palette::color::luminance;
+    let (x, y) = (luminance(&hex(a)), luminance(&hex(b)));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}

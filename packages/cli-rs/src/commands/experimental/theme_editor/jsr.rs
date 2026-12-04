@@ -201,3 +201,11 @@ mod tests {
         assert_eq!(split(r",", "", ""), vec![""]);
     }
 }
+
+/// `re.exec(s)` with where it matched: (index, whole match, group 1, group 2).
+pub fn exec_at(pattern: &str, flags: &str, s: &str) -> Option<(usize, String, String, String)> {
+    let r = re(pattern, flags);
+    let m = r.find(s)?;
+    let g = |i: usize| m.group(i).map(|x| s[x].to_string()).unwrap_or_default();
+    Some((m.start(), s[m.range()].to_string(), g(1), g(2)))
+}

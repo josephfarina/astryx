@@ -12,3 +12,11 @@ use crate::json::Value;
 pub fn compile_theme(_ctx: &Ctx, _data: &mut ThemeData, _base: &Base) -> R<Value> {
     not_cloned("experimental theme editor: compileTheme")
 }
+
+/// `partsOf(ctx, s)`: the parts a setting lands on.
+pub fn parts_of(_ctx: &Ctx, s: &super::types::Setting) -> R<Vec<String>> {
+    if !super::jsv::truthy(s.fields.get("on")) {
+        return Ok(vec![]);
+    }
+    not_cloned("experimental theme editor: partsOf")
+}

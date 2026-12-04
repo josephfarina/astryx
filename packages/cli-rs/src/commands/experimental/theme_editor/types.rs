@@ -69,3 +69,14 @@ pub struct Resolved {
     /// part -> {token: value}
     pub parts: indexmap::IndexMap<String, indexmap::IndexMap<String, String>>,
 }
+
+impl ThemeData {
+    /// `modesOf(data)`: one mode for a one-mode theme, else light and dark.
+    pub fn modes(&self) -> Vec<&'static str> {
+        match self.mode.as_str() {
+            "light-only" => vec!["light"],
+            "dark-only" => vec!["dark"],
+            _ => vec!["light", "dark"],
+        }
+    }
+}

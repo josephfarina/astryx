@@ -919,6 +919,20 @@ const EDITOR_RENDER_MS: u64 = 3 * 60_000;
 /// The file in a render folder that names the process that made it.
 const RENDER_OWNER: &str = ".astryx-render-owner.json";
 
+/// Six base-36 letters, as `Math.random().toString(36).slice(2, 8)` gives.
+pub fn random_suffix() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+    let mut n = h.finish();
+    let mut tag = String::new();
+    for _ in 0..6 {
+        tag.push(char::from_digit((n % 36) as u32, 36).unwrap());
+        n /= 36;
+    }
+    tag
+}
+
 /// `RUN`: one name per process, so two commands at once never share a folder.
 fn run_name() -> String {
     thread_local! {

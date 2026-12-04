@@ -29,3 +29,9 @@ pub fn run_build(_ctx: &Ctx, _slug: &str, _data: &ThemeData) -> R<Value> {
 pub fn after_build(_ctx: &Ctx, _slug: &str, _data: &ThemeData) -> R<()> {
     not_cloned("experimental theme editor: the app copy")
 }
+
+/// `themeImports(ctx, slug, data, fromDir)`: the theme's module and
+/// stylesheets as imports from `from_dir`, and its mode.
+pub fn theme_imports(_ctx: &Ctx, _slug: &str, _data: &ThemeData, _from_dir: &Path) -> R<super::catalog::PageTheme> {
+    not_cloned("experimental theme editor: themeImports")
+}

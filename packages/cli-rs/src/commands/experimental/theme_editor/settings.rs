@@ -343,3 +343,9 @@ fn missing_theme(cwd: &Path, slug: &str, f: &ThemeFiles) -> R<super::err::Fail> 
     };
     Ok(refuse("ERR_UNKNOWN_THEME", &message, Extra { did_you_mean: near, ..Extra::run(run) }))
 }
+
+/// `shown(cwd, f)`: a file as the results show it, relative to the project
+/// with forward slashes.
+pub fn shown(cwd: &Path, f: &Path) -> String {
+    crate::commands::swizzle::jspath::relative(&cwd.to_string_lossy(), &f.to_string_lossy())
+}
