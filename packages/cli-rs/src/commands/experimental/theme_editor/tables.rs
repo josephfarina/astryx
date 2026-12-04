@@ -92,6 +92,16 @@ pub fn families() -> IndexMap<String, Vec<String>> {
         .collect()
 }
 
+/// `GROUPS`: the properties of each aspect, in order.
+pub fn groups() -> IndexMap<String, Vec<String>> {
+    data()["groups"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()))
+        .collect()
+}
+
 /// `cssProperties()`.
 pub fn css_properties() -> &'static std::collections::HashSet<String> {
     static S: OnceLock<std::collections::HashSet<String>> = OnceLock::new();

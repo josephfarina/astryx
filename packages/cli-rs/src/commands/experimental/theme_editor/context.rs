@@ -15,6 +15,8 @@ pub struct Ctx {
     /// checks that need the part data are then skipped, and say so.
     pub unchecked: Option<String>,
     pub unchecked_code: Option<String>,
+    /// `C`: the compiler over the part data.
+    pub c: super::compiler::Compiler,
 }
 
 /// `isRenderFailure(e)`.
@@ -63,5 +65,6 @@ pub fn context(cwd: &Path) -> R<Ctx> {
         }
         Err(e) => return Err(e),
     };
-    Ok(Ctx { project, parts, unchecked, unchecked_code })
+    let c = super::compiler::Compiler::new(&project, &parts);
+    Ok(Ctx { project, parts, unchecked, unchecked_code, c })
 }

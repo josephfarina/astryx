@@ -70,6 +70,7 @@ const data = {
   nameRule: NAME_RULE,
   dials,
   families: tables.FAMILIES,
+  groups: tables.GROUPS,
   showcaseGroups: [...tables.SHOWCASE_GROUPS],
   cssProperties: [...css.cssProperties()],
   docs,

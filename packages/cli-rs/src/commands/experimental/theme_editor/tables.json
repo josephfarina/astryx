@@ -200,6 +200,86 @@
    "context-menu"
   ]
  },
+ "groups": {
+  "text": [
+   "color",
+   "fill",
+   "-webkit-text-fill-color",
+   "caret-color"
+  ],
+  "background": [
+   "background-color",
+   "background-image",
+   "background"
+  ],
+  "border": [
+   "border-color",
+   "border-top-color",
+   "border-bottom-color",
+   "border-left-color",
+   "border-right-color",
+   "border-block-color",
+   "border-inline-color",
+   "border-width",
+   "border-style",
+   "outline-color"
+  ],
+  "corners": [
+   "border-radius",
+   "border-start-start-radius",
+   "border-start-end-radius",
+   "border-end-start-radius",
+   "border-end-end-radius",
+   "border-top-left-radius",
+   "border-top-right-radius",
+   "border-bottom-left-radius",
+   "border-bottom-right-radius"
+  ],
+  "shadow": [
+   "box-shadow"
+  ],
+  "spacing": [
+   "padding",
+   "padding-block",
+   "padding-inline",
+   "padding-top",
+   "padding-bottom",
+   "padding-inline-start",
+   "padding-inline-end",
+   "padding-left",
+   "padding-right",
+   "gap",
+   "row-gap",
+   "column-gap",
+   "margin",
+   "margin-block",
+   "margin-inline",
+   "margin-top",
+   "margin-bottom",
+   "margin-left",
+   "margin-right",
+   "margin-block-start",
+   "margin-block-end",
+   "margin-inline-start",
+   "margin-inline-end"
+  ],
+  "font": [
+   "font-family",
+   "font-size",
+   "font-weight",
+   "line-height",
+   "letter-spacing",
+   "text-transform"
+  ],
+  "size": [
+   "height",
+   "min-height",
+   "width",
+   "min-width",
+   "block-size",
+   "inline-size"
+  ]
+ },
  "showcaseGroups": [
   "actions",
   "inputs",

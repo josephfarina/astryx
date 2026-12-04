@@ -6,6 +6,7 @@ pub mod adapter;
 pub mod base;
 pub mod cache;
 pub mod catalog;
+pub mod compiler;
 pub mod parts;
 pub mod context;
 pub mod css_color;

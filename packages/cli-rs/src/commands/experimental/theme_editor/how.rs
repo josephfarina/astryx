@@ -202,6 +202,28 @@ fn answer(subject: &str, options: &HowOptions, cwd: &Path) -> R<Value> {
             super::base::how_theme(&ctx, cwd, None)?;
             return not_cloned("experimental theme editor: how --list dials");
         }
+        if kind == "tokens" {
+            let ctx = super::context::context(cwd)?;
+            let filter = t.to_lowercase();
+            let items: Vec<Value> = super::parts::token_defaults(&ctx.project)
+                .iter()
+                .filter(|(k, _)| k.to_lowercase().contains(&filter))
+                .map(|(k, v)| {
+                    let mut m = Map::new();
+                    m.insert("name".into(), Value::String(k.clone()));
+                    m.insert("type".into(), Value::String(ctx.c.type_of(k).to_string()));
+                    m.insert("default".into(), Value::String(super::jsv::string(Some(v))));
+                    m.insert("readBy".into(), if ctx.unchecked.is_some() { Value::Null } else { Value::from(ctx.c.any_reader(k).len() as f64) });
+                    Value::Object(m)
+                })
+                .collect();
+            let mut d = Map::new();
+            d.insert("kind".into(), Value::String("list".into()));
+            d.insert("subject".into(), Value::String(t.clone()));
+            d.insert("list".into(), Value::String(kind.to_string()));
+            d.insert("items".into(), Value::Array(items));
+            return Ok(Value::Object(d));
+        }
         return not_cloned("experimental theme editor: how --list of names");
     }
     if is_picture(&t, cwd) {
