@@ -97,9 +97,6 @@ pub fn made_theme(ctx: &Ctx, name: &str, data: &mut ThemeData, given: &super::ne
     let _ = std::fs::remove_file(&marker);
     let p = preview_and_route(ctx, name, data, png, "overview")?;
     let notes: Vec<String> = if data.settings.iter().any(|s| s.str("thing") == Some("font")) { super::writer::font_notes::font_notes(ctx, data)? } else { vec![] };
-    if !data.settings.is_empty() {
-        return not_cloned("experimental theme editor: what the settings did not reach (missedSummary)");
-    }
     let s = |v: &str| Value::String(v.to_string());
     let mut out = Map::new();
     out.insert("theme".into(), s(name));
@@ -143,6 +140,11 @@ pub fn made_theme(ctx: &Ctx, name: &str, data: &mut ThemeData, given: &super::ne
         }
     }
     out.insert("problems".into(), Value::Array(problems));
+    // What the colors and dials it started with did not reach, as a change
+    // reports it.
+    for (k, v) in super::missed::missed_summary(ctx, name, data, &r.res, None)? {
+        out.insert(k, v);
+    }
     for (k, v) in p {
         out.insert(k, v);
     }
