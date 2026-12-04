@@ -451,3 +451,32 @@ export function comparable(r) {
 export function sameResult(a, b) {
   return JSON.stringify(comparable(a)) === JSON.stringify(comparable(b));
 }
+
+/**
+ * Checks a script's own options before it does anything: `--help` prints the
+ * usage, and an option the script does not take, a missing value or a stray
+ * word stops it. A script that writes goldens must never run on a mistyped
+ * option.
+ * @param {string[]} argv
+ * @param {{values?: string[], flags?: string[], usage: string}} spec
+ */
+export function checkArgs(argv, {values = [], flags = [], usage}) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(usage);
+    process.exit(0);
+  }
+  const fail = message => {
+    console.error(`${message}\n${usage}`);
+    process.exit(2);
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const name = arg.startsWith('--') ? arg.slice(2) : null;
+    if (name !== null && values.includes(name)) {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) fail(`--${name} needs a value`);
+      i++;
+    } else if (name === null || !flags.includes(name)) {
+      fail(name === null ? `unexpected argument ${arg}` : `unknown option ${arg}`);
+    }
+  }
+}

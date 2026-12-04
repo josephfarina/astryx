@@ -17,10 +17,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {REPO, caseFixtureHash, fixtureHashes, verifyFixtures} from './setup.mjs';
-import {comparable, ensureDirs, GOLDEN_DIR, goldenPath, jsBin, loadCases, pool, runCase, sameResult} from './lib.mjs';
+import {checkArgs, comparable, ensureDirs, GOLDEN_DIR, goldenPath, jsBin, loadCases, pool, runCase, sameResult} from './lib.mjs';
 import {setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
+checkArgs(argv, {
+  values: ['command', 'case', 'jobs'],
+  flags: ['missing', 'stale', 'once', 'prune'],
+  usage: 'usage: node record.mjs [--command a,b] [--case id] [--jobs n] [--missing] [--stale] [--once] [--prune]',
+});
 const opt = name => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;

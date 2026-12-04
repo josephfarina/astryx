@@ -12,10 +12,14 @@
 import {spawn, spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {caseEnv, cloneCliRoot, ensureDirs, goldenPath, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
+import {caseEnv, checkArgs, cloneCliRoot, ensureDirs, goldenPath, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
 import {FIXTURES, setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
+checkArgs(argv, {
+  values: ['bin', 'case', 'command', 'jobs', 'out', 'runs', 'timeout'],
+  usage: 'usage: node stress.mjs --bin <astryx> --command <file> [--case ids] [--runs n] [--jobs n] [--timeout ms] [--out file]',
+});
 const opt = name => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;

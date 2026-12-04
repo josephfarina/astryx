@@ -13,10 +13,15 @@
 import {spawn, spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {BIN_DIR, caseEnv, cloneCliRoot, ensureDirs, jsBin, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
+import {BIN_DIR, caseEnv, checkArgs, cloneCliRoot, ensureDirs, jsBin, loadCases, pool, SCRATCH, WORK} from './lib.mjs';
 import {FIXTURES, HERE, setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
+checkArgs(argv, {
+  values: ['bin', 'cli-root', 'command', 'jobs', 'only', 'runs', 'timeout', 'top'],
+  flags: ['sweep'],
+  usage: 'usage: node bench.mjs --bin <astryx binary> [--runs n] [--jobs n] [--only text] [--command a,b] [--timeout ms] [--top n] [--cli-root dir] [--sweep]',
+});
 const opt = name => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;

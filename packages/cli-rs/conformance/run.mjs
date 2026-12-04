@@ -10,10 +10,15 @@ import {spawn} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {cloneCliRoot, ensureDirs, goldenPath, HERE_REPORT, isIgnored, loadCases, pool, runCase} from './lib.mjs';
+import {checkArgs, cloneCliRoot, ensureDirs, goldenPath, HERE_REPORT, isIgnored, loadCases, pool, runCase} from './lib.mjs';
 import {caseFixtureHash, fixtureHashes, setup} from './setup.mjs';
 
 const argv = process.argv.slice(2);
+checkArgs(argv, {
+  values: ['bin', 'case', 'cli-root', 'command', 'jobs', 'max-diffs', 'report', 'timeout'],
+  flags: ['failed', 'show-diff'],
+  usage: 'usage: node run.mjs --bin <astryx binary> [--command a,b] [--case id] [--jobs n] [--timeout ms] [--max-diffs n] [--report file] [--cli-root dir] [--failed] [--show-diff]',
+});
 const opt = name => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
