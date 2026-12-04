@@ -84,7 +84,7 @@ pub fn normal_value(thing: &str, value: &str) -> String {
 pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     let mut value: Option<String> = value.map(String::from);
     let dial = tables::dial(thing).is_some();
-    if dial && (flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || flags.only || unset || thing == "headings") {
+    if dial && (flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || unset || thing == "headings") {
         return not_cloned("experimental theme editor: the checks of a dial with a scope");
     }
     if let (false, Some(v)) = (unset, value.clone()) {
