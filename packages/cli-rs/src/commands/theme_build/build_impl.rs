@@ -2732,3 +2732,33 @@ fn write_failed_fallback(inv: &Invocation, files: &[String]) -> Vec<super::Offer
     let cwd = inv.cwd.to_string_lossy().into_owned();
     vec![super::build_without(&cwd, files, &super::BuildFlags::from(inv), &[], "run the same build again once the files can be written")]
 }
+
+/// `loadThemeInput(file, {cwd})` as `show --on` reads it: the theme a
+/// module defines (loaded with the project's Core, as `theme build` loads
+/// it), the inputs of the themes it extends (nearest first, as
+/// `interception.inputOf` follows `extends`), and Core's theme namespace.
+/// The error is the load's reason when the module gives no theme.
+pub fn load_theme_input(s: &mut LiveSession, cwd: &str, cli_root: &str, file: &str) -> Result<(JsObject, Vec<JsObject>, JsObject), String> {
+    let core = select_core(s, cwd, cli_root).map_err(|e| e.message)?;
+    let log = s.new_array().as_object().map(|o| o.clone()).ok_or("loader setup failed")?;
+    let real = s.get(&core.ns, "defineTheme").as_object().map(|o| o.clone()).ok_or("loader setup failed")?;
+    let recorder = s.recorder(real, log.clone());
+    let wrapper = s.spread_with(&core.ns, "defineTheme", recorder.into());
+    let id = s.register_virtual(wrapper)?;
+    let rec = FamilyLoad { virtual_id: id, log, prepared: None };
+    let loaded = load_theme(s, file, vec![], Some(id)).map_err(|f| theme_load_reason(&f))?;
+    let mut chain: Vec<JsObject> = Vec::new();
+    if let Some(input) = super::interception::input_of_theme(s, &rec, &loaded.theme) {
+        let mut seen = vec![input.clone()];
+        let mut parent = s.get(&input, "extends").as_object().and_then(|e| super::interception::input_of_theme(s, &rec, &e.clone()));
+        while let Some(p) = parent {
+            if seen.iter().any(|x| x == &p) {
+                break;
+            }
+            seen.push(p.clone());
+            chain.push(p.clone());
+            parent = s.get(&p, "extends").as_object().and_then(|e| super::interception::input_of_theme(s, &rec, &e.clone()));
+        }
+    }
+    Ok((loaded.theme, chain, core.ns))
+}
