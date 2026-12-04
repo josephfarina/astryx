@@ -13,6 +13,7 @@ pub mod fonts;
 pub mod icons;
 pub mod source_files;
 pub mod checks;
+pub mod skill_places;
 pub mod docs_checks;
 pub mod env;
 pub mod integration;

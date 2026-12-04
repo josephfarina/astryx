@@ -561,6 +561,21 @@ fn remove_empty_folders(dir: &str, stop: &str) {
     }
 }
 
+/// `inspectSkillPlace(place, projectRoot, text, skill)`: each file of the
+/// place with its state against `text`.
+pub fn inspect_skill_place(place: &Place, project_root: Option<&str>, text: &str, skill: Option<&str>) -> Vec<(String, &'static str)> {
+    place_skill_files(place, project_root, skill).into_iter().map(|f| {
+        let state = place_file_state(&f, place, project_root, text);
+        (f, state)
+    }).collect()
+}
+
+/// `resolvesInside(file, projectRoot)`: the file stays inside the project
+/// once links are followed.
+pub fn resolves_inside(file: &str, project_root: &str) -> bool {
+    crate::commands::swizzle::path_safety::assert_within(&p::relative(project_root, file), project_root, false, "skill file").is_ok()
+}
+
 /// `skillPlaceEscape(place, projectRoot)`.
 pub fn skill_place_escape(place: &Place, project_root: &str) -> Option<String> {
     for file in place_skill_files(place, Some(project_root), None) {

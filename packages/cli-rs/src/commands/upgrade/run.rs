@@ -214,8 +214,8 @@ fn prepare_skill_refresh(ui: &mut Ui, plan: &mut AgentDocsPlan, skill_places: &[
         return;
     };
     let (declared, problems, keep, complete) = crate::commands::docs::skills::integration_skill_files(&cs);
-    for (package, message) in &problems {
-        ui.warn(&format!("Note: {package}: {message}"));
+    for problem in &problems {
+        ui.warn(&format!("Note: {}: {}", problem.package, problem.message));
     }
     let shown_from = plan.origin.clone().unwrap_or_else(|| cwd.clone());
     let shown = |file: &str| relative(&shown_from, Path::new(file));

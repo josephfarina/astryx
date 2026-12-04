@@ -402,8 +402,8 @@ fn apply_places(cwd: &str, cli_root: &str, o: &Opts, invocation: &str, data: &mu
             }
         }
         if let Some((_, problems, _, _)) = &declared {
-            for (pkg, message) in problems {
-                lg.warn(&format!("Note: {pkg}: {message}"));
+            for problem in problems {
+                lg.warn(&format!("Note: {}: {}", problem.package, problem.message));
             }
         }
         if !block_stays {

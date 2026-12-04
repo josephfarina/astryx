@@ -66,9 +66,9 @@ fn skill_problem(skill: &Value) -> Option<String> {
 /// `discoverIntegrationSkills(integrations)`: each skill the loaded
 /// integrations declare on their docs, the problems with the ones left out,
 /// and the packages whose skills could not be read.
-fn discover_integration_skills(integrations: &[Record]) -> (Vec<Declared>, Vec<(String, String)>, Vec<String>) {
+fn discover_integration_skills(integrations: &[Record]) -> (Vec<Declared>, Vec<SkillProblem>, Vec<String>) {
     let mut skills: Vec<Declared> = Vec::new();
-    let mut problems: Vec<(String, String)> = Vec::new();
+    let mut problems: Vec<SkillProblem> = Vec::new();
     let mut unread: Vec<String> = Vec::new();
     let mut owners: HashMap<String, String> = HashMap::new();
     for integration in integrations {
@@ -79,7 +79,7 @@ fn discover_integration_skills(integrations: &[Record]) -> (Vec<Declared>, Vec<(
         let pkg = integ::s(integration, "name").or_else(|| integ::s(integration, "__spec")).unwrap_or("").to_string();
         if load_error {
             unread.push(pkg.clone());
-            problems.push((pkg, "it did not load; its skills are left out, and the copies already written stay until it loads.".into()));
+            problems.push(SkillProblem::unread(&pkg, "it did not load; its skills are left out, and the copies already written stay until it loads."));
             continue;
         }
         let docs_dir = integ::s(integration, "docs").unwrap_or("").to_string();
@@ -92,7 +92,7 @@ fn discover_integration_skills(integrations: &[Record]) -> (Vec<Declared>, Vec<(
                 Err(_) => {
                     if !unread.contains(&pkg) {
                         unread.push(pkg.clone());
-                        problems.push((pkg.clone(), format!("{base} did not load; the copies of this package's skills already written stay until it loads.")));
+                        problems.push(SkillProblem::unread(&pkg, &format!("{base} did not load; the copies of this package's skills already written stay until it loads.")));
                     }
                     continue;
                 }
@@ -100,13 +100,13 @@ fn discover_integration_skills(integrations: &[Record]) -> (Vec<Declared>, Vec<(
             let Some(skill) = doc.get("skill").filter(|s| !s.is_null()) else { continue };
             let shown = np::relative(&docs_dir, &file);
             if let Some(problem) = skill_problem(skill) {
-                problems.push((pkg.clone(), format!("{shown}: {problem}; the skill is left out, and the doc still loads.")));
+                problems.push(SkillProblem::new(&pkg, &format!("{shown}: {problem}; the skill is left out, and the doc still loads.")));
                 continue;
             }
             let name = skill["name"].as_str().unwrap_or("").to_string();
             if let Some(owner) = owners.get(&name) {
                 let whose = if *owner == pkg { "used by another doc of this package".to_string() } else { format!("the name of a skill of {owner}") };
-                problems.push((pkg.clone(), format!("{shown}: skill name \"{name}\" is already {whose}; the skill is left out, and the doc still loads.")));
+                problems.push(SkillProblem::new(&pkg, &format!("{shown}: skill name \"{name}\" is already {whose}; the skill is left out, and the doc still loads.")));
                 continue;
             }
             owners.insert(name.clone(), pkg.clone());
@@ -126,12 +126,31 @@ fn discover_integration_skills(integrations: &[Record]) -> (Vec<Declared>, Vec<(
 /// keeps, each with the route of its doc, and why each left out was.
 pub fn project_integration_skills(cwd: &str) -> (Vec<Skill>, Vec<(String, String)>) {
     let (kept, problems, _) = project_integration_skills_read(cwd);
-    (kept, problems)
+    (kept, problems.into_iter().map(|p| (p.package, p.message)).collect())
+}
+
+/// Why a skill an integration declares was left out. `unread`: its
+/// package's skills could not be read at all (a manifest or doc that did not
+/// load), which the integration checks report.
+#[derive(Clone, Debug)]
+pub struct SkillProblem {
+    pub package: String,
+    pub message: String,
+    pub unread: bool,
+}
+
+impl SkillProblem {
+    fn new(package: &str, message: &str) -> Self {
+        SkillProblem { package: package.to_string(), message: message.to_string(), unread: false }
+    }
+    fn unread(package: &str, message: &str) -> Self {
+        SkillProblem { package: package.to_string(), message: message.to_string(), unread: true }
+    }
 }
 
 /// `projectIntegrationSkills(cwd)` with `complete`: false when a package's
 /// skills could not be read.
-fn project_integration_skills_read(cwd: &str) -> (Vec<Skill>, Vec<(String, String)>, bool) {
+fn project_integration_skills_read(cwd: &str) -> (Vec<Skill>, Vec<SkillProblem>, bool) {
     let Ok(project) = crate::discovery::project::Project::load(cwd) else { return (vec![], vec![], true) };
     let (declared, mut problems, unread) = discover_integration_skills(&project.loaded_integrations);
     if declared.is_empty() {
@@ -145,14 +164,14 @@ fn project_integration_skills_read(cwd: &str) -> (Vec<Skill>, Vec<(String, Strin
         if withdrawn.contains(&each.package) {
             if !noted.contains(&each.package) {
                 noted.push(each.package.clone());
-                problems.push((each.package.clone(), "a doc did not load, so its docs are withdrawn; its skills are left out, and the copies already written stay until it loads.".into()));
+                problems.push(SkillProblem::unread(&each.package, "a doc did not load, so its docs are withdrawn; its skills are left out, and the copies already written stay until it loads."));
             }
             continue;
         }
         match routes.get(&np::resolve1(&each.file)) {
-            None => problems.push((
-                each.package.clone(),
-                format!(
+            None => problems.push(SkillProblem::new(
+                &each.package,
+                &format!(
                     "{}: skill \"{}\" is left out because its doc \"{}\" is not in the docs tree (another doc holds that name; use `replaces` to take its place).",
                     np::basename(&each.file),
                     each.name,
@@ -176,7 +195,7 @@ pub struct SkillFile {
 /// `integrationSkillFiles(projectRoot)`: each integration skill's SKILL.md,
 /// why each left out was, the names to keep, and whether every package's
 /// skills could be read.
-pub fn integration_skill_files(project_root: &str) -> (Vec<SkillFile>, Vec<(String, String)>, Vec<String>, bool) {
+pub fn integration_skill_files(project_root: &str) -> (Vec<SkillFile>, Vec<SkillProblem>, Vec<String>, bool) {
     let (declared, mut problems, complete) = project_integration_skills_read(project_root);
     let mut files = Vec::new();
     let pm = crate::discovery::package_manager::doc_package_manager(Some(project_root));
@@ -191,7 +210,7 @@ pub fn integration_skill_files(project_root: &str) -> (Vec<SkillFile>, Vec<(Stri
         })();
         match body.and_then(|b| crate::commands::init::places::render_integration_skill(&each.name, &each.description, &b)) {
             Ok(text) => files.push(SkillFile { name: each.name.clone(), package: each.package.clone(), text }),
-            Err(m) => problems.push((each.package.clone(), format!("skill \"{}\" could not be read: {m}", each.name))),
+            Err(m) => problems.push(SkillProblem::new(&each.package, &format!("skill \"{}\" could not be read: {m}", each.name))),
         }
     }
     let keep = declared.iter().map(|d| d.name.clone()).collect();

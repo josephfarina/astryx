@@ -18,6 +18,8 @@ pub struct Ctx {
     pub config_path: Option<String>,
     pub config_error: Option<String>,
     pub p: ProjectState,
+    /// The project's skill places (`readSkillPlaces`).
+    pub skill_places: Option<super::skill_places::SkillPlacesReport>,
 }
 
 fn s(v: Option<&Value>) -> Option<&str> {
@@ -399,6 +401,22 @@ fn check_agent_docs(ctx: &Ctx) -> Check {
         None => init_fix,
     };
     let inv = env::invocation(&ctx.cwd);
+    // A project that keeps its Astryx guidance as a skill (astryx.config
+    // `skills.to` without `agents-md`): its agent files are its own text, and
+    // the skill-places check judges its skill files.
+    if let Some(report) = ctx.skill_places.as_ref().filter(|r| !r.places.iter().any(|p| p == "agents-md")) {
+        let astryx: Vec<&str> = report.files.iter().filter(|f| matches!(f.state, "current" | "differs" | "edited")).map(|f| f.path.as_str()).collect();
+        return Check::new(
+            id,
+            label,
+            if astryx.is_empty() { Status::Info } else { Status::Pass },
+            format!(
+                "The project keeps its Astryx guidance as a skill (astryx.config skills.to: {}){}; the skill-places check reports whether each file is there and current.",
+                report.places.join(", "),
+                if astryx.is_empty() { String::new() } else { format!(", in {}", astryx.join(", ")) }
+            ),
+        );
+    }
     if present.is_empty() {
         return Check::new(
             id,
@@ -1160,6 +1178,7 @@ fn run_project_checks(cwd: &str) -> Report {
         config_path,
         config_error,
         p,
+        skill_places: Some(super::skill_places::read_skill_places(cwd)),
     };
     // The project's base: a project whose base is not Core reads no Core, so
     // the checks that read Core are left out of it.
@@ -1209,6 +1228,7 @@ fn run_project_checks(cwd: &str) -> Report {
     checks.extend(button_actions.as_ref().map(super::button_actions::check_button_actions));
     checks.extend(core_props.as_ref().map(super::core_props::check_core_props));
     checks.push(check_agent_docs(&ctx));
+    checks.extend(super::skill_places::check_skill_places(ctx.skill_places.as_ref(), &ctx.cwd));
     if reads_core {
         checks.push(check_peer_deps(&ctx));
     }
