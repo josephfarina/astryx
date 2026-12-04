@@ -489,7 +489,8 @@ pub fn discover_integration_themes(r: &crate::discovery::integrations::Record) -
         .map(|mut t| {
             t.package_dir = crate::discovery::integrations::s(r, "__packageDir").map(String::from);
             t.source = "package".into();
-            t.provider = r.get("themeProvider").filter(|v| v.is_object()).cloned();
+            // The loaded record keeps an absent hint as the `undefined` marker.
+            t.provider = r.get("themeProvider").filter(|v| !crate::discovery::docmod::is_undefined(Some(v)) && crate::discovery::paths::js_truthy(Some(v))).cloned();
             t
         })
         .collect())
