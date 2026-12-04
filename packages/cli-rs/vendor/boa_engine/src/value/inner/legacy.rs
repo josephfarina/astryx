@@ -40,6 +40,15 @@ unsafe impl Trace for EnumBasedValue {
 }
 
 impl EnumBasedValue {
+    /// Never claims identity: the caller then compares the values in full.
+    #[must_use]
+    #[inline(always)]
+    pub(crate) fn same_bits(&self, _other: &Self) -> bool {
+        false
+    }
+}
+
+impl EnumBasedValue {
     /// Returns a `InnerValue` from a Null.
     #[must_use]
     #[inline]

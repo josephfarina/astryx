@@ -122,6 +122,10 @@ Patches (all marked by a reference to `crate::v8_messages` or `v8_names`):
   or symbol key, or a named write at a megamorphic site, to a writable own
   data property of an ordinary object (itself the receiver) replaces the
   value directly; anything else takes the general path.
+- `value/equality.rs`, `value/inner/*.rs`: `===` answers from the bits
+  when both operands have the same bits (the same pointer or immediate:
+  equal unless NaN) or are two objects (equal only when the same), without
+  cloning the operands.
 - `value/operations.rs`: string `+` concatenates through
   `JsString::concat_strings` (a rope for long results, see boa_string);
   `context/intrinsics.rs`, `builtins/object/for_in_iterator.rs`: every

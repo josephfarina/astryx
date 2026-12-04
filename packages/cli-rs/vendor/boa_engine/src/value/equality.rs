@@ -33,6 +33,16 @@ impl JsValue {
     /// For more information, check <https://tc39.es/ecma262/#sec-strict-equality-comparison>.
     #[must_use]
     pub fn strict_equals(&self, other: &Self) -> bool {
+        // The same bits are the same value (one pointer, or one immediate),
+        // equal to itself unless it is NaN; two different objects are never
+        // equal. Neither needs the operands' reference counts touched.
+        if self.0.same_bits(&other.0) {
+            return !self.as_number().is_some_and(f64::is_nan);
+        }
+        if self.0.is_object() && other.0.is_object() {
+            return false;
+        }
+
         // 1. If Type(x) is different from Type(y), return false.
         if self.get_type() != other.get_type() {
             return false;

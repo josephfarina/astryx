@@ -430,6 +430,14 @@ impl NanBoxedValue {
         value
     }
 
+    /// Whether both values have the same bits: the same pointer for strings,
+    /// symbols, objects and big integers, the same immediate otherwise.
+    #[must_use]
+    #[inline(always)]
+    pub(crate) fn same_bits(&self, other: &Self) -> bool {
+        self.value() == other.value()
+    }
+
     /// Returns a `InnerValue` from a Null.
     #[must_use]
     #[inline(always)]
