@@ -11,6 +11,15 @@ pub struct Coded {
     pub code: String,
 }
 
+/// `coreContentDir(cwd)`: the Core whose components this run reads, failing
+/// as `requireCoreDir` does when a run on Core finds none; None in a run
+/// whose base is not Core.
+pub fn core_content_dir(cwd: &Path) -> Result<Option<PathBuf>, Coded> {
+    crate::discovery::paths::core_content_dir(&cwd.to_string_lossy())
+        .map(|d| d.map(PathBuf::from))
+        .map_err(|e| Coded { message: e.message, code: e.code.to_string() })
+}
+
 /// `requireCoreDir(cwd)`.
 pub fn require_core_dir(cwd: &Path) -> Result<PathBuf, Coded> {
     crate::discovery::paths::require_core_dir(&cwd.to_string_lossy())

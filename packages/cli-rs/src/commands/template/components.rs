@@ -16,6 +16,9 @@ pub struct ComponentLookup {
     listed: bool,
     /// In a project with an integration each name reads as `<package>/<Name>`.
     pub qualified: bool,
+    /// False for a project whose components cannot be read: it answers no name.
+    readable: bool,
+    /// The Core whose components the run reads; None off Core.
     core_dir: Option<PathBuf>,
     cwd: PathBuf,
     integrations: Vec<LoadedIntegration>,
@@ -31,6 +34,7 @@ impl ComponentLookup {
         ComponentLookup {
             listed: true,
             qualified: false,
+            readable: false,
             core_dir: None,
             cwd: PathBuf::new(),
             integrations: Vec::new(),
@@ -52,9 +56,11 @@ impl ComponentLookup {
         if let Some(known) = memo.borrow().get(name) {
             return known.clone();
         }
-        let Some(core_dir) = &self.core_dir else { return Vec::new() };
+        if !self.readable {
+            return Vec::new();
+        }
         let mut found: Vec<String> =
-            component_api::resolve_owners(core_dir, name, &self.integrations).into_iter().map(|o| o.package).collect();
+            component_api::resolve_owners(self.core_dir.as_deref(), name, &self.integrations).into_iter().map(|o| o.package).collect();
         if found.is_empty() {
             found = self
                 .externals()
@@ -70,7 +76,7 @@ impl ComponentLookup {
     /// `documents(pkg, name)`: whether a package documents a name, as
     /// `ownersOf` answers it.
     pub fn documents(&self, pkg: &str, name: &str) -> bool {
-        if self.core_dir.is_none() {
+        if !self.readable {
             return false;
         }
         let owner = pkg == CORE_PACKAGE || self.integrations.iter().any(|i| i.name == pkg);
@@ -88,14 +94,14 @@ impl ComponentLookup {
 
 /// `loadComponentLookup(cwd)`.
 pub fn load_component_lookup(cwd: &Path, cli_root: &Path) -> ComponentLookup {
-    let Ok(core_dir) = deps::require_core_dir(cwd) else { return ComponentLookup::none() };
+    let Ok(core_dir) = deps::core_content_dir(cwd) else { return ComponentLookup::none() };
     let opts = Options {
         cwd: cwd.to_path_buf(),
         cli_root: cli_root.to_path_buf(),
         detail: Some("brief".into()),
         ..Default::default()
     };
-    let Ok(list) = component_api_list(&core_dir, &opts) else { return ComponentLookup::none() };
+    let Ok(list) = component_api_list(core_dir.as_deref(), &opts) else { return ComponentLookup::none() };
     let integrations = deps::load_integrations_safely(cwd);
     let mut owners: HashMap<String, Vec<String>> = HashMap::new();
     let mut listed_by: HashMap<String, HashSet<String>> = HashMap::new();
@@ -116,7 +122,8 @@ pub fn load_component_lookup(cwd: &Path, cli_root: &Path) -> ComponentLookup {
     ComponentLookup {
         listed,
         qualified: !listed,
-        core_dir: Some(core_dir),
+        readable: true,
+        core_dir,
         cwd: cwd.to_path_buf(),
         integrations,
         owners: RefCell::new(owners),
@@ -126,7 +133,7 @@ pub fn load_component_lookup(cwd: &Path, cli_root: &Path) -> ComponentLookup {
     }
 }
 
-fn component_api_list(core_dir: &Path, opts: &Options) -> Result<component_api::Response, component_api::ApiError> {
+fn component_api_list(core_dir: Option<&Path>, opts: &Options) -> Result<component_api::Response, component_api::ApiError> {
     crate::commands::component::list::component_list(core_dir, opts)
 }
 

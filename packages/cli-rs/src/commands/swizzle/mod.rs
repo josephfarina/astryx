@@ -26,7 +26,12 @@ pub fn swizzle_api(component: Option<&str>, list: bool, opts: &copy::CopyOptions
             let (_, comps) = copy::resolve_core(&opts.cwd)?;
             let mut m = Map::new();
             m.insert("type".into(), Value::String("swizzle.list".into()));
-            m.insert("package".into(), Value::String(copy::CORE_PACKAGE.into()));
+            // The list names the run's base, the package its items come from.
+            let package = match crate::bases::run_base(Some(&opts.cwd)) {
+                crate::bases::BaseResolution::Found(b) => b.name,
+                _ => copy::CORE_PACKAGE.into(),
+            };
+            m.insert("package".into(), Value::String(package));
             m.insert("data".into(), Value::Array(comps.into_iter().map(Value::String).collect()));
             Ok(Value::Object(m))
         }
@@ -63,13 +68,17 @@ pub fn run(inv: &Invocation, out: &mut Out) -> CmdResult {
     let kind = result["type"].as_str().unwrap_or("");
     if kind == "swizzle.list" {
         let comps: Vec<String> = result["data"].as_array().unwrap().iter().map(|v| v.as_str().unwrap_or("").to_string()).collect();
-        out.emit(&[
+        let mut blocks = vec![
             record(&[("package".to_string(), Field::Str(result["package"].as_str().unwrap_or("").into()))]),
             section("Available components", None),
             list(&comps),
             text(&format!("Usage: {run} swizzle <component>")),
-            text(&format!("Example: {run} swizzle Button\n         {run} swizzle XDSButton  (XDS prefix also works)")),
-        ]);
+        ];
+        // The examples name Core components, so a run on another base leaves them out.
+        if crate::bases::state::on_core() {
+            blocks.push(text(&format!("Example: {run} swizzle Button\n         {run} swizzle XDSButton  (XDS prefix also works)")));
+        }
+        out.emit(&blocks);
         return Ok(());
     }
     let data = &result["data"];

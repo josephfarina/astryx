@@ -269,7 +269,8 @@ fn family_places(docs: &Value, out: &mut HashMap<String, (String, usize)>) {
 }
 
 /// `gatherCoreComponents(coreDir)`.
-pub fn gather_core_components(core_dir: &Path) -> Vec<Value> {
+pub fn gather_core_components<'a>(core_dir: impl Into<Option<&'a Path>>) -> Vec<Value> {
+    let Some(core_dir) = core_dir.into() else { return Vec::new() };
     let layout = core_layout(core_dir);
     let names = &layout.names;
     let mut places: HashMap<String, (String, usize)> = HashMap::new();
@@ -324,7 +325,8 @@ pub fn gather_core_components(core_dir: &Path) -> Vec<Value> {
 }
 
 /// `gatherHooks(coreDir)`.
-pub fn gather_hooks(core_dir: &Path) -> Vec<Value> {
+pub fn gather_hooks<'a>(core_dir: impl Into<Option<&'a Path>>) -> Vec<Value> {
+    let Some(core_dir) = core_dir.into() else { return Vec::new() };
     let layout = core_layout(core_dir);
     layout
         .hooks
@@ -447,8 +449,10 @@ fn gather_integration_components(integrations: &[LoadedIntegration]) -> Integrat
 
 /// `gatherComponents(coreDir, cwd)`: Core's plus every integration's, with
 /// the owner rule and component replacements applied.
-pub fn gather_components(core_dir: &Path, cwd: &Path) -> Result<Vec<Value>, String> {
-    scandir_check(&core_dir.join("src"))?;
+pub fn gather_components(core_dir: Option<&Path>, cwd: &Path) -> Result<Vec<Value>, String> {
+    if let Some(core_dir) = core_dir {
+        scandir_check(&core_dir.join("src"))?;
+    }
     let integrations = deps::load_integrations_safely(cwd);
     let core = gather_core_components(core_dir);
     if integrations.is_empty() {
@@ -457,7 +461,7 @@ pub fn gather_components(core_dir: &Path, cwd: &Path) -> Result<Vec<Value>, Stri
     let ig = gather_integration_components(&integrations);
     let list_cmd = crate::cli::env::format_cli_command_at(cwd, "component --list");
     let replacements =
-        crate::discovery::component_replacement::resolve_component_replacements(Some(core_dir), &integrations, &list_cmd);
+        crate::discovery::component_replacement::resolve_component_replacements(core_dir, &integrations, &list_cmd);
     let target_of: HashMap<(String, String), String> = replacements
         .active
         .iter()
@@ -543,13 +547,15 @@ pub fn scandir_check(dir: &Path) -> Result<(), String> {
 
 /// `componentKeywords(coreDir, cwd)`: every component the project can use,
 /// with the keywords its own doc declares.
-pub fn component_keywords(core_dir: &Path, cwd: &Path) -> Result<Vec<ComponentWords>, String> {
-    scandir_check(&core_dir.join("src"))?;
-    preload_core(core_dir, true, false);
+pub fn component_keywords(core_dir: Option<&Path>, cwd: &Path) -> Result<Vec<ComponentWords>, String> {
+    if let Some(core_dir) = core_dir {
+        scandir_check(&core_dir.join("src"))?;
+        preload_core(core_dir, true, false);
+    }
     let integrations = deps::load_integrations_safely(cwd);
     let list_cmd = crate::cli::env::format_cli_command_at(cwd, "component --list");
     let replacements =
-        crate::discovery::component_replacement::resolve_component_replacements(Some(core_dir), &integrations, &list_cmd);
+        crate::discovery::component_replacement::resolve_component_replacements(core_dir, &integrations, &list_cmd);
     let kw = component_words;
     let mut out: Vec<ComponentWords> = gather_core_components(core_dir)
         .iter()

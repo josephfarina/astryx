@@ -41,7 +41,7 @@ fn core_entry(doc: &Value) -> Value {
     Value::Object(crate::json::js_key_order(m))
 }
 
-fn member_entry(docs: &Value, name: &str, core_dir: &Path) -> Option<Value> {
+fn member_entry(docs: &Value, name: &str, core_dir: Option<&Path>) -> Option<Value> {
     let member = family_member_of(docs, name)?;
     let mut m = Map::new();
     m.insert("name".into(), sv(name));
@@ -139,7 +139,7 @@ fn replacement_entry(rep: &ActiveReplacement, detail: &str, opts: &Options) -> V
     Value::Object(m)
 }
 
-fn compact_core(core_dir: &Path, comp: &str, opts: &Options) -> Value {
+fn compact_core(core_dir: Option<&Path>, comp: &str, opts: &Options) -> Value {
     let mut m = Map::new();
     m.insert("name".into(), sv(comp));
     m.insert("package".into(), sv(CORE_PACKAGE));
@@ -155,7 +155,7 @@ fn compact_core(core_dir: &Path, comp: &str, opts: &Options) -> Value {
     Value::Object(m)
 }
 
-fn full_core(core_dir: &Path, comp: &str, opts: &Options) -> Value {
+fn full_core(core_dir: Option<&Path>, comp: &str, opts: &Options) -> Value {
     let Some(readme) = find_component_readme(core_dir, comp).filter(|r| r.to_string_lossy().ends_with(".doc.mjs")) else {
         return xds_fallback(comp);
     };
@@ -165,7 +165,7 @@ fn full_core(core_dir: &Path, comp: &str, opts: &Options) -> Value {
     }
 }
 
-fn entry_for(core_dir: &Path, comp: &str, level: &str, reps: &ComponentReplacements, opts: &Options) -> Value {
+fn entry_for(core_dir: Option<&Path>, comp: &str, level: &str, reps: &ComponentReplacements, opts: &Options) -> Value {
     if let Some(rep) = reps.for_target(comp) {
         return replacement_entry(rep, level, opts);
     }
@@ -184,13 +184,13 @@ fn list_response(level: &str, comps: Map<String, Value>) -> Response {
 }
 
 /// `componentList(coreDir, {cwd, category, detail, zh, dense, lang})`.
-pub fn component_list(core_dir: &Path, opts: &Options) -> Result<Response, ApiError> {
+pub fn component_list(core_dir: Option<&Path>, opts: &Options) -> Result<Response, ApiError> {
     let components = crate::discovery::component_discovery::try_discover_components(core_dir)
         .map_err(|m| ApiError::new(m, None, "ERR_UNKNOWN"))?;
     let cwd = &opts.cwd;
     let integrations = deps::load_integrations_safely(cwd);
     let list_cmd = crate::cli::env::format_cli_command_at(cwd, "component --list");
-    let reps = resolve_component_replacements(Some(core_dir), &integrations, &list_cmd);
+    let reps = resolve_component_replacements(core_dir, &integrations, &list_cmd);
     let detail = opts.detail.clone().unwrap_or_else(|| "brief".into());
     let level = match detail.as_str() {
         "compact" => "compact",

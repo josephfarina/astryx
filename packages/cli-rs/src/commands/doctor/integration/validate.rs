@@ -1005,7 +1005,7 @@ pub fn component_conflicts(pkg: Option<&str>, cwd: &str) -> Value {
         return envelope("integration.component-conflicts", d);
     };
     let core_path = std::path::PathBuf::from(&core_dir);
-    let core_names: Vec<String> = crate::discovery::component_discovery::discover_owned_components(&core_path, &[])
+    let core_names: Vec<String> = crate::discovery::component_discovery::discover_owned_components(core_path.as_path(), &[])
         .into_iter()
         .filter(|c| c.package == "@astryxdesign/core")
         .map(|c| c.name)

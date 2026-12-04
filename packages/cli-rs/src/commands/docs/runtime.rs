@@ -532,7 +532,9 @@ fn integrated(c: &DocsCatalog) -> bool {
 pub fn discover(cwd: &str) -> Option<DocsCatalog> {
     let project = crate::discovery::project::Project::load(cwd).ok()?;
     let catalog = project_docs(&project);
-    integrated(&catalog).then_some(catalog)
+    // The model holds the docs of a run on Core; a run on another base builds
+    // its own.
+    (integrated(&catalog) || !crate::bases::state::on_core()).then_some(catalog)
 }
 
 /// The catalog a docs read in `cwd` builds at run time: the project's when
@@ -609,7 +611,11 @@ pub fn build(variant: &Variant, catalog: DocsCatalog, cwd: &str) -> Built {
     let data = LinkData::load(variant, &model_nodes, cwd);
     let model_topics = variant.topics();
     let model_by_route: HashMap<String, &Value> = model_nodes.iter().map(|n| (s(n, "route"), n)).collect();
-    let (mut ns, mut docs, _) = cli_inputs(&cli_tree_inputs(), &model_nodes);
+    // Every root but the CLI's own describes Core, so it shows only in a run
+    // whose base is Core.
+    let own = cli_tree_inputs();
+    let own = if crate::bases::state::on_core() { own } else { crate::bases::core_docs::only_cli_roots(&own) };
+    let (mut ns, mut docs, _) = cli_inputs(&own, &model_nodes);
     for inputs in &catalog.tree_inputs {
         ns.extend(inputs.namespaces.iter().map(tree_input_namespace));
         docs.extend(inputs.guides.iter().map(tree_input_doc));
@@ -1177,13 +1183,27 @@ fn unit_problems(finder: &Finder, u: &Unit) -> Vec<crate::discovery::doc_compile
 }
 
 /// `docsLinkProblems(catalog, tree, {owner, references})`.
-fn docs_link_problems(built: &Built, catalog: &DocsCatalog, owner: Option<&str>, references: bool) -> Vec<String> {
+/// `leftOutOfRun(absent, problem, provider)` with doctor's `absent`: a link
+/// to a doc of Core or the CLI that a run on another base leaves out
+/// (`left_out`, empty on Core) is no problem. A target that names no
+/// provider names one of the provider of the doc it sits in.
+fn left_out_of_run(left_out: &[String], problem: &crate::discovery::doc_compiler::links::LinkProblem, provider: &str) -> bool {
+    if left_out.is_empty() {
+        return false;
+    }
+    let Ok(target) = crate::discovery::doc_compiler::links::parse_link_target(&problem.target) else { return false };
+    let owning = target.provider.clone().unwrap_or_else(|| provider.to_string());
+    let core_doc_providers = [normalize_provider_id(crate::bases::CORE_BASE_NAME), normalize_provider_id(CLI)];
+    core_doc_providers.iter().any(|p| p.as_deref() == Some(owning.as_str())) && left_out.contains(&target.name)
+}
+
+fn docs_link_problems(built: &Built, catalog: &DocsCatalog, owner: Option<&str>, references: bool, left_out: &[String]) -> Vec<String> {
     let finder = Finder { tree: &built.tree, topics: &built.topics, data: &built.data };
     let units = units_of(catalog, &built.tree, &|_| false);
     let mut out = Vec::new();
-    let mut note = |where_: &str, found: Vec<crate::discovery::doc_compiler::links::LinkProblem>| {
+    let mut note = |where_: &str, provider: &str, found: Vec<crate::discovery::doc_compiler::links::LinkProblem>| {
         for p in found {
-            if p.include != references {
+            if p.include != references || left_out_of_run(left_out, &p, provider) {
                 continue;
             }
             out.push(format_problem(where_, &p));
@@ -1200,7 +1220,7 @@ fn docs_link_problems(built: &Built, catalog: &DocsCatalog, owner: Option<&str>,
             Some(u) => unit_problems(&finder, u),
             None => vec![],
         };
-        note(&e.name, found);
+        note(&e.name, &e.package, found);
     }
     for n in &built.tree.nodes {
         let overlay = n.guide_overlay.as_ref();
@@ -1217,14 +1237,14 @@ fn docs_link_problems(built: &Built, catalog: &DocsCatalog, owner: Option<&str>,
         }
         if n.kind == "generic" && n.topic_file.is_some() {
             if let Some(u) = units.iter().find(|u| u.key == format!("guide:{}", n.route)) {
-                note(&n.route, unit_problems(&finder, u));
+                note(&n.route, &n.provider, unit_problems(&finder, u));
             }
         } else if let Some(doc) = &n.self_doc {
             if n.kind == "namespace" {
                 let pid = n.provider_id.clone();
                 let mut resolve = |t: &str| finder.find(t, &pid);
                 let blocks = doc.get("blocks").and_then(|b| b.as_array()).cloned().unwrap_or_default();
-                note(&n.route, link_blocks(&blocks, &mut resolve, None, None).1);
+                note(&n.route, &n.provider, link_blocks(&blocks, &mut resolve, None, None).1);
             }
         }
     }
@@ -1244,7 +1264,7 @@ pub fn package_docs_problems(integration: &Record, discovered: &DiscoveredDocs) 
         .filter(|d| d.severity == "error" && d.provider == name)
         .map(|d| ("error", format!("{}: {}", if d.source.is_empty() { name.clone() } else { d.source.clone() }, d.message)))
         .collect();
-    for m in docs_link_problems(&built, &catalog, Some(&name), false) {
+    for m in docs_link_problems(&built, &catalog, Some(&name), false, &[]) {
         out.push(("warning", m));
     }
     out
@@ -1256,7 +1276,7 @@ pub fn package_reference_problems(integration: &Record, discovered: &DiscoveredD
     let name = integration.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
     let catalog = package_catalog(discovered);
     let built = built_for(&catalog, &package_cwd(integration));
-    docs_link_problems(&built, &catalog, Some(&name), true)
+    docs_link_problems(&built, &catalog, Some(&name), true, &[])
 }
 
 /// One doc that replaces or extends another, as a package's own check sees
@@ -1566,8 +1586,11 @@ pub fn doctor_tree_report(cwd: &str) -> Result<(Vec<String>, (usize, usize, usiz
         .filter(|d| d.severity == "error")
         .map(|d| format!("{}: {}", if d.source.is_empty() { if d.provider.is_empty() { "docs tree".to_string() } else { d.provider.clone() } } else { d.source.clone() }, d.message))
         .collect();
-    problems.extend(docs_link_problems(&built, &catalog, None, false));
-    problems.extend(docs_link_problems(&built, &catalog, None, true));
+    // A run whose base is not Core leaves Core's docs out; a link to one of
+    // them is not a problem.
+    let left_out = crate::bases::core_docs::core_only_doc_names();
+    problems.extend(docs_link_problems(&built, &catalog, None, false, &left_out));
+    problems.extend(docs_link_problems(&built, &catalog, None, true, &left_out));
     let nodes: Vec<_> = built.tree.nodes.iter().filter(|n| !built.tree.is_experimental(n)).collect();
     let namespaces = nodes.iter().filter(|n| n.kind == "namespace").count();
     Ok((problems, (nodes.len() - namespaces, namespaces, built.tree.roots().len())))

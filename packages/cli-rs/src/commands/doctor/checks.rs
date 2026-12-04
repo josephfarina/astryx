@@ -1134,6 +1134,16 @@ pub fn run_checks(cwd: &Path, built_target: Option<&str>) -> Report {
     report
 }
 
+/// `checkBaseInstalled(ctx)`: the active base is installed and resolvable,
+/// in a project whose base is not Core (one on Core has `core-installed`).
+fn check_base_installed(base: &crate::bases::ActiveBase) -> Option<Check> {
+    if base.core {
+        return None;
+    }
+    let version = base.version.as_ref().map(|v| format!(" (v{v})")).unwrap_or_default();
+    Some(Check::new("base-installed", &format!("{} installed", base.name), Status::Pass, format!("{}, the active base, resolved{version}.", base.name)))
+}
+
 fn run_project_checks(cwd: &str) -> Report {
     let core_dir = crate::discovery::paths::find_project_core_dir(cwd);
     let (config_path, config_error) = match project::find_config_path(cwd) {
@@ -1151,19 +1161,34 @@ fn run_project_checks(cwd: &str) -> Report {
         config_error,
         p,
     };
+    // The project's base: a project whose base is not Core reads no Core, so
+    // the checks that read Core are left out of it.
+    let base = match crate::bases::run_base(Some(cwd)) {
+        crate::bases::BaseResolution::Found(b) => b,
+        crate::bases::BaseResolution::Failed { .. } => crate::bases::core_base(),
+    };
+    let reads_core = base.core;
     // The checks that read only files run first, though they print last.
     let docs_checks = super::docs_checks::run(&ctx);
     let project_dir = crate::discovery::paths::find_package_root(cwd).unwrap_or_else(|| cwd.to_string());
-    let core_props = super::core_props::find_unknown_core_props(&project_dir);
-    let button_actions = super::button_actions::find_buttons_without_action(&project_dir);
+    let core_props = if reads_core { super::core_props::find_unknown_core_props(&project_dir) } else { None };
+    let button_actions = if reads_core { super::button_actions::find_buttons_without_action(&project_dir) } else { None };
 
     let mut checks: Vec<Check> = Vec::new();
     checks.push(check_node_version(&ctx.node_version));
-    checks.push(check_core_installed(&ctx));
-    checks.extend(super::core_styles::check_core_stylesheets(ctx.core_dir.as_deref(), &project_root_of(&ctx)));
-    checks.push(check_version_alignment(&ctx));
+    if reads_core {
+        checks.push(check_core_installed(&ctx));
+        checks.extend(super::core_styles::check_core_stylesheets(ctx.core_dir.as_deref(), &project_root_of(&ctx)));
+    }
+    checks.extend(check_base_installed(&base));
+    if reads_core {
+        checks.push(check_version_alignment(&ctx));
+    }
     let app = themes::check_app_themes(cwd);
-    checks.push(themes::check_themes(cwd, &app, &themes::theme_import_wiring(cwd)));
+    let wiring = themes::theme_import_wiring(cwd);
+    if reads_core {
+        checks.push(themes::check_themes(cwd, &app, &wiring));
+    }
     checks.extend(app);
     checks.push(check_config(&ctx));
     checks.push(check_implicit_integrations(&ctx));
@@ -1184,7 +1209,9 @@ fn run_project_checks(cwd: &str) -> Report {
     checks.extend(button_actions.as_ref().map(super::button_actions::check_button_actions));
     checks.extend(core_props.as_ref().map(super::core_props::check_core_props));
     checks.push(check_agent_docs(&ctx));
-    checks.push(check_peer_deps(&ctx));
+    if reads_core {
+        checks.push(check_peer_deps(&ctx));
+    }
     checks.push(check_package_manager(&ctx));
     checks.push(check_cli_command(&ctx));
     checks.extend(check_install_guidance(&ctx));

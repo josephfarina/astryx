@@ -64,19 +64,15 @@ impl RealEnv<'_> {
 
 impl BuildEnv for RealEnv<'_> {
     fn on_core(&self) -> bool {
-        // TEMP: replace with the discovery lane's `runBase(cwd)` once
-        // foundation/bases lands: a run is on Core unless a loaded integration
-        // declares a base.
-        match crate::discovery::project::Project::load(&self.cwd_str()) {
-            Ok(p) => !p
-                .loaded_integrations
-                .iter()
-                .any(|r| crate::discovery::integrations::has(r, "base") && !crate::discovery::integrations::has(r, "__loadError")),
-            Err(_) => true,
+        // `runBase(cwd)`: a run whose base does not resolve reads Core's names.
+        match crate::bases::run_base(Some(&self.cwd_str())) {
+            crate::bases::BaseResolution::Found(b) => b.core,
+            crate::bases::BaseResolution::Failed { .. } => true,
         }
     }
     fn require_core(&self) -> Result<(), BuildError> {
-        crate::discovery::paths::require_core_dir(&self.cwd_str()).map(|_| ()).map_err(|e| BuildError {
+        // `buildCoreContentDir`: a run whose base is not Core reads no Core.
+        crate::discovery::paths::core_content_dir(&self.cwd_str()).map(|_| ()).map_err(|e| BuildError {
             message: e.message,
             code: e.code.to_string(),
             suggestions: vec![],

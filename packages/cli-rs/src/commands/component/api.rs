@@ -104,7 +104,7 @@ pub struct Owner {
 }
 
 /// `resolveOwners(coreDir, dirName, loadedIntegrations)`.
-pub fn resolve_owners(core_dir: &Path, dir_name: &str, integrations: &[LoadedIntegration]) -> Vec<Owner> {
+pub fn resolve_owners(core_dir: Option<&Path>, dir_name: &str, integrations: &[LoadedIntegration]) -> Vec<Owner> {
     let mut owners = Vec::new();
     if let Some(doc) = find_component_readme(core_dir, dir_name) {
         owners.push(Owner {
@@ -275,7 +275,7 @@ fn with_example_kinds(examples: &Value) -> Value {
 }
 
 /// `withOwnership(docs, owner, componentName, coreDir)`.
-pub fn with_ownership(docs: &Value, owner: &Owner, component_name: &str, core_dir: &Path) -> Value {
+pub fn with_ownership(docs: &Value, owner: &Owner, component_name: &str, core_dir: Option<&Path>) -> Value {
     let authored = docs.get("import").and_then(|v| v.as_str());
     let import_spec = if owner.package == CORE_PACKAGE {
         match docs.get("import") {
@@ -314,7 +314,7 @@ fn bare_owner(package: &str, source_path: Option<PathBuf>) -> Owner {
     Owner { package: package.into(), doc_path: None, source_path, issues_url: None, integration: None, hold: NameHold::File }
 }
 
-fn component_detail(docs: &Value, owner: &Owner, name: &str, core_dir: &Path) -> Response {
+fn component_detail(docs: &Value, owner: &Owner, name: &str, core_dir: Option<&Path>) -> Response {
     Response::new("component.detail", Some(&owner.package), with_ownership(docs, owner, name, core_dir))
 }
 
@@ -357,7 +357,7 @@ fn component_detail_blocks(dir_name: &str, cwd: &Path, owner_package: &str) -> R
 }
 
 /// `scopeSubComponent(docs, dirName, coreDir)`: `(scoped, matching member)`.
-pub fn scope_sub_component(docs: &Value, dir_name: &str, core_dir: &Path) -> Option<(Value, Value)> {
+pub fn scope_sub_component(docs: &Value, dir_name: &str, core_dir: Option<&Path>) -> Option<(Value, Value)> {
     let requested = format!("XDS{dir_name}");
     let doc_name = docs.get("name").filter(|n| truthy(Some(n))).map(|n| crate::cli::format::js_string(n));
     let is_parent = doc_name.as_ref().is_some_and(|n| n.to_lowercase() != dir_name.to_lowercase());
@@ -451,7 +451,7 @@ fn doc_view_for_search(p: &Path) -> Option<Value> {
 /// unknown-component error of a name that is an example block, the same
 /// error with the commands that show the block in its message (`Ok`), else
 /// the error unchanged (`Err`).
-fn with_example_block_pointer(error: ApiError, dir_name: &str, core_dir: &Path, cwd: &Path) -> Result<ApiError, ApiError> {
+fn with_example_block_pointer(error: ApiError, dir_name: &str, core_dir: Option<&Path>, cwd: &Path) -> Result<ApiError, ApiError> {
     if error.code != "ERR_UNKNOWN_COMPONENT" {
         return Err(error);
     }
@@ -478,7 +478,7 @@ fn with_example_block_pointer(error: ApiError, dir_name: &str, core_dir: &Path, 
 /// holds the block: one of the components the block uses, its own folder's
 /// component first, that resolves as a component and whose related blocks
 /// include the block.
-fn listing_parent(block: &crate::commands::template::discovery::Template, core_dir: &Path, cwd: &Path) -> Option<String> {
+fn listing_parent(block: &crate::commands::template::discovery::Template, core_dir: Option<&Path>, cwd: &Path) -> Option<String> {
     let used: Vec<String> = match &block.components_used {
         Some(Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
         _ => Vec::new(),
@@ -500,7 +500,7 @@ fn listing_parent(block: &crate::commands::template::discovery::Template, core_d
 /// error with the command that reads the entry the name matches (a hook,
 /// template or docs topic) among its suggestions, in the place the shared
 /// hint gives it.
-fn with_other_command_hint(error: ApiError, dir_name: &str, core_dir: &Path, cwd: &Path, cli_root: &Path) -> ApiError {
+fn with_other_command_hint(error: ApiError, dir_name: &str, core_dir: Option<&Path>, cwd: &Path, cli_root: &Path) -> ApiError {
     use crate::suggest::{find_other_command, tier, with_other_command, HintContext, Lookup, PlaceOptions, Placed};
     if error.code != "ERR_UNKNOWN_COMPONENT" {
         return error;
@@ -515,7 +515,7 @@ fn with_other_command_hint(error: ApiError, dir_name: &str, core_dir: &Path, cwd
     let ctx = HintContext {
         from: Some(Lookup::Component),
         cwd,
-        core_dir: Some(core_dir.to_path_buf()),
+        core_dir: core_dir.map(Path::to_path_buf),
         integrations: Some(records),
         docs_routes: Some(&routes),
         tail: Vec::new(),
@@ -545,7 +545,7 @@ fn with_other_command_hint(error: ApiError, dir_name: &str, core_dir: &Path, cwd
 /// and synonyms each suggested component declares: a Core component's doc
 /// `keywords` and search card `synonyms`, or the `keywords` of an
 /// integration component's match view.
-fn declared_names(suggestions: &[Suggestion], core_dir: &Path, cwd: &Path, cli_root: &Path) -> std::collections::HashMap<String, Vec<String>> {
+fn declared_names(suggestions: &[Suggestion], core_dir: Option<&Path>, cwd: &Path, cli_root: &Path) -> std::collections::HashMap<String, Vec<String>> {
     let cards = search_cards(cli_root);
     let mut integration_views: Option<Vec<(String, Option<Value>)>> = None;
     let mut declared = std::collections::HashMap::new();
@@ -602,7 +602,7 @@ pub fn integration_component_views(integration: &LoadedIntegration) -> Vec<(Stri
         .collect()
 }
 
-fn resolve_unscoped_doc(dir_name: &str, core_dir: &Path, cwd: &Path, name: &str, cli_root: &Path) -> Result<Resolved, ApiError> {
+fn resolve_unscoped_doc(dir_name: &str, core_dir: Option<&Path>, cwd: &Path, name: &str, cli_root: &Path) -> Result<Resolved, ApiError> {
     let mut readme = find_component_readme(core_dir, dir_name);
     let mut resolved_name = dir_name.to_string();
     let mut owner_package = CORE_PACKAGE.to_string();
@@ -729,16 +729,16 @@ fn parse_component_selector(value: &str, scope: Option<&str>) -> Result<Target, 
     Ok(Target { name: item, package: Some(t.name), version: t.version })
 }
 
-fn installed_version(core_dir: &Path, integrations: &[LoadedIntegration], package: &str) -> Option<String> {
+fn installed_version(core_dir: Option<&Path>, integrations: &[LoadedIntegration], package: &str) -> Option<String> {
     if package == CORE_PACKAGE {
-        return crate::discovery::nodepath::read_text(&core_dir.join("package.json").to_string_lossy())
+        return crate::discovery::nodepath::read_text(&core_dir?.join("package.json").to_string_lossy())
             .and_then(|t| serde_json::from_str::<Value>(&t).ok())
             .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(String::from));
     }
     integrations.iter().find(|i| i.name == package).and_then(|i| i.version.clone())
 }
 
-fn require_installed_version(t: &Target, core_dir: &Path, integrations: &[LoadedIntegration]) -> Result<(), ApiError> {
+fn require_installed_version(t: &Target, core_dir: Option<&Path>, integrations: &[LoadedIntegration]) -> Result<(), ApiError> {
     let Some(v) = &t.version else { return Ok(()) };
     let pkg = t.package.clone().unwrap_or_default();
     if installed_version(core_dir, integrations, &pkg).as_deref() == Some(v.as_str()) {
@@ -772,7 +772,7 @@ fn batch_failure(selector: &str, err: ApiError) -> Value {
     Value::Object(m)
 }
 
-fn component_batch(selectors: &[String], opts: &Options, core_dir: &Path) -> Response {
+fn component_batch(selectors: &[String], opts: &Options, core_dir: Option<&Path>) -> Response {
     let integrations = deps::load_integrations_safely(&opts.cwd);
     let mut results = Vec::new();
     for sel in selectors {
@@ -831,24 +831,25 @@ fn component_read(name: &Name, opts: &Options) -> Result<Response, ApiError> {
             ));
         }
     }
-    let core_dir = deps::require_core_dir(&opts.cwd).map_err(|e| ApiError::new(e.message, None, &e.code))?;
+    let core_dir = deps::core_content_dir(&opts.cwd).map_err(|e| ApiError::new(e.message, None, &e.code))?;
+    let core_dir = core_dir.as_deref();
     let mut o = opts.clone();
     o.detail = Some(detail.clone());
     if let Name::Many(list) = name {
-        return Ok(component_batch(list, &o, &core_dir));
+        return Ok(component_batch(list, &o, core_dir));
     }
     let one = match name {
         Name::One(n) if !n.is_empty() => Some(n.clone()),
         _ => None,
     };
     if opts.category.as_deref().is_some_and(|c| !c.is_empty()) || opts.list || one.is_none() {
-        return super::list::component_list(&core_dir, &o);
+        return super::list::component_list(core_dir, &o);
     }
     let mut name = one.unwrap();
     let target = parse_component_selector(&name, opts.package.as_deref())?;
     if target.version.is_some() {
         let ints = deps::load_integrations_safely(&opts.cwd);
-        require_installed_version(&target, &core_dir, &ints)?;
+        require_installed_version(&target, core_dir, &ints)?;
     }
     if target.name != name || target.package != opts.package {
         let mut o2 = o.clone();
@@ -856,10 +857,10 @@ fn component_read(name: &Name, opts: &Options) -> Result<Response, ApiError> {
         return component_read(&Name::One(target.name), &o2);
     }
     name = target.name;
-    single(&name, &o, &core_dir)
+    single(&name, &o, core_dir)
 }
 
-fn single(name: &str, opts: &Options, core_dir: &Path) -> Result<Response, ApiError> {
+fn single(name: &str, opts: &Options, core_dir: Option<&Path>) -> Result<Response, ApiError> {
     let cwd = &opts.cwd;
     let dir_name = name.strip_prefix("XDS").unwrap_or(name).to_string();
     let (zh, dense, lang) = (opts.zh, opts.dense, opts.lang.as_deref());
@@ -874,7 +875,7 @@ fn single(name: &str, opts: &Options, core_dir: &Path) -> Result<Response, ApiEr
         if integrations.is_empty() {
             ComponentReplacements::default()
         } else {
-            resolve_component_replacements(Some(core_dir), &integrations, &list_cmd)
+            resolve_component_replacements(core_dir, &integrations, &list_cmd)
         }
     };
 

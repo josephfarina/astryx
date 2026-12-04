@@ -42,7 +42,7 @@ fn load_hook(path: &Path, zh: bool, lang: Option<&str>) -> Result<Value, String>
     deps::read_doc_view(path, &ReadOpts { root: "hooks", lang: deps::locale_of(zh, false, lang), strict: false })
 }
 
-fn resolve_hook_doc(core_dir: &Path, cwd: &Path, name: &str, zh: bool, lang: Option<&str>) -> Result<Value, ApiError> {
+fn resolve_hook_doc(core_dir: Option<&Path>, cwd: &Path, name: &str, zh: bool, lang: Option<&str>) -> Result<Value, ApiError> {
     let Some(doc_path) = find_hook_doc(core_dir, name) else {
         let needle = name.to_lowercase();
         let mut sugg: Vec<(String, usize)> = get_all_hook_names(core_dir)
@@ -68,7 +68,7 @@ fn resolve_hook_doc(core_dir: &Path, cwd: &Path, name: &str, zh: bool, lang: Opt
 /// `withOtherCommandHint(name, suggestions, {coreDir, cwd})`: the
 /// unknown-hook suggestions with the command that reads a component, template
 /// or docs topic matching that name, in the place the shared hint gives it.
-fn with_other_command_hint(name: &str, suggestions: Vec<Suggestion>, core_dir: &Path, cwd: &Path) -> Vec<Suggestion> {
+fn with_other_command_hint(name: &str, suggestions: Vec<Suggestion>, core_dir: Option<&Path>, cwd: &Path) -> Vec<Suggestion> {
     use crate::suggest::{find_other_command, with_other_command, HintContext, Lookup, PlaceOptions, Placed};
     let routes = |at: &Path, _: &[crate::discovery::integrations::Record]| -> Vec<String> {
         let pm = crate::commands::docs::doc_package_manager(at);
@@ -78,7 +78,7 @@ fn with_other_command_hint(name: &str, suggestions: Vec<Suggestion>, core_dir: &
     let ctx = HintContext {
         from: Some(Lookup::Hook),
         cwd,
-        core_dir: Some(core_dir.to_path_buf()),
+        core_dir: core_dir.map(Path::to_path_buf),
         integrations: None,
         docs_routes: Some(&routes),
         tail: Vec::new(),
@@ -100,7 +100,7 @@ fn with_other_command_hint(name: &str, suggestions: Vec<Suggestion>, core_dir: &
     .collect()
 }
 
-fn compact_entry(core_dir: &Path, name: &str, zh: bool, lang: Option<&str>) -> Value {
+fn compact_entry(core_dir: Option<&Path>, name: &str, zh: bool, lang: Option<&str>) -> Value {
     let mut m = Map::new();
     m.insert("name".into(), Value::String(name.into()));
     let loaded = find_hook_doc(core_dir, name).and_then(|p| load_hook(&p, zh, lang).ok());
@@ -120,7 +120,7 @@ fn compact_entry(core_dir: &Path, name: &str, zh: bool, lang: Option<&str>) -> V
     Value::Object(m)
 }
 
-fn full_entry(core_dir: &Path, name: &str, zh: bool, lang: Option<&str>) -> Value {
+fn full_entry(core_dir: Option<&Path>, name: &str, zh: bool, lang: Option<&str>) -> Value {
     find_hook_doc(core_dir, name).and_then(|p| load_hook(&p, zh, lang).ok()).unwrap_or_else(|| {
         let mut m = Map::new();
         m.insert("name".into(), Value::String(name.into()));
@@ -139,10 +139,11 @@ pub fn hook_api(
     zh: bool,
     lang: Option<&str>,
 ) -> Result<Response, ApiError> {
-    let core_dir = deps::require_core_dir(cwd).map_err(|e| ApiError::new(e.message, None, &e.code))?;
+    let core_dir = deps::core_content_dir(cwd).map_err(|e| ApiError::new(e.message, None, &e.code))?;
+    let core_dir = core_dir.as_deref();
     let name = name.filter(|n| !n.is_empty());
     if category.is_some_and(|c| !c.is_empty()) || list_flag || name.is_none() {
-        let hooks = discover_hooks(&core_dir);
+        let hooks = discover_hooks(core_dir);
         let category = category.filter(|c| !c.is_empty());
         let groups: Vec<(String, Vec<String>)> = match category {
             Some(cat) => {
@@ -162,8 +163,8 @@ pub fn hook_api(
         };
         for (cat, names) in groups {
             let v = match level {
-                "compact" => Value::Array(names.iter().map(|n| compact_entry(&core_dir, n, zh, lang)).collect()),
-                "full" => Value::Array(names.iter().map(|n| full_entry(&core_dir, n, zh, lang)).collect()),
+                "compact" => Value::Array(names.iter().map(|n| compact_entry(core_dir, n, zh, lang)).collect()),
+                "full" => Value::Array(names.iter().map(|n| full_entry(core_dir, n, zh, lang)).collect()),
                 _ => Value::Array(names.into_iter().map(Value::String).collect()),
             };
             comps.insert(cat, v);
@@ -171,10 +172,15 @@ pub fn hook_api(
         let mut data = Map::new();
         data.insert("detail".into(), Value::String(level.into()));
         data.insert("components".into(), Value::Object(comps));
-        return Ok(Response { kind: "hook.list".into(), package: Some(CORE_PACKAGE.into()), data: Value::Object(data) });
+        // The list names the run's base, the package its items come from.
+        let package = match crate::bases::run_base(Some(&cwd.to_string_lossy())) {
+            crate::bases::BaseResolution::Found(b) => b.name,
+            _ => CORE_PACKAGE.into(),
+        };
+        return Ok(Response { kind: "hook.list".into(), package: Some(package), data: Value::Object(data) });
     }
     let name = name.unwrap();
-    let docs = resolve_hook_doc(&core_dir, cwd, name, zh, lang)?;
+    let docs = resolve_hook_doc(core_dir, cwd, name, zh, lang)?;
     if params {
         let p = docs.get("params").filter(|v| truthy(Some(v))).cloned().unwrap_or(Value::Array(vec![]));
         return Ok(Response { kind: "hook.detail.params".into(), package: Some(CORE_PACKAGE.into()), data: p });

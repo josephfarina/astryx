@@ -170,6 +170,10 @@ fn find_doc_files(dir: &str) -> Vec<String> {
 }
 
 pub fn discover_pages(cli_root: &Path) -> Vec<Template> {
+    // Core's content shows only in a run whose base is Core.
+    if !crate::bases::state::on_core() {
+        return Vec::new();
+    }
     let pages = fsutil::join(&templates_dir(cli_root), "pages");
     let mut out = Vec::new();
     for (name, is_dir) in read_dir_sorted(&pages) {
@@ -224,6 +228,10 @@ fn block_from(doc: &Option<Value>, basename: &str, tsx: String, doc_path: String
 }
 
 pub fn discover_blocks(cli_root: &Path) -> Vec<Template> {
+    // Core's content shows only in a run whose base is Core.
+    if !crate::bases::state::on_core() {
+        return Vec::new();
+    }
     let blocks_dir = fsutil::join(&templates_dir(cli_root), "blocks");
     let mut out = Vec::new();
     for doc_path in find_doc_files(&blocks_dir) {

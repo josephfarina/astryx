@@ -25,7 +25,12 @@ pub fn api_err(message: impl Into<String>, suggestions: Vec<Suggestion>, code: &
     ApiError { message: message.into(), suggestions, code: code.into() }
 }
 
-pub fn resolve_core(cwd: &str) -> Result<(String, Vec<String>), ApiError> {
+/// `resolveCore(cwd)`: the project's Core and its swizzlable components. A
+/// run whose base is not Core reads no Core: no folder, no component.
+pub fn resolve_core(cwd: &str) -> Result<(Option<String>, Vec<String>), ApiError> {
+    if !crate::bases::state::on_core() {
+        return Ok((None, Vec::new()));
+    }
     let Some(core) = ex::find_project_core_dir(cwd) else {
         let message = if crate::discovery::release::is_outside_project(cwd) {
             "Could not find @astryxdesign/core. This folder is outside a project; swizzle copies a component's source into an app project that installs @astryxdesign/core."
@@ -35,7 +40,7 @@ pub fn resolve_core(cwd: &str) -> Result<(String, Vec<String>), ApiError> {
         return Err(api_err(message, vec![], "ERR_CORE_NOT_FOUND"));
     };
     let comps = ex::list_components(&core);
-    Ok((core, comps))
+    Ok((Some(core), comps))
 }
 
 /// `loadConfigSafely(cwd)`: the loaded integrations and Core's issues URL.
@@ -184,7 +189,7 @@ pub fn swizzle_copy(component: &str, opts: &CopyOptions) -> Result<Value, ApiErr
     let pkg = opts.package.as_deref();
 
     if pkg != Some(CORE_PACKAGE) && !integrations.is_empty() {
-        let reps = crate::discovery::component_replacement::resolve_component_replacements(Some(std::path::Path::new(&core_dir)), &integrations, "");
+        let reps = crate::discovery::component_replacement::resolve_component_replacements(core_dir.as_deref().map(std::path::Path::new), &integrations, "");
         if let Some(rep) = reps.for_target(&dir_name) {
             let copy_name = crate::discovery::component_discovery::doc_stem(&rep.doc_path);
             if !copy_name.is_empty() && (pkg.is_none() || (pkg == Some(rep.package.as_str()) && copy_name != dir_name)) {
@@ -197,15 +202,15 @@ pub fn swizzle_copy(component: &str, opts: &CopyOptions) -> Result<Value, ApiErr
     use crate::discovery::component_discovery::{find_component_readme, find_integration_component, unscoped_component_owners, NameHold};
     // (package, sourceDir, issuesUrl, hold)
     let mut found: Vec<(String, Option<String>, Option<String>, NameHold)> = Vec::new();
-    let core_component_dir = p::join(&[&core_dir, "src", &dir_name]);
-    let core_folder = p::exists(&core_component_dir);
-    if !core_folder && !p::exists(&p::join2(&core_dir, "src")) {
-        return Err(api_err(format!("ENOENT: no such file or directory, scandir '{}'", p::join2(&core_dir, "src")), vec![], "ERR_UNKNOWN"));
+    let core_component_dir = core_dir.as_ref().map(|d| p::join(&[d, "src", &dir_name]));
+    let core_folder = core_component_dir.as_ref().is_some_and(|d| p::exists(d));
+    if let Some(core_dir) = core_dir.as_ref().filter(|d| !core_folder && !p::exists(&p::join2(d, "src"))) {
+        return Err(api_err(format!("ENOENT: no such file or directory, scandir '{}'", p::join2(core_dir, "src")), vec![], "ERR_UNKNOWN"));
     }
-    if core_folder || find_component_readme(std::path::Path::new(&core_dir), &dir_name).is_some() {
+    if core_folder || find_component_readme(core_dir.as_deref().map(std::path::Path::new), &dir_name).is_some() {
         found.push((
             CORE_PACKAGE.into(),
-            if core_folder { Some(core_component_dir.clone()) } else { None },
+            if core_folder { core_component_dir.clone() } else { None },
             Some(core_issues_url.clone().filter(|u| !u.is_empty()).unwrap_or_else(|| DEFAULT_ISSUES_URL.into())),
             NameHold::Core,
         ));

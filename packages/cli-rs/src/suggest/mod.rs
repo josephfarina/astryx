@@ -353,7 +353,7 @@ pub fn find_other_command(typed: &str, ctx: &HintContext) -> Option<Found> {
             Box::new(|| LookupNames {
                 hooks: match (&core_dir, core_asked) {
                     (Some(core), true) => {
-                        crate::discovery::hook_discovery::get_all_hook_names(core).into_iter().filter(|n| is_wanted_hook(n)).collect()
+                        crate::discovery::hook_discovery::get_all_hook_names(core.as_path()).into_iter().filter(|n| is_wanted_hook(n)).collect()
                     }
                     _ => Vec::new(),
                 },
@@ -397,7 +397,7 @@ pub fn find_other_command(typed: &str, ctx: &HintContext) -> Option<Found> {
     if best.is_none() && !is_path && near_hook_from(ctx.from) {
         if let Some(core) = &core_dir {
             let from_component = ctx.from == Some(Lookup::Component);
-            let hooks = crate::discovery::hook_discovery::discover_hook_keywords(core);
+            let hooks = crate::discovery::hook_discovery::discover_hook_keywords(core.as_path());
             if let Some((name, t, stem)) = hook_by_meaning(typed, &hooks, from_component, from_component) {
                 let mut found = hint_for(Lookup::Hook, &name, ctx.from, t);
                 found.stem = stem;
@@ -613,8 +613,10 @@ fn template_names(integrations: &[Record], wanted: &str) -> Vec<String> {
 
 /// `coreTemplateIds(keep)`: Core's page ids, then its block ids.
 fn core_template_ids(keep: &dyn Fn(&str) -> bool) -> Vec<String> {
-    // TEMP: replace with the bases port of `currentNonCoreBase()`; every run
-    // here is on the Core base.
+    // Core's templates show only in a run whose base is Core.
+    if !crate::bases::state::on_core() {
+        return Vec::new();
+    }
     let cli_root = PathBuf::from(crate::discovery::paths::cli_root());
     let templates = cli_root.join("assets").join("templates");
     let mut pages: Vec<String> = list_dir_entries(&templates.join("pages")).into_iter().filter(|e| e.is_dir).map(|e| e.name).collect();
@@ -703,9 +705,9 @@ fn root_doc_names(integrations: &[Record], wanted: &str, is_wanted: &dyn Fn(&str
     let docs_dirs: Vec<PathBuf> = integrations.iter().filter_map(|r| r.get("docs").and_then(|d| d.as_str()).filter(|d| !d.is_empty()).map(PathBuf::from)).collect();
     let declarations: Vec<(PathBuf, Option<Declared>)> =
         docs_dirs.iter().flat_map(|d| integration_doc_files(d)).map(|f| { let d = integration_doc_declaration(&f); (f, d) }).collect();
-    // TEMP: replace with the bases port of `coreOnlyDocNames()`; every run here
-    // is on the Core base, which leaves no doc out.
-    let served = |name: &str| is_wanted(name);
+    // The docs a run on Core reads and this run leaves out.
+    let left_out = crate::bases::core_docs::core_only_doc_names();
+    let served = |name: &str| is_wanted(name) && !left_out.iter().any(|n| n == name);
     let filled: Vec<&str> = declarations.iter().filter_map(|(_, d)| d.as_ref().and_then(|d| d.level.as_deref())).collect();
     let builtin_dir = PathBuf::from(crate::discovery::paths::cli_root()).join("assets").join("docs");
     let mut builtin: Vec<String> = crate::discovery::docs_discovery::discover_builtin_topics().into_iter().map(|(name, _)| name).filter(|n| served(n)).collect();

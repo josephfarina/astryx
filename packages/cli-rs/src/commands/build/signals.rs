@@ -142,7 +142,7 @@ fn named_not_ready(
 
 pub fn kit_signals(query: &str, kind: Option<&str>, limit: f64, env: &dyn BuildEnv) -> Result<KitSignals, BuildError> {
     let on_core = env.on_core();
-    if kind != Some("doc") && on_core {
+    if kind != Some("doc") {
         env.require_core()?;
     }
     // The always-on names are Core components, so they belong to a run on

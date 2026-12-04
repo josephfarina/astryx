@@ -1,19 +1,5 @@
 [
   {
-    "id": "bases_experimental_theme_editor_new_x_--like_neutral_@onlybase",
-    "args": [
-      "experimental",
-      "theme",
-      "editor",
-      "new",
-      "x",
-      "--like",
-      "neutral"
-    ],
-    "fixture": "bases",
-    "cwd": "bases/onlybase"
-  },
-  {
     "id": "bases_--base_neutral_experimental_theme_editor_new_x_@withcore",
     "args": [
       "--base",

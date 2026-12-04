@@ -115,7 +115,7 @@ fn detail_blocks(result: &Value, requested_name: &str, detail: &str, theme: Opti
 }
 
 /// `formatBriefAll(coreDir, {zh, lang, themeData, replacements, categories})`.
-fn format_brief_all(core_dir: &Path, zh: bool, lang: Option<&str>, theme: Option<&Value>, replacements: &HashMap<String, Value>, categories: &[String]) -> Result<String, Thrown> {
+fn format_brief_all(core_dir: Option<&Path>, zh: bool, lang: Option<&str>, theme: Option<&Value>, replacements: &HashMap<String, Value>, categories: &[String]) -> Result<String, Thrown> {
     let shown: HashSet<&String> = categories.iter().collect();
     let mut output: Vec<String> = Vec::new();
     for (key, comps) in discover_components(core_dir) {
@@ -204,18 +204,21 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
         out.json_out(&result.kind, result.package.clone().map(Value::String), crate::json::js_json_value(&result.data).unwrap_or(Value::Null), None);
         return Ok(());
     }
-    let core_dir = match deps::require_core_dir(&inv.cwd) {
-        Ok(d) => d,
-        Err(_) => return Ok(()),
-    };
+    // The api layer already resolved its Core; a run on another base has none.
+    let core_dir = crate::discovery::paths::find_core_dir(&inv.cwd.to_string_lossy()).map(std::path::PathBuf::from);
+    let core_dir = core_dir.as_deref();
     let theme = match deps::resolve_theme(&inv.cwd, out) {
         Ok(t) => t,
         Err(msg) => return out.cli_error(&format!("Could not load the recorded theme: {msg}"), ErrorOpts::code("ERR_THEME_LOAD")),
     };
     let theme = theme.as_ref();
-    let list_footer = text(&format!(
-        "Import from the path shown (e.g. import {{Button}} from '@astryxdesign/core/Button')\nUsage: {run} component <name> [name...]"
-    ));
+    // The example is a Core import, so a run on another base leaves it out.
+    let import_line = if crate::bases::state::on_core() {
+        "Import from the path shown (e.g. import {Button} from '@astryxdesign/core/Button')"
+    } else {
+        "Import from the path shown"
+    };
+    let list_footer = text(&format!("{import_line}\nUsage: {run} component <name> [name...]"));
     let data = &result.data;
     match result.kind.as_str() {
         "component.list" => {
@@ -233,7 +236,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
                         }
                     }
                     let cats: Vec<String> = groups.keys().cloned().collect();
-                    let all = match format_brief_all(&core_dir, g.zh, g.lang.as_deref(), theme, &reps, &cats) {
+                    let all = match format_brief_all(core_dir, g.zh, g.lang.as_deref(), theme, &reps, &cats) {
                         Ok(t) => t,
                         Err((n, m)) => return Err(out.fatal(&n, &m, None)),
                     };
@@ -284,7 +287,7 @@ fn run_uncached(inv: &Invocation, out: &mut Out) -> CmdResult {
                             let n = tpl(item.get("name"));
                             let path = match item.get("import").filter(|v| !v.is_null()) {
                                 Some(v) => tpl(Some(v)),
-                                None => resolve_import_path(&core_dir, &n),
+                                None => resolve_import_path(core_dir, &n),
                             };
                             let pkg = tpl(item.get("package"));
                             let qualify = pkg != CORE_PACKAGE || counts.get(&n).map_or(0, |s| s.len()) > 1;

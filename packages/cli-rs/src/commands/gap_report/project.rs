@@ -88,7 +88,7 @@ impl GapProject for RealProject {
         // project.components(): Core's, then each integration's valid ones.
         let mut records: Vec<(String, String, Option<PathBuf>)> = Vec::new();
         if let Some(cdir) = &core_dir {
-            for r in cd::discover_owned_components(cdir, &[]) {
+            for r in cd::discover_owned_components(cdir.as_path(), &[]) {
                 records.push((r.name, r.package, r.doc_path));
             }
         }
@@ -133,7 +133,7 @@ impl GapProject for RealProject {
                 }
             }
         }
-        let core_docs = core_dir.as_ref().is_some_and(|c| spellings.iter().any(|n| cd::find_component_readme(c, n).is_some()));
+        let core_docs = core_dir.as_ref().is_some_and(|c| spellings.iter().any(|n| cd::find_component_readme(c.as_path(), n).is_some()));
         let mut owners_all: Vec<(String, Option<PathBuf>, NameHold)> = Vec::new();
         for (n, p, d) in &records {
             if p == core_pkg && n.to_lowercase() == wanted {

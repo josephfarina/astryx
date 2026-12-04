@@ -111,23 +111,25 @@ fn gather_raw(cwd: &Path, type_: Option<&str>) -> Result<Raw, SearchError> {
     let mut core_dir = None;
     let mut core_skipped = None;
     let mut core_skipped_code = None;
+    // `searchCoreContentDir`: no Core folder in a run whose base is not Core.
     if needs_core && type_.is_some() {
-        match crate::discovery::paths::require_core_dir(&cwd_s) {
-            Ok(d) => core_dir = Some(d),
+        match crate::discovery::paths::core_content_dir(&cwd_s) {
+            Ok(d) => core_dir = d,
             Err(e) => {
                 return Err(SearchError { message: e.message, suggestions: Vec::new(), code: e.code.to_string() })
             }
         }
     } else if needs_core {
-        match crate::discovery::paths::require_core_dir(&cwd_s) {
-            Ok(d) => core_dir = Some(d),
+        match crate::discovery::paths::core_content_dir(&cwd_s) {
+            Ok(d) => core_dir = d,
             Err(e) => {
                 core_skipped = Some(e.message);
                 core_skipped_code = Some(e.code.to_string());
             }
         }
     }
-    let wants = |d: &str| (type_.is_none() && (core_dir.is_some() || CORELESS_DOMAINS.contains(&d))) || type_ == Some(d);
+    let core_found = needs_core && core_skipped.is_none();
+    let wants = |d: &str| (type_.is_none() && (core_found || CORELESS_DOMAINS.contains(&d))) || type_ == Some(d);
     let pm = crate::discovery::package_manager::doc_package_manager(Some(&cwd_s));
     let core = core_dir.as_ref().map(|d| Path::new(d).to_path_buf());
     let mut all: Vec<Value> = Vec::new();
@@ -135,7 +137,7 @@ fn gather_raw(cwd: &Path, type_: Option<&str>) -> Result<Raw, SearchError> {
         gather::preload_core(core, wants("component"), wants("hook"));
     }
     let components = if wants("component") {
-        gather::gather_components(core.as_deref().unwrap(), cwd)
+        gather::gather_components(core.as_deref(), cwd)
             .map_err(|m| SearchError { message: m, suggestions: Vec::new(), code: "ERR_UNKNOWN".into() })?
     } else {
         Vec::new()
@@ -143,7 +145,7 @@ fn gather_raw(cwd: &Path, type_: Option<&str>) -> Result<Raw, SearchError> {
     let component_kw: Vec<gather::ComponentWords> = components.iter().map(gather::component_words).collect();
     all.extend(components);
     if wants("hook") {
-        all.extend(gather::gather_hooks(core.as_deref().unwrap()));
+        all.extend(gather::gather_hooks(core.as_deref()));
     }
     if wants("doc") {
         let docs = super::docs::project_docs(&cwd_s, &pm, false).unwrap_or_else(|| gather::own_docs(&pm));
@@ -307,6 +309,6 @@ pub fn component_keywords(core_dir: &Path, cwd: &Path) -> Vec<gather::ComponentW
 /// `componentKeywords(coreDir, cwd)`, with the error Node throws when Core's
 /// `src` cannot be listed.
 pub fn try_component_keywords(core_dir: &Path, cwd: &Path) -> Result<Vec<gather::ComponentWords>, SearchError> {
-    gather::component_keywords(core_dir, cwd)
+    gather::component_keywords(Some(core_dir), cwd)
         .map_err(|m| SearchError { message: m, suggestions: Vec::new(), code: "ERR_UNKNOWN".into() })
 }
