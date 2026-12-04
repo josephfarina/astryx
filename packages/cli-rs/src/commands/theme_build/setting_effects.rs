@@ -8,8 +8,8 @@
 //! `collides` where the cascade, not the theme, decides.
 
 use super::css_data::{covers_property, longhands_of};
-use super::csstree::generate::{generate, GenError};
-use super::csstree::parser::{parse_stylesheet, Node};
+use crate::css::generate::{generate, GenError};
+use crate::css::parser::{parse_stylesheet, Node, NodeKind};
 use crate::js::live::LiveSession;
 use crate::json::{self, Map, Value};
 use boa_engine::{JsObject, JsValue};
@@ -159,7 +159,7 @@ fn compare(a: &[i64; 3], b: &[i64; 3]) -> i64 {
 /// The selectors inside a pseudo-class's argument, each as its node list.
 fn selectors_in(node: &Node) -> Vec<&Vec<Node>> {
     fn visit<'a>(n: &'a Node, out: &mut Vec<&'a Vec<Node>>) {
-        if let Node::Selector(c) = n {
+        if let NodeKind::Selector(c) = &n.kind {
             out.push(c);
         } else if let Some(children) = n.children() {
             for c in children {
@@ -189,12 +189,12 @@ fn specificity_of(nodes: &[Node]) -> [i64; 3] {
         s[2] += m[2];
     };
     for n in nodes {
-        match n {
-            Node::IdSelector(_) => s[0] += 1,
-            Node::ClassSelector(_) | Node::AttributeSelector { .. } => s[1] += 1,
-            Node::TypeSelector(name) if name != "*" => s[2] += 1,
-            Node::PseudoElementSelector { .. } => s[2] += 1,
-            Node::PseudoClassSelector { name, .. } => {
+        match &n.kind {
+            NodeKind::IdSelector(_) => s[0] += 1,
+            NodeKind::ClassSelector(_) | NodeKind::AttributeSelector { .. } => s[1] += 1,
+            NodeKind::TypeSelector(name) if name != "*" => s[2] += 1,
+            NodeKind::PseudoElementSelector { .. } => s[2] += 1,
+            NodeKind::PseudoClassSelector { name, .. } => {
                 let name = name.to_lowercase();
                 if name == "where" {
                     continue;
@@ -231,34 +231,34 @@ fn part_class(name: &str) -> Option<&str> {
 
 /// The situation a selector reaches; None for one that reaches no part.
 fn situation_of(nodes: &[Node], media: &[String]) -> Result<Option<Situation>, GenError> {
-    let last_combinator = nodes.iter().rposition(|n| matches!(n, Node::Combinator(_)));
+    let last_combinator = nodes.iter().rposition(|n| matches!(n.kind, NodeKind::Combinator(_)));
     let subject = match last_combinator {
         Some(i) => &nodes[i + 1..],
         None => nodes,
     };
     let mut at = Situation { part: String::new(), attrs: Vec::new(), states: Vec::new(), element: String::new(), conditions: media.to_vec(), specificity: specificity_of(nodes) };
     if let Some(i) = last_combinator {
-        at.conditions.push(text(&Node::Selector(nodes[..i].to_vec()))?);
+        at.conditions.push(text(&NodeKind::Selector(nodes[..i].to_vec()).into())?);
     }
     fn read(compound: &[Node], at: &mut Situation) -> Result<(), GenError> {
         for n in compound {
-            match n {
-                Node::ClassSelector(name) => match part_class(name) {
+            match &n.kind {
+                NodeKind::ClassSelector(name) => match part_class(name) {
                     Some(p) if at.part.is_empty() => at.part = p.to_string(),
                     _ => at.states.push(text(n)?),
                 },
-                Node::AttributeSelector { name, value, .. } => {
-                    let v = match value.as_deref() {
-                        Some(Node::Str(s)) => Some(s.clone()),
-                        Some(other) => Some(text(other)?),
+                NodeKind::AttributeSelector { name, value, .. } => {
+                    let v = match value.as_deref().map(|v| (&v.kind, v)) {
+                        Some((NodeKind::Str(s), _)) => Some(s.clone()),
+                        Some((_, other)) => Some(text(other)?),
                         None => None,
                     };
                     at.set_attr(name.clone(), v);
                 }
-                Node::PseudoClassSelector { name, .. } => {
+                NodeKind::PseudoClassSelector { name, .. } => {
                     let name = name.to_lowercase();
                     let list = selectors_in(n);
-                    if name == "is" && list.len() == 1 && !list[0].iter().any(|c| matches!(c, Node::Combinator(_))) {
+                    if name == "is" && list.len() == 1 && !list[0].iter().any(|c| matches!(c.kind, NodeKind::Combinator(_))) {
                         let inner = list[0].clone();
                         read(&inner, at)?;
                     } else if name == "where" {
@@ -267,7 +267,7 @@ fn situation_of(nodes: &[Node], media: &[String]) -> Result<Option<Situation>, G
                         at.states.push(text(n)?);
                     }
                 }
-                Node::PseudoElementSelector { .. } => at.element.push_str(&text(n)?),
+                NodeKind::PseudoElementSelector { .. } => at.element.push_str(&text(n)?),
                 _ => at.states.push(text(n)?),
             }
         }
@@ -289,7 +289,7 @@ pub fn declarations_of(rules: &[String]) -> Result<Vec<Decl>, GenError> {
     let mut rule = 0usize;
     fn walk(node: &Node, media: &[String], coarse: bool, out: &mut Vec<Decl>, order: &mut usize, rule: &mut usize) -> Result<(), GenError> {
         for child in node.children().map(|c| c.as_slice()).unwrap_or(&[]) {
-            if let Node::Atrule { name, prelude, block } = child {
+            if let NodeKind::Atrule { name, prelude, block } = &child.kind {
                 let prelude = match prelude {
                     Some(p) => text(p)?,
                     None => String::new(),
@@ -312,21 +312,21 @@ pub fn declarations_of(rules: &[String]) -> Result<Vec<Decl>, GenError> {
                 }
                 continue;
             }
-            let Node::Rule { prelude, block } = child else { continue };
-            let Node::SelectorList(selectors) = prelude.as_ref() else { continue };
+            let NodeKind::Rule { prelude, block } = &child.kind else { continue };
+            let NodeKind::SelectorList(selectors) = &prelude.kind else { continue };
             if coarse && text(prelude)?.contains("[data-astryx-press") {
                 continue;
             }
             *rule += 1;
             for d in block.children().map(|c| c.as_slice()).unwrap_or(&[]) {
-                let Node::Declaration { important, property, value } = d else { continue };
+                let NodeKind::Declaration { important, property, value } = &d.kind else { continue };
                 *order += 1;
-                let value = match value.as_ref() {
-                    Node::Raw(v) => js_trim(v).to_string(),
-                    other => js_trim(&text(other)?).to_string(),
+                let value = match &value.kind {
+                    NodeKind::Raw(v) => js_trim(v).to_string(),
+                    _ => js_trim(&text(value)?).to_string(),
                 };
                 for sel in selectors {
-                    let Node::Selector(nodes) = sel else { continue };
+                    let NodeKind::Selector(nodes) = &sel.kind else { continue };
                     let Some(at) = situation_of(nodes, media)? else { continue };
                     out.push(Decl { selector: text(sel)?, property: property.to_lowercase(), value: value.clone(), important: important.is_some(), order: *order, rule: *rule, at });
                 }

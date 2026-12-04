@@ -1,7 +1,7 @@
 //! css-tree's generator (`lib/generator`, each node's `generate`, the
 //! `safe` whitespace rules of `token-before.js`).
 
-use super::parser::Node;
+use super::parser::{Node, NodeKind};
 use super::tokenizer::{self as t};
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -88,9 +88,20 @@ fn safe_pairs() -> &'static HashSet<u32> {
     })
 }
 
-struct Gen {
+/// One token the generator writes, with the node that wrote it (none for
+/// the whitespace it adds itself): `prepareTokens`'s `astToTokens`.
+#[derive(Clone, Debug)]
+pub struct GenToken<'a> {
+    pub ty: u8,
+    pub value: String,
+    pub node: Option<&'a Node>,
+}
+
+struct Gen<'a> {
     out: Vec<u16>,
     prev: u32,
+    tokens: Option<Vec<GenToken<'a>>>,
+    current: Option<&'a Node>,
 }
 
 /// A node css-tree cannot generate (a Ratio without its right term, whose
@@ -100,12 +111,20 @@ pub struct GenError(pub String);
 
 /// `cssTree.generate(node)`.
 pub fn generate(node: &Node) -> Result<String, GenError> {
-    let mut g = Gen { out: Vec::new(), prev: 0 };
+    let mut g = Gen { out: Vec::new(), prev: 0, tokens: None, current: None };
     g.node(node)?;
     Ok(String::from_utf16_lossy(&g.out))
 }
 
-impl Gen {
+/// `syntax.generate(node, astToTokens)`: the tokens `generate` writes, each
+/// with the innermost node being generated when it is written.
+pub fn generate_tokens(node: &Node) -> Result<Vec<GenToken<'_>>, GenError> {
+    let mut g = Gen { out: Vec::new(), prev: 0, tokens: Some(Vec::new()), current: None };
+    g.node(node)?;
+    Ok(g.tokens.unwrap_or_default())
+}
+
+impl<'a> Gen<'a> {
     fn token_before(&mut self, ty: u8, value: &[u16]) -> u32 {
         let next = code(ty, value);
         let c = value.first().map(|&c| c as u32).unwrap_or(0);
@@ -118,14 +137,25 @@ impl Gen {
         next | ws as u32
     }
 
+    fn emit(&mut self, value: &[u16], ty: u8, auto: bool) {
+        match &mut self.tokens {
+            Some(list) => list.push(GenToken {
+                ty,
+                value: String::from_utf16_lossy(value),
+                node: if auto { None } else { self.current },
+            }),
+            None => self.out.extend_from_slice(value),
+        }
+    }
+
     fn raw_token(&mut self, ty: u8, value: &[u16], suppress: bool) {
         self.prev = self.token_before(ty, value);
         if !suppress && self.prev & 1 == 1 {
-            self.out.push(0x20);
+            self.emit(&[0x20], t::WHITE_SPACE, true);
         }
-        self.out.extend_from_slice(value);
+        self.emit(value, ty, false);
         if ty == t::DELIM && value.first() == Some(&0x5C) {
-            self.out.push(0x0A);
+            self.emit(&[0x0A], t::WHITE_SPACE, true);
         }
     }
 
@@ -143,7 +173,7 @@ impl Gen {
         }
     }
 
-    fn list(&mut self, children: &[Node], comma: bool) -> Result<(), GenError> {
+    fn list(&mut self, children: &'a [Node], comma: bool) -> Result<(), GenError> {
         for (i, c) in children.iter().enumerate() {
             if comma && i > 0 {
                 self.token(t::COMMA, ",");
@@ -153,13 +183,22 @@ impl Gen {
         Ok(())
     }
 
-    fn node(&mut self, node: &Node) -> Result<(), GenError> {
-        match node {
-            Node::StyleSheet(c) | Node::AtrulePrelude(c) | Node::Selector(c) => self.list(c, false)?,
-            Node::Comment(v) => self.token(t::COMMENT, &format!("/*{v}*/")),
-            Node::Cdo => self.token(t::CDO, "<!--"),
-            Node::Cdc => self.token(t::CDC, "-->"),
-            Node::Atrule { name, prelude, block } => {
+    fn node(&mut self, node: &'a Node) -> Result<(), GenError> {
+        let outer = self.current.replace(node);
+        let done = self.node_kind(node);
+        self.current = outer;
+        done
+    }
+
+    fn node_kind(&mut self, node: &'a Node) -> Result<(), GenError> {
+        match &node.kind {
+            NodeKind::Value(c) => self.list(c, false)?,
+            NodeKind::WhiteSpace(v) => self.token(t::WHITE_SPACE, v),
+            NodeKind::StyleSheet(c) | NodeKind::AtrulePrelude(c) | NodeKind::Selector(c) => self.list(c, false)?,
+            NodeKind::Comment(v) => self.token(t::COMMENT, &format!("/*{v}*/")),
+            NodeKind::Cdo => self.token(t::CDO, "<!--"),
+            NodeKind::Cdc => self.token(t::CDC, "-->"),
+            NodeKind::Atrule { name, prelude, block } => {
                 self.token(t::AT_KEYWORD, &format!("@{name}"));
                 if let Some(p) = prelude {
                     self.node(p)?;
@@ -169,22 +208,22 @@ impl Gen {
                     None => self.token(t::SEMICOLON, ";"),
                 }
             }
-            Node::Rule { prelude, block } => {
+            NodeKind::Rule { prelude, block } => {
                 self.node(prelude)?;
                 self.node(block)?;
             }
-            Node::SelectorList(c) | Node::MediaQueryList(c) | Node::LayerList(c) => self.list(c, true)?,
-            Node::Block(c) => {
+            NodeKind::SelectorList(c) | NodeKind::MediaQueryList(c) | NodeKind::LayerList(c) => self.list(c, true)?,
+            NodeKind::Block(c) => {
                 self.token(t::LEFT_CURLY_BRACKET, "{");
                 for (i, n) in c.iter().enumerate() {
-                    if i > 0 && matches!(c[i - 1], Node::Declaration { .. }) {
+                    if i > 0 && matches!(c[i - 1].kind, NodeKind::Declaration { .. }) {
                         self.token(t::SEMICOLON, ";");
                     }
                     self.node(n)?;
                 }
                 self.token(t::RIGHT_CURLY_BRACKET, "}");
             }
-            Node::Declaration { important, property, value } => {
+            NodeKind::Declaration { important, property, value } => {
                 self.token(t::IDENT, property);
                 self.token(t::COLON, ":");
                 self.node(value)?;
@@ -193,13 +232,13 @@ impl Gen {
                     self.token(t::IDENT, i);
                 }
             }
-            Node::Raw(v) | Node::TypeSelector(v) | Node::Combinator(v) | Node::Operator(v) | Node::Layer(v) | Node::UnicodeRange(v) => self.tokenize(v),
-            Node::IdSelector(n) => self.token(t::DELIM, &format!("#{n}")),
-            Node::ClassSelector(n) => {
+            NodeKind::Raw(v) | NodeKind::TypeSelector(v) | NodeKind::Combinator(v) | NodeKind::Operator(v) | NodeKind::Layer(v) | NodeKind::UnicodeRange(v) => self.tokenize(v),
+            NodeKind::IdSelector(n) => self.token(t::DELIM, &format!("#{n}")),
+            NodeKind::ClassSelector(n) => {
                 self.token(t::DELIM, ".");
                 self.token(t::IDENT, n);
             }
-            Node::AttributeSelector { name, matcher, value, flags } => {
+            NodeKind::AttributeSelector { name, matcher, value, flags } => {
                 self.token(t::DELIM, "[");
                 self.token(t::IDENT, name);
                 if let Some(m) = matcher {
@@ -213,9 +252,9 @@ impl Gen {
                 }
                 self.token(t::DELIM, "]");
             }
-            Node::PseudoClassSelector { name, children } | Node::PseudoElementSelector { name, children } => {
+            NodeKind::PseudoClassSelector { name, children } | NodeKind::PseudoElementSelector { name, children } => {
                 self.token(t::COLON, ":");
-                if matches!(node, Node::PseudoElementSelector { .. }) {
+                if matches!(node.kind, NodeKind::PseudoElementSelector { .. }) {
                     self.token(t::COLON, ":");
                 }
                 match children {
@@ -227,16 +266,16 @@ impl Gen {
                     }
                 }
             }
-            Node::NestingSelector => self.token(t::DELIM, "&"),
-            Node::Percentage(v) => self.token(t::PERCENTAGE, &format!("{v}%")),
-            Node::Nth { nth, selector } => {
+            NodeKind::NestingSelector => self.token(t::DELIM, "&"),
+            NodeKind::Percentage(v) => self.token(t::PERCENTAGE, &format!("{v}%")),
+            NodeKind::Nth { nth, selector } => {
                 self.node(nth)?;
                 if let Some(s) = selector {
                     self.token(t::IDENT, "of");
                     self.node(s)?;
                 }
             }
-            Node::AnPlusB { a, b } => match a.as_deref().filter(|a| !a.is_empty()) {
+            NodeKind::AnPlusB { a, b } => match a.as_deref().filter(|a| !a.is_empty()) {
                 Some(a) => {
                     let a = match a {
                         "+1" | "1" => "n".to_string(),
@@ -253,9 +292,9 @@ impl Gen {
                 }
                 None => self.tokenize(b.as_deref().unwrap_or("")),
             },
-            Node::Identifier(n) => self.token(t::IDENT, n),
-            Node::Str(v) => self.token(t::STRING, &encode_string(v)),
-            Node::MediaQuery { modifier, media_type, condition } => {
+            NodeKind::Identifier(n) => self.token(t::IDENT, n),
+            NodeKind::Str(v) => self.token(t::STRING, &encode_string(v)),
+            NodeKind::MediaQuery { modifier, media_type, condition } => {
                 if let Some(m) = media_type.as_deref().filter(|m| !m.is_empty()) {
                     if let Some(md) = modifier.as_deref().filter(|m| !m.is_empty()) {
                         self.token(t::IDENT, md);
@@ -269,9 +308,9 @@ impl Gen {
                     self.node(c)?;
                 }
             }
-            Node::Condition { children, .. } => {
+            NodeKind::Condition { children, .. } => {
                 for c in children {
-                    if matches!(c, Node::Condition { .. }) {
+                    if matches!(c.kind, NodeKind::Condition { .. }) {
                         self.token(t::LEFT_PARENTHESIS, "(");
                         self.node(c)?;
                         self.token(t::RIGHT_PARENTHESIS, ")");
@@ -280,7 +319,7 @@ impl Gen {
                     }
                 }
             }
-            Node::Feature { name, value } => {
+            NodeKind::Feature { name, value } => {
                 self.token(t::LEFT_PARENTHESIS, "(");
                 self.token(t::IDENT, name);
                 if let Some(v) = value {
@@ -289,7 +328,7 @@ impl Gen {
                 }
                 self.token(t::RIGHT_PARENTHESIS, ")");
             }
-            Node::FeatureRange { left, left_comparison, middle, right_comparison, right } => {
+            NodeKind::FeatureRange { left, left_comparison, middle, right_comparison, right } => {
                 self.token(t::LEFT_PARENTHESIS, "(");
                 self.node(left)?;
                 self.tokenize(left_comparison);
@@ -300,12 +339,12 @@ impl Gen {
                 }
                 self.token(t::RIGHT_PARENTHESIS, ")");
             }
-            Node::FeatureFunction { feature, value } => {
+            NodeKind::FeatureFunction { feature, value } => {
                 self.token(t::FUNCTION, &format!("{feature}("));
                 self.node(value)?;
                 self.token(t::RIGHT_PARENTHESIS, ")");
             }
-            Node::GeneralEnclosed { function, children } => {
+            NodeKind::GeneralEnclosed { function, children } => {
                 match function {
                     Some(f) => self.token(t::FUNCTION, &format!("{f}(")),
                     None => self.token(t::LEFT_PARENTHESIS, "("),
@@ -313,12 +352,12 @@ impl Gen {
                 self.list(children, false)?;
                 self.token(t::RIGHT_PARENTHESIS, ")");
             }
-            Node::SupportsDeclaration(d) => {
+            NodeKind::SupportsDeclaration(d) => {
                 self.token(t::LEFT_PARENTHESIS, "(");
                 self.node(d)?;
                 self.token(t::RIGHT_PARENTHESIS, ")");
             }
-            Node::Scope { root, limit } => {
+            NodeKind::Scope { root, limit } => {
                 if let Some(r) = root {
                     self.token(t::LEFT_PARENTHESIS, "(");
                     self.node(r)?;
@@ -331,26 +370,26 @@ impl Gen {
                     self.token(t::RIGHT_PARENTHESIS, ")");
                 }
             }
-            Node::Function { name, children } => {
+            NodeKind::Function { name, children } => {
                 self.token(t::FUNCTION, &format!("{name}("));
                 self.list(children, false)?;
                 self.token(t::RIGHT_PARENTHESIS, ")");
             }
-            Node::Parentheses(c) => {
+            NodeKind::Parentheses(c) => {
                 self.token(t::LEFT_PARENTHESIS, "(");
                 self.list(c, false)?;
                 self.token(t::RIGHT_PARENTHESIS, ")");
             }
-            Node::Brackets(c) => {
+            NodeKind::Brackets(c) => {
                 self.token(t::DELIM, "[");
                 self.list(c, false)?;
                 self.token(t::DELIM, "]");
             }
-            Node::Hash(v) => self.token(t::HASH, &format!("#{v}")),
-            Node::Dimension { value, unit } => self.token(t::DIMENSION, &format!("{value}{unit}")),
-            Node::Number(v) => self.token(t::NUMBER, v),
-            Node::Url(v) => self.token(t::URL, &encode_url(v)),
-            Node::Ratio { left, right } => {
+            NodeKind::Hash(v) => self.token(t::HASH, &format!("#{v}")),
+            NodeKind::Dimension { value, unit } => self.token(t::DIMENSION, &format!("{value}{unit}")),
+            NodeKind::Number(v) => self.token(t::NUMBER, v),
+            NodeKind::Url(v) => self.token(t::URL, &encode_url(v)),
+            NodeKind::Ratio { left, right } => {
                 self.node(left)?;
                 self.token(t::DELIM, "/");
                 match right {

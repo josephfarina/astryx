@@ -6,8 +6,45 @@
 
 use super::tokenizer::{self as t, at, cmp_char, cmp_str};
 
+/// Where a node sits in its source: `loc.start` and `loc.end`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pos {
+    pub offset: usize,
+    pub line: usize,
+    pub column: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Loc {
+    pub start: Pos,
+    pub end: Pos,
+}
+
+/// A css-tree AST node: its kind and, when parsed with positions, its `loc`.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Node {
+pub struct Node {
+    pub kind: NodeKind,
+    pub loc: Option<Loc>,
+}
+
+impl From<NodeKind> for Node {
+    fn from(kind: NodeKind) -> Node {
+        Node { kind, loc: None }
+    }
+}
+
+impl std::ops::Deref for Node {
+    type Target = NodeKind;
+    fn deref(&self) -> &NodeKind {
+        &self.kind
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum NodeKind {
+    /// A value (`parse(css, {context: 'value'})`).
+    Value(Vec<Node>),
+    WhiteSpace(String),
     StyleSheet(Vec<Node>),
     Comment(String),
     Cdo,
@@ -57,20 +94,21 @@ pub enum Node {
     Ratio { left: Box<Node>, right: Option<Box<Node>> },
 }
 
-impl Node {
+impl NodeKind {
     pub fn children(&self) -> Option<&Vec<Node>> {
         match self {
-            Node::StyleSheet(c)
-            | Node::AtrulePrelude(c)
-            | Node::SelectorList(c)
-            | Node::Selector(c)
-            | Node::Block(c)
-            | Node::MediaQueryList(c)
-            | Node::LayerList(c)
-            | Node::Parentheses(c)
-            | Node::Brackets(c) => Some(c),
-            Node::Condition { children, .. } | Node::GeneralEnclosed { children, .. } | Node::Function { children, .. } => Some(children),
-            Node::PseudoClassSelector { children, .. } | Node::PseudoElementSelector { children, .. } => children.as_ref(),
+            NodeKind::Value(c)
+            | NodeKind::StyleSheet(c)
+            | NodeKind::AtrulePrelude(c)
+            | NodeKind::SelectorList(c)
+            | NodeKind::Selector(c)
+            | NodeKind::Block(c)
+            | NodeKind::MediaQueryList(c)
+            | NodeKind::LayerList(c)
+            | NodeKind::Parentheses(c)
+            | NodeKind::Brackets(c) => Some(c),
+            NodeKind::Condition { children, .. } | NodeKind::GeneralEnclosed { children, .. } | NodeKind::Function { children, .. } => Some(children),
+            NodeKind::PseudoClassSelector { children, .. } | NodeKind::PseudoElementSelector { children, .. } => children.as_ref(),
             _ => None,
         }
     }
@@ -482,11 +520,11 @@ impl Parser {
                 }
                 t::CDO => {
                     self.next();
-                    Ok(Node::Cdo)
+                    Ok(NodeKind::Cdo.into())
                 }
                 t::CDC => {
                     self.next();
-                    Ok(Node::Cdc)
+                    Ok(NodeKind::Cdc.into())
                 }
                 t::AT_KEYWORD => self.with_fallback(|p| p.atrule(false), |p| p.raw(Until::BalanceEnd, false)),
                 _ => self.with_fallback(|p| p.rule(), |p| p.raw(Until::BalanceEnd, false)),
@@ -497,7 +535,7 @@ impl Parser {
                 Err(_) => break,
             }
         }
-        Node::StyleSheet(children)
+        Node::from(NodeKind::StyleSheet(children))
     }
 
     fn comment(&mut self) -> R<Node> {
@@ -507,7 +545,7 @@ impl Parser {
         if end - start + 2 >= 2 && self.char_code_at(end.wrapping_sub(2)) == 0x2A && self.char_code_at(end.wrapping_sub(1)) == 0x2F {
             end -= 2;
         }
-        Ok(Node::Comment(self.text(start + 2, end)))
+        Ok(Node::from(NodeKind::Comment(self.text(start + 2, end))))
     }
 
     fn raw(&mut self, until: Until, exclude_white_space: bool) -> R<Node> {
@@ -526,7 +564,7 @@ impl Parser {
         } else {
             self.token_start
         };
-        Ok(Node::Raw(self.text(start, end)))
+        Ok(Node::from(NodeKind::Raw(self.text(start, end))))
     }
 
     fn atrule(&mut self, is_declaration: bool) -> R<Node> {
@@ -557,7 +595,7 @@ impl Parser {
             }
             _ => {}
         }
-        Ok(Node::Atrule { name, prelude, block })
+        Ok(Node::from(NodeKind::Atrule { name, prelude, block }))
     }
 
     fn is_declaration_block_atrule(&self) -> bool {
@@ -604,7 +642,7 @@ impl Parser {
         if !self.eof && self.token_type != t::LEFT_CURLY_BRACKET && self.token_type != t::SEMICOLON {
             return Err(ParseError);
         }
-        Ok(Node::AtrulePrelude(children))
+        Ok(Node::from(NodeKind::AtrulePrelude(children)))
     }
 
     fn import_prelude(&mut self) -> R<Vec<Node>> {
@@ -652,7 +690,7 @@ impl Parser {
         if lower == "layer" {
             self.skip_sc();
             let node = guarded(self, |p| p.layer(), |p| p.raw(Until::BalanceEnd, true))?;
-            if !matches!(&node, Node::Raw(v) if v.is_empty()) {
+            if !matches!(&node.kind, NodeKind::Raw(v) if v.is_empty()) {
                 children.push(node);
             }
         } else {
@@ -662,14 +700,14 @@ impl Parser {
                 |p| p.declaration(),
                 |p| guarded(p, |p| p.condition("supports"), |p| p.raw(Until::BalanceEnd, true)),
             )?;
-            if !matches!(&node, Node::Raw(v) if v.is_empty()) {
+            if !matches!(&node.kind, NodeKind::Raw(v) if v.is_empty()) {
                 children.push(node);
             }
         }
         if !self.eof {
             self.eat(t::RIGHT_PARENTHESIS)?;
         }
-        Ok(Node::Function { name, children })
+        Ok(Node::from(NodeKind::Function { name, children }))
     }
 
     fn rule(&mut self) -> R<Node> {
@@ -684,7 +722,7 @@ impl Parser {
             |p| p.raw(Until::LeftCurlyBracket, true),
         )?;
         let block = self.block(true)?;
-        Ok(Node::Rule { prelude: Box::new(prelude), block: Box::new(block) })
+        Ok(Node::from(NodeKind::Rule { prelude: Box::new(prelude), block: Box::new(block) }))
     }
 
     fn block(&mut self, is_style_block: bool) -> R<Node> {
@@ -717,7 +755,7 @@ impl Parser {
         if !self.eof {
             self.eat(t::RIGHT_CURLY_BRACKET)?;
         }
-        Ok(Node::Block(children))
+        Ok(Node::from(NodeKind::Block(children)))
     }
 
     fn declaration(&mut self) -> R<Node> {
@@ -741,7 +779,7 @@ impl Parser {
         if !self.eof && self.token_type != t::SEMICOLON && !self.is_balance_edge(start_token) {
             return Err(ParseError);
         }
-        Ok(Node::Declaration { important, property, value: Box::new(value) })
+        Ok(Node::from(NodeKind::Declaration { important, property, value: Box::new(value) }))
     }
 
     fn read_property(&mut self) -> R<String> {
@@ -813,7 +851,7 @@ impl Parser {
                 }
             }
             t::IDENT => self.type_selector()?,
-            t::NUMBER | t::PERCENTAGE => Node::Percentage(self.consume_number(t::PERCENTAGE)?),
+            t::NUMBER | t::PERCENTAGE => Node::from(NodeKind::Percentage(self.consume_number(t::PERCENTAGE)?)),
             t::DIMENSION => {
                 if self.char_code_at(self.token_start) == 0x2E {
                     return Err(ParseError);
@@ -824,13 +862,13 @@ impl Parser {
                 0x2B | 0x3E | 0x7E | 0x2F => self.combinator()?,
                 0x2E => {
                     self.eat_delim(0x2E)?;
-                    Node::ClassSelector(self.consume(t::IDENT)?)
+                    Node::from(NodeKind::ClassSelector(self.consume(t::IDENT)?))
                 }
                 0x2A | 0x7C => self.type_selector()?,
                 0x23 => self.id_selector()?,
                 0x26 => {
                     self.eat_delim(0x26)?;
-                    Node::NestingSelector
+                    Node::from(NodeKind::NestingSelector)
                 }
                 _ => return Ok(None),
             },
@@ -843,7 +881,7 @@ impl Parser {
             t::HASH => {
                 let start = self.token_start;
                 self.eat(t::HASH)?;
-                Node::Hash(self.substr_to_cursor(start + 1))
+                Node::from(NodeKind::Hash(self.substr_to_cursor(start + 1)))
             }
             t::COMMA => self.operator(),
             t::LEFT_PARENTHESIS => {
@@ -852,7 +890,7 @@ impl Parser {
                 if !self.eof {
                     self.eat(t::RIGHT_PARENTHESIS)?;
                 }
-                Node::Parentheses(children)
+                Node::from(NodeKind::Parentheses(children))
             }
             t::LEFT_SQUARE_BRACKET => {
                 self.eat(t::LEFT_SQUARE_BRACKET)?;
@@ -860,12 +898,12 @@ impl Parser {
                 if !self.eof {
                     self.eat(t::RIGHT_SQUARE_BRACKET)?;
                 }
-                Node::Brackets(children)
+                Node::from(NodeKind::Brackets(children))
             }
             t::STRING => self.string()?,
             t::DIMENSION => self.dimension()?,
-            t::PERCENTAGE => Node::Percentage(self.consume_number(t::PERCENTAGE)?),
-            t::NUMBER => Node::Number(self.consume(t::NUMBER)?),
+            t::PERCENTAGE => Node::from(NodeKind::Percentage(self.consume_number(t::PERCENTAGE)?)),
+            t::NUMBER => Node::from(NodeKind::Number(self.consume(t::NUMBER)?)),
             t::FUNCTION => {
                 if cmp_str(&self.s, self.token_start, self.token_end, "url(") {
                     self.url()?
@@ -907,7 +945,7 @@ impl Parser {
             }
             break;
         }
-        Ok(Node::SelectorList(children))
+        Ok(Node::from(NodeKind::SelectorList(children)))
     }
 
     fn selector(&mut self) -> R<Node> {
@@ -915,7 +953,7 @@ impl Parser {
         if children.is_empty() {
             return Err(ParseError);
         }
-        Ok(Node::Selector(children))
+        Ok(Node::from(NodeKind::Selector(children)))
     }
 
     fn eat_identifier_or_asterisk(&mut self) -> R<()> {
@@ -938,13 +976,13 @@ impl Parser {
                 self.eat_identifier_or_asterisk()?;
             }
         }
-        Ok(Node::TypeSelector(self.substr_to_cursor(start)))
+        Ok(Node::from(NodeKind::TypeSelector(self.substr_to_cursor(start))))
     }
 
     fn id_selector(&mut self) -> R<Node> {
         let start = self.token_start;
         self.eat(t::HASH)?;
-        Ok(Node::IdSelector(self.substr_to_cursor(start + 1)))
+        Ok(Node::from(NodeKind::IdSelector(self.substr_to_cursor(start + 1))))
     }
 
     fn attribute_selector(&mut self) -> R<Node> {
@@ -1003,7 +1041,7 @@ impl Parser {
             }
         }
         self.eat(t::RIGHT_SQUARE_BRACKET)?;
-        Ok(Node::AttributeSelector { name, matcher, value, flags })
+        Ok(Node::from(NodeKind::AttributeSelector { name, matcher, value, flags }))
     }
 
     fn pseudo_selector(&mut self, element: bool) -> R<Node> {
@@ -1035,7 +1073,7 @@ impl Parser {
         } else {
             name = self.consume(t::IDENT)?;
         }
-        Ok(if element { Node::PseudoElementSelector { name, children } } else { Node::PseudoClassSelector { name, children } })
+        Ok(if element { Node::from(NodeKind::PseudoElementSelector { name, children }) } else { Node::from(NodeKind::PseudoClassSelector { name, children }) })
     }
 
     fn language_range_list(&mut self) -> R<Vec<Node>> {
@@ -1065,7 +1103,7 @@ impl Parser {
             }
             _ => return Err(ParseError),
         }
-        Ok(Node::Combinator(self.substr_to_cursor(start)))
+        Ok(Node::from(NodeKind::Combinator(self.substr_to_cursor(start))))
     }
 
     fn nth(&mut self) -> R<Node> {
@@ -1077,7 +1115,7 @@ impl Parser {
             self.next();
             selector = Some(Box::new(self.selector_list()?));
         }
-        Ok(Node::Nth { nth: Box::new(nth), selector })
+        Ok(Node::from(NodeKind::Nth { nth: Box::new(nth), selector }))
     }
 
     fn check_integer(&self, offset: usize, disallow_sign: bool) -> R<()> {
@@ -1236,31 +1274,31 @@ impl Parser {
             return Err(ParseError);
         }
         let strip = |v: Option<String>| v.map(|s| s.strip_prefix('+').map(String::from).unwrap_or(s));
-        Ok(Node::AnPlusB { a: strip(a), b: strip(b) })
+        Ok(Node::from(NodeKind::AnPlusB { a: strip(a), b: strip(b) }))
     }
 
     // --- values ---
 
     fn identifier(&mut self) -> R<Node> {
-        Ok(Node::Identifier(self.consume(t::IDENT)?))
+        Ok(Node::from(NodeKind::Identifier(self.consume(t::IDENT)?)))
     }
 
     fn string(&mut self) -> R<Node> {
         let raw: Vec<u16> = self.consume(t::STRING)?.encode_utf16().collect();
-        Ok(Node::Str(String::from_utf16_lossy(&decode_string(&raw))))
+        Ok(Node::from(NodeKind::Str(String::from_utf16_lossy(&decode_string(&raw)))))
     }
 
     fn operator(&mut self) -> Node {
         let start = self.token_start;
         self.next();
-        Node::Operator(self.substr_to_cursor(start))
+        Node::from(NodeKind::Operator(self.substr_to_cursor(start)))
     }
 
     fn dimension(&mut self) -> R<Node> {
         let start = self.token_start;
         let value = self.consume_number(t::DIMENSION)?;
         let unit = self.text(start + value.encode_utf16().count(), self.token_start);
-        Ok(Node::Dimension { value, unit })
+        Ok(Node::from(NodeKind::Dimension { value, unit }))
     }
 
     fn url(&mut self) -> R<Node> {
@@ -1285,7 +1323,7 @@ impl Parser {
             }
             _ => return Err(ParseError),
         };
-        Ok(Node::Url(String::from_utf16_lossy(&value)))
+        Ok(Node::from(NodeKind::Url(String::from_utf16_lossy(&value))))
     }
 
     fn function(&mut self, scope: Scope) -> R<Node> {
@@ -1310,7 +1348,7 @@ impl Parser {
         if !self.eof {
             self.eat(t::RIGHT_PARENTHESIS)?;
         }
-        Ok(Node::Function { name, children })
+        Ok(Node::from(NodeKind::Function { name, children }))
     }
 
     fn unicode_range(&mut self) -> R<Node> {
@@ -1350,7 +1388,7 @@ impl Parser {
                 }
             }
         }
-        Ok(Node::UnicodeRange(self.substr_to_cursor(start)))
+        Ok(Node::from(NodeKind::UnicodeRange(self.substr_to_cursor(start))))
     }
 
     fn eat_hex_sequence(&mut self, offset: usize, allow_dash: bool) -> R<isize> {
@@ -1399,7 +1437,7 @@ impl Parser {
             }
             self.next();
         }
-        Ok(Node::MediaQueryList(children))
+        Ok(Node::from(NodeKind::MediaQueryList(children)))
     }
 
     fn media_query(&mut self) -> R<Node> {
@@ -1433,7 +1471,7 @@ impl Parser {
                 _ => return Err(ParseError),
             }
         }
-        Ok(Node::MediaQuery { modifier, media_type, condition })
+        Ok(Node::from(NodeKind::MediaQuery { modifier, media_type, condition }))
     }
 
     fn condition(&mut self, kind: &str) -> R<Node> {
@@ -1488,7 +1526,7 @@ impl Parser {
         if children.is_empty() {
             return Err(ParseError);
         }
-        Ok(Node::Condition { kind: kind.to_string(), children })
+        Ok(Node::from(NodeKind::Condition { kind: kind.to_string(), children }))
     }
 
     fn feature_or_range(&mut self) -> R<Node> {
@@ -1513,7 +1551,7 @@ impl Parser {
                     if self.lookup_non_ws_type(1) == t::DELIM {
                         self.ratio()?
                     } else {
-                        Node::Number(self.consume(t::NUMBER)?)
+                        Node::from(NodeKind::Number(self.consume(t::NUMBER)?))
                     }
                 }
                 t::DIMENSION => self.dimension()?,
@@ -1536,7 +1574,7 @@ impl Parser {
         if !self.eof {
             self.eat(t::RIGHT_PARENTHESIS)?;
         }
-        Ok(Node::Feature { name, value })
+        Ok(Node::from(NodeKind::Feature { name, value }))
     }
 
     fn read_term(&mut self) -> R<Node> {
@@ -1547,7 +1585,7 @@ impl Parser {
                 if self.is_delim_at(0x2F, o) {
                     self.ratio()
                 } else {
-                    Ok(Node::Number(self.consume(t::NUMBER)?))
+                    Ok(Node::from(NodeKind::Number(self.consume(t::NUMBER)?)))
                 }
             }
             t::DIMENSION => self.dimension(),
@@ -1598,7 +1636,7 @@ impl Parser {
         }
         self.skip_sc();
         self.eat(t::RIGHT_PARENTHESIS)?;
-        Ok(Node::FeatureRange { left: Box::new(left), left_comparison, middle: Box::new(middle), right_comparison, right })
+        Ok(Node::from(NodeKind::FeatureRange { left: Box::new(left), left_comparison, middle: Box::new(middle), right_comparison, right }))
     }
 
     fn feature_function(&mut self, kind: &str) -> R<Node> {
@@ -1624,7 +1662,7 @@ impl Parser {
         if !self.eof {
             self.eat(t::RIGHT_PARENTHESIS)?;
         }
-        Ok(Node::FeatureFunction { feature, value: Box::new(value) })
+        Ok(Node::from(NodeKind::FeatureFunction { feature, value: Box::new(value) }))
     }
 
     fn general_enclosed(&mut self, _kind: &str) -> R<Node> {
@@ -1646,7 +1684,7 @@ impl Parser {
         if !self.eof {
             self.eat(t::RIGHT_PARENTHESIS)?;
         }
-        Ok(Node::GeneralEnclosed { function, children })
+        Ok(Node::from(NodeKind::GeneralEnclosed { function, children }))
     }
 
     fn supports_declaration(&mut self) -> R<Node> {
@@ -1656,13 +1694,13 @@ impl Parser {
         if !self.eof {
             self.eat(t::RIGHT_PARENTHESIS)?;
         }
-        Ok(Node::SupportsDeclaration(Box::new(d)))
+        Ok(Node::from(NodeKind::SupportsDeclaration(Box::new(d))))
     }
 
     fn ratio_term(&mut self) -> R<Node> {
         self.skip_sc();
         match self.token_type {
-            t::NUMBER => Ok(Node::Number(self.consume(t::NUMBER)?)),
+            t::NUMBER => Ok(Node::from(NodeKind::Number(self.consume(t::NUMBER)?))),
             t::FUNCTION => self.function(Scope::Value),
             _ => Err(ParseError),
         }
@@ -1676,7 +1714,7 @@ impl Parser {
             self.eat_delim(0x2F)?;
             right = Some(Box::new(self.ratio_term()?));
         }
-        Ok(Node::Ratio { left: Box::new(left), right })
+        Ok(Node::from(NodeKind::Ratio { left: Box::new(left), right }))
     }
 
     fn scope(&mut self) -> R<Node> {
@@ -1700,7 +1738,7 @@ impl Parser {
             self.skip_sc();
             self.eat(t::RIGHT_PARENTHESIS)?;
         }
-        Ok(Node::Scope { root, limit })
+        Ok(Node::from(NodeKind::Scope { root, limit }))
     }
 
     fn layer_list(&mut self) -> R<Node> {
@@ -1715,7 +1753,7 @@ impl Parser {
             self.next();
             self.skip_sc();
         }
-        Ok(Node::LayerList(children))
+        Ok(Node::from(NodeKind::LayerList(children)))
     }
 
     fn layer(&mut self) -> R<Node> {
@@ -1725,7 +1763,7 @@ impl Parser {
             name.push('.');
             name.push_str(&self.consume(t::IDENT)?);
         }
-        Ok(Node::Layer(name))
+        Ok(Node::from(NodeKind::Layer(name)))
     }
 }
 
@@ -1749,28 +1787,28 @@ fn pseudo_kind(name: &str) -> Option<Pseudo> {
 }
 
 fn is_plus_minus_operator(n: Option<&Node>) -> bool {
-    matches!(n, Some(Node::Operator(v)) if v.ends_with('-') || v.ends_with('+'))
+    matches!(n.map(|n| &n.kind), Some(NodeKind::Operator(v)) if v.ends_with('-') || v.ends_with('+'))
 }
 
 fn on_white_space(scope: Scope, next: Option<&mut Node>, children: &mut Vec<Node>) {
     match scope {
         Scope::Selector => {
-            let last_ok = children.last().map(|l| !matches!(l, Node::Combinator(_))).unwrap_or(false);
-            let next_ok = next.as_ref().map(|n| !matches!(n, Node::Combinator(_))).unwrap_or(false);
+            let last_ok = children.last().map(|l| !matches!(l.kind, NodeKind::Combinator(_))).unwrap_or(false);
+            let next_ok = next.as_ref().map(|n| !matches!(n.kind, NodeKind::Combinator(_))).unwrap_or(false);
             if last_ok && next_ok {
-                children.push(Node::Combinator(" ".into()));
+                children.push(Node::from(NodeKind::Combinator(" ".into())));
             }
         }
         Scope::Value => {
             if let Some(n) = next {
                 if is_plus_minus_operator(Some(n)) {
-                    if let Node::Operator(v) = n {
+                    if let NodeKind::Operator(v) = &mut n.kind {
                         *v = format!(" {v}");
                     }
                 }
             }
             if is_plus_minus_operator(children.last()) {
-                if let Some(Node::Operator(v)) = children.last_mut() {
+                if let Some(NodeKind::Operator(v)) = children.last_mut().map(|n| &mut n.kind) {
                     v.push(' ');
                 }
             }

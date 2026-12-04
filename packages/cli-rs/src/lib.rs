@@ -7,6 +7,7 @@
 pub mod bases;
 pub mod cli;
 pub mod commands;
+pub mod css;
 pub mod discovery;
 pub mod js;
 pub mod json;
