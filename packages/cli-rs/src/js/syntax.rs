@@ -256,6 +256,17 @@ fn quoted_name(message: &str) -> Option<String> {
 
 fn v8_message(src: &str, message: &str, labels: &[(usize, usize)], at: usize, dialect: Dialect) -> String {
     let m = message;
+    {
+        // V8 stops at an `export` that no declaration or `{` follows.
+        let before = lex(src, 0, at);
+        let word = src[at..].chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect::<String>();
+        if before.last().is_some_and(|&(s, e)| &src[s..e] == "export")
+            && !word.is_empty()
+            && !matches!(word.as_str(), "default" | "function" | "class" | "const" | "let" | "var" | "async" | "from" | "as")
+        {
+            return "Unexpected token 'export'".into();
+        }
+    }
     if m.starts_with("Expected `;` but found") {
         // `for (const x` with no `=`, `in` or `of` after the binding.
         let tokens = lex(src, 0, at);
@@ -1021,6 +1032,7 @@ fn babel_at_eof(src: &str) -> Option<String> {
                 Some("export" | "import") => true,
                 Some("default") => before_prev == Some("export"),
                 Some("type") if matches!(before_prev, Some("import" | "export")) => true,
+                Some("const" | "let" | "var") => true,
                 Some(p) if p.starts_with(is_id_start) => matches!(p, "return" | "typeof" | "instanceof" | "in" | "of" | "delete" | "void" | "throw" | "case" | "yield" | "await"),
                 Some(p) => !matches!(p, ")" | "]" | "}" | "{" | ";" | "=>") && !p.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '\'' | '"' | '`')),
                 None => false,
