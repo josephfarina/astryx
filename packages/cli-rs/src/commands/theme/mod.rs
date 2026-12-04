@@ -8,7 +8,6 @@ pub mod discovery;
 pub mod eject;
 pub mod graph;
 pub mod imports;
-pub mod notices;
 pub mod recorded;
 pub mod shared;
 pub mod state;

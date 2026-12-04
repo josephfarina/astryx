@@ -162,7 +162,7 @@ impl BuildEnv for RealEnv<'_> {
         match std::fs::read_to_string(&t.file_path) {
             Ok(source) => {
                 let filled = crate::commands::template::placeholders::fill_template_placeholders(&source).source;
-                crate::commands::template::needs::analyze(self.inv, &filled, &self.cwd_str()).notes
+                crate::commands::template::needs::analyze(&filled, &self.cwd_str()).notes
             }
             Err(_) => Vec::new(),
         }

@@ -506,12 +506,12 @@ pub fn use_api(inv: &Invocation, slug: &str) -> Result<AppResult, ApiError> {
 
 /// One provider a package wires its themes with (`AppProvider`).
 #[derive(Clone)]
-struct Provider {
-    export: String,
-    from: String,
-    theme_prop: Option<String>,
-    mode_prop: Option<String>,
-    owner: String,
+pub struct Provider {
+    pub export: String,
+    pub from: String,
+    pub theme_prop: Option<String>,
+    pub mode_prop: Option<String>,
+    pub owner: String,
 }
 
 impl Provider {
@@ -533,7 +533,7 @@ impl Provider {
 
 /// `providersOf(themes)`: each distinct provider, and the one that takes the
 /// theme when it is the only one.
-fn providers_of(themes: &[Theme]) -> (Vec<Provider>, Option<Provider>) {
+pub fn providers_of(themes: &[Theme]) -> (Vec<Provider>, Option<Provider>) {
     let mut found: Vec<(String, Provider)> = Vec::new();
     for t in themes {
         let Some(p) = t.provider.as_ref().and_then(|p| p.as_object()) else { continue };
@@ -556,7 +556,7 @@ fn providers_of(themes: &[Theme]) -> (Vec<Provider>, Option<Provider>) {
 }
 
 /// `providerLine(provider, oneMode)`.
-fn provider_line(p: &Provider, one_mode: bool) -> String {
+pub fn provider_line(p: &Provider, one_mode: bool) -> String {
     let mode = match (&p.mode_prop, one_mode) {
         (Some(m), true) => format!(" {m}={{themeModes[defaultThemeSlug]}}"),
         _ => String::new(),

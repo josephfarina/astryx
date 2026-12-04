@@ -464,7 +464,7 @@ fn copy(inv: &Invocation, out: &mut Out, json: bool, m: &Template, target: &str,
     if let Err(e) = std::fs::write(&output_file, &output_source) {
         return fail(out, super::needs::write_failed(&output_file, &cwd, &e));
     }
-    let needs = super::needs::analyze(inv, &output_source, &cwd);
+    let needs = super::needs::analyze(&output_source, &cwd);
     let lookup = super::components::load_component_lookup(&inv.cwd, &inv.cli_root);
     let components = super::components::answered_components_in_source(&output_source, &lookup);
     let rel_out = if scratch {

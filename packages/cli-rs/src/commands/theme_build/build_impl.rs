@@ -176,6 +176,11 @@ pub struct Trailer {
     pub css_import: String,
     pub unloaded_fonts: Vec<String>,
     pub font_notices: Vec<String>,
+    /// The recipe that loads the unloaded fonts, in place of the generic one:
+    /// the next/font fix when the app's root layout imports next/font.
+    pub font_recipe: Option<String>,
+    /// Whether the app's root layout imports next/font.
+    pub next_font: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -515,12 +520,12 @@ fn theme_load_error(file_path: &str, cwd: &str, message: String, doc_source: Opt
     let suggestions = if let Some(src) = doc_source {
         let r = nodepath::relative(cwd, cwd, &src);
         vec![Suggestion::new(super::source::build_one(if r.is_empty() { &src } else { &r }, mode, cwd), "build the theme source the doc describes")]
-    } else if let Some(cmd) = missing.as_ref().and_then(|_| {
-        // TEMP: replace with the template-needs `installCommandFor` port; until
-        // then a missing package falls through to the template suggestion.
-        None::<String>
+    } else if let Some((cmd, package)) = missing.as_ref().and_then(|package| {
+        let root = crate::discovery::paths::find_package_root(cwd).unwrap_or_else(|| cwd.to_string());
+        let planned = crate::discovery::install_step::install_command_for(std::slice::from_ref(package), &root, &root);
+        planned.guidance.or(planned.command).map(|cmd| (cmd, package.clone()))
     }) {
-        vec![Suggestion::new(cmd, format!("install {}, which the theme imports", missing.unwrap_or_default()))]
+        vec![Suggestion::new(cmd, format!("install {package}, which the theme imports"))]
     } else if message.contains("changed while it was loading") {
         vec![Suggestion::new(super::source::build_one(&shown, mode, cwd), "build again once the file is saved")]
     } else {
@@ -1122,7 +1127,18 @@ pub fn theme_build_internal(
     let mut color_modes: Option<String> = None;
     let mut left_out: (Vec<String>, Vec<String>) = (vec![], vec![]);
     let mut loaded_stylesheets = crate::js::bundler_files::BundlerFiles::default();
-    let (core, theme_js, theme, export_name, before, has_adapt, local) = with_live(|s| -> Result<(Core, JsValue, Value, String, String, bool, Option<FamilyLoad>), ApiError> {
+    // A load that fails is refused once the engine is free again: the
+    // refusal's install step may itself import integration manifests.
+    enum Refusal {
+        Api(ApiError),
+        Load { message: String, doc_source: Option<String>, missing: Option<String> },
+    }
+    impl From<ApiError> for Refusal {
+        fn from(e: ApiError) -> Refusal {
+            Refusal::Api(e)
+        }
+    }
+    let loaded_theme = with_live(|s| -> Result<(Core, JsValue, Value, String, String, bool, Option<FamilyLoad>), Refusal> {
         let core = select_core(s, cwd, cli_root)?;
 
         // Load the theme.
@@ -1134,7 +1150,7 @@ pub fn theme_build_internal(
                 } else {
                     crate::commands::theme_build::palette::generate::node_error_message(&e, "open", &file_path)
                 };
-                return Err(err(message, "ERR_THEME_LOAD"));
+                return Err(err(message, "ERR_THEME_LOAD").into());
             }
         };
         // A theme whose own folder cannot resolve Core is handed the Core this
@@ -1168,9 +1184,7 @@ pub fn theme_build_internal(
         }
     }
     let virtual_id = family.as_ref().map(|f| f.virtual_id).or(local.as_ref().map(|l| l.virtual_id));
-    let failed = |message: String, doc_source: Option<String>, missing: Option<String>| -> ApiError {
-        theme_load_error(&file_path, cwd, message, doc_source, missing, &mode)
-    };
+    let failed = |message: String, doc_source: Option<String>, missing: Option<String>| Refusal::Load { message, doc_source, missing };
     let loaded = match load_theme(s, &file_path, aliases, virtual_id) {
         Ok(l) => l,
         Err(f) => {
@@ -1195,7 +1209,12 @@ pub fn theme_build_internal(
         let theme_js: JsValue = loaded.theme.clone().into();
         let theme = s.to_value(&theme_js).map_err(|m| err(m, "ERR_THEME_LOAD"))?;
         Ok((core, theme_js, theme, loaded.export_name, before, has_adapt, local))
-    })?;
+    });
+    let (core, theme_js, theme, export_name, before, has_adapt, local) = match loaded_theme {
+        Ok(loaded) => loaded,
+        Err(Refusal::Api(e)) => return Err(e),
+        Err(Refusal::Load { message, doc_source, missing }) => return Err(theme_load_error(&file_path, cwd, message, doc_source, missing, &mode)),
+    };
     let mut source_parent: Option<JsValue> = None;
     if let Some(f) = family.as_deref_mut() {
         let (observed, parent, own_extends) = with_live(|s| f.observe(s, &theme_js));
@@ -1496,10 +1515,8 @@ pub fn theme_build_internal(
             more.push(format!("{}{at}: {}", t.path.join("."), t.why));
         }
     }
-    // A radius scale missing a field builds every scaled corner as NaNpx.
-    // TEMP: replace the source read (input-fields `sourceInputField`) when it
-    // is ported; until then a defined theme without a recorded input is not
-    // judged.
+    // A radius scale missing a field builds every scaled corner as NaNpx:
+    // warned at its line, as the editor refuses it.
     let radius_input = match rec_input_radius {
         Some(v) => Some((v, false)),
         None => match (!theme_is_defined).then(|| theme.get("radius").cloned().filter(|v| !is_undef(Some(v)) && !v.is_null())).flatten() {
@@ -2124,14 +2141,28 @@ pub fn theme_build_internal(
         }
     };
     let export_name = format!("{}Theme", to_identifier(&name));
-    // TEMP: replace with the next/font port (foundation/fonts/next-font.mjs);
-    // until then every app reads as one without next/font.
-    let font_notice = |f: &str, recipe: &str| format!("Font \"{f}\" is named by this theme but not loaded; add a <link> or @font-face in your app (recipe: {recipe})");
+    // A next/font app loads each family under a name of its own, so its fix
+    // is the font's CSS variable, not a <link> or @font-face. Its printed
+    // notes name each family alone; the recipe printed after them carries
+    // the fix once. The --json notices keep the fix in each one.
+    let next_font = !unloaded.is_empty() && crate::commands::doctor::fonts::root_layout_imports_next_font(cwd);
+    let recipe_topic = if next_font { "docs font-setup" } else { "docs typography" };
+    let font_notice = |f: &str, recipe: &str| {
+        if next_font {
+            format!("Font \"{f}\" is named by this theme but not loaded. {}", crate::commands::doctor::fonts::next_font_fix(recipe))
+        } else {
+            format!("Font \"{f}\" is named by this theme but not loaded; add a <link> or @font-face in your app (recipe: {recipe})")
+        }
+    };
     // The result names the recipe bare; the printed note as this project
     // runs the CLI.
-    let notice_messages: Vec<String> = setting_notices.iter().map(|n| n.1.clone()).chain(unloaded.iter().map(|f| font_notice(f, "astryx docs typography"))).collect();
-    let shown_recipe = crate::discovery::package_manager::format_cli_command("docs typography", Some(cwd));
-    let font_notices: Vec<String> = unloaded.iter().map(|f| font_notice(f, &shown_recipe)).collect();
+    let notice_messages: Vec<String> = setting_notices.iter().map(|n| n.1.clone()).chain(unloaded.iter().map(|f| font_notice(f, &format!("astryx {recipe_topic}")))).collect();
+    let shown_recipe = crate::discovery::package_manager::format_cli_command(recipe_topic, Some(cwd));
+    let font_notices: Vec<String> = unloaded
+        .iter()
+        .map(|f| if next_font { format!("Font \"{f}\" is named by this theme but not loaded.") } else { font_notice(f, &shown_recipe) })
+        .collect();
+    let font_recipe = next_font.then(|| format!("{}.", crate::commands::doctor::fonts::next_font_fix(&shown_recipe)));
     let trailer = Trailer {
         theme_name: name.clone(),
         export_name,
@@ -2139,6 +2170,8 @@ pub fn theme_build_internal(
         css_import: import_specifier(&rel_out_dir, &nodepath::basename(&out_path)),
         unloaded_fonts: unloaded.clone(),
         font_notices: font_notices.clone(),
+        font_recipe,
+        next_font,
     };
     match trailers {
         Some(t) => t.push(trailer),
@@ -2182,7 +2215,7 @@ fn print_build_trailer(log: &mut Logger, t: &Trailer, cwd: &str) {
         log.log(&format!("  note: {m}"));
     }
     if !t.unloaded_fonts.is_empty() {
-        log.log(&super::fonts::font_loading_help(&t.theme_name, &t.unloaded_fonts, cwd));
+        log.log(&super::fonts::font_loading_help(&t.theme_name, &t.unloaded_fonts, t.font_recipe.as_deref(), cwd));
     }
 }
 
@@ -2210,8 +2243,12 @@ pub fn print_batch_trailer(log: &mut Logger, trailers: &[Trailer], cwd: &str) {
         }
     }
     let fonts = group_unloaded_fonts(trailers);
+    // One recipe serves the batch only when every theme that leaves a font
+    // unloaded takes it.
+    let font_trailers: Vec<&Trailer> = trailers.iter().filter(|t| !t.unloaded_fonts.is_empty()).collect();
+    let recipe = if !font_trailers.is_empty() && font_trailers.iter().all(|t| t.font_recipe.is_some()) { font_trailers[0].font_recipe.as_deref() } else { None };
     if !fonts.is_empty() {
-        log.log(&super::fonts::batch_font_loading_help(&fonts, cwd));
+        log.log(&super::fonts::batch_font_loading_help(&fonts, recipe, cwd));
     }
 }
 
@@ -2225,11 +2262,20 @@ pub fn print_compact_trailer(log: &mut Logger, trailers: &[Trailer], hint: bool,
             .iter()
             .map(|(f, themes)| if trailers.len() > 1 { format!("\"{f}\" ({})", themes.join(", ")) } else { format!("\"{f}\"") })
             .collect();
-        log.log(&format!(
-            "[note] Fonts named but not loaded: {}. Load them in your app (recipe: {}).",
-            named.join(", "),
-            format_cli_command(cwd, "docs typography")
-        ));
+        let next_font = trailers.iter().filter(|t| !t.unloaded_fonts.is_empty()).all(|t| t.next_font);
+        if next_font {
+            log.log(&format!(
+                "[note] Fonts named but not loaded: {}. {}.",
+                named.join(", "),
+                crate::commands::doctor::fonts::next_font_fix(&format_cli_command(cwd, "docs font-setup"))
+            ));
+        } else {
+            log.log(&format!(
+                "[note] Fonts named but not loaded: {}. Load them in your app (recipe: {}).",
+                named.join(", "),
+                format_cli_command(cwd, "docs typography")
+            ));
+        }
     }
     if hint {
         log.log("Run with --detail full for the install example and font recipe.");

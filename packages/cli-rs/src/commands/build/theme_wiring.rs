@@ -32,9 +32,13 @@ const STARTER_PACKAGE: &str = "@astryxdesign/theme-neutral";
 /// `appThemeWiring(cwd)`.
 pub fn app_theme_wiring(cli_root: &Path, cwd: &str) -> AppThemeWiring {
     let themes = discovery::available(cli_root, cwd, true);
-    // TEMP: replace with the theme lane's `providersOf` once theme discovery
-    // reads a theme's declared app provider; until then no theme declares one.
-    let provide = |_one_mode: bool| -> Option<ThemeProvider> { None };
+    let (_, taking) = crate::commands::theme::app::providers_of(&themes);
+    // The provider the app passes its theme to, when exactly one installed
+    // package names one that takes a theme object.
+    let provide = |one_mode: bool| -> Option<ThemeProvider> {
+        let p = taking.as_ref().filter(|p| p.theme_prop.is_some())?;
+        Some(ThemeProvider { export: p.export.clone(), from: p.from.clone(), line: crate::commands::theme::app::provider_line(p, one_mode) })
+    };
     let starter_provider = provide(false);
     if let Ok(st) = state::read(cwd) {
         if let (true, Some(source)) = (st.configured, st.module.expected_original.as_ref()) {

@@ -623,13 +623,30 @@ pub fn theme_build_family(
             }
         }
     }
-    // TEMP: replace with the next/font port (foundation/fonts/next-font.mjs);
-    // until then every app reads as one without next/font.
-    let notice = |f: &str, recipe: &str| format!("Font \"{f}\" is named by this theme family but not loaded; add a <link> or @font-face in your app (recipe: {recipe})");
-    let notices: Vec<String> = family_setting_notices.iter().cloned().chain(fonts.iter().map(|f| notice(f, "astryx docs typography"))).collect();
-    let shown_recipe = crate::discovery::package_manager::format_cli_command("docs typography", Some(cwd));
+    let next_font = !fonts.is_empty() && crate::commands::doctor::fonts::root_layout_imports_next_font(cwd);
+    let recipe_topic = if next_font { "docs font-setup" } else { "docs typography" };
+    let notice = |f: &str, recipe: &str| {
+        if next_font {
+            format!("Font \"{f}\" is named by this theme family but not loaded. {}", crate::commands::doctor::fonts::next_font_fix(recipe))
+        } else {
+            format!("Font \"{f}\" is named by this theme family but not loaded; add a <link> or @font-face in your app (recipe: {recipe})")
+        }
+    };
+    // The result names the command bare; the printed note as this project
+    // runs the CLI.
+    let notices: Vec<String> = family_setting_notices.iter().cloned().chain(fonts.iter().map(|f| notice(f, &format!("astryx {recipe_topic}")))).collect();
+    let shown_recipe = crate::discovery::package_manager::format_cli_command(recipe_topic, Some(cwd));
+    // In a next/font app each note names the family alone, and the fix
+    // prints once after them.
     for f in &fonts {
-        log.log(&format!("  note: {}", notice(f, &shown_recipe)));
+        if next_font {
+            log.log(&format!("  note: Font \"{f}\" is named by this theme family but not loaded."));
+        } else {
+            log.log(&format!("  note: {}", notice(f, &shown_recipe)));
+        }
+    }
+    if next_font {
+        log.log(&format!("  note: {}.", crate::commands::doctor::fonts::next_font_fix(&shown_recipe)));
     }
     let size = super::fmt::to_fixed(css.len() as f64 / 1024.0, 1);
     Ok(serde_json::json!({

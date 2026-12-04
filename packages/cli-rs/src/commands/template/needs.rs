@@ -2,7 +2,6 @@
 //! Port of foundation/discovery/template-needs.mjs.
 
 use super::{fsutil, ApiError};
-use crate::cli::command::Invocation;
 use crate::json::Value;
 
 pub struct Needs {
@@ -216,7 +215,7 @@ fn detect_stylex(cwd: &str) -> bool {
 }
 
 /// `analyzeTemplateNeeds`.
-pub fn analyze(_inv: &Invocation, source: &str, cwd: &str) -> Needs {
+pub fn analyze(source: &str, cwd: &str) -> Needs {
     let imported = imported_packages(source);
     let external: Vec<String> = imported
         .iter()

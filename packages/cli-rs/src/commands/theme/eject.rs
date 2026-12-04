@@ -437,7 +437,7 @@ fn eject_files(t: &Theme, cwd: &str, typed: Option<&str>, overwrite: bool, taken
 }
 
 /// `forkNeeds(outputDir, files, cwd)`: (missingPackages, installCommand, installGuidance).
-fn fork_needs(inv: &Invocation, output_dir: &str, files: &[String], cwd: &str) -> (Vec<String>, Option<String>, Option<String>) {
+fn fork_needs(output_dir: &str, files: &[String], cwd: &str) -> (Vec<String>, Option<String>, Option<String>) {
     let module = regress::Regex::new(r"\.(?:[cm]?[jt]sx?)$").unwrap();
     let dts = regress::Regex::new(r"\.d\.[cm]?ts$").unwrap();
     let source = files
@@ -447,9 +447,8 @@ fn fork_needs(inv: &Invocation, output_dir: &str, files: &[String], cwd: &str) -
         .collect::<Vec<_>>()
         .join("\n");
     let project_dir = crate::discovery::paths::find_package_root(cwd).unwrap_or_else(|| fsutil::resolve("/", cwd));
-    let needs = crate::commands::template::needs::analyze(inv, &source, &project_dir);
-    let guidance = if needs.missing.is_empty() { None } else { crate::discovery::package_manager::install_guidance_for(&needs.missing, &project_dir) };
-    (needs.missing, needs.install_command, guidance)
+    let needs = crate::commands::template::needs::analyze(&source, &project_dir);
+    (needs.missing, needs.install_command, needs.install_guidance)
 }
 
 /// The base the theme editor can start an ejected theme from (`editorBaseIn`):
@@ -584,7 +583,7 @@ fn eject_api(
             ));
         }
     }
-    let (missing, install, guidance) = fork_needs(inv, &ejected.output_dir, &ejected.files, cwd);
+    let (missing, install, guidance) = fork_needs(&ejected.output_dir, &ejected.files, cwd);
     let mut d = Map::new();
     d.insert("slug".into(), sv(&m.slug));
     d.insert("displayName".into(), sv(&m.display_name));

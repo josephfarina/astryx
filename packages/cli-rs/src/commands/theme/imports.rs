@@ -187,7 +187,7 @@ pub fn resolve_imports(theme: &Theme, cwd: &str, owner_count: usize) -> Result<E
         let add = fmt_cmd_at(&format!("theme add {}", theme.slug), cwd);
         // A package the app lists but has not installed, as in a fresh clone,
         // comes from installing the app's dependencies.
-        if let Some(listed) = super::notices::listed_package_install(cwd, &import_package) {
+        if let Some(listed) = crate::cli::notices::listed_package_install(cwd, &import_package) {
             return Err(ImportError(
                 format!("Theme package \"{import_package}\" is not installed, though this project lists it: install the project's dependencies with `{listed}`."),
                 vec![
@@ -196,7 +196,7 @@ pub fn resolve_imports(theme: &Theme, cwd: &str, owner_count: usize) -> Result<E
                 ],
             ));
         }
-        let install = super::notices::add_matching_core(cwd, &import_package);
+        let install = crate::cli::notices::add_matching_core(cwd, &import_package);
         return Err(ImportError(
             format!("Theme package \"{import_package}\" is not installed. The app imports {} from it, so install it, then add the theme: `{install}`, then `{add}`.", theme.slug),
             vec![

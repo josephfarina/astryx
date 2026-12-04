@@ -49,8 +49,11 @@ fn s(v: &Value, k: &str) -> String {
     v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
 }
 
-/// `discoverBundledThemes`.
+/// `discoverBundledThemes`: Core's content shows only in a run whose base is Core.
 pub fn bundled(cli_root: &std::path::Path) -> Vec<Theme> {
+    if !crate::bases::state::on_core() {
+        return Vec::new();
+    }
     static E: OnceLock<Vec<Value>> = OnceLock::new();
     let list = E.get_or_init(|| serde_json::from_str(include_str!("embedded_themes.json")).unwrap_or_default());
     let dir = fsutil::path_str(&cli_root.join("assets").join("templates").join("themes"));

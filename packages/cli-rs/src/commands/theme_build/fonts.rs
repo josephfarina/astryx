@@ -144,13 +144,18 @@ fn recipe(families: &[String], cwd: &str) -> String {
     )
 }
 
-pub fn font_loading_help(theme: &str, families: &[String], cwd: &str) -> String {
+/// `formatFontLoadingHelp(themeName, families, recipe)`: `own_recipe` is the
+/// caller's own way to load them, in place of the generic recipe.
+pub fn font_loading_help(theme: &str, families: &[String], own_recipe: Option<&str>, cwd: &str) -> String {
     let named: Vec<String> = families.iter().map(|f| format!("\"{f}\"")).collect();
-    format!("\n[note] Theme \"{theme}\" names fonts it does not load: {}\n{}", named.join(", "), recipe(families, cwd))
+    let recipe = own_recipe.map(String::from).unwrap_or_else(|| recipe(families, cwd));
+    format!("\n[note] Theme \"{theme}\" names fonts it does not load: {}\n{recipe}", named.join(", "))
 }
 
-pub fn batch_font_loading_help(entries: &[(String, Vec<String>)], cwd: &str) -> String {
+/// `formatBatchFontLoadingHelp(entries, recipe)`.
+pub fn batch_font_loading_help(entries: &[(String, Vec<String>)], own_recipe: Option<&str>, cwd: &str) -> String {
     let named: Vec<String> = entries.iter().map(|(f, t)| format!("  \"{f}\" ({})", t.join(", "))).collect();
     let fams: Vec<String> = entries.iter().map(|e| e.0.clone()).collect();
-    format!("\n[note] The built themes name fonts they do not load:\n{}\n{}", named.join("\n"), recipe(&fams, cwd))
+    let recipe = own_recipe.map(String::from).unwrap_or_else(|| recipe(&fams, cwd));
+    format!("\n[note] The built themes name fonts they do not load:\n{}\n{recipe}", named.join("\n"))
 }
