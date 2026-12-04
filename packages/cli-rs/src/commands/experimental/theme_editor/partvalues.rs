@@ -24,6 +24,8 @@ struct LoadedTheme {
     parent_tokens: (Tokens, Tokens),
     parent_components: Map<String, Value>,
     core_tokens: (Tokens, Tokens),
+    /// An editor theme's settings (`settingAt` reads them).
+    data: Option<super::types::ThemeData>,
 }
 
 fn js_string(v: &Value) -> String {
@@ -446,7 +448,31 @@ fn token_map(v: &Value) -> Tokens {
 fn load_named_theme(ctx: &Ctx, cwd: &Path, name: &str) -> R<LoadedTheme> {
     let core_defaults = super::base::base_resolved(&ctx.project, None)?;
     if super::settings::edited_themes(cwd)?.iter().any(|t| t == name) {
-        return not_cloned("experimental theme editor: show --on for an editor theme (compileTheme)");
+        let mut data = super::settings::load_theme(cwd, name)?;
+        let base = super::base::base_resolved(&ctx.project, data.like.as_deref())?;
+        let compiled = super::compile::compile_theme(ctx, &mut data, &base)?;
+        let tokens = own_tokens(ctx, &compiled, &base)?;
+        let empty = Map::new();
+        let under = base.get("components").and_then(|c| c.as_object()).unwrap_or(&empty);
+        let over = compiled.get("components").and_then(|c| c.as_object()).unwrap_or(&empty);
+        let mut components = Map::new();
+        for part in under.keys().chain(over.keys()) {
+            if components.contains_key(part) {
+                continue;
+            }
+            let u = under.get(part).and_then(|x| x.as_object()).cloned().unwrap_or_default();
+            let o = over.get(part).and_then(|x| x.as_object()).cloned().unwrap_or_default();
+            components.insert(part.clone(), Value::Object(merge_rules(&[&u, &o])));
+        }
+        return Ok(LoadedTheme {
+            kind: "editor".into(),
+            tokens,
+            components,
+            parent_tokens: (token_map(&base["light"]), token_map(&base["dark"])),
+            parent_components: under.clone(),
+            core_tokens: (token_map(&core_defaults["light"]), token_map(&core_defaults["dark"])),
+            data: Some(data),
+        });
     }
     let cli_root = crate::cli::env::cli_root();
     let c = cwd.to_string_lossy().to_string();
@@ -496,7 +522,83 @@ fn load_named_theme(ctx: &Ctx, cwd: &Path, name: &str) -> R<LoadedTheme> {
         },
         parent_components: parent.and_then(|p| p["components"].as_object().cloned()).unwrap_or_default(),
         core_tokens,
+        data: None,
     })
+}
+
+/// `core.expandTypeScale({base, ratio})`, or null when Core cannot.
+const EXPAND_SCALE: &str = r#"(core, base, ratio) => {
+  if (typeof core.expandTypeScale !== 'function') return null;
+  try { return core.expandTypeScale({base, ratio}) ?? null; } catch { return null; }
+}"#;
+
+/// `ownTokens(compiled, base, core)`: the base's tokens with what the
+/// compiled theme sets over them, in each mode.
+fn own_tokens(ctx: &Ctx, compiled: &Value, base: &Value) -> R<(Tokens, Tokens)> {
+    let mut light = token_map(&base["light"]);
+    let mut dark = token_map(&base["dark"]);
+    let scale = compiled.get("typography").and_then(|t| t.get("scale"));
+    if let Some(sc) = scale.filter(|sc| sc.get("base").map(|b| b.is_number()).unwrap_or(false) && sc.get("ratio").map(|r| r.is_number()).unwrap_or(false)) {
+        let core = super::base::import(&ctx.project.theme_file)?;
+        let (b, r) = (sc["base"].as_f64().unwrap(), sc["ratio"].as_f64().unwrap());
+        let expanded = crate::js::live::with_live(|s| -> R<Value> {
+            let f = s.ctx().eval(boa_engine::Source::from_bytes(EXPAND_SCALE)).map_err(|e| plain(e.to_string()))?;
+            let out = s.call(&f, &[core.clone().into(), boa_engine::JsValue::from(b), boa_engine::JsValue::from(r)]).map_err(|e| plain(s.error_message(&e).unwrap_or_else(|| s.string(&e))))?;
+            s.to_value(&out).map_err(plain)
+        })?;
+        for (k, v) in expanded.as_object().cloned().unwrap_or_default() {
+            if let Some(v) = v.as_str() {
+                if jsr::test(r"^--font-size-|^--text-.*-size$", "", &k) {
+                    light.insert(k.clone(), v.to_string());
+                    dark.insert(k, v.to_string());
+                }
+            }
+        }
+    }
+    for (k, v) in compiled.get("tokens").and_then(|t| t.as_object()).cloned().unwrap_or_default() {
+        let (a, b) = match &v {
+            Value::Array(p) => (p.first().cloned(), p.get(1).cloned()),
+            Value::Object(o) => (o.get("light").cloned(), o.get("dark").cloned()),
+            x => (Some(x.clone()), Some(x.clone())),
+        };
+        if let Some(Value::String(a)) = a {
+            light.insert(k.clone(), a);
+        }
+        if let Some(Value::String(b)) = b {
+            dark.insert(k, b);
+        }
+    }
+    Ok((light, dark))
+}
+
+/// `settingAt(property, part, when, state)`: the property setting of an
+/// editor theme that wrote a rule on the part, `(when, state, exact)`.
+fn setting_at(ctx: &Ctx, data: &super::types::ThemeData, property: &str, part: &str, when: &str, state: &str) -> Option<(Value, Value, bool)> {
+    use super::compile::parts::{census_states_of, control_of, state_slot};
+    let t = ctx.project.target(part);
+    let reaches = |on: Option<&str>| match on {
+        None => false,
+        Some(on) => on == part || super::compile::js::families().get(on).map(|m| m.iter().any(|x| x == part)).unwrap_or(false),
+    };
+    let mine: Vec<&super::types::Setting> = data.settings.iter().filter(|s| reaches(s.str("on")) && s.str("source") == Some("property") && sets(&super::jsv::string(s.fields.get("thing")), property)).collect();
+    let own = strs(t.as_ref().and_then(|t| t.get("states")));
+    let values = t.as_ref().and_then(|t| t.get("stateValues")).and_then(|v| v.as_object()).cloned().unwrap_or_default();
+    let control = control_of(ctx, part);
+    let census = census_states_of(ctx, part);
+    let slot_of = |s: &super::types::Setting| state_slot(&own, s.str("state"), s.str("when"), &control, &values, &census);
+    let field = |s: &super::types::Setting, k: &str| s.fields.get(k).filter(|v| !v.is_null()).cloned().unwrap_or(Value::Null);
+    if let Some(s) = mine.iter().find(|s| {
+        let slot = slot_of(s);
+        slot.key == when && slot.pseudo.as_deref().unwrap_or("") == state
+    }) {
+        return Some((field(s, "when"), field(s, "state"), true));
+    }
+    mine.iter()
+        .find(|s| {
+            let slot = slot_of(s);
+            !super::jsv::truthy(s.fields.get("when")) && s.fields.get("when").map(|w| w.is_null()).unwrap_or(true) && when != "base" && slot.key == "base" && slot.pseudo.as_deref().unwrap_or("") == state
+        })
+        .map(|s| (Value::Null, field(s, "state"), false))
 }
 
 /// `pairOf(light, dark)`.
@@ -554,7 +656,15 @@ pub fn part_values_of(ctx: &Ctx, cwd: &Path, name: &str, key: &str) -> R<Value> 
     };
     let t = ctx.project.target(key);
     let t_states = strs(t.as_ref().and_then(|t| t.get("states")));
-    let cond_of = |when: &str, state: &str| -> Map<String, Value> {
+    let cond_of = |when: &str, state: &str, rule_property: Option<&str>| -> Map<String, Value> {
+        if let (Some(p), Some(data)) = (rule_property, theme.data.as_ref()) {
+            if let Some((w, st, true)) = setting_at(ctx, data, p, key, when, state) {
+                let mut m = Map::new();
+                m.insert("when".into(), w);
+                m.insert("state".into(), st);
+                return m;
+            }
+        }
         let mut words: Vec<String> = if when == "base" { vec![] } else { jsr::split(r"\+|\s+", "", when) };
         if !state.is_empty() {
             words.push(state.to_string());
@@ -616,7 +726,7 @@ pub fn part_values_of(ctx: &Ctx, cwd: &Path, name: &str, key: &str) -> R<Value> 
         }
         let mut row = Map::new();
         row.insert("property".into(), Value::String(property.to_string()));
-        for (a, b) in cond_of(when, state) {
+        for (a, b) in cond_of(when, state, if own.contains_key(k) { Some(property) } else { None }) {
             row.insert(a, b);
         }
         row.insert("value".into(), pair_of(&v.light, &v.dark));
