@@ -33,6 +33,7 @@ pub mod damaged;
 pub mod kept;
 pub mod undo;
 pub mod set;
+pub mod set_height;
 pub mod set_part;
 pub mod stale;
 pub mod colors_page;

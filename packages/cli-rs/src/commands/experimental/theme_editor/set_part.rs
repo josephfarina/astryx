@@ -793,3 +793,71 @@ pub fn now_applies_on_part(ctx: &Ctx, data: &ThemeData, removed: &super::types::
     }
     None
 }
+
+/// A hit of the theme's own source on a part's rule: `(target, key, state,
+/// prop, value)`.
+pub type OwnHit = (String, String, Option<String>, String, Option<String>);
+
+/// changeOnce's `ownPartHits` for a part property set on a part: what the
+/// change writes that the own source sets on the same rule, and a padding
+/// or radius the own source sets there whichever sides or corners each
+/// names.
+pub fn own_hits_of(ctx: &Ctx, cwd: &std::path::Path, slug: &str, s: &Obj, before: &Value, after: &Value) -> Vec<OwnHit> {
+    let mut hits = own_part_hits(ctx, cwd, slug, before, after);
+    let thing = js_str(s.get("thing"));
+    if tf(s, "source") != Some("property") || !truthy(s, "on") {
+        return hits;
+    }
+    let key = tf(s, "when").unwrap_or("base").to_string();
+    let state = tf(s, "state").map(|x| format!(":{x}"));
+    let blocks: [(&str, bool); 2] = [("^padding(-|$)", false), (r"^border(-[a-z]+)*-radius$", true)];
+    for (re, radius) in blocks {
+        if !jsr::test(re, "", &thing) {
+            continue;
+        }
+        for target in parts(ctx, s) {
+            for (prop, value) in super::compile::own_source::own_part_tokens(cwd, slug, &target, &key, state.as_deref()) {
+                if jsr::test(re, "", &prop) && !(radius && value.as_deref().unwrap_or("").contains("var(--radius-")) && !hits.iter().any(|h| h.0 == target && h.3 == prop) {
+                    hits.push((target.clone(), key.clone(), state.clone(), prop, value));
+                    break;
+                }
+            }
+        }
+    }
+    hits
+}
+
+/// The note of the own source winning over a part setting.
+pub fn own_hits_note(slug: &str, s: &Obj, hits: &[OwnHit]) -> Option<String> {
+    use super::tables::P;
+    if hits.is_empty() {
+        return None;
+    }
+    let thing = js_str(s.get("thing"));
+    let direct = hits.len() == 1
+        && matches!(tf(s, "source"), Some("token") | Some("property"))
+        && Some(hits[0].0.as_str()) == tf(s, "on")
+        && hits[0].3 == thing
+        && hits[0].1 == tf(s, "when").unwrap_or("base")
+        && hits[0].2 == tf(s, "state").map(|x| format!(":{x}"));
+    let named = hits
+        .iter()
+        .take(3)
+        .map(|(target, key, state, prop, value)| {
+            format!(
+                "{prop} on {target}{}{} itself{}",
+                state.as_ref().map(|x| format!(" {x}")).unwrap_or_default(),
+                if key == "base" { String::new() } else { format!(" when {key}") },
+                value.as_ref().map(|v| format!(" ({v})")).unwrap_or_default()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sides_only = jsr::test("^padding(-|$)", "", &thing) && hits.iter().all(|h| h.3.starts_with("padding-"));
+    Some(format!(
+        "{slug}.theme.ts sets {named}{}, and your own source wins over the settings, so this does not show {}; change it in {slug}.theme.ts{}",
+        if hits.len() > 3 { format!(" and {} more", hits.len() - 3) } else { String::new() },
+        if sides_only { "on the sides that sets; its other sides take this setting" } else { "there" },
+        if direct { format!(", or take this back with `{P} undo {slug} {}`", super::damaged::undo_args(s)) } else { String::new() }
+    ))
+}

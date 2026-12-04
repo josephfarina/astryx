@@ -397,21 +397,23 @@ pub fn commit_theme(ctx: &Ctx, slug: &str, data: &mut ThemeData, opts: CommitOpt
         return Ok(Committed { notes, unchanged: true, ..Default::default() });
     }
     let saved = if !noop && snap_before.is_some() && f.js.exists() { super::settings::load_theme(&cwd, slug).ok() } else { None };
+    let mut saved = saved;
     let stale_before = match &saved {
         Some(s) => super::stale::stale_build(&cwd, slug, s)?,
         None => None,
     };
     if let Some(st) = &stale_before {
         notes.push(format!("the build was not current ({st}), so the change is measured against the saved settings, built again"));
-        return not_cloned("experimental theme editor: a change measured against the saved settings built again (the build was not current)");
     }
     let js_name = f.js.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     if snap_before.is_some() && !f.js.exists() {
         notes.push(format!("there was no last build ({js_name} is missing), so the token changes are not listed; the theme is built again"));
     }
     let css_now = || std::fs::read_to_string(&f.css).ok();
-    let css_before = if snap_before.is_some() { css_now() } else { None };
-    let res_before: Option<Resolved> = if snap_before.is_some() && f.js.exists() {
+    // (Over a stale build, both are read once the saved settings are built
+    // again, inside the rollback.)
+    let mut css_before = if snap_before.is_some() && stale_before.is_none() { css_now() } else { None };
+    let mut res_before: Option<Resolved> = if snap_before.is_some() && f.js.exists() && stale_before.is_none() {
         match super::resolved::resolved_tokens(ctx, slug) {
             Ok(r) => Some(r),
             Err(Fail::NotCloned(w)) => return Err(Fail::NotCloned(w)),
@@ -430,7 +432,7 @@ pub fn commit_theme(ctx: &Ctx, slug: &str, data: &mut ThemeData, opts: CommitOpt
     });
     let before_value = before.as_ref().map(data_value).transpose()?;
     let lifted_before: Vec<String> = before.as_ref().and_then(|b| b.lifted.clone()).unwrap_or_default();
-    let module_now: Option<String> = if f.settings_ts.exists() { std::fs::read_to_string(&f.settings_ts).ok() } else { None };
+    let module_now: Option<String> = if stale_before.is_none() && f.settings_ts.exists() { std::fs::read_to_string(&f.settings_ts).ok() } else { None };
     let kept_palette = super::palette::palette_recipe_unknown(&cwd, slug);
     if kept_palette && module_now.is_some() {
         return not_cloned("experimental theme editor: a change to a theme whose palette is kept as saved");
@@ -457,6 +459,26 @@ pub fn commit_theme(ctx: &Ctx, slug: &str, data: &mut ThemeData, opts: CommitOpt
     let loops_before: Vec<String> = super::built::built_loops(&cwd, slug).into_iter().map(|l| l.key).collect();
     let result = (|| -> R<Built> {
         files::refuse_if_lock_lost()?;
+        // The saved settings built first (inside the rollback), so the
+        // change is measured against what they show.
+        if let (Some(_), Some(sv)) = (&stale_before, saved.as_mut()) {
+            match build_theme_steps(ctx, slug, sv, &mut wrote) {
+                Ok(_) => {}
+                Err(Fail::A(e)) if e.code == "ERR_PALETTE_GENERATION" && super::palette::palette_recipe_unknown(&cwd, slug) => {
+                    return not_cloned("experimental theme editor: saved settings that do not build over a stale build (a palette kept as saved)");
+                }
+                Err(e) => return Err(e),
+            }
+            css_before = css_now();
+            res_before = match super::resolved::resolved_tokens(ctx, slug) {
+                Ok(r) => Some(r),
+                Err(Fail::NotCloned(w)) => return Err(Fail::NotCloned(w)),
+                Err(_) => {
+                    notes.push(format!("the last build ({js_name}) could not be read, so the token changes are not listed; the theme is built again"));
+                    None
+                }
+            };
+        }
         let built = build_theme_steps(ctx, slug, data, &mut wrote);
         ctx.run.borrow_mut().keep_stops = None;
         let built = built?;

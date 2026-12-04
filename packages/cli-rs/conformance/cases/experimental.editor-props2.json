@@ -1,0 +1,756 @@
+[
+ {
+  "id": "editor-props2_border_brought_tab",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "#7c3aed",
+   "--on",
+   "tab"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_border_brought_tab_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "#7c3aed",
+   "--on",
+   "tab",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_border_brought_again",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "#2563eb",
+   "--on",
+   "tab"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "border-color",
+    "#7c3aed",
+    "--on",
+    "tab"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_border_brought_undo_named",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "border-color",
+   "--on",
+   "tab"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "border-color",
+    "#7c3aed",
+    "--on",
+    "tab"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_border_none_then_color",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-color",
+   "#7c3aed",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "border",
+    "none",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_sides_two",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "4px 8px",
+   "--on",
+   "dropdown-menu"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_sides_four",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "1px 2px 3px 4px",
+   "--on",
+   "dropdown-menu"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_sides_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "4px 8px",
+   "--on",
+   "dropdown-menu",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_sides_again",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "4px 8px",
+   "--on",
+   "dropdown-menu"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "4px 8px",
+    "--on",
+    "dropdown-menu"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_sides_over_longhand",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "4px 8px",
+   "--on",
+   "dropdown-menu"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding-top",
+    "10px",
+    "--on",
+    "dropdown-menu"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_sides_undo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "4px 8px",
+    "--on",
+    "dropdown-menu"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_sides_one_length",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "6px 6px",
+   "--on",
+   "context-menu"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_height_button",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "height",
+   "40px",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_height_button_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "height",
+   "40px",
+   "--on",
+   "button",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_height_button_sm",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "height",
+   "28px",
+   "--on",
+   "button",
+   "--when",
+   "size:sm"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_height_input",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "height",
+   "44px",
+   "--on",
+   "text-input"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_height_again",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "height",
+   "36px",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "height",
+    "40px",
+    "--on",
+    "button"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_height_undo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "height",
+    "40px",
+    "--on",
+    "button"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_height_undo_named",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "height",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "height",
+    "40px",
+    "--on",
+    "button"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_own_source_padding",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "24px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.theme.ts",
+    "text": "// The brand theme. `astryx experimental theme editor` wrote this file once and never changes it again.\n// The checked settings live in brand.settings.json and the generated brand.settings.ts;\n// change them with `astryx experimental theme editor set brand ...`. Add your own changes below: they win over the settings.\nimport {defineTheme} from '@astryxdesign/core/theme';\nimport {brandSettings} from './brand.settings';\n\nexport const brandTheme = defineTheme({\n  extends: brandSettings,\n  name: 'brand',\n  components: {card: {base: {padding: '20px'}}, button: {base: {borderRadius: '2px'}}},\n});\n"
+   }
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_own_source_padding_--json",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "24px",
+   "--on",
+   "card",
+   "--json"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.theme.ts",
+    "text": "// The brand theme. `astryx experimental theme editor` wrote this file once and never changes it again.\n// The checked settings live in brand.settings.json and the generated brand.settings.ts;\n// change them with `astryx experimental theme editor set brand ...`. Add your own changes below: they win over the settings.\nimport {defineTheme} from '@astryxdesign/core/theme';\nimport {brandSettings} from './brand.settings';\n\nexport const brandTheme = defineTheme({\n  extends: brandSettings,\n  name: 'brand',\n  components: {card: {base: {padding: '20px'}}, button: {base: {borderRadius: '2px'}}},\n});\n"
+   }
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_own_source_radius",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "border-radius",
+   "12px",
+   "--on",
+   "button"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.theme.ts",
+    "text": "// The brand theme. `astryx experimental theme editor` wrote this file once and never changes it again.\n// The checked settings live in brand.settings.json and the generated brand.settings.ts;\n// change them with `astryx experimental theme editor set brand ...`. Add your own changes below: they win over the settings.\nimport {defineTheme} from '@astryxdesign/core/theme';\nimport {brandSettings} from './brand.settings';\n\nexport const brandTheme = defineTheme({\n  extends: brandSettings,\n  name: 'brand',\n  components: {card: {base: {padding: '20px'}}, button: {base: {borderRadius: '2px'}}},\n});\n"
+   }
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_own_source_other_prop",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "gap",
+   "12px",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.theme.ts",
+    "text": "// The brand theme. `astryx experimental theme editor` wrote this file once and never changes it again.\n// The checked settings live in brand.settings.json and the generated brand.settings.ts;\n// change them with `astryx experimental theme editor set brand ...`. Add your own changes below: they win over the settings.\nimport {defineTheme} from '@astryxdesign/core/theme';\nimport {brandSettings} from './brand.settings';\n\nexport const brandTheme = defineTheme({\n  extends: brandSettings,\n  name: 'brand',\n  components: {card: {base: {padding: '20px'}}, button: {base: {borderRadius: '2px'}}},\n});\n"
+   }
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_own_source_undo",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "undo",
+   "brand",
+   "padding",
+   "--on",
+   "card"
+  ],
+  "fixture": "app",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.theme.ts",
+    "text": "// The brand theme. `astryx experimental theme editor` wrote this file once and never changes it again.\n// The checked settings live in brand.settings.json and the generated brand.settings.ts;\n// change them with `astryx experimental theme editor set brand ...`. Add your own changes below: they win over the settings.\nimport {defineTheme} from '@astryxdesign/core/theme';\nimport {brandSettings} from './brand.settings';\n\nexport const brandTheme = defineTheme({\n  extends: brandSettings,\n  name: 'brand',\n  components: {card: {base: {padding: '20px'}}, button: {base: {borderRadius: '2px'}}},\n});\n"
+   },
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "set",
+    "brand",
+    "padding",
+    "24px",
+    "--on",
+    "card"
+   ]
+  ],
+  "timeoutMs": 300000
+ },
+ {
+  "id": "editor-props2_own_source_@large",
+  "args": [
+   "experimental",
+   "theme",
+   "editor",
+   "set",
+   "brand",
+   "padding",
+   "24px",
+   "--on",
+   "card"
+  ],
+  "fixture": "large",
+  "pre": [
+   [
+    "experimental",
+    "theme",
+    "editor",
+    "new",
+    "brand"
+   ],
+   {
+    "write": "themes/brand/brand.theme.ts",
+    "text": "// The brand theme. `astryx experimental theme editor` wrote this file once and never changes it again.\n// The checked settings live in brand.settings.json and the generated brand.settings.ts;\n// change them with `astryx experimental theme editor set brand ...`. Add your own changes below: they win over the settings.\nimport {defineTheme} from '@astryxdesign/core/theme';\nimport {brandSettings} from './brand.settings';\n\nexport const brandTheme = defineTheme({\n  extends: brandSettings,\n  name: 'brand',\n  components: {card: {base: {padding: '20px'}}, button: {base: {borderRadius: '2px'}}},\n});\n"
+   }
+  ],
+  "timeoutMs": 300000
+ }
+]

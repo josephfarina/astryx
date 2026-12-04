@@ -113,11 +113,37 @@ const WHOLE_ONLY: [&str; 9] = ["surfaces", "buttons", "badges", "base", "mode", 
 /// or variant of this Core, or `set` refuses it as typed (storedProblems'
 /// scope checks and its checkSetting of each part setting).
 fn part_problem(ctx: &Ctx, slug: &str, data: &ThemeData, skip: &Skip, tokens: &crate::json::Map<String, crate::json::Value>) -> R<bool> {
+    Ok(!part_problems(ctx, slug, data, skip, tokens)?.is_empty())
+}
+
+/// The saved settings of `data` the editor no longer accepts, as
+/// storedProblems finds them with nothing skipped, less those refused only
+/// for having no effect where they are saved (`noEffect`): each by its
+/// place in `data.settings`.
+pub fn refused_entries(ctx: &Ctx, slug: &str, data: &ThemeData) -> R<Vec<usize>> {
+    let tokens = super::parts::token_defaults(&ctx.project);
+    let mut out: Vec<usize> = part_problems(ctx, slug, data, &Skip::Thing(""), &tokens)?.into_iter().filter(|(_, no_effect)| !no_effect).map(|(i, _)| i).collect();
+    for (i, s) in data.settings.iter().enumerate() {
+        let Some(v) = s.str("value") else { continue };
+        let plain = super::normal::normal_value_text(v);
+        let clean = if super::jsr::test("font", "i", s.str("thing").unwrap_or("")) { super::normal::trim_inside_quotes(&plain) } else { plain };
+        if clean != v && !out.contains(&i) {
+            out.push(i);
+        }
+    }
+    Ok(out)
+}
+
+/// storedProblems' checks of where each saved setting applies and of each
+/// part setting as typed: the place of each setting refused, and whether
+/// it is refused only for having no effect.
+fn part_problems(ctx: &Ctx, slug: &str, data: &ThemeData, skip: &Skip, tokens: &crate::json::Map<String, crate::json::Value>) -> R<Vec<(usize, bool)>> {
+    let mut found: Vec<(usize, bool)> = vec![];
     use super::compile::js::truthy;
     let skip_thing = skip.thing().to_string();
     let palette = |t: &str| super::tables::palette_dials().iter().any(|d| *d == t);
     let groups = super::compile::parts::groups_of(ctx);
-    for s in &data.settings {
+    for (idx, s) in data.settings.iter().enumerate() {
         let thing = s.str("thing").unwrap_or("");
         if thing == skip_thing {
             continue;
@@ -175,11 +201,11 @@ fn part_problem(ctx: &Ctx, slug: &str, data: &ThemeData, skip: &Skip, tokens: &c
             false
         })();
         if problem {
-            return Ok(true);
+            found.push((idx, false));
         }
     }
     for (i, s) in data.settings.iter().enumerate() {
-        if skip.replaced(s) {
+        if skip.replaced(s) || found.iter().any(|(j, _)| *j == i) {
             continue;
         }
         let source = s.str("source");
@@ -196,8 +222,8 @@ fn part_problem(ctx: &Ctx, slug: &str, data: &ThemeData, skip: &Skip, tokens: &c
         match super::check::check_setting(ctx, slug, &others, s.str("thing").unwrap_or(""), s.str("value"), &flags, false) {
             Ok(_) => {}
             Err(Fail::NotCloned(w)) => return Err(Fail::NotCloned(w)),
-            Err(Fail::A(_)) => return Ok(true),
+            Err(Fail::A(e)) => found.push((i, e.code == "ERR_THEME_NO_EFFECT")),
         }
     }
-    Ok(false)
+    Ok(found)
 }

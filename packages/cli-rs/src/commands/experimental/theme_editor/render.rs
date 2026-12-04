@@ -370,14 +370,12 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
     let empty = Map::new();
     let d = v.get("data").and_then(|d| d.as_object()).unwrap_or(&empty);
     let undo = d.get("action").and_then(|a| a.as_str()) == Some("undo");
-    if !(undo || d.get("action").and_then(|a| a.as_str()) == Some("set")) || d.contains_key("asSides") {
+    if !(undo || d.get("action").and_then(|a| a.as_str()) == Some("set")) {
         return super::err::not_cloned("experimental theme editor: the receipt of a change");
     }
     let notes: Vec<String> = d.get("notes").and_then(|n| n.as_array()).map(|a| a.iter().map(|x| super::jsv::string(Some(x))).collect()).unwrap_or_default();
     let unchanged = notes.iter().any(|n| n.starts_with("no change: "));
-    if notes.iter().any(|n| n.starts_with("no change: ") && n.contains(" already draws ")) {
-        return super::err::not_cloned("experimental theme editor: the receipt of a part setting already drawn");
-    }
+    let drawn_already = notes.iter().any(|n| n.starts_with("no change: ") && n.contains(" already draws "));
     let mut setting = d.get("setting").and_then(|x| x.as_object()).cloned().unwrap_or_default();
     if setting.get("source").and_then(|x| x.as_str()) == Some("dial") && super::jsv::truthy(setting.get("on")) {
         return super::err::not_cloned("experimental theme editor: the receipt of a dial step on a part");
@@ -390,7 +388,18 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
         setting.insert("value".into(), Value::String(escaped));
     }
     let theme = super::jsv::string(d.get("theme"));
-    let done = if undo {
+    // A box shorthand written as its sides names the value typed and each
+    // side written.
+    let typed = d.get("asSides").and_then(|x| x.as_object()).map(|a| {
+        let mut shown = setting.clone();
+        shown.insert("thing".into(), a.get("thing").cloned().unwrap_or(Value::Null));
+        shown.insert("value".into(), a.get("value").cloned().unwrap_or(Value::Null));
+        let sides = a.get("sides").and_then(|x| x.as_array()).map(|l| l.iter().map(|x| format!("{} {}", super::jsv::string(x.get("thing")), super::jsv::string(x.get("value")))).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+        format!("{} ({sides})", super::compile::saved::describe(&shown))
+    });
+    let done = if unchanged && !undo && drawn_already {
+        format!("[no change] {theme}: {} already shows; nothing written", super::compile::saved::describe(&setting))
+    } else if undo {
         let also: Vec<Value> = d.get("alsoRemoved").and_then(|x| x.as_array()).cloned().unwrap_or_default();
         let also_text = if also.is_empty() {
             String::new()
@@ -407,11 +416,11 @@ pub fn change_text(v: &Value) -> super::err::R<Vec<Piece>> {
             d.get("now").filter(|n| !n.is_null()).map(|n| super::jsv::string(Some(n))).unwrap_or_else(|| "the base theme's value".into())
         )
     } else if unchanged && !undo {
-        format!("[ok] {theme}: {} was already set; nothing changed", super::compile::saved::describe(&setting))
+        format!("[ok] {theme}: {} was already set; nothing changed", typed.clone().unwrap_or_else(|| super::compile::saved::describe(&setting)))
     } else {
         match d.get("was").filter(|w| !w.is_null()) {
         Some(w) => format!("[ok] {theme}: {} {} -> {}", super::jsv::string(setting.get("thing")), super::jsv::string(Some(w)), super::jsv::string(setting.get("value"))),
-        None => format!("[ok] {theme}: {}", super::compile::saved::describe(&setting)),
+        None => format!("[ok] {theme}: {}", typed.clone().unwrap_or_else(|| super::compile::saved::describe(&setting))),
     }
     };
     let arr = |k: &str| d.get(k).and_then(|x| x.as_array()).cloned().unwrap_or_default();

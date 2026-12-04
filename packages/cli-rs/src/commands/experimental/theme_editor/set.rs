@@ -595,14 +595,55 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
     } else if !whole_dial(&new.fields) || !dial_ported(new.str("thing").unwrap_or("")) {
         return not_cloned("experimental theme editor: a dial the checks read as another setting");
     }
-    if new.fields.contains_key("sides") {
-        return not_cloned("experimental theme editor: a box shorthand written as its sides");
+    // A box shorthand written as its sides: the first side is this change's
+    // setting, and the others are written beside it in the same change.
+    let mut shorthand: Option<Setting> = None;
+    let mut sides_beside: Vec<Setting> = vec![];
+    if !undo {
+        if let Some(Value::Array(sides)) = new.fields.get("sides").cloned() {
+            if !sides.is_empty() {
+                shorthand = Some(new.clone());
+                let mut list = sides.into_iter().filter_map(|x| x.as_object().cloned()).map(Setting::new);
+                if let Some(first) = list.next() {
+                    new = first;
+                }
+                sides_beside = list.collect();
+            }
+        }
     }
     if !part && new.fields.contains_key("stateNote") {
         return not_cloned("experimental theme editor: a checked setting with a state note or sides");
     }
-    if part && !undo && super::checkone::shared_control_height(&ctx, &new.fields).is_some() {
-        return not_cloned("experimental theme editor: a control height written as the size token every control takes");
+    // A height set on a control is written as the size token the controls
+    // take at that size.
+    let mut height_asked: Option<Obj> = None;
+    let mut shared_height: Option<super::set_height::Shared> = None;
+    if !undo {
+        if let Some(sh) = super::set_height::shared(&ctx, &new.fields) {
+            height_asked = Some(new.fields.clone());
+            new = Setting::new(sh.setting.clone());
+            shared_height = Some(sh);
+        }
+    }
+    // An undo of a control height named as it was set removes the size
+    // token set wrote for it.
+    if undo && !data.settings.iter().any(|x| key_of(&x.fields) == key_of(&new.fields)) {
+        let mut q = new.fields.clone();
+        q.insert("value".into(), s(&new.fields.get("value").filter(|v| !v.is_null()).map(|v| super::jsv::string(Some(v))).unwrap_or_default()));
+        if let Some(a) = super::set_height::shared(&ctx, &q) {
+            if data.settings.iter().any(|x| key_of(&x.fields) == key_of(&a.setting)) {
+                let mut t = a.setting.clone();
+                match new.fields.get("value") {
+                    Some(v) => {
+                        t.insert("value".into(), v.clone());
+                    }
+                    None => {
+                        t.shift_remove("value");
+                    }
+                }
+                new = Setting::new(t);
+            }
+        }
     }
     let k = key_of(&new.fields);
     let prev_idx = data.settings.iter().rposition(|x| key_of(&x.fields) == k);
@@ -659,6 +700,8 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
             return not_cloned("experimental theme editor: an undo of a border setting (the colors it hid)");
         }
     }
+    let mut border_added: Option<Obj> = None;
+    let mut sides_moved: Vec<String> = vec![];
     let had_page_color = data.settings.iter().any(|x| x.str("thing") == Some("--color-background-body") && !super::compile::js::truthy(&x.fields, "on"));
     let settings_before: Vec<Obj> = data.settings.iter().map(|x| x.fields.clone()).collect();
     let compiled_before = super::compile::compile_theme(&ctx, &mut data.clone(), &base)?;
@@ -681,26 +724,72 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
             }
         }
     } else {
+        let covers_later = |settings: &[Setting], from: usize, x: &Setting| {
+            let mine = super::compile::parts_of(&ctx, x).unwrap_or_default();
+            settings[from..].iter().any(|y| y.str("thing") == x.str("thing") && super::compile::parts_of(&ctx, y).unwrap_or_default().iter().any(|t| mine.contains(t)))
+        };
         let same_again = match (&prev, prev_idx) {
-            (Some(p), Some(i)) => crate::json::stringify(&Value::Object(saved_setting(p).fields), 0) == crate::json::stringify(&Value::Object(saved_setting(&new).fields), 0) && !data.settings[i + 1..].iter().any(|x| x.str("thing") == new.str("thing")),
+            (Some(p), Some(i)) => crate::json::stringify(&Value::Object(saved_setting(p).fields), 0) == crate::json::stringify(&Value::Object(saved_setting(&new).fields), 0) && !covers_later(&data.settings, i + 1, &new),
             _ => false,
         };
-        if !same_again {
+        if same_again {
+            // The same setting again: nothing moves, unless it is a border
+            // color that has lost the border it needs.
+            if part {
+                if let Some(edge) = super::set_part::border_for(&ctx, slug, &data, &new.fields)? {
+                    let entries: Vec<Obj> = data.settings.iter().map(|x| x.fields.clone()).collect();
+                    let at = super::set_part::brought_border_at(&ctx, &entries, &edge).min(prev_idx.unwrap());
+                    data.settings.insert(at, Setting::new(edge.clone()));
+                    border_added = Some(edge);
+                }
+            }
+        } else {
             if let Some(i) = prev_idx {
                 data.settings.remove(i);
             }
+            // A border color on a part that draws no border brings the
+            // border it needs, written before it in the same change.
+            if part {
+                if let Some(edge) = super::set_part::border_for(&ctx, slug, &data, &new.fields)? {
+                    let entries: Vec<Obj> = data.settings.iter().map(|x| x.fields.clone()).collect();
+                    let at = super::set_part::brought_border_at(&ctx, &entries, &edge);
+                    data.settings.insert(at, Setting::new(edge.clone()));
+                    border_added = Some(edge);
+                }
+            }
             data.settings.push(new.clone());
+            sides_moved.push(key_of(&new.fields));
+        }
+        for side in &sides_beside {
+            // An unchanged side stays where it is, unless a later setting
+            // covers it.
+            let sk = key_of(&side.fields);
+            let at = data.settings.iter().rposition(|x| key_of(&x.fields) == sk);
+            if let Some(at) = at {
+                if crate::json::stringify(&Value::Object(saved_setting(&data.settings[at]).fields), 0) == crate::json::stringify(&Value::Object(saved_setting(side).fields), 0) && !covers_later(&data.settings, at + 1, side) {
+                    data.settings[at] = side.clone();
+                    continue;
+                }
+            }
+            data.settings.retain(|x| key_of(&x.fields) != sk);
+            data.settings.push(side.clone());
+            sides_moved.push(sk);
         }
         // A setting listed twice by hand keeps only the entry this command left.
         let last = data.settings.iter().rposition(|x| key_of(&x.fields) == k);
         if data.settings.iter().enumerate().any(|(i, x)| key_of(&x.fields) == k && Some(i) != last) {
             return not_cloned("experimental theme editor: a set of a setting listed twice");
         }
-        // A border color on a part that draws none brings the border it needs.
-        if part && super::set_part::border_for(&ctx, slug, &data, &new.fields)?.is_some() {
-            return not_cloned("experimental theme editor: the border a border color brings to a part that draws none");
+        // The border brought for a color: the sheet drawn before and after
+        // the change in a browser, to measure what the added width moves.
+        if border_added.is_some() {
+            return not_cloned("experimental theme editor: the size a border brought for a color adds, measured on the sheet in a browser");
         }
     }
+    let heights_replaced = match &shared_height {
+        Some(sh) if !undo => super::set_height::give_way(&ctx, slug, &mut data, sh, &new, &settings_before)?,
+        _ => Default::default(),
+    };
     // A setting for both modes replaces the ones made for one mode.
     let covered: Vec<Setting> = if !undo && !new.fields.contains_key("mode") && new.str("source") != Some("dial") {
         let bg = |t: &str| super::jsr::test("^background(-color)?$", "", &super::names::kebab(t));
@@ -725,8 +814,21 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
         vec![]
     };
     data.settings.retain(|x| !covered.contains(x));
-    // A shorthand set after its longhands on the same part replaces them.
-    let longhands: Vec<Setting> = if !undo && new.str("source") == Some("property") {
+    // A shorthand set after its longhands on the same part replaces them
+    // (each side a box shorthand is written as replaces its own).
+    let mut written: Vec<Setting> = vec![new.clone()];
+    written.extend(sides_beside.iter().cloned());
+    // An earlier setting of the typed shorthand in the same place goes.
+    let typed_before: Vec<Setting> = match &shorthand {
+        Some(sh) => {
+            let sk = key_of(&sh.fields);
+            data.settings.iter().filter(|x| !written.contains(x) && key_of(&x.fields) == sk).cloned().collect()
+        }
+        None => vec![],
+    };
+    data.settings.retain(|x| !typed_before.contains(x));
+    let sides_changed: Vec<Setting> = written.iter().filter(|w| sides_moved.contains(&key_of(&w.fields))).cloned().collect();
+    let longhands: Vec<Setting> = if !undo {
         let groups = super::compile::parts::groups_of(&ctx);
         let logical = |p: &str| match p {
             "padding-left" => "padding-inline-start".to_string(),
@@ -735,22 +837,26 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
             "padding-bottom" => "padding-block-end".to_string(),
             _ => p.to_string(),
         };
-        let w = &new.fields;
-        let wt = new.str("thing").unwrap_or("").to_string();
-        data.settings
-            .iter()
-            .filter(|x| {
+        let mut out: Vec<Setting> = vec![];
+        for wset in written.iter().filter(|w| w.str("source") == Some("property")) {
+            let w = &wset.fields;
+            let wt = wset.str("thing").unwrap_or("").to_string();
+            for x in &data.settings {
                 let xt = x.str("thing").unwrap_or("");
-                **x != new
+                if !written.contains(x)
                     && x.str("source") == Some("property")
-                    && (x.fields.get("on") == w.get("on") || new.str("on").and_then(|o| groups.get(o)).map(|m| x.str("on").map(|xo| m.iter().any(|y| y == xo)).unwrap_or(false)).unwrap_or(false))
+                    && (x.fields.get("on") == w.get("on") || wset.str("on").and_then(|o| groups.get(o)).map(|m| x.str("on").map(|xo| m.iter().any(|y| y == xo)).unwrap_or(false)).unwrap_or(false))
                     && x.fields.get("when") == w.get("when")
                     && x.fields.get("state") == w.get("state")
                     && (!super::compile::js::truthy(w, "mode") || x.fields.get("mode") == w.get("mode"))
                     && (crate::commands::theme_build::css_data::covers_property(&wt, xt) || crate::commands::theme_build::css_data::covers_property(&logical(&wt), &logical(xt)))
-            })
-            .cloned()
-            .collect()
+                    && !out.contains(x)
+                {
+                    out.push(x.clone());
+                }
+            }
+        }
+        out
     } else {
         vec![]
     };
@@ -776,15 +882,61 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
     let size_notes: Vec<String> = ctx.run.borrow().size_notes.clone();
     let styled = styled_changes(&ctx, &compiled_before, &compiled_after, &base)?;
     // The theme's own source setting a changed part property itself.
-    let own_part_hits = if part && !undo { super::set_part::own_part_hits(&ctx, cwd, slug, &compiled_before, &compiled_after) } else { vec![] };
-    if !own_part_hits.is_empty() {
-        return not_cloned("experimental theme editor: a part setting the theme's own source sets itself");
-    }
+    let own_part_hits = if part && !undo { super::set_part::own_hits_of(&ctx, cwd, slug, &new.fields, &compiled_before, &compiled_after) } else { vec![] };
     let parts = super::compile::parts_of(&ctx, &new)?;
     let thing = new.str("thing").unwrap_or("").to_string();
     let value_now = super::jsv::string(new.fields.get("value"));
     let last_build_compared = !r.notes.iter().any(|n| n.contains("could not be read") || n.contains("there was no last build"));
     let mut notes: Vec<String> = vec![];
+    // A sides change that moved no side and removed nothing adds no undo
+    // step, so its note claims none.
+    let sides_step = !sides_changed.is_empty() || !typed_before.is_empty() || !longhands.is_empty() || !also_replaced.is_empty();
+    let shown_typed = |sh: &Setting| {
+        let mut q = new.fields.clone();
+        q.insert("thing".into(), sh.fields.get("thing").cloned().unwrap_or(Value::Null));
+        q.insert("value".into(), s(&super::jsv::string(sh.fields.get("value"))));
+        describe(&q)
+    };
+    let written_list = written.iter().map(|x| format!("{} {}", x.str("thing").unwrap_or(""), super::jsv::string(x.fields.get("value")))).collect::<Vec<_>>().join(", ");
+    if let (Some(sh), false, true) = (&shorthand, r.unchanged, sides_step) {
+        // The entries this change removed that undo puts back: undo leaves
+        // out one the editor no longer accepts.
+        let mut removed_before: Vec<Setting> = vec![];
+        for x in typed_before.iter().chain(longhands.iter()).chain(also_replaced.iter()) {
+            if !removed_before.contains(x) {
+                removed_before.push(x.clone());
+            }
+        }
+        let refused = if removed_before.is_empty() { vec![] } else { super::stored::refused_entries(&ctx, slug, &ThemeData { settings: removed_before.clone(), ..data.clone() })? };
+        let brings_back: Vec<&Setting> = removed_before.iter().enumerate().filter(|(i, _)| !refused.contains(i)).map(|(_, x)| x).collect();
+        let mut takes: Vec<String> = vec![];
+        if sides_changed.len() == written.len() {
+            takes.push(format!("takes back all {}", written.len()));
+        } else if !sides_changed.is_empty() {
+            takes.push(format!(
+                "takes back {}, the {} this changes or moves",
+                sides_changed.iter().map(|x| x.str("thing").unwrap_or("").to_string()).collect::<Vec<_>>().join(" and "),
+                if sides_changed.len() == 1 { "side" } else { "sides" }
+            ));
+        }
+        if !brings_back.is_empty() {
+            takes.push(format!("brings back {}", brings_back.iter().map(|x| describe(&x.fields)).collect::<Vec<_>>().join(", ")));
+        }
+        let joined = if takes.is_empty() { "takes back this change".to_string() } else { takes.join(" and ") };
+        notes.push(format!(
+            "wrote {} {} as its sides, {written_list}: {} reads {} inside calc(), where one length works; undo {slug} {joined}",
+            sh.str("thing").unwrap_or(""),
+            quote_command_argument(&super::jsv::string(sh.fields.get("value"))),
+            sh.str("on").unwrap_or(""),
+            sh.str("thing").unwrap_or("")
+        ));
+    }
+    if !typed_before.is_empty() {
+        notes.push(format!("replaces {}", typed_before.iter().map(|x| describe(&x.fields)).collect::<Vec<_>>().join(", ")));
+    }
+    if let (Some(sh), Some(asked)) = (&shared_height, &height_asked) {
+        notes.push(super::set_height::height_note(&ctx, slug, &data, &settings_before, sh, asked, &new, &heights_replaced));
+    }
     if let (false, Some(p)) = (also_replaced.is_empty(), &prev) {
         let mut q = p.fields.clone();
         q.insert("value".into(), s("?"));
@@ -800,6 +952,9 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
     }
     if !covered.is_empty() {
         notes.push(format!("replaces {}", covered.iter().map(|x| describe(&x.fields)).collect::<Vec<_>>().join(", ")));
+    }
+    if let Some(n) = super::set_part::own_hits_note(slug, &new.fields, &own_part_hits) {
+        notes.push(n);
     }
     if !exact_wins.is_empty() {
         notes.push(format!(
@@ -842,13 +997,20 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
             notes.push(format!("some scale steps are outside reading sizes (9 to 200px): {}", out.iter().take(4).cloned().collect::<Vec<_>>().join(", ")));
         }
     }
-    if !undo && !r.unchanged && r.changed.is_empty() && styled.is_empty() && last_build_compared && ctx.unchecked_now().is_none() {
+    if !undo && own_part_hits.is_empty() && !r.unchanged && r.changed.is_empty() && styled.is_empty() && last_build_compared && ctx.unchecked_now().is_none() {
         notes.push(format!("this changes nothing you see: the theme already shows {} (it is saved, and stays when the base theme changes)", describe(&new.fields)));
     }
     if part && !undo {
         notes.extend(super::set_part::radius_corner_notes(&ctx, &new.fields));
         if !longhands.is_empty() {
-            notes.push(format!("{} comes after {} on {}, so it replaces them there", thing, longhands.iter().map(|x| x.str("thing").unwrap_or("").to_string()).collect::<Vec<_>>().join(", "), new.str("on").unwrap_or("")));
+            let named = match &shorthand {
+                Some(sh) => format!("{} {}", sh.str("thing").unwrap_or(""), quote_command_argument(&super::jsv::string(sh.fields.get("value")))),
+                None => thing.clone(),
+            };
+            notes.push(format!("{named} comes after {} on {}, so it replaces them there", longhands.iter().map(|x| x.str("thing").unwrap_or("").to_string()).collect::<Vec<_>>().join(", "), new.str("on").unwrap_or("")));
+        }
+        if let (Some(sh), false, false) = (&shorthand, r.unchanged, sides_step) {
+            notes.push(format!("no change: {} ({written_list}) is already set; the theme was built again, and no undo step was added", shown_typed(sh)));
         }
     }
     if r.unchanged {
@@ -859,17 +1021,33 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
                 raw.iter().map(|x| super::jsr::replace(r"^[^:]*:\s*", "", x, "")).collect::<Vec<_>>().join(", "),
                 describe(&new.fields)
             ),
-            None => format!("no change: {} is already set, so nothing was built and no undo step was added", describe(&new.fields)),
+            None => format!(
+                "no change: {} is already set, so nothing was built and no undo step was added",
+                match &shorthand {
+                    Some(sh) => format!("{} ({written_list})", shown_typed(sh)),
+                    None => describe(&new.fields),
+                }
+            ),
         });
     }
     if part && !undo && !r.unchanged && new.fields.get("when").map_or(true, |w| w.is_null()) && new.fields.get("state").map_or(true, |w| w.is_null()) {
         notes.extend(super::set_part::own_value_notes(&ctx, &styled, &compiled_before, &base));
     }
     notes.extend(r.notes.iter().cloned());
-    if let Some(n) = new.fields.get("note").filter(|n| super::jsv::truthy(Some(n))) {
-        notes.push(super::jsv::string(Some(n)));
+    // Every side written carries its own check's note, and the typed
+    // shorthand its note for the whole value.
+    let mut own_notes: Vec<String> = vec![];
+    for x in shorthand.iter().chain(written.iter()) {
+        if let Some(n) = x.fields.get("note").filter(|n| super::jsv::truthy(Some(n))) {
+            let n = super::jsv::string(Some(n));
+            if !own_notes.contains(&n) {
+                own_notes.push(n);
+            }
+        }
     }
-    if let Some(n) = new.fields.get("stateNote").filter(|n| super::jsv::truthy(Some(n))) {
+    notes.extend(own_notes);
+    let state_note = shorthand.as_ref().and_then(|sh| sh.fields.get("stateNote")).or_else(|| new.fields.get("stateNote")).filter(|n| super::jsv::truthy(Some(n)));
+    if let Some(n) = state_note {
         notes.push(super::jsv::string(Some(n)));
     }
     if part {
@@ -1107,7 +1285,17 @@ pub fn change_setting(sub: &str, cwd: &Path, slug: &str, thing: &str, value: Opt
             setting.insert("note".into(), n.clone());
         }
         d.insert("setting".into(), Value::Object(setting));
-        d.insert("replaced".into(), prev.as_ref().map(|p| Value::Object(p.fields.clone())).unwrap_or(Value::Null));
+        if let Some(sh) = &shorthand {
+            let mut a = Map::new();
+            a.insert("thing".into(), sh.fields.get("thing").cloned().unwrap_or(Value::Null));
+            a.insert("value".into(), s(&super::jsv::string(sh.fields.get("value"))));
+            a.insert("sides".into(), Value::Array(written.iter().map(|x| Value::Object(x.fields.clone())).collect()));
+            d.insert("asSides".into(), Value::Object(a));
+        }
+        d.insert(
+            "replaced".into(),
+            prev.as_ref().or(typed_before.first()).or(covered.first()).or(longhands.first()).map(|p| Value::Object(p.fields.clone())).unwrap_or(Value::Null),
+        );
         d.insert("was".into(), prev.as_ref().filter(|p| p.str("source") == Some("dial") && !super::compile::js::truthy(&p.fields, "on")).map(|p| p.fields.get("value").cloned().unwrap_or(Value::Null)).unwrap_or(Value::Null));
     }
     d.insert("notes".into(), strs(&notes));
