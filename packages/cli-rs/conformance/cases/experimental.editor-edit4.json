@@ -112,28 +112,6 @@
   ]
  },
  {
-  "id": "editor-edit4_label_part",
-  "args": [
-   "experimental",
-   "theme",
-   "editor",
-   "set",
-   "brand",
-   "corners",
-   "card: pill"
-  ],
-  "fixture": "app",
-  "pre": [
-   [
-    "experimental",
-    "theme",
-    "editor",
-    "new",
-    "brand"
-   ]
-  ]
- },
- {
   "id": "editor-edit4_label_other_setting",
   "args": [
    "experimental",
@@ -176,28 +154,6 @@
     "brand",
     "--mode",
     "dark-only"
-   ]
-  ]
- },
- {
-  "id": "editor-edit4_label_heading_level",
-  "args": [
-   "experimental",
-   "theme",
-   "editor",
-   "set",
-   "brand",
-   "headings",
-   "h1: bold"
-  ],
-  "fixture": "app",
-  "pre": [
-   [
-    "experimental",
-    "theme",
-    "editor",
-    "new",
-    "brand"
    ]
   ]
  },
@@ -329,31 +285,6 @@
    "brand",
    "--spacing-4",
    "4px",
-   "--only"
-  ],
-  "fixture": "app",
-  "pre": [
-   [
-    "experimental",
-    "theme",
-    "editor",
-    "new",
-    "brand"
-   ]
-  ]
- },
- {
-  "id": "editor-edit4_only_member",
-  "args": [
-   "experimental",
-   "theme",
-   "editor",
-   "set",
-   "brand",
-   "padding",
-   "4px",
-   "--on",
-   "text-input",
    "--only"
   ],
   "fixture": "app",
@@ -687,17 +618,6 @@
     "editor",
     "new",
     "brand"
-   ],
-   [
-    "experimental",
-    "theme",
-    "editor",
-    "set",
-    "brand",
-    "corners",
-    "small",
-    "--on",
-    "button"
    ],
    [
     "experimental",

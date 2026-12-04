@@ -430,11 +430,7 @@ fn check_one(slug: &str, data: &Data, thing: &str, value: Option<&str>) -> R<Map
             }
         };
         let lower = jsr::trim(&v).to_lowercase();
-        if let Some(w) = more_word(&lower) {
-            if known(w) {
-                return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{v}\" is the weight {w}."), Extra::run([format!("{P} set {slug} headings {w}")])));
-            }
-        }
+        headings_words_refusal(slug, &v)?;
         if let Some((_, _)) = weights.iter().find(|(k, _)| *k == v) {
             s.insert("axis".into(), Value::String("weight".into()));
             return Ok(s);
@@ -1092,4 +1088,54 @@ pub fn font_list_refusal(slug: &str, v: &str, project: &super::cache::ThemeProje
             Extra::run(run),
         ));
     }    Ok(())
+}
+
+/// The headings dial's words that are a weight (`bolder`) or a weight and
+/// a tracking (`bold tight`): one line each.
+pub fn headings_words_refusal(slug: &str, v: &str) -> R<()> {
+    let weights = rung_map("headingWeights");
+    let tracking = rung_map("headingTracking");
+    let known = |w: &str| weights.iter().any(|(k, _)| k == w) || tracking.iter().any(|(k, _)| k == w);
+    let more_word = |w: &str| -> Option<&'static str> {
+        match w {
+            "lighter" | "thinner" => Some("light"),
+            "bolder" => Some("bold"),
+            "heavier" => Some("heavy"),
+            "wider" | "looser" => Some("wide"),
+            _ => None,
+        }
+    };
+    let lower = jsr::trim(v).to_lowercase();
+    // Two words (`bold tight`, `bold, tight`) are a weight and a
+    // tracking, one line each; in a pair, a word one typo from exactly
+    // one headings word is that word.
+    let all_words: Vec<String> = weights.iter().chain(tracking.iter()).map(|(k, _)| k.clone()).collect();
+    let typed: Vec<String> = jsr::split(r"[\s,]+", "", &lower).into_iter().filter(|w| !w.is_empty() && w != "and" && w != "&").map(|w| more_word(&w).map(String::from).unwrap_or(w)).collect();
+    let words: Vec<String> = if typed.len() > 1 {
+        typed
+            .iter()
+            .map(|w| {
+                if known(w) {
+                    return w.clone();
+                }
+                let hits: Vec<&String> = all_words.iter().filter(|x| crate::commands::experimental::theme::normal::typo_near(w, x)).collect();
+                if hits.len() == 1 { hits[0].clone() } else { w.clone() }
+            })
+            .collect()
+    } else {
+        typed.clone()
+    };
+    if (words.len() > 1 || more_word(&lower).is_some()) && !words.is_empty() && words.iter().all(|w| known(w)) {
+        let message = if words.len() > 1 { format!("\"{v}\" is {} headings values; headings takes one at a time (a weight and a tracking are two settings).", words.len()) } else { format!("\"{v}\" is the weight {}.", words[0]) };
+        let run: Vec<crate::commands::experimental::theme::context::Run> = words
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                let name = format!("{P} set {slug} headings {w}");
+                if i == 0 { crate::commands::experimental::theme::context::Run::Line(name) } else { crate::commands::experimental::theme::context::Run::Sugg(crate::cli::command::Suggestion { name, reason: Some("then this: headings takes one value at a time".into()) }) }
+            })
+            .collect();
+        return Err(refuse("ERR_THEME_BAD_VALUE", &message, Extra { run, ..Default::default() }));
+    }
+    Ok(())
 }

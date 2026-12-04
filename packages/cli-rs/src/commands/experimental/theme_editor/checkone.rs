@@ -84,7 +84,7 @@ pub fn normal_value(thing: &str, value: &str) -> String {
 pub fn check_typed(ctx: &Ctx, slug: &str, data: &ThemeData, thing: &str, value: Option<&str>, flags: &Flags, unset: bool) -> R<Map<String, Value>> {
     let mut value: Option<String> = value.map(String::from);
     let dial = tables::dial(thing).is_some();
-    if dial && (flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || unset || thing == "headings") {
+    if dial && (flags.on.is_some() || flags.when.is_some() || flags.state.is_some() || unset) {
         return not_cloned("experimental theme editor: the checks of a dial with a scope");
     }
     if let (false, Some(v)) = (unset, value.clone()) {
@@ -594,6 +594,10 @@ fn dial_with_mode(slug: &str, thing: &str, v: &str, mut s: Map<String, Value>) -
     let Some(mode) = s.get("mode").and_then(|m| m.as_str()).map(String::from) else {
         return not_cloned("experimental theme editor: the checks of a dial with a scope");
     };
+    if thing == "headings" {
+        super::check::headings_words_refusal(slug, v)?;
+        return Err(refuse("ERR_THEME_NO_MODE", "headings is the same in light and dark; drop --mode.", Extra::run([format!("{P} set {slug} headings{}", if v.is_empty() { String::new() } else { format!(" {}", q(v)) })])));
+    }
     if ["surfaces", "buttons", "badges", "type"].contains(&thing) {
         return Err(refuse("ERR_THEME_NO_MODE", &format!("{thing} is the same in light and dark; drop --mode."), Extra::run([format!("{P} set {slug} {thing} {}", q(v))])));
     }
