@@ -631,18 +631,13 @@ fn theme_left_out(e: Fail, word: &str, _thing: &str, _value: Option<&str>, _sc: 
 }
 
 /// `themeEditShow(theme, options)` at the project root (without --on).
-pub fn theme_edit_show(cwd: &Path, theme: &str, png: bool, section: Option<&str>) -> R<Value> {
-    require_project(cwd)?;
-    check_section(section, theme, if png { " --png" } else { "" })?;
-    match load_theme(cwd, theme) {
-        Ok(_) => not_cloned("experimental theme editor: show of a theme that loads"),
-        Err(e) => Err(saved_damage_refusal(e)),
-    }
+pub fn theme_edit_show(cwd: &Path, theme: &str, png: bool, section: Option<&str>, read_only: bool) -> R<Value> {
+    super::show::theme_edit_show(cwd, theme, png, section, read_only)
 }
 
 /// `savedDamageRefusal(e, slug, cwd)` for a refusal before the theme
 /// loads: only a damaged saved entry gets more, which these refusals are not.
-fn saved_damage_refusal(e: Fail) -> Fail {
+pub(crate) fn saved_damage_refusal(e: Fail) -> Fail {
     match &e {
         Fail::A(a) if a.code == "ERR_THEME_INVALID" => Fail::NotCloned("experimental theme editor: a damaged settings file's repair".into()),
         _ => e,

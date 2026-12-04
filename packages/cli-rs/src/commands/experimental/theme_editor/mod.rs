@@ -52,6 +52,7 @@ pub mod render;
 pub mod resolved;
 pub mod see;
 pub mod settings;
+pub mod show;
 pub mod tables;
 pub mod types;
 pub mod words;
@@ -687,11 +688,12 @@ pub fn show(inv: &Invocation, out: &mut Out) -> CmdResult {
         Some(on) => adapter::in_project(&inv.cwd, None, true, None, |root, _ro| edit::theme_edit_show_on(root, &name, on, png, section.as_deref())),
         None => {
             let again = own_words(&format!("{P} show {name}{}", section.as_ref().map(|s| format!(" --section {}", quote_command_argument(s))).unwrap_or_default()), png);
-            adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), true, Some(&again), |root, _ro| edit::theme_edit_show(root, &name, png, section.as_deref()))
+            adapter::in_project(&inv.cwd, Some(&adapter::lock_name(&name)), true, Some(&again), |root, ro| edit::theme_edit_show(root, &name, png, section.as_deref(), ro))
         }
     };
     run_with(inv, out, result, |v| match v.get("type").and_then(|t| t.as_str()) {
         Some("themeEdit.showPart") => render::part_value_blocks(v),
+        Some("themeEdit.show") => show::text::show_text(v),
         _ => Err(Fail::NotCloned("experimental theme editor: the receipt of a change".into())),
     })
 }

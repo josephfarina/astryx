@@ -5,6 +5,7 @@
 
 pub mod census;
 pub mod heights;
+pub mod lines;
 #[cfg(test)]
 mod tests;
 
@@ -730,12 +731,12 @@ pub struct MissedPart {
     pub line: String,
 }
 
-/// `missedParts(ctx, slug, data, res, base, {count})`. Only the count (the
-/// entries without their lines) is ported: the lines follow each step as
-/// set does.
-pub fn missed_parts(ctx: &Ctx, _slug: &str, data: &ThemeData, res: &Resolved, base: &Value, count: bool) -> R<Vec<MissedPart>> {
+/// `missedParts(ctx, slug, data, res, base, {count})`: with `count`, the
+/// entries alone, their lines not built (a change counts them); without,
+/// each with its line (`lines`).
+pub fn missed_parts(ctx: &Ctx, slug: &str, data: &ThemeData, res: &Resolved, base: &Value, count: bool) -> R<Vec<MissedPart>> {
     if !count {
-        return crate::commands::experimental::theme_editor::err::not_cloned("experimental theme editor: missedParts' lines");
+        return lines::missed_lines(ctx, slug, data, res, base);
     }
     Ok(missed_steps(ctx, data, res, base)?
         .into_iter()
