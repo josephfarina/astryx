@@ -29,9 +29,24 @@ fn mtime_ms(st: &std::fs::Metadata) -> f64 {
     st.mtime() as f64 * 1e3 + st.mtime_nsec() as f64 / 1e6
 }
 
-thread_local! {
-    /// `STARTED_AT`: when this process started.
-    static STARTED_AT: f64 = now_ms();
+/// `STARTED_AT`: when this process started, in ms since the epoch (the
+/// kernel's record of the process), else the first time it is asked.
+fn started_at() -> f64 {
+    static STARTED: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *STARTED.get_or_init(|| process_start_ms().unwrap_or_else(now_ms))
+}
+
+fn process_start_ms() -> Option<f64> {
+    let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
+    // The fields after the command name, which is in parentheses.
+    let rest = &stat[stat.rfind(')')? + 2..];
+    let ticks: f64 = rest.split_whitespace().nth(19)?.parse().ok()?;
+    let btime: f64 = std::fs::read_to_string("/proc/stat").ok()?.lines().find_map(|l| l.strip_prefix("btime ").and_then(|v| v.trim().parse().ok()))?;
+    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
+    if hz <= 0.0 {
+        return None;
+    }
+    Some((btime + ticks / hz) * 1000.0)
 }
 
 fn is_alive(pid: i64) -> bool {
@@ -63,7 +78,7 @@ fn sweep_temps(dir: &Path) {
         let pid: i64 = m[1].as_deref().unwrap_or("0").parse().unwrap_or(0);
         let own = pid == std::process::id() as i64;
         let young = now_ms() - mtime_ms(&st) < 10.0 * 60_000.0;
-        let started = STARTED_AT.with(|s| *s);
+        let started = started_at();
         if if own { mtime_ms(&st) >= started && young } else { is_alive(pid) && young } {
             continue;
         }
