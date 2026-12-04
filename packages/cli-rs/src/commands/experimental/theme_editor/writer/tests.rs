@@ -237,7 +237,7 @@ fn run_build_matches_the_editor() {
         eprintln!("skipped: the conformance fixtures are not built (conformance/setup.mjs)");
         return;
     };
-    let skip = |p: &str| super::super::jsr::test(r"\.(png|html)$|\.(settings|history|pictures)\.json$|palette\.config\.json$", "", p);
+    let skip = |p: &str| super::super::jsr::test(r"\.(png|html)$|\.(settings|history|pictures)\.json$|palette\.config\.json$|\.receipt\.json$", "", p);
     let mut failures = vec![];
     for (i, c) in cases.iter().enumerate() {
         let slug = c["slug"].as_str().unwrap();
@@ -265,4 +265,69 @@ fn run_build_matches_the_editor() {
     }
     let _ = std::fs::remove_dir_all(&root);
     assert!(failures.is_empty(), "{} of {} builds differ:\n{}", failures.len(), cases.len(), failures.iter().take(10).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+#[test]
+fn app_copy_matches_the_editor() {
+    let rec = recording();
+    let cases = rec.v["appCopy"].as_array().unwrap();
+    assert!(cases.len() >= 10, "the recording holds {} copies", cases.len());
+    let root = scratch("app-copy");
+    let Some(cwd) = app_project(&root, &rec.v["bases"]) else {
+        eprintln!("skipped: the conformance fixtures are not built (conformance/setup.mjs)");
+        return;
+    };
+    let mut failures = vec![];
+    for (i, c) in cases.iter().enumerate() {
+        let slug = c["slug"].as_str().unwrap();
+        let _ = std::fs::remove_dir_all(cwd.join("themes"));
+        let _ = std::fs::remove_dir_all(cwd.join("src"));
+        write_files(&cwd, &c["inputs"]);
+        let fonts: Option<Vec<String>> = c["fontsCss"].as_array().map(|a| a.iter().map(|x| x.as_str().unwrap_or_default().to_string()).collect());
+        let got_dir = super::app_copy::write_app_copy_at(&cwd, slug, fonts.as_deref());
+        let got_rel = got_dir.map(|d| d.strip_prefix(&cwd).unwrap().to_string_lossy().to_string());
+        let got = files_under(&cwd, &cwd.join("src/themes").join(slug), &|_| false);
+        let why = if got_rel.as_deref() != c["result"].as_str() {
+            Some(format!("wrote to {got_rel:?}, want {:?}", c["result"]))
+        } else {
+            folder_difference(&as_map(&c["outputs"]), &got)
+        };
+        if let Some(w) = why {
+            failures.push(format!("case {i} ({slug}): {w}"));
+        }
+        let _ = super::app_copy::take_first_app_copy(&cwd, slug);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(failures.is_empty(), "{} of {} copies differ:\n{}", failures.len(), cases.len(), failures.iter().take(10).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+#[test]
+fn copy_fonts_css_matches_the_editor() {
+    let rec = recording();
+    let cases = rec.v["fonts"].as_array().cloned().unwrap_or_default();
+    assert!(cases.len() >= 10, "the recording holds {} font lists", cases.len());
+    let root = scratch("fonts");
+    let Some(cwd) = app_project(&root, &rec.v["bases"]) else {
+        eprintln!("skipped: the conformance fixtures are not built (conformance/setup.mjs)");
+        return;
+    };
+    let mut failures = vec![];
+    for (i, c) in cases.iter().enumerate() {
+        let slug = c["slug"].as_str().unwrap();
+        let data = theme_data(&c["data"]);
+        let _ = std::fs::remove_dir_all(cwd.join("themes"));
+        if let Some(css) = c["css"].as_str() {
+            let f = cwd.join("themes").join(slug).join(format!("{slug}.css"));
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, css).unwrap();
+        }
+        let want = strings(&c["out"]);
+        match super::fonts::copy_fonts_css_at(&cwd, slug, &data) {
+            Ok(got) if got == want => {}
+            Ok(got) => failures.push(format!("case {i} ({slug}): {got:?}, want {want:?}")),
+            Err(e) => failures.push(format!("case {i} ({slug}): failed: {e:?}")),
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(failures.is_empty(), "{} of {} font lists differ:\n{}", failures.len(), cases.len(), failures.iter().take(10).cloned().collect::<Vec<_>>().join("\n"));
 }

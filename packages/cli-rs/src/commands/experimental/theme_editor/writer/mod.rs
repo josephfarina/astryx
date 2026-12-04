@@ -4,39 +4,29 @@
 
 pub mod app_copy;
 pub mod build;
+pub mod fonts;
 pub mod source;
 
 use super::context::Ctx;
-use super::err::{not_cloned, R};
+use super::err::R;
 use super::types::ThemeData;
-use crate::json::Value;
 use std::path::Path;
 
 pub use build::{outputs_drift, run_build};
+pub use fonts::{copy_fonts_css, theme_imports};
 pub use source::{settings_source, theme_module_source};
 
 
-/// `afterBuild(ctx, slug, data)`: the app copy under src/themes.
-pub fn after_build(_ctx: &Ctx, _slug: &str, _data: &ThemeData) -> R<()> {
-    not_cloned("experimental theme editor: the app copy")
-}
-
-/// `copyFontsCss(ctx, slug, data)`: the font stylesheets the app copy
-/// imports, from the fonts the theme loads now.
-pub fn copy_fonts_css(_ctx: &Ctx, _slug: &str, _data: &ThemeData) -> R<Vec<String>> {
-    not_cloned("experimental theme editor: copyFontsCss")
-}
-
-/// `themeImports(ctx, slug, data, fromDir)`: the theme's module and
-/// stylesheets as imports from `from_dir`, and its mode.
-pub fn theme_imports(_ctx: &Ctx, _slug: &str, _data: &ThemeData, _from_dir: &Path) -> R<super::catalog::PageTheme> {
-    not_cloned("experimental theme editor: themeImports")
+/// `afterBuild(ctx, slug, data)`: the hook the adapter sets
+/// (`writeAppCopy`), the app copy under src/themes written again.
+pub fn after_build(ctx: &Ctx, slug: &str, data: &ThemeData) -> R<()> {
+    app_copy::write_app_copy(ctx, slug, data).map(|_| ())
 }
 
 /// `appCopyBlocker(cwd, slug)`: why the theme's app copy cannot be written
 /// (a file of yours in src/themes/<slug>/), or None.
-pub fn app_copy_blocker(_cwd: &Path, _slug: &str) -> R<Option<String>> {
-    not_cloned("experimental theme editor: appCopyBlocker")
+pub fn app_copy_blocker(cwd: &Path, slug: &str) -> R<Option<String>> {
+    Ok(app_copy::app_copy_blocker(cwd, slug))
 }
 
 /// `takeFirstAppCopy(cwd, slug)`: the app copy's files, the first time

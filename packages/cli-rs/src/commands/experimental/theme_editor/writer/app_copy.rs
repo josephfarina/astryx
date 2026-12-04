@@ -66,7 +66,7 @@ pub fn app_copy_names(slug: &str) -> Vec<String> {
 }
 
 fn rel_slash(from: &Path, to: &Path) -> String {
-    crate::discovery::nodepath::relative(&from.to_string_lossy(), &from.to_string_lossy(), &to.to_string_lossy()).replace('\\', "/")
+    crate::discovery::nodepath::relative(&from.to_string_lossy(), &to.to_string_lossy()).replace('\\', "/")
 }
 
 /// What a module file of the theme folder may end with, as a bundler reads it.
@@ -94,7 +94,7 @@ pub fn theme_local_modules(cwd: &Path, slug: &str) -> LocalModules {
     let own = app_copy_names(slug);
     let mut found: IndexMap<String, PathBuf> = IndexMap::new();
     let resolve_in = |from: &Path, spec: &str| -> Option<PathBuf> {
-        let at = PathBuf::from(crate::discovery::nodepath::resolve(&from.parent().unwrap().to_string_lossy(), &[spec]));
+        let at = PathBuf::from(crate::discovery::nodepath::resolve(&[&from.parent().unwrap().to_string_lossy(), spec]));
         let mut cands: Vec<PathBuf> = LOCAL_MODULE_ENDINGS.iter().map(|e| PathBuf::from(format!("{}{e}", at.to_string_lossy()))).collect();
         cands.extend(LOCAL_MODULE_ENDINGS[1..].iter().map(|e| at.join(format!("index{e}"))));
         cands.into_iter().find(|c| std::fs::metadata(c).map(|m| m.is_file()).unwrap_or(false))
@@ -258,7 +258,7 @@ thread_local! {
 }
 
 fn key_of(cwd: &Path, slug: &str) -> String {
-    format!("{}\0{slug}", crate::discovery::nodepath::resolve(&cwd.to_string_lossy(), &[]))
+    format!("{}\0{slug}", crate::discovery::nodepath::resolve(&[&cwd.to_string_lossy()]))
 }
 
 /// The Node error code of a failed file operation.
@@ -292,21 +292,22 @@ fn io_fail(e: std::io::Error, at: &Path) -> WriteFailure {
     WriteFailure { code: node_code(&e).to_string(), path: Some(at.to_path_buf()) }
 }
 
-/// `writeWhole(file, text)` for a file of the copy: a temp file beside it,
-/// renamed into place, so a link there is replaced, never written through.
+/// `writeWhole(file, text)` for a file of the copy. A failed write names
+/// its temp file beside the file (`e.path`), which is gone after: the
+/// folder it is in is the one that failed. A refusal names no path.
 fn write_copy_file(file: &Path, text: &str) -> Result<(), WriteFailure> {
-    match super::super::files::write_file_whole(file, text.as_bytes()) {
-        Ok(()) => Ok(()),
-        Err(super::super::files::WriteError::Io(e, at)) => Err(io_fail(e, &at)),
-        Err(super::super::files::WriteError::Refused(a)) => Err(WriteFailure { code: a.code, path: None }),
-    }
+    super::super::files::write_whole(file, text).map_err(|e| {
+        let code = e.code().filter(|c| !c.is_empty()).unwrap_or("error").to_string();
+        let path = (!code.starts_with("ERR_")).then(|| file.parent().unwrap().to_path_buf());
+        WriteFailure { code, path }
+    })
 }
 
 /// `writeAppCopy(ctx, slug, data)`: the copy, with the font stylesheets the
 /// theme loads now. The folder, or none when it is not written.
 pub fn write_app_copy(ctx: &super::super::context::Ctx, slug: &str, data: &super::super::types::ThemeData) -> super::super::err::R<Option<PathBuf>> {
     let cwd = ctx.project.cwd.clone();
-    let fonts = super::copy_fonts_css(ctx, slug, data)?;
+    let fonts = super::fonts::copy_fonts_css(ctx, slug, data)?;
     Ok(write_app_copy_at(&cwd, slug, Some(&fonts)))
 }
 
