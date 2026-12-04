@@ -626,9 +626,10 @@ fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settin
                 Err(other) => return Err(other),
             };
             let v = s["value"].as_str().unwrap_or("").to_string();
+            let key = format!("{thing}\0{}", if thing == "headings" { s.get("axis").and_then(|a| a.as_str()).unwrap_or("weight") } else { "" });
             if thing == "mode" {
                 *mode = v;
-            } else if let Some((_, had)) = seen.iter().find(|(k, _)| k == thing) {
+            } else if let Some((_, had)) = seen.iter().find(|(k, _)| *k == key) {
                 let line = format!("{P} new {slug}{}", new_flags_with(like_flag, &with(settings, thing, first_per_axis(values)), png));
                 return Err(super::err::refuse(
                     "ERR_INVALID_ARGUMENT",
@@ -636,17 +637,37 @@ fn apply_new_settings(slug: &str, _like: Option<&str>, mode: &mut String, settin
                     super::err::Extra::run([line]),
                 ));
             } else {
-                seen.push((thing.clone(), v));
+                seen.push((key, v));
             }
         }
     }
     Ok(())
 }
 
-/// `firstPerAxis(values)`: the first value on each axis (one axis here:
-/// the dials whose checks are cloned have one).
+/// `firstPerAxis(values)`: headings values with every later value for an
+/// axis already given left out; a word of neither axis stays.
 fn first_per_axis(values: &[String]) -> Vec<String> {
-    values.iter().take(1).cloned().collect()
+    let has = |key: &str, w: &str| tables::data()[key].get(w).is_some();
+    let mut seen: Vec<&str> = vec![];
+    values
+        .iter()
+        .filter(|v| {
+            let w = jsr::trim(v).to_lowercase();
+            let axis = if has("headingWeights", &w) {
+                "weight"
+            } else if has("headingTracking", &w) {
+                "tracking"
+            } else {
+                return true;
+            };
+            if seen.contains(&axis) {
+                return false;
+            }
+            seen.push(axis);
+            true
+        })
+        .cloned()
+        .collect()
 }
 
 /// `vetSuggestions(e, ctx, slug, data)`: each `set` suggestion of a refusal

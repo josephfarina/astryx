@@ -178,6 +178,62 @@ fn check_one(slug: &str, thing: &str, value: Option<&str>) -> R<Map<String, Valu
         }
         return Ok(s);
     }
+    if thing == "headings" {
+        let weights = rung_map("headingWeights");
+        let tracking = rung_map("headingTracking");
+        let known = |w: &str| weights.iter().any(|(k, _)| k == w) || tracking.iter().any(|(k, _)| k == w);
+        let more_word = |w: &str| -> Option<&'static str> {
+            match w {
+                "lighter" | "thinner" => Some("light"),
+                "bolder" => Some("bold"),
+                "heavier" => Some("heavy"),
+                "wider" | "looser" => Some("wide"),
+                _ => None,
+            }
+        };
+        let lower = jsr::trim(&v).to_lowercase();
+        if let Some(w) = more_word(&lower) {
+            if known(w) {
+                return Err(refuse("ERR_THEME_BAD_VALUE", &format!("\"{v}\" is the weight {w}."), Extra::run([format!("{P} set {slug} headings {w}")])));
+            }
+        }
+        if let Some((_, _)) = weights.iter().find(|(k, _)| *k == v) {
+            s.insert("axis".into(), Value::String("weight".into()));
+            return Ok(s);
+        }
+        if tracking.iter().any(|(k, _)| *k == v) {
+            s.insert("axis".into(), Value::String("tracking".into()));
+            return Ok(s);
+        }
+        let words: Vec<String> = weights.iter().chain(tracking.iter()).map(|(k, _)| k.clone()).collect();
+        let weight_word = tables::data()["gate"]["weightWords"].get(jsr::replace(r"[\s-]+", "g", &lower, "").as_str()).and_then(|x| x.as_str()).map(|x| super::catalog::js_number(x));
+        let weight = if jsr::test(r"^\d+(\.\d+)?$", "", &lower) { Some(super::catalog::js_number(&lower)) } else { weight_word };
+        let readings: Vec<String> = if words.contains(&lower) {
+            vec![lower.clone()]
+        } else if let Some(w) = weight {
+            let mut best = &weights[0];
+            for b in &weights[1..] {
+                if (super::catalog::js_number(&b.1) - w).abs() < (super::catalog::js_number(&best.1) - w).abs() {
+                    best = b;
+                }
+            }
+            vec![best.0.clone()]
+        } else {
+            closest_of(&lower, &words)
+        };
+        let d = tables::dial("headings").unwrap();
+        let mut message = format!("headings takes {}, not \"{v}\".", d.values);
+        if let (Some(_), Some(m)) = (weight, readings.first()) {
+            if let Some((_, n)) = weights.iter().find(|(k, _)| k == m) {
+                message.push_str(&format!(" {m} sets weight {n}."));
+            }
+        }
+        if readings.len() > 1 {
+            message.push_str(&format!(" \"{v}\" is as near {}.", readings.join(" as ")));
+        }
+        let run: Vec<String> = if readings.is_empty() { vec![how("headings")] } else { readings.iter().map(|x| set_line(slug, "headings", x)).collect() };
+        return Err(refuse("ERR_THEME_BAD_VALUE", &message, Extra { run: crate::commands::experimental::theme::context::lines(run), did_you_mean: readings, ..Default::default() }));
+    }
     if (thing == "corners" || thing == "spacing" || thing == "text-size") && (v == "more" || v == "less") {
         return not_cloned(&format!("experimental theme editor: a step of {thing}, from the base theme's value"));
     }
@@ -429,6 +485,11 @@ fn corner_rungs() -> Vec<String> {
     tables::data()["corners"].as_array().unwrap().iter().map(|c| c[0].as_str().unwrap().to_string()).collect()
 }
 
+/// A word table of the tables, each word with its value (`HEADING_WEIGHTS`).
+fn rung_map(key: &str) -> Vec<(String, String)> {
+    tables::data()[key].as_object().unwrap().iter().map(|(k, v)| (k.clone(), super::jsv::string(Some(v)))).collect()
+}
+
 /// A word list of the tables.
 fn word_list(key: &str) -> Vec<String> {
     tables::data()[key].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
@@ -527,6 +588,13 @@ fn value_problem(s: &Map<String, Value>) -> Option<String> {
     let thing = s["thing"].as_str().unwrap_or("");
     let value = s["value"].as_str().unwrap_or("");
     let d = tables::dial(thing)?;
+    if thing == "headings" {
+        let half = if s.get("axis").and_then(|a| a.as_str()) == Some("tracking") { rung_map("headingTracking") } else { rung_map("headingWeights") };
+        if !half.iter().any(|(k, _)| k == value) {
+            let axis = s.get("axis").and_then(|a| a.as_str()).unwrap_or("weight");
+            return Some(format!("{thing} \"{value}\" is not a {axis} headings takes ({})", half.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>().join("|")));
+        }
+    }
     let palette = tables::palette_dials().iter().any(|p| p == thing);
     if palette && super::css_color::is_color_value(value) {
         if let Some(seed) = color_problem(value) {
