@@ -705,7 +705,7 @@ pub fn render_page(entry: &str, o: &Options, message: WorkerOut) -> Result<Rende
     if !files.iter().any(|f| f == entry) {
         files.insert(0, entry.to_string());
     }
-    let mut uncarried: Vec<String> = vec![];
+    let mut uncarried: Vec<String> = message.uncarried.clone();
     for sheet in &imp.carried {
         if np::relative(&scope, sheet).split('/').any(|s| s == "node_modules") {
             continue;

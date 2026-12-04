@@ -80,6 +80,8 @@ pub struct WorkerOut {
     pub literals: super::remote_literals::Literals,
     /// Every path-alias import a local module makes, with the file it names.
     pub alias_imports: Vec<(String, String)>,
+    /// The files the page reaches that a render does not carry.
+    pub uncarried: Vec<String>,
 }
 
 #[derive(Debug, Clone)]

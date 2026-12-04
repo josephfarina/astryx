@@ -84,6 +84,8 @@ pub struct Plan {
     pub literals: super::remote_literals::Literals,
     /// Every path-alias import a local module makes, with the file it names.
     pub alias_imports: Vec<(String, String)>,
+    /// The files the page reaches that a render does not carry.
+    pub uncarried: Vec<String>,
 }
 
 fn push_side(p: &mut Plan, owner: &str, f: String) {
@@ -141,6 +143,7 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
         prop_values: vec![],
         literals: Default::default(),
         alias_imports: vec![],
+        uncarried: vec![],
     };
     let paths = super::ts_paths::read_paths_in(root).unwrap_or_default();
     let stubs = stub_dir();
@@ -274,6 +277,12 @@ pub fn plan(entry: &str, root: &str, served: Option<&Served>) -> Result<Plan, Re
             }
             if lower.ends_with(".scss") || lower.ends_with(".sass") || lower.ends_with(".less") {
                 p.skipped_css.push(raw.clone());
+                if relative {
+                    let f = np::resolve(&[&dir, &raw]);
+                    if !p.uncarried.contains(&f) {
+                        p.uncarried.push(f);
+                    }
+                }
                 add_alias(&mut p, &spec, empty.clone());
                 continue;
             }
@@ -566,6 +575,38 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
     if files.is_empty() {
         files = plan.local_files.clone();
     }
+    // Some local modules never load on the server (a lazy import), so the
+    // imports of every local module are followed, and the file carries each
+    // module the page reaches; the modules outside the folder it carries from
+    // are followed too, so each file they import is named.
+    let mut uncarried = plan.uncarried.clone();
+    let mut followed: Vec<String> = vec![];
+    loop {
+        let next = files.iter().find(|f| !followed.contains(f)).or_else(|| uncarried.iter().find(|f| !followed.contains(f))).cloned();
+        let Some(file) = next else { break };
+        followed.push(file.clone());
+        if regress::Regex::new(r"\.[cm]?[jt]sx?$").unwrap().find(&file).is_none() {
+            continue;
+        }
+        let Ok(source) = std::fs::read_to_string(&file) else { continue };
+        for spec in super::reverse::scan_module(&source, &file).0 {
+            let raw = spec.split('?').next().unwrap_or("").to_string();
+            let target = if raw.starts_with('.') {
+                super::ts_paths::existing_file_with(&np::resolve(&[&np::dirname(&file), &raw]), &super::ts_paths::LOAD_EXTENSIONS)
+            } else {
+                super::ts_paths::resolve_path(&paths, &raw)
+            };
+            let Some(target) = target else { continue };
+            let module_or_json = regress::Regex::with_flags(r"\.([cm]?[jt]sx?|json)$", "i").unwrap().find(&target).is_some();
+            if module_or_json && is_local(&target, entry, root) {
+                if !files.contains(&target) {
+                    files.push(target);
+                }
+            } else if !target.contains("/node_modules/") && !is_local(&target, entry, root) && !uncarried.contains(&target) {
+                uncarried.push(target);
+            }
+        }
+    }
     if v.get("noDefault").and_then(|x| x.as_bool()) == Some(true) {
         return Err(rerr(
             "ERR_RENDER_NO_DEFAULT_EXPORT",
@@ -610,6 +651,7 @@ pub fn run_worker(entry: &str, root: &str, served: Option<&Served>, timeout_ms: 
         charts_alone: v.get("chartsAlone").and_then(|x| x.as_str()).map(String::from),
         assets: plan.assets,
         files,
+        uncarried,
         screen_queries: plan.screen_queries,
         prop_names: plan.prop_names,
         prop_values: plan.prop_values,
