@@ -700,7 +700,7 @@ fn rank_words(kept: &Kept, term: &str, places: &[String]) -> Vec<Entry> {
             *carriers.entry(w.clone()).or_default() += 1;
         }
     }
-    let weight = |w: &str| (((total + 1) as f64) / ((carriers.get(w).copied().unwrap_or(0) + 1) as f64)).ln();
+    let weight = |w: &str| crate::js::jsmath::log(((total + 1) as f64) / ((carriers.get(w).copied().unwrap_or(0) + 1) as f64));
     let weigh = |counted: &[&String]| counted.iter().fold(0.0f64, |sum, w| sum + weight(w));
     struct Ranked<'b> {
         hit: Hit<'b>,

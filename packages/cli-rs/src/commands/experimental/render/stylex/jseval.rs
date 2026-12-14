@@ -627,7 +627,7 @@ impl<'a, 'c> Evaluator<'a, 'c> {
             "Math.abs" => JV::Num(num(0).abs()),
             "Math.trunc" => JV::Num(num(0).trunc()),
             "Math.sqrt" => JV::Num(num(0).sqrt()),
-            "Math.pow" => JV::Num(num(0).powf(num(1))),
+            "Math.pow" => JV::Num(crate::js::jsmath::pow(num(0), num(1))),
             "Math.sign" => JV::Num(if num(0) > 0.0 { 1.0 } else if num(0) < 0.0 { -1.0 } else { num(0) }),
             "Object.keys" => match a.first()? {
                 JV::Obj(o) => JV::Arr(o.iter().map(|(k, _)| JV::Str(k.clone())).collect()),
@@ -773,7 +773,7 @@ fn binary<'a>(op: BinaryOperator, l: &JV<'a>, r: &JV<'a>) -> Option<JV<'a>> {
         B::Multiplication => JV::Num(l.to_num() * r.to_num()),
         B::Division => JV::Num(l.to_num() / r.to_num()),
         B::Remainder => JV::Num(l.to_num() % r.to_num()),
-        B::Exponential => JV::Num(l.to_num().powf(r.to_num())),
+        B::Exponential => JV::Num(crate::js::jsmath::pow(l.to_num(), r.to_num())),
         B::LessThan | B::GreaterThan | B::LessEqualThan | B::GreaterEqualThan => {
             let ord = if let (JV::Str(a), JV::Str(b)) = (l, r) {
                 Some(a.encode_utf16().cmp(b.encode_utf16()))

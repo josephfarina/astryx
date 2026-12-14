@@ -21,6 +21,8 @@ pub mod live;
 pub mod jsmath;
 #[cfg(test)]
 mod jsmath_oracle;
+#[cfg(any(target_family = "wasm", test))]
+mod jsmath_pow;
 pub mod jsonparse;
 mod prefetch;
 pub mod syntax;

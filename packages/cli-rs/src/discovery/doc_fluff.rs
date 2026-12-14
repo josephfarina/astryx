@@ -128,7 +128,7 @@ pub fn density(words: &[String]) -> f64 {
 
 /// `floorTo(value, places)`.
 pub fn floor_to(v: f64, places: i32) -> f64 {
-    let scale = 10f64.powi(places);
+    let scale = crate::js::jsmath::pow(10.0, places as f64);
     (v * scale + 1e-9).floor() / scale
 }
 
