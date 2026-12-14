@@ -950,7 +950,7 @@ fn run_name() -> String {
                 tag.push(char::from_digit((n % 36) as u32, 36).unwrap());
                 n /= 36;
             }
-            format!("{}-{tag}", std::process::id())
+            format!("{}-{tag}", crate::host::process::id())
         };
     }
     RUN.with(|r| r.clone())
@@ -979,13 +979,13 @@ fn render_owner_gone(dir: &Path, pid: i64) -> bool {
     if owner.get("space").and_then(|s| s.as_str()) != Some(process_space().as_str()) || owner.get("pid").and_then(|p| p.as_i64()) != Some(pid) {
         return false;
     }
-    unsafe { libc::kill(pid as i32, 0) != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) }
+    crate::host::process::is_gone(pid)
 }
 
 /// `sweepRenders(themes)`: render folders a stopped command left.
 fn sweep_renders(themes: &Path) {
     let Ok(rd) = std::fs::read_dir(themes) else { return };
-    let me = std::process::id() as i64;
+    let me = crate::host::process::id() as i64;
     for e in rd.flatten() {
         let n = e.file_name().to_string_lossy().to_string();
         let Some(g) = jsr::exec(r"^\.astryx-render-(\d+)-[a-z0-9]+$", "", &n) else { continue };
@@ -1049,7 +1049,7 @@ pub fn render_generated_with(project: &ThemeProject, file: &str, source: &str, e
     let entry = dir.join(file);
     IN_FLIGHT.with(|c| c.set(c.get() + 1));
     let result = (|| -> R<(String, String)> {
-        let _ = std::fs::write(dir.join(RENDER_OWNER), format!("{}\n", serde_json::json!({"pid": std::process::id(), "space": process_space()})));
+        let _ = std::fs::write(dir.join(RENDER_OWNER), format!("{}\n", serde_json::json!({"pid": crate::host::process::id(), "space": process_space()})));
         let stripped = crate::commands::template::source::replace_demo_media(source, "").map(|(s, _)| s).unwrap_or_else(|_| source.to_string());
         let _ = std::fs::write(&entry, stripped);
         for (name, text) in extra {

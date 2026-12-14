@@ -9,6 +9,7 @@ pub mod cli;
 pub mod commands;
 pub mod css;
 pub mod discovery;
+pub mod host;
 pub mod js;
 pub mod json;
 #[cfg(test)]

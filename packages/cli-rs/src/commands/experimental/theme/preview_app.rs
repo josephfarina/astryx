@@ -344,7 +344,7 @@ pub fn write_starter_app(cwd: &str, plan: &Plan, again: &dyn Fn(&str) -> String)
             for e in np::list_dir(&t).unwrap_or_default() {
                 let to = np::join2(root, &e);
                 if np::exists(&to) {
-                    return Err(std::io::Error::from_raw_os_error(17));
+                    return Err(std::io::Error::from_raw_os_error(libc::EEXIST));
                 }
                 std::fs::rename(np::join2(&t, &e), &to)?;
                 moved_in.push(to);
@@ -365,7 +365,7 @@ pub fn write_starter_app(cwd: &str, plan: &Plan, again: &dyn Fn(&str) -> String)
             let _ = std::fs::remove_dir(d);
         }
         let code = super::lock::io_code(&e);
-        if code == "EEXIST" || e.raw_os_error() == Some(39) {
+        if code == "EEXIST" || e.raw_os_error() == Some(libc::ENOTEMPTY) {
             return Err(refuse(
                 "ERR_FILE_EXISTS",
                 &format!("{} was filled by something else while the app was written, so the app was not put there.", shown_dir(cwd, root)),
@@ -386,7 +386,7 @@ pub fn write_starter_app(cwd: &str, plan: &Plan, again: &dyn Fn(&str) -> String)
 /// `fs.mkdtempSync(path.join(parent, '.astryx-app-'))`.
 fn make_temp_dir(parent: &str) -> std::io::Result<String> {
     const CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let mut seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) ^ ((std::process::id() as u64) << 20);
+    let mut seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) ^ ((crate::host::process::id() as u64) << 20);
     for _ in 0..100 {
         let tag: String = (0..6)
             .map(|_| {
@@ -401,7 +401,7 @@ fn make_temp_dir(parent: &str) -> std::io::Result<String> {
             Err(e) => return Err(e),
         }
     }
-    Err(std::io::Error::from_raw_os_error(17))
+    Err(std::io::Error::from_raw_os_error(libc::EEXIST))
 }
 
 /// `previewApp(dir, options)` at the project root: the app, its pages and

@@ -567,9 +567,11 @@ fn is_package_bin(bins: &[String], rel: &str) -> bool {
     bins.iter().any(|b| b == p)
 }
 
+/// The permission bits of a plain file made under the usual umask.
+const PLAIN_FILE_MODE: u32 = 0o644;
+
 /// The uncompressed tarball npm packs for `files`, and the files' total size.
 pub(crate) fn tarball(dir: &Path, pkg: &Value, files: &[String]) -> Result<(Vec<u8>, u64), String> {
-    use std::os::unix::fs::PermissionsExt;
     let bins = bin_targets(pkg);
     let mut tar: Vec<u8> = Vec::new();
     let mut unpacked = 0u64;
@@ -578,7 +580,9 @@ pub(crate) fn tarball(dir: &Path, pkg: &Value, files: &[String]) -> Result<(Vec<
         let data = fs::read(&abs).map_err(|e| e.to_string())?;
         let meta = fs::metadata(&abs).map_err(|e| e.to_string())?;
         let exec = if is_package_bin(&bins, f) { 0o111 } else { 0 };
-        let mode = ((meta.permissions().mode() | exec) & 0o7777 | 0o600) & !0o022;
+        // WASI keeps no permission bits: there every file packs as a plain one.
+        let file_mode = crate::host::fs::mode(&meta).unwrap_or(PLAIN_FILE_MODE);
+        let mode = ((file_mode | exec) & 0o7777 | 0o600) & !0o022;
         tar.extend(header(&format!("package/{f}"), data.len() as u64, mode));
         tar.extend(&data);
         tar.resize(tar.len().next_multiple_of(512), 0);

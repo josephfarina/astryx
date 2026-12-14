@@ -50,8 +50,7 @@ struct Cache {
 }
 
 fn key(p: &Path) -> Vec<u8> {
-    use std::os::unix::ffi::OsStrExt;
-    p.as_os_str().as_bytes().to_vec()
+    p.as_os_str().as_encoded_bytes().to_vec()
 }
 
 fn listing(shared: &Shared, dir: &Path) -> Option<Arc<Listing>> {
@@ -199,7 +198,7 @@ mod tests {
 
     #[test]
     fn caches_inside_the_scope_only() {
-        let dir = std::env::temp_dir().join(format!("listing-cache-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("listing-cache-{}", crate::host::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("a"), "").unwrap();

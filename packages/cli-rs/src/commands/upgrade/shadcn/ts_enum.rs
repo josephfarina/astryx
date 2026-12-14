@@ -186,7 +186,7 @@ impl Eval<'_> {
                     },
                     "-" => CV::Num(a - b),
                     "%" => CV::Num(a % b),
-                    "**" => CV::Num(a.powf(b)),
+                    "**" => CV::Num(crate::js::jsmath::pow(a, b)),
                     _ => return None,
                 })
             }

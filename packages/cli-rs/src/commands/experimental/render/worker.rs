@@ -106,7 +106,7 @@ fn push_side(p: &mut Plan, owner: &str, f: String) {
 
 fn stub_dir() -> PathBuf {
     let base = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into());
-    let d = Path::new(&base).join(format!("astryx-render-{}", std::process::id()));
+    let d = Path::new(&base).join(format!("astryx-render-{}", crate::host::process::id()));
     let _ = std::fs::create_dir_all(&d);
     d
 }
@@ -555,14 +555,14 @@ pub fn run_worker_with(entry: &str, root: &str, served: Option<&Served>, timeout
         crate::json::Value::String(target_of("react-dom/server.browser")),
         crate::json::Value::Bool(open_layers),
     ];
-    // Each render runs as the JS CLI's render worker does: on a thread of
-    // its own, in an engine of its own, so no module state (React's id
-    // counter, a module's caches) carries from one render to the next.
+    // Each render runs as the JS CLI's render worker does: in an engine and
+    // a document of its own, so no module state (React's id counter, a
+    // module's caches) carries from one render to the next. It runs on a
+    // thread of its own where there are threads.
     let client_spec = spec_of("react-dom/client");
-    let (r, loads, console) = std::thread::scope(|scope| {
-        std::thread::Builder::new()
-            .stack_size(64 << 20)
-            .spawn_scoped(scope, || {
+    let (r, loads, console) = crate::host::threads::with_stack(64 << 20, || {
+        crate::js::with_own_world(|| {
+            super::dom::with_own_document(|| {
                 super::dom::install_hooks();
                 crate::js::capture_console(true);
                 crate::js::record_loads(true);
@@ -572,9 +572,7 @@ pub fn run_worker_with(entry: &str, root: &str, served: Option<&Served>, timeout
                 let console = crate::js::capture_console(false);
                 (r, loads, console)
             })
-            .expect("render thread")
-            .join()
-            .expect("render thread")
+        })
     });
     let _ = std::fs::remove_dir_all(&stubs);
     let v = match r {

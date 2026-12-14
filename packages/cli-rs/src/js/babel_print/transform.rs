@@ -579,7 +579,7 @@ impl<'r> Transform<'r> {
                     "/" => EnumVal::Num(x / y),
                     "-" => EnumVal::Num(x - y),
                     "%" => EnumVal::Num(x % y),
-                    "**" => EnumVal::Num(x.powf(y)),
+                    "**" => EnumVal::Num(crate::js::jsmath::pow(x, y)),
                     "+" => match (&l, &r) {
                         (EnumVal::Num(_), EnumVal::Num(_)) => EnumVal::Num(x + y),
                         _ => EnumVal::Str(l.text() + &r.text()),

@@ -388,6 +388,23 @@ thread_local! {
     static TAG_PROTOS: RefCell<std::collections::HashMap<String, JsObject>> = RefCell::new(std::collections::HashMap::new());
 }
 
+/// Runs `f` with document state of its own (nodes, their script objects,
+/// the prototypes bound to its engine), as a render on a new thread starts
+/// with; this thread's state comes back after.
+pub fn with_own_document<R>(f: impl FnOnce() -> R) -> R {
+    let saved = (DOM.take(), OBJS.take(), STYLES.take(), PROTOS.take(), DOC.take(), EXTRAS.take(), WINDOW.take(), TAG_PROTOS.take());
+    let r = f();
+    DOM.set(saved.0);
+    OBJS.set(saved.1);
+    STYLES.set(saved.2);
+    PROTOS.set(saved.3);
+    DOC.set(saved.4);
+    EXTRAS.set(saved.5);
+    WINDOW.set(saved.6);
+    TAG_PROTOS.set(saved.7);
+    r
+}
+
 fn err(msg: &str) -> boa_engine::JsError {
     JsNativeError::typ().with_message(msg.to_string()).into()
 }

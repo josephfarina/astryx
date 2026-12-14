@@ -79,7 +79,7 @@ pub fn all_or_nothing<T>(step: impl FnOnce() -> Result<T, IconError>) -> Result<
 /// `replaceText(file, text)`.
 pub fn replace_text(file: &str, text: &str) -> Result<(), IconError> {
     journal_file(file);
-    let tmp = np::join2(&np::dirname(file), &format!(".{}.tmp-{}", np::basename(file), std::process::id()));
+    let tmp = np::join2(&np::dirname(file), &format!(".{}.tmp-{}", np::basename(file), crate::host::process::id()));
     let r = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, file));
     if let Err(e) = r {
         let _ = std::fs::remove_file(&tmp);

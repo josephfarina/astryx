@@ -291,7 +291,7 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
             }
         }
     }
-    let existing_mode = std::fs::metadata(output).ok().map(|m| std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o7777);
+    let existing_mode = std::fs::metadata(output).ok().and_then(|m| crate::host::fs::mode(&m));
     write_output(output, rendered.html.as_bytes(), cwd, existing_mode)?;
     let written = std::fs::read_to_string(output).unwrap_or_default();
     let mut d = Map::new();
@@ -647,11 +647,11 @@ fn write_output(file: &str, content: &[u8], cwd: &str, mode: Option<u32>) -> Res
     if std::fs::metadata(file).map(|m| m.is_dir()).unwrap_or(false) {
         return Err(fail(format!("EISDIR: illegal operation on a directory, open '{file}'")));
     }
-    let temporary = np::join2(&parent, &format!(".{}.tmp-{}", np::basename(file), std::process::id()));
+    let temporary = np::join2(&parent, &format!(".{}.tmp-{}", np::basename(file), crate::host::process::id()));
     let result = (|| -> std::io::Result<()> {
         std::fs::write(&temporary, content)?;
         if let Some(m) = mode {
-            std::fs::set_permissions(&temporary, std::os::unix::fs::PermissionsExt::from_mode(m))?;
+            crate::host::fs::set_mode(&temporary, m)?;
         }
         std::fs::rename(&temporary, file)
     })();
@@ -742,16 +742,16 @@ pub(crate) fn is_inside(child: &str, parent: &str) -> bool {
 /// The errno name Node gives an error's `code`, for the errors a read meets.
 fn errno_name(e: &std::io::Error) -> Option<String> {
     let name = match e.raw_os_error()? {
-        1 => "EPERM",
-        2 => "ENOENT",
-        5 => "EIO",
-        13 => "EACCES",
-        20 => "ENOTDIR",
-        21 => "EISDIR",
-        23 => "ENFILE",
-        24 => "EMFILE",
-        36 => "ENAMETOOLONG",
-        40 => "ELOOP",
+        libc::EPERM => "EPERM",
+        libc::ENOENT => "ENOENT",
+        libc::EIO => "EIO",
+        libc::EACCES => "EACCES",
+        libc::ENOTDIR => "ENOTDIR",
+        libc::EISDIR => "EISDIR",
+        libc::ENFILE => "ENFILE",
+        libc::EMFILE => "EMFILE",
+        libc::ENAMETOOLONG => "ENAMETOOLONG",
+        libc::ELOOP => "ELOOP",
         _ => return None,
     };
     Some(name.to_string())
@@ -759,7 +759,7 @@ fn errno_name(e: &std::io::Error) -> Option<String> {
 
 /// The error for an input the file system would not give (`inputFailure`).
 fn input_failure(file: &str, cwd: &str, e: &std::io::Error) -> RenderError {
-    if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(20) {
+    if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ENOTDIR) {
         return err(format!("{} does not exist", shown(cwd, file)), vec![], "ERR_FILE_NOT_FOUND");
     }
     let errno = errno_name(e);

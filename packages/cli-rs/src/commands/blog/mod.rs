@@ -25,23 +25,23 @@ fn fetch_err(message: String) -> BlogError {
 /// `fetch(url)` as Node's fetch does it: no proxy from the environment,
 /// redirects followed, the whole read bounded by the timeout.
 fn fetch_text(url: &str) -> Result<String, BlogError> {
-    let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_millis(FETCH_TIMEOUT_MS)).redirects(20).build();
-    let res = match agent.get(url).call() {
+    use crate::host::net;
+    let req = net::Request { url, headers: &[], timeout: std::time::Duration::from_millis(FETCH_TIMEOUT_MS), redirects: 20, max_body: (MAX_BYTES + 1) as u64 };
+    let res = match net::get(&req, &mut || {}) {
         Ok(r) => r,
-        Err(ureq::Error::Status(status, _)) => return Err(fetch_err(format!("Request to {url} failed with {status}"))),
-        Err(ureq::Error::Transport(t)) => {
-            let timed_out = t.kind() == ureq::ErrorKind::Io && t.to_string().to_lowercase().contains("timed out");
-            let reason = if timed_out { "timed out" } else { "fetch failed" };
+        Err(e) => {
+            let reason = if e == net::Error::Timeout { "timed out" } else { "fetch failed" };
             return Err(fetch_err(format!("Could not reach {url}: {reason}")));
         }
     };
-    let mut reader = res.into_reader().take((MAX_BYTES + 1) as u64);
-    let mut buf = Vec::new();
-    use std::io::Read;
-    if let Err(e) = reader.read_to_end(&mut buf) {
-        let reason = if e.kind() == std::io::ErrorKind::TimedOut || e.kind() == std::io::ErrorKind::WouldBlock { "timed out".to_string() } else { "terminated".to_string() };
+    if res.status >= 400 {
+        return Err(fetch_err(format!("Request to {url} failed with {}", res.status)));
+    }
+    if let Some(e) = res.body_error {
+        let reason = if e == net::Error::Timeout { "timed out" } else { "terminated" };
         return Err(fetch_err(format!("Could not reach {url}: {reason}")));
     }
+    let buf = res.body;
     if buf.len() > MAX_BYTES {
         return Err(fetch_err(format!("Response from {url} exceeded {MAX_BYTES} bytes")));
     }

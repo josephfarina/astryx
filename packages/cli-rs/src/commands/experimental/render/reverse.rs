@@ -1363,7 +1363,7 @@ fn write_all(writes: &[(String, Vec<u8>)], cwd: &str) -> Result<(), RenderError>
                 std::fs::create_dir(&d)?;
                 made.push(d);
             }
-            let temp = format!("{file}.astryx-{}.tmp", std::process::id());
+            let temp = format!("{file}.astryx-{}.tmp", crate::host::process::id());
             std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).and_then(|mut f| std::io::Write::write_all(&mut f, bytes))?;
             staged.push((temp, file.clone()));
         }

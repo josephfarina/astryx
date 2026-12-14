@@ -25,8 +25,7 @@ fn now_ms() -> f64 {
 }
 
 fn mtime_ms(st: &std::fs::Metadata) -> f64 {
-    use std::os::unix::fs::MetadataExt;
-    st.mtime() as f64 * 1e3 + st.mtime_nsec() as f64 / 1e6
+    crate::host::fs::mtime_ms(st)
 }
 
 /// `STARTED_AT`: when this process started, in ms since the epoch (the
@@ -50,8 +49,7 @@ fn process_start_ms() -> Option<f64> {
 }
 
 fn is_alive(pid: i64) -> bool {
-    // `process.kill(pid, 0)` succeeds, or fails with EPERM.
-    unsafe { libc::kill(pid as i32, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
+    crate::host::process::is_alive(pid)
 }
 
 /// `sweepTemps(dir)`: the editor's own temp files a stopped command left.
@@ -76,7 +74,7 @@ fn sweep_temps(dir: &Path) {
             continue;
         }
         let pid: i64 = m[1].as_deref().unwrap_or("0").parse().unwrap_or(0);
-        let own = pid == std::process::id() as i64;
+        let own = pid == crate::host::process::id() as i64;
         let young = now_ms() - mtime_ms(&st) < 10.0 * 60_000.0;
         let started = started_at();
         if if own { mtime_ms(&st) >= started && young } else { is_alive(pid) && young } {
@@ -90,7 +88,7 @@ fn sweep_temps(dir: &Path) {
 fn temp_for(file: &Path) -> PathBuf {
     let name = file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let tag = format!("{}{}", super::parts::random_suffix(), &super::parts::random_suffix()[..2]);
-    file.with_file_name(format!(".{name}.astryx-{}-{tag}.tmp", std::process::id()))
+    file.with_file_name(format!(".{name}.astryx-{}-{tag}.tmp", crate::host::process::id()))
 }
 
 /// The last three parts of a path, as the refusals name it.

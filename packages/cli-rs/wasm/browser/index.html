@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Astryx CLI in the browser</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fafaf9;
+        --fg: #1c1917;
+        --muted: #78716c;
+        --line: #e7e5e4;
+        --panel: #ffffff;
+        --accent: #2563eb;
+        --error: #b91c1c;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c0a09;
+          --fg: #f5f5f4;
+          --muted: #a8a29e;
+          --line: #292524;
+          --panel: #1c1917;
+          --accent: #60a5fa;
+          --error: #f87171;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        display: grid;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+      }
+      .prompt {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        padding: 0 10px;
+      }
+      .prompt span {
+        color: var(--muted);
+        font-family: ui-monospace, monospace;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font:
+          15px ui-monospace,
+          monospace;
+        padding: 10px 0;
+        outline: none;
+      }
+      button {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        color: inherit;
+        font: inherit;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+      button[type='submit'] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: white;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .examples {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .examples button {
+        font-family: ui-monospace, monospace;
+        font-size: 13px;
+      }
+      #status {
+        font-size: 13px;
+      }
+      .result {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        overflow: hidden;
+      }
+      .result header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+      .result header code {
+        font-weight: 600;
+      }
+      .result header .meta {
+        color: var(--muted);
+      }
+      pre {
+        margin: 0;
+        padding: 12px;
+        font:
+          13px/1.45 ui-monospace,
+          monospace;
+        white-space: pre;
+        overflow-x: auto;
+      }
+      pre:empty {
+        display: none;
+      }
+      #stderr {
+        color: var(--error);
+        border-top: 1px solid var(--line);
+      }
+      #log {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font:
+          12px ui-monospace,
+          monospace;
+        color: var(--muted);
+        display: grid;
+        gap: 2px;
+      }
+      @media (max-width: 600px) {
+        main {
+          padding: 16px 10px 32px;
+        }
+        pre {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Astryx CLI in the browser</h1>
+      <p>
+        The CLI, built for WebAssembly, runs in a Web Worker over an in-memory
+        project with <code>@astryxdesign/core</code> installed. Nothing leaves
+        the page: there is no network and no server.
+      </p>
+      <form id="form">
+        <label class="prompt"
+          ><span>$ astryx</span
+          ><input
+            id="command"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="search button"
+            aria-label="Command"
+        /></label>
+        <button type="submit" id="run" disabled>Run</button>
+      </form>
+      <div class="examples" id="examples"></div>
+      <p id="status">Loading…</p>
+      <section class="result" id="result" hidden>
+        <header>
+          <code id="ran"></code><span class="meta" id="meta"></span>
+        </header>
+        <pre id="stdout"></pre>
+        <pre id="stderr"></pre>
+      </section>
+      <ul id="log"></ul>
+    </main>
+    <script type="module" src="./page.mjs"></script>
+  </body>
+</html>

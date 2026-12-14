@@ -55,17 +55,18 @@ fn regex(p: &str) -> regress::Regex {
 
 /// `irregularFileKind(file)`: why a path is no regular file, or None.
 pub fn irregular_file_kind(file: &str) -> Option<&'static str> {
-    use std::os::unix::fs::FileTypeExt;
+    use crate::host::fs::Special;
     let meta = std::fs::metadata(file).ok()?;
     let t = meta.file_type();
     if t.is_file() {
         return None;
     }
-    Some(if t.is_fifo() {
+    let special = crate::host::fs::special_kind(file);
+    Some(if special == Some(Special::NamedPipe) {
         "a named pipe"
-    } else if t.is_char_device() || t.is_block_device() {
+    } else if special == Some(Special::Device) {
         "a device"
-    } else if t.is_socket() {
+    } else if special == Some(Special::Socket) {
         "a socket"
     } else if t.is_dir() {
         "a folder"

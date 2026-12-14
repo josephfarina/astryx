@@ -8,7 +8,9 @@
 //! IEEE-754 double operations in the same order and nothing fused:
 //! - `pow` is V8's `math::pow`: V8 handles a few cases itself and calls the
 //!   C library's `pow` for the rest, as this port does. Its results depend on
-//!   the host's C library and CPU, like Node's.
+//!   the host's C library and CPU, like Node's. WebAssembly has no host C
+//!   library, so there `jsmath_pow` gives the reference host's `pow`: glibc
+//!   2.39 on x86-64 with FMA.
 //! - `hypot` is V8's `Math.hypot` builtin.
 //! - The others are V8's fdlibm port (`src/base/ieee754.cc`). Node builds V8
 //!   without `V8_USE_LIBM_TRIG_FUNCTIONS`, so `sin` and `cos` are fdlibm too.
@@ -723,8 +725,19 @@ pub fn pow(x: f64, y: f64) -> f64 {
         // `+ 0.0` makes `-0 ** 0.5` +0.
         return if x.is_infinite() { f64::INFINITY } else { (x + 0.0).sqrt() };
     }
-    // `powf` calls the C library's `pow`.
+    c_pow(x, y)
+}
+
+/// The C library's `pow`: the host's on native targets (`powf` calls it), and
+/// a port of the reference host's on WebAssembly, which has no host C library.
+#[cfg(not(target_family = "wasm"))]
+fn c_pow(x: f64, y: f64) -> f64 {
     x.powf(y)
+}
+
+#[cfg(target_family = "wasm")]
+fn c_pow(x: f64, y: f64) -> f64 {
+    super::jsmath_pow::pow(x, y)
 }
 
 /// `Math.hypot(...values)` as V8's builtin computes it (no fused operations).

@@ -5,7 +5,6 @@ use super::agent_docs::{MARKER_END, MARKER_START, SELF_CHECK_CSS, WORKFLOW_STEPS
 use crate::commands::swizzle::jspath as p;
 use crate::json::{Map, Value};
 use regress::Regex;
-use std::os::unix::fs::OpenOptionsExt;
 
 pub const COMPUTER_COMMAND: &str = "astryx";
 pub const COMPUTER_INSTALL_STEP: &str = "npm i -g @astryxdesign/cli";
@@ -215,7 +214,7 @@ fn make_link(at: &str, folder: &str) -> std::io::Result<()> {
     let base = p::realpath(&p::dirname(at)).ok_or_else(|| std::io::Error::other("realpath"))?;
     let rel = p::relative(&base, &real_folder);
     let target = if p::is_absolute(&rel) { real_folder } else { rel };
-    std::os::unix::fs::symlink(target, at)
+    crate::host::fs::symlink(target, at)
 }
 
 fn write_copy(at: &str, expected: &str) -> Row {
@@ -334,7 +333,7 @@ fn read_obj(file: &str) -> Map<String, Value> {
 
 fn write_json_atomic(file: &str, v: &Map<String, Value>) {
     let _ = std::fs::create_dir_all(p::dirname(file));
-    let tmp = format!("{file}.{}.tmp", std::process::id());
+    let tmp = format!("{file}.{}.tmp", crate::host::process::id());
     let text = format!("{}\n", crate::json::stringify(&Value::Object(crate::json::js_key_order(v.clone())), 2));
     if std::fs::write(&tmp, text).is_ok() {
         let _ = std::fs::rename(&tmp, file);

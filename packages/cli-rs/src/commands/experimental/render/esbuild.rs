@@ -6,10 +6,17 @@
 //! module starts the same executable and speaks the same protocol, so the
 //! bundle is esbuild's own, byte for byte: `build` with plugins (their
 //! `onResolve`, `onLoad` and `resolve` calls), and `transform`.
+//!
+//! Where there are threads, one thread reads the service's packets and each
+//! request the service sends runs on a thread of its own, as the JS API
+//! answers them on its event loop. Without threads, the thread that waits
+//! for a response reads the packets and answers the service's requests in
+//! between, until its response comes.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use crate::host::process::{spawn_piped, PipeIn, PipeOut, Piped};
+use crate::host::threads;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
@@ -426,8 +433,13 @@ struct BuildState {
 }
 
 struct Shared {
-    stdin: Mutex<ChildStdin>,
+    stdin: Mutex<PipeIn>,
+    /// Without threads: the service's output, read by the request that waits.
+    stdout: Mutex<Option<PipeOut>>,
+    /// With threads: the requests that wait, by id.
     pending: Mutex<HashMap<u32, Sender<Result<V, String>>>>,
+    /// Without threads: responses read while another request waited.
+    responses: Mutex<HashMap<u32, Result<V, String>>>,
     next_id: AtomicU32,
     builds: Mutex<HashMap<i32, Arc<BuildState>>>,
     closed: Mutex<Option<String>>,
@@ -440,15 +452,42 @@ impl Shared {
     }
 
     /// `sendRequest`: a request, and the response it gets.
-    fn request(&self, value: V) -> Result<V, String> {
+    fn request(self: &Arc<Self>, value: V) -> Result<V, String> {
         if let Some(reason) = self.closed.lock().unwrap().clone() {
             return Err(format!("The service is no longer running{reason}"));
         }
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
+        if !threads::SUPPORTED {
+            self.send(&encode_packet(id, true, &value))?;
+            return self.read_until(id);
+        }
         let (tx, rx) = channel();
         self.pending.lock().unwrap().insert(id, tx);
         self.send(&encode_packet(id, true, &value))?;
         rx.recv().map_err(|_| "The service was stopped".to_string())?
+    }
+
+    /// Without threads: reads packets until the response to request `id`
+    /// comes, and answers each request of the service on the way. An answer
+    /// can send requests of its own, which read on until their responses
+    /// come; a response to an outer request waits in `responses`.
+    fn read_until(self: &Arc<Self>, id: u32) -> Result<V, String> {
+        loop {
+            if let Some(answer) = self.responses.lock().unwrap().remove(&id) {
+                return answer;
+            }
+            if let Some(reason) = self.closed.lock().unwrap().clone() {
+                return Err(format!("The service was stopped{reason}"));
+            }
+            let packet = self.stdout.lock().unwrap().as_mut().and_then(read_packet);
+            match packet.as_deref().map(decode_packet) {
+                Some(Ok((rid, true, request))) => handle_request(self, rid, request),
+                Some(Ok((rid, false, value))) => {
+                    self.responses.lock().unwrap().insert(rid, answer_of(value));
+                }
+                Some(Err(_)) | None => self.close(String::new()),
+            }
+        }
     }
 
     fn respond(&self, id: u32, value: &V) {
@@ -463,10 +502,28 @@ impl Shared {
     }
 }
 
+/// One packet of the service's output: its bytes after the length, or None
+/// at the end of the output.
+fn read_packet(stdout: &mut PipeOut) -> Option<Vec<u8>> {
+    let mut len = [0u8; 4];
+    stdout.read_exact(&mut len).ok()?;
+    let mut body = vec![0u8; u32::from_le_bytes(len) as usize];
+    stdout.read_exact(&mut body).ok()?;
+    Some(body)
+}
+
+/// A response, or the error it carries.
+fn answer_of(value: V) -> Result<V, String> {
+    match value.str("error") {
+        Some(e) if !e.is_empty() => Err(e.to_string()),
+        _ => Ok(value),
+    }
+}
+
 /// A running esbuild service.
 pub struct Service {
     shared: Arc<Shared>,
-    child: Child,
+    child: Piped,
     next_build: i32,
 }
 
@@ -517,21 +574,21 @@ pub fn binary_path(esbuild_package_dir: &str) -> Option<String> {
 }
 
 /// `pkgAndSubpathForCurrentPlatform()` for the platforms this binary runs on.
+/// Under WASI the platform is that of the host that runs the module.
 fn platform_package() -> Option<(&'static str, &'static str)> {
-    let arch = std::env::consts::ARCH;
-    let os = std::env::consts::OS;
-    Some(match (os, arch) {
-        ("linux", "x86_64") => ("@esbuild/linux-x64", "bin/esbuild"),
-        ("linux", "aarch64") => ("@esbuild/linux-arm64", "bin/esbuild"),
-        ("linux", "x86") => ("@esbuild/linux-ia32", "bin/esbuild"),
+    let (os, arch) = crate::host::process::platform()?;
+    Some(match (os.as_str(), arch.as_str()) {
+        ("linux", "x64") => ("@esbuild/linux-x64", "bin/esbuild"),
+        ("linux", "arm64") => ("@esbuild/linux-arm64", "bin/esbuild"),
+        ("linux", "ia32") => ("@esbuild/linux-ia32", "bin/esbuild"),
         ("linux", "arm") => ("@esbuild/linux-arm", "bin/esbuild"),
-        ("macos", "x86_64") => ("@esbuild/darwin-x64", "bin/esbuild"),
-        ("macos", "aarch64") => ("@esbuild/darwin-arm64", "bin/esbuild"),
-        ("freebsd", "x86_64") => ("@esbuild/freebsd-x64", "bin/esbuild"),
-        ("freebsd", "aarch64") => ("@esbuild/freebsd-arm64", "bin/esbuild"),
-        ("windows", "x86_64") => ("@esbuild/win32-x64", "esbuild.exe"),
-        ("windows", "aarch64") => ("@esbuild/win32-arm64", "esbuild.exe"),
-        ("windows", "x86") => ("@esbuild/win32-ia32", "esbuild.exe"),
+        ("darwin", "x64") => ("@esbuild/darwin-x64", "bin/esbuild"),
+        ("darwin", "arm64") => ("@esbuild/darwin-arm64", "bin/esbuild"),
+        ("freebsd", "x64") => ("@esbuild/freebsd-x64", "bin/esbuild"),
+        ("freebsd", "arm64") => ("@esbuild/freebsd-arm64", "bin/esbuild"),
+        ("win32", "x64") => ("@esbuild/win32-x64", "esbuild.exe"),
+        ("win32", "arm64") => ("@esbuild/win32-arm64", "esbuild.exe"),
+        ("win32", "ia32") => ("@esbuild/win32-ia32", "esbuild.exe"),
         _ => return None,
     })
 }
@@ -540,61 +597,52 @@ impl Service {
     /// `ensureServiceIsRunning()`: start `<binary> --service=<version>
     /// --ping` in `cwd`, and check the version it reports.
     pub fn start(binary: &str, cwd: &str) -> Result<Service, String> {
-        let mut child = Command::new(binary)
-            .arg(format!("--service={VERSION}"))
-            .arg("--ping")
-            .current_dir(cwd)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .map_err(|e| format!("spawn {binary} {e}"))?;
-        let stdin = child.stdin.take().ok_or("no stdin")?;
-        let mut stdout = child.stdout.take().ok_or("no stdout")?;
+        let args = [format!("--service={VERSION}"), "--ping".to_string()];
+        let mut child = spawn_piped(binary, &args, Some(cwd)).map_err(|e| format!("spawn {binary} {e}"))?;
+        let stdin = child.take_stdin().ok_or("no stdin")?;
+        let mut stdout = child.take_stdout().ok_or("no stdout")?;
         let shared = Arc::new(Shared {
             stdin: Mutex::new(stdin),
+            stdout: Mutex::new(None),
             pending: Mutex::new(HashMap::new()),
+            responses: Mutex::new(HashMap::new()),
             next_id: AtomicU32::new(0),
             builds: Mutex::new(HashMap::new()),
             closed: Mutex::new(None),
         });
-        let (version_tx, version_rx) = channel::<Result<String, String>>();
-        let reader = Arc::clone(&shared);
-        std::thread::spawn(move || {
-            let mut first = true;
-            let read_packet = |stdout: &mut std::process::ChildStdout| -> Option<Vec<u8>> {
-                let mut len = [0u8; 4];
-                stdout.read_exact(&mut len).ok()?;
-                let mut body = vec![0u8; u32::from_le_bytes(len) as usize];
-                stdout.read_exact(&mut body).ok()?;
-                Some(body)
-            };
-            while let Some(bytes) = read_packet(&mut stdout) {
+        let stopped = || "The service was stopped".to_string();
+        let version = if threads::SUPPORTED {
+            let (version_tx, version_rx) = channel::<Result<String, String>>();
+            let reader = Arc::clone(&shared);
+            std::thread::spawn(move || {
+                let mut first = true;
+                while let Some(bytes) = read_packet(&mut stdout) {
+                    if first {
+                        first = false;
+                        let _ = version_tx.send(Ok(String::from_utf8_lossy(&bytes).into_owned()));
+                        continue;
+                    }
+                    let Ok((id, is_request, value)) = decode_packet(&bytes) else { break };
+                    if is_request {
+                        let shared = Arc::clone(&reader);
+                        std::thread::spawn(move || handle_request(&shared, id, value));
+                    } else if let Some(tx) = reader.pending.lock().unwrap().remove(&id) {
+                        let _ = tx.send(answer_of(value));
+                    }
+                }
                 if first {
-                    first = false;
-                    let _ = version_tx.send(Ok(String::from_utf8_lossy(&bytes).into_owned()));
-                    continue;
+                    let _ = version_tx.send(Err(stopped()));
                 }
-                let Ok((id, is_request, value)) = decode_packet(&bytes) else { break };
-                if is_request {
-                    let shared = Arc::clone(&reader);
-                    std::thread::spawn(move || handle_request(&shared, id, value));
-                } else if let Some(tx) = reader.pending.lock().unwrap().remove(&id) {
-                    let answer = match value.str("error") {
-                        Some(e) if !e.is_empty() => Err(e.to_string()),
-                        _ => Ok(value),
-                    };
-                    let _ = tx.send(answer);
-                }
-            }
-            if first {
-                let _ = version_tx.send(Err("The service was stopped".into()));
-            }
-            reader.close(String::new());
-        });
-        let version = version_rx.recv().map_err(|_| "The service was stopped".to_string())??;
+                reader.close(String::new());
+            });
+            version_rx.recv().map_err(|_| stopped())??
+        } else {
+            let version = read_packet(&mut stdout).map(|b| String::from_utf8_lossy(&b).into_owned()).ok_or_else(stopped)?;
+            *shared.stdout.lock().unwrap() = Some(stdout);
+            version
+        };
         if version != VERSION {
-            let _ = child.kill();
+            child.kill();
             return Err(format!(
                 "Cannot start service: Host version \"{VERSION}\" does not match binary version {}",
                 crate::json::stringify(&crate::json::Value::String(version), 0)
@@ -695,8 +743,8 @@ impl Service {
 impl Drop for Service {
     /// `stop()`.
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.child.kill();
+        self.child.wait();
     }
 }
 

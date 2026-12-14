@@ -1,8 +1,12 @@
-// Times one command for bench.mjs: runs argv, waits for it, and writes the
-// elapsed monotonic nanoseconds to fd 3. The exit status passes through.
+// Times one command for the benches: runs argv, waits for it, and writes the
+// elapsed monotonic nanoseconds and the peak resident set size in KiB to fd 3
+// ("<ns> <kib>"). The peak is that of the largest process the command ran
+// (getrusage RUSAGE_CHILDREN), not the sum of its processes. The exit status
+// passes through.
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -25,7 +29,9 @@ int main(int argc, char **argv) {
   int status = 0;
   waitpid(pid, &status, 0);
   long long elapsed = now_ns() - start;
-  dprintf(3, "%lld\n", elapsed);
+  struct rusage usage;
+  getrusage(RUSAGE_CHILDREN, &usage);
+  dprintf(3, "%lld %ld\n", elapsed, usage.ru_maxrss);
   if (WIFEXITED(status)) return WEXITSTATUS(status);
   return 128 + WTERMSIG(status);
 }

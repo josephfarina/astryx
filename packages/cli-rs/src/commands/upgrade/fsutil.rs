@@ -69,8 +69,8 @@ pub fn io_message(e: &std::io::Error, syscall: &str, p: &Path) -> String {
         std::io::ErrorKind::NotFound => ("ENOENT", "no such file or directory"),
         std::io::ErrorKind::PermissionDenied => ("EACCES", "permission denied"),
         _ => match e.raw_os_error() {
-            Some(20) => ("ENOTDIR", "not a directory"),
-            Some(21) => ("EISDIR", "illegal operation on a directory"),
+            Some(libc::ENOTDIR) => ("ENOTDIR", "not a directory"),
+            Some(libc::EISDIR) => ("EISDIR", "illegal operation on a directory"),
             _ => ("EIO", "i/o error"),
         },
     };

@@ -2,7 +2,7 @@
 //! its relative luminance (port of `foundation/color/css-color.mjs`, the
 //! part a render reads: `parseColor`, `alphaOf`, `relativeLuminance`).
 
-
+use crate::js::jsmath;
 
 pub type Rgb = [f64; 3];
 
@@ -89,9 +89,9 @@ fn oklab_to_linear_rgb(lightness: f64, a: f64, b: f64) -> Rgb {
     let l_root = lightness + 0.3963377774 * a + 0.2158037573 * b;
     let m_root = lightness - 0.1055613458 * a - 0.0638541728 * b;
     let s_root = lightness - 0.0894841775 * a - 1.291485548 * b;
-    let l = l_root.powi(3);
-    let m = m_root.powi(3);
-    let s = s_root.powi(3);
+    let l = jsmath::pow(l_root, 3.0);
+    let m = jsmath::pow(m_root, 3.0);
+    let s = jsmath::pow(s_root, 3.0);
     [
         4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
         -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
@@ -102,7 +102,7 @@ fn oklab_to_linear_rgb(lightness: f64, a: f64, b: f64) -> Rgb {
 /// An sRGB channel (0..255) in linear light.
 pub fn srgb_to_linear(c: f64) -> f64 {
     let v = c / 255.0;
-    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    if v <= 0.04045 { v / 12.92 } else { jsmath::pow((v + 0.055) / 1.055, 2.4) }
 }
 
 /// The WCAG relative luminance of an sRGB color, from 0 to 1.
@@ -370,7 +370,7 @@ fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
 fn from_linear(lin: Rgb) -> Rgb {
     lin.map(|c| {
         let v = clamp(c, 0.0, 1.0);
-        255.0 * (if v <= 0.0031308 { 12.92 * v } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 })
+        255.0 * (if v <= 0.0031308 { 12.92 * v } else { 1.055 * jsmath::pow(v, 1.0 / 2.4) - 0.055 })
     })
 }
 
@@ -388,9 +388,9 @@ fn lab_to_rgb(l: f64, a: f64, b: f64) -> Rgb {
     let fz = fy - b / 200.0;
     let e = 216.0 / 24389.0;
     let k = 24389.0 / 27.0;
-    let x = ((if fx.powi(3) > e { fx.powi(3) } else { (116.0 * fx - 16.0) / k }) * 0.3457) / 0.3585;
-    let y = if l > k * e { fy.powi(3) } else { l / k };
-    let z = ((if fz.powi(3) > e { fz.powi(3) } else { (116.0 * fz - 16.0) / k }) * (1.0 - 0.3457 - 0.3585)) / 0.3585;
+    let x = ((if jsmath::pow(fx, 3.0) > e { jsmath::pow(fx, 3.0) } else { (116.0 * fx - 16.0) / k }) * 0.3457) / 0.3585;
+    let y = if l > k * e { jsmath::pow(fy, 3.0) } else { l / k };
+    let z = ((if jsmath::pow(fz, 3.0) > e { jsmath::pow(fz, 3.0) } else { (116.0 * fz - 16.0) / k }) * (1.0 - 0.3457 - 0.3585)) / 0.3585;
     from_linear([
         3.1341359569958707 * x - 1.6173863321612538 * y - 0.4906619460083532 * z,
         -0.978795502912089 * x + 1.916254567259524 * y + 0.03344273116131949 * z,
@@ -425,12 +425,12 @@ fn color_space_to_rgb(space: &str, c: Rgb) -> Rgb {
         _ => {
             let (lin, m, d50): (Box<dyn Fn(f64) -> f64>, [[f64; 3]; 3], bool) = match space {
                 "display-p3" => (
-                    Box::new(move |v: f64| if v.abs() <= 0.04045 { v / 12.92 } else { sign(v) * ((v.abs() + 0.055) / 1.055).powf(2.4) }),
+                    Box::new(move |v: f64| if v.abs() <= 0.04045 { v / 12.92 } else { sign(v) * jsmath::pow((v.abs() + 0.055) / 1.055, 2.4) }),
                     [[0.4865709486482162, 0.26566769316909306, 0.1982172852343625], [0.2289745640697488, 0.6917385218365064, 0.079286914093745], [0.0, 0.04511338185890264, 1.043944368900976]],
                     false,
                 ),
                 "a98-rgb" => (
-                    Box::new(move |v: f64| sign(v) * v.abs().powf(563.0 / 256.0)),
+                    Box::new(move |v: f64| sign(v) * jsmath::pow(v.abs(), 563.0 / 256.0)),
                     [[0.5766690429101305, 0.1855582379065463, 0.1882286462349947], [0.29734497525053605, 0.6273635662554661, 0.0752914584939979], [0.02703136138641234, 0.07068885253582723, 0.9913375368376388]],
                     false,
                 ),
@@ -438,13 +438,13 @@ fn color_space_to_rgb(space: &str, c: Rgb) -> Rgb {
                     Box::new(move |v: f64| {
                         let a = 1.09929682680944;
                         let b = 0.018053968510807;
-                        if v.abs() < b * 4.5 { v / 4.5 } else { sign(v) * ((v.abs() + a - 1.0) / a).powf(1.0 / 0.45) }
+                        if v.abs() < b * 4.5 { v / 4.5 } else { sign(v) * jsmath::pow((v.abs() + a - 1.0) / a, 1.0 / 0.45) }
                     }),
                     [[0.6369580483012914, 0.14461690358620832, 0.1688809751641721], [0.2627002120112671, 0.6779980715188708, 0.05930171646986196], [0.0, 0.028072693049087428, 1.060985057710791]],
                     false,
                 ),
                 _ => (
-                    Box::new(move |v: f64| if v.abs() <= 16.0 / 512.0 { v / 16.0 } else { sign(v) * v.abs().powf(1.8) }),
+                    Box::new(move |v: f64| if v.abs() <= 16.0 / 512.0 { v / 16.0 } else { sign(v) * jsmath::pow(v.abs(), 1.8) }),
                     [[0.7977604896723027, 0.13518583717574031, 0.0313493495815248], [0.2880711282292934, 0.7118432178101014, 0.00008565396060525902], [0.0, 0.0, 0.8251046025104601]],
                     true,
                 ),
@@ -463,14 +463,14 @@ fn color_space_to_rgb(space: &str, c: Rgb) -> Rgb {
 }
 
 fn polar(c: f64, h: f64) -> (f64, f64) {
-    (c * ((h * std::f64::consts::PI) / 180.0).cos(), c * ((h * std::f64::consts::PI) / 180.0).sin())
+    (c * jsmath::cos((h * std::f64::consts::PI) / 180.0), c * jsmath::sin((h * std::f64::consts::PI) / 180.0))
 }
 
 fn linear_to_oklab(c: Rgb) -> Rgb {
     let [r, g, b] = c;
-    let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
-    let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
-    let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
+    let l = jsmath::cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    let m = jsmath::cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    let s = jsmath::cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
     [
         0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
         1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
@@ -594,8 +594,8 @@ fn mix_color(inner: &str) -> Option<(Rgb, f64)> {
         if mix_in == "oklab" {
             return lab;
         }
-        let c = lab[1].hypot(lab[2]);
-        [lab[0], c, if c < 1e-6 { f64::NAN } else { (lab[2].atan2(lab[1]) * 180.0) / std::f64::consts::PI }]
+        let c = jsmath::hypot(&[lab[1], lab[2]]);
+        [lab[0], c, if c < 1e-6 { f64::NAN } else { (jsmath::atan2(lab[2], lab[1]) * 180.0) / std::f64::consts::PI }]
     };
     let back = |v: Rgb| -> Rgb {
         match mix_in {
@@ -605,7 +605,7 @@ fn mix_color(inner: &str) -> Option<(Rgb, f64)> {
             "oklab" => oklab_to_rgb(v[0], v[1], v[2]),
             _ => {
                 let h = (v[2] * std::f64::consts::PI) / 180.0;
-                oklab_to_rgb(v[0], v[1] * h.cos(), v[1] * h.sin())
+                oklab_to_rgb(v[0], v[1] * jsmath::cos(h), v[1] * jsmath::sin(h))
             }
         }
     };

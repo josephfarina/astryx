@@ -6,20 +6,57 @@
 use super::nodepath;
 use std::io::Write;
 use std::path::Path;
-use std::process::{Child, Command};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 static SIGNAL: AtomicI32 = AtomicI32::new(0);
 
+#[cfg(unix)]
 extern "C" fn on_signal(sig: libc::c_int) {
     SIGNAL.store(sig, Ordering::SeqCst);
 }
 
+/// Ctrl-C and SIGTERM stop the watch. WASI has no signals: there the host
+/// ends the module.
 fn install_handlers() {
+    #[cfg(unix)]
     unsafe {
         libc::signal(libc::SIGINT, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
         libc::signal(libc::SIGTERM, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
+    }
+}
+
+/// One build: this binary run again as a child. WASI runs one program at a
+/// time, so there the build runs to its end before `spawn` returns it.
+struct Build {
+    #[cfg(not(target_os = "wasi"))]
+    child: std::process::Child,
+}
+
+impl Build {
+    fn finished(&mut self) -> bool {
+        #[cfg(not(target_os = "wasi"))]
+        return matches!(self.child.try_wait(), Ok(Some(_)));
+        #[cfg(target_os = "wasi")]
+        true
+    }
+
+    fn wait(&mut self) {
+        #[cfg(not(target_os = "wasi"))]
+        let _ = self.child.wait();
+    }
+
+    /// Passes `sig` on to the build and waits for it to end.
+    fn stop(&mut self, sig: i32) {
+        #[cfg(not(target_os = "wasi"))]
+        {
+            unsafe {
+                libc::kill(self.child.id() as libc::pid_t, sig);
+            }
+            let _ = self.child.wait();
+        }
+        #[cfg(target_os = "wasi")]
+        let _ = sig;
     }
 }
 
@@ -35,8 +72,7 @@ pub struct WatchOptions {
     pub detail: Option<String>,
 }
 
-fn spawn(file: &str, opts: &WatchOptions) -> Option<Child> {
-    let exe = std::env::current_exe().ok()?;
+fn spawn(file: &str, opts: &WatchOptions) -> Option<Build> {
     let mut args: Vec<String> = Vec::new();
     if let Some(d) = &opts.detail {
         args.push("--detail".into());
@@ -51,15 +87,24 @@ fn spawn(file: &str, opts: &WatchOptions) -> Option<Child> {
         args.push("--icons-specifier".into());
         args.push(i.clone());
     }
-    Command::new(exe).args(args).spawn().ok()
+    #[cfg(not(target_os = "wasi"))]
+    {
+        let exe = crate::host::process::current_exe().ok()?;
+        std::process::Command::new(exe).args(args).spawn().ok().map(|child| Build { child })
+    }
+    #[cfg(target_os = "wasi")]
+    {
+        let cmd = crate::host::process::Command { program: "", args: &args, cwd: None, env: &[], timeout: None, inherit_output: true };
+        crate::host::process::run_self(&cmd).ok().map(|_| Build {})
+    }
 }
 
 /// What a change looks like from outside: identity, size and mtime of the
 /// file, read through its directory (an editor's rename-save replaces it).
 fn stamp(path: &str) -> Option<(u64, u64, SystemTime)> {
-    use std::os::unix::fs::MetadataExt;
     let m = std::fs::metadata(path).ok()?;
-    Some((m.ino(), m.len(), m.modified().ok()?))
+    let (_, ino) = crate::host::fs::identity(path).ok()?;
+    Some((ino, m.len(), m.modified().ok()?))
 }
 
 pub fn run(cwd: &str, files: &[String], opts: &WatchOptions) {
@@ -72,22 +117,19 @@ pub fn run(cwd: &str, files: &[String], opts: &WatchOptions) {
     install_handlers();
     for (file, _) in &entries {
         if let Some(mut c) = spawn(file, opts) {
-            let _ = c.wait();
+            c.wait();
         }
     }
     let mut stamps: Vec<Option<(u64, u64, SystemTime)>> = entries.iter().map(|e| stamp(&e.1)).collect();
     let mut debounce: Vec<Option<Instant>> = vec![None; entries.len()];
     let mut queued: Vec<usize> = Vec::new();
-    let mut child: Option<Child> = None;
+    let mut child: Option<Build> = None;
     say(&watching);
     loop {
         let sig = SIGNAL.load(Ordering::SeqCst);
         if sig != 0 {
             if let Some(c) = child.as_mut() {
-                unsafe {
-                    libc::kill(c.id() as libc::pid_t, sig);
-                }
-                let _ = c.wait();
+                c.stop(sig);
             }
             say("\nStopped watching.");
             return;
@@ -115,7 +157,7 @@ pub fn run(cwd: &str, files: &[String], opts: &WatchOptions) {
             }
         }
         if let Some(c) = child.as_mut() {
-            if let Ok(Some(_)) = c.try_wait() {
+            if c.finished() {
                 child = None;
                 say(&watching);
             }

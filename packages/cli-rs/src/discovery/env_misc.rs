@@ -67,7 +67,7 @@ fn write_settings(next: Map<String, Value>, config_dir: Option<&str>) -> bool {
     let file = settings_file(config_dir);
     let ok = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(np::dirname(&file))?;
-        let tmp = format!("{file}.{}.tmp", std::process::id());
+        let tmp = format!("{file}.{}.tmp", crate::host::process::id());
         std::fs::write(&tmp, format!("{}\n", crate::json::stringify(&Value::Object(next), 2)))?;
         std::fs::rename(&tmp, &file)
     })();
@@ -115,7 +115,7 @@ pub fn unsupported_node_message(v: &str, minimum: &str) -> String {
 pub fn publish_new_file(temporary: &str, destination: &str) -> std::io::Result<()> {
     match std::fs::hard_link(temporary, destination) {
         Ok(()) => Ok(()),
-        Err(e) if matches!(e.raw_os_error(), Some(1) | Some(18)) => {
+        Err(e) if matches!(e.raw_os_error(), Some(libc::EPERM) | Some(libc::EXDEV)) => {
             use std::io::Write;
             let bytes = std::fs::read(temporary)?;
             let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(destination)?;

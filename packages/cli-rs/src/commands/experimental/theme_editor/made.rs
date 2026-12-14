@@ -88,7 +88,7 @@ pub fn made_theme(ctx: &Ctx, name: &str, data: &mut ThemeData, given: &super::ne
     std::fs::create_dir_all(&f.dir).map_err(|e| files::io_fail(&e, &f.dir))?;
     let marker = f.dir.join(NEW_MARKER);
     let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-    files::write_whole(&marker, format!("{{\"pid\":{},\"started\":{started}}}", std::process::id()))?;
+    files::write_whole(&marker, format!("{{\"pid\":{},\"started\":{started}}}", crate::host::process::id()))?;
     let r = match commit_new_theme(ctx, name, data) {
         Ok(r) => r,
         Err(e) => {

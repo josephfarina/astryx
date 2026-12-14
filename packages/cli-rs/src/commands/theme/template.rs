@@ -195,9 +195,8 @@ pub fn theme_template(cli_root: &Path, cwd: &str, typed: Option<&str>, overwrite
     // on disk.
     let folder = fsutil::basename(&real_dir).to_lowercase();
     let same_file = |other: &str| {
-        use std::os::unix::fs::MetadataExt;
-        match (std::fs::metadata(&resolved), std::fs::metadata(other)) {
-            (Ok(a), Ok(b)) => a.ino() == b.ino() && a.dev() == b.dev(),
+        match (crate::host::fs::identity(&resolved), crate::host::fs::identity(other)) {
+            (Ok(a), Ok(b)) => a == b,
             _ => false,
         }
     };

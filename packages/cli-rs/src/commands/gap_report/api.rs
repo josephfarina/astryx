@@ -3,9 +3,7 @@
 //! owner's issues URL.
 
 use crate::json::{Map, Value};
-use std::io::Read;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub const CORE_PACKAGE: &str = "@astryxdesign/core";
 pub const DEFAULT_ISSUES_URL: &str = "https://github.com/meta/astryx/issues/new";
@@ -440,58 +438,27 @@ fn run_github(report: &RouteReport, repo: &str) -> DeliveryOutcome {
         url: None,
         message: Some("GitHub CLI could not create the routed issue. Install and authenticate gh, then retry.".into()),
     };
-    let child = Command::new("gh")
-        .args(["issue", "create", "--repo", repo, "--title", &title, "--body", &body])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn();
-    let Ok(mut child) = child else { return fail };
-    let mut stdout = child.stdout.take().unwrap();
-    let mut stderr = child.stderr.take().unwrap();
-    let out_t = std::thread::spawn(move || {
-        let mut b = Vec::new();
-        let _ = stdout.read_to_end(&mut b);
-        b
-    });
-    let err_t = std::thread::spawn(move || {
-        let mut b = Vec::new();
-        let _ = stderr.read_to_end(&mut b);
-    });
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(s)) => break Some(s),
-            Ok(None) if start.elapsed() < HANDLER_TIMEOUT => std::thread::sleep(Duration::from_millis(10)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-        }
-    };
-    let out = out_t.join().unwrap_or_default();
-    let _ = err_t.join();
-    match status {
-        Some(s) if s.success() => {
-            let text = String::from_utf8_lossy(&out);
-            let value = js_trim(&text).to_string();
-            let is_url = {
-                let l = value.to_ascii_lowercase();
-                (l.starts_with("https://") || l.starts_with("http://")) && value.len() > 8
-            };
-            let url = if is_url { Some(value.clone()) } else { None };
-            let message = if url.is_some() {
-                "Gap report filed.".to_string()
-            } else if value.is_empty() {
-                "Gap report filed.".to_string()
-            } else {
-                value
-            };
-            DeliveryOutcome { status: "filed".into(), url, message: Some(message) }
-        }
-        _ => fail,
+    let args: Vec<String> = ["issue", "create", "--repo", repo, "--title", &title, "--body", &body].map(String::from).into();
+    let cmd = crate::host::process::Command { program: "gh", args: &args, cwd: None, env: &[], timeout: Some(HANDLER_TIMEOUT), inherit_output: false };
+    let Ok(out) = crate::host::process::run(&cmd) else { return fail };
+    if !out.success() {
+        return fail;
     }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let value = js_trim(&text).to_string();
+    let is_url = {
+        let l = value.to_ascii_lowercase();
+        (l.starts_with("https://") || l.starts_with("http://")) && value.len() > 8
+    };
+    let url = if is_url { Some(value.clone()) } else { None };
+    let message = if url.is_some() {
+        "Gap report filed.".to_string()
+    } else if value.is_empty() {
+        "Gap report filed.".to_string()
+    } else {
+        value
+    };
+    DeliveryOutcome { status: "filed".into(), url, message: Some(message) }
 }
 
 fn deliver_to_issues_url(issues_url: &str, report: &RouteReport, confirm: bool) -> Delivery {

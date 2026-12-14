@@ -123,6 +123,13 @@ transpiles for it): the clone loads modules without jiti.
 - `run.mjs`: as above.
 - `bench.mjs --bin <astryx>`: times the JS CLI and the clone on a representative
   set of cases in the same sandbox and writes `bench.md`.
+- `runtime-bench.mjs --bin <astryx> --wasm-dir <dist> [--wasm-opt <wasm-opt>] [--runs 5]`:
+  compares the JS CLI, the native clone and the WebAssembly build under Node and
+  wasmtime (compiled each run, precompiled, and with wasmtime's compile cache):
+  download and install sizes, cold and warm times, and peak memory, in the same
+  sandbox. With `--wasm-opt` it also optimizes the module (`-Oz`, `-O3`) and checks
+  that each optimized module prints the same output. Writes `runtime-bench.json`
+  and `runtime-bench.md` (the file header lists the dist layout).
 - `stress.mjs --bin <astryx> --command <file> [--case ids] [--runs 300 | --per-case n] [--jobs 64]`:
   runs cases many times in parallel to catch hangs and flaky output under load,
   each run compared with its golden as `run.mjs` compares it (files included);

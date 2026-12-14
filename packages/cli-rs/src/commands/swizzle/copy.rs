@@ -126,8 +126,8 @@ fn check_gh_cli() -> bool {
         let d = if dir.is_empty() { "." } else { dir };
         let f = p::join2(d, "gh");
         if let Ok(m) = std::fs::metadata(&f) {
-            use std::os::unix::fs::PermissionsExt;
-            if m.is_file() && m.permissions().mode() & 0o111 != 0 {
+            // WASI keeps no permission bits: there a file on the path counts.
+            if m.is_file() && crate::host::fs::mode(&m).is_none_or(|mode| mode & 0o111 != 0) {
                 return true;
             }
         }
@@ -524,7 +524,7 @@ fn js_rm_rf(path: &str) -> Result<(), String> {
             let _ = if m.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
             Ok(())
         }
-        Err(e) if e.raw_os_error() == Some(20) => Err(format!("ENOTDIR: not a directory, unlink '{path}'")),
+        Err(e) if e.raw_os_error() == Some(libc::ENOTDIR) => Err(format!("ENOTDIR: not a directory, unlink '{path}'")),
         Err(_) => Ok(()),
     }
 }
@@ -588,14 +588,14 @@ fn undo_copy(written: &[(String, Option<Vec<u8>>)]) -> Vec<String> {
 
 fn errno_name(e: &std::io::Error) -> Option<&'static str> {
     Some(match e.raw_os_error()? {
-        1 => "EPERM",
-        2 => "ENOENT",
-        13 => "EACCES",
-        17 => "EEXIST",
-        20 => "ENOTDIR",
-        21 => "EISDIR",
-        28 => "ENOSPC",
-        30 => "EROFS",
+        libc::EPERM => "EPERM",
+        libc::ENOENT => "ENOENT",
+        libc::EACCES => "EACCES",
+        libc::EEXIST => "EEXIST",
+        libc::ENOTDIR => "ENOTDIR",
+        libc::EISDIR => "EISDIR",
+        libc::ENOSPC => "ENOSPC",
+        libc::EROFS => "EROFS",
         _ => return None,
     })
 }

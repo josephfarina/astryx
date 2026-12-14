@@ -40,7 +40,7 @@ fn assert_writable(project_dir: &str, file: &str) -> Result<(), ConfigWriteError
 }
 
 fn write_atomically(file: &str, text: &str) -> Result<(), ConfigWriteError> {
-    let tmp = np::join2(&np::dirname(file), &format!(".{}.tmp-{}", np::basename(file), std::process::id()));
+    let tmp = np::join2(&np::dirname(file), &format!(".{}.tmp-{}", np::basename(file), crate::host::process::id()));
     if let Err(e) = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, file)) {
         let _ = std::fs::remove_file(&tmp);
         return Err(plain(e.to_string()));

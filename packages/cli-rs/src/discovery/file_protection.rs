@@ -624,7 +624,7 @@ fn node_fs_message(e: &std::io::Error, syscall: &str, path: &str) -> String {
     let code = match e.kind() {
         std::io::ErrorKind::NotFound => "ENOENT: no such file or directory",
         std::io::ErrorKind::PermissionDenied => "EACCES: permission denied",
-        _ if e.raw_os_error() == Some(21) => "EISDIR: illegal operation on a directory",
+        _ if e.raw_os_error() == Some(libc::EISDIR) => "EISDIR: illegal operation on a directory",
         _ => "EIO: i/o error",
     };
     format!("{code}, {syscall} '{path}'")
@@ -736,7 +736,7 @@ impl FileProtectionResolver {
                 }
                 Ok(_) => {}
                 Err(e) => {
-                    if current == abs && (e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(20)) {
+                    if current == abs && (e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ENOTDIR)) {
                         break;
                     }
                     return Err(ProtectionSourceError::new(&rel, &node_fs_message(&e, "lstat", &current)));

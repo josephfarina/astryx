@@ -350,8 +350,8 @@ fn sweep_temps(dir: &str) {
                 continue;
             }
             let pid: i64 = pid.parse().unwrap_or(0);
-            let alive = pid as u32 == std::process::id() || std::path::Path::new(&format!("/proc/{pid}")).exists();
-            if !alive || pid as u32 == std::process::id() {
+            let alive = pid as u32 == crate::host::process::id() || std::path::Path::new(&format!("/proc/{pid}")).exists();
+            if !alive || pid as u32 == crate::host::process::id() {
                 let _ = std::fs::remove_file(np::join2(&folder, &name));
             }
         }

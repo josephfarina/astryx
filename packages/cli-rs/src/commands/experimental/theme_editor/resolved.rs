@@ -108,7 +108,7 @@ fn non_text_token(ctx: &Ctx, kinds: &Value, tokens: &Value) -> Option<String> {
 pub fn resolved_tokens(ctx: &Ctx, slug: &str) -> R<Resolved> {
     let f = theme_files(&ctx.project.cwd, slug);
     let source = std::fs::read_to_string(&f.js).map_err(|e| plain(e.to_string()))?;
-    let name = format!(".{slug}.load-{}-{}.mjs", std::process::id(), super::parts::random_suffix());
+    let name = format!(".{slug}.load-{}-{}.mjs", crate::host::process::id(), super::parts::random_suffix());
     let code = jsr::replace(r"//.*$", "gm", &jsr::replace(r"/\*[\s\S]*?\*/", "g", &source, ""), "");
     let local = jsr::test(r#"^\s*(import|export)\b[^;]*\bfrom\s+['"]\.\.?/"#, "m", &code);
     if local {

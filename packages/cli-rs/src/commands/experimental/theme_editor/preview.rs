@@ -331,7 +331,7 @@ fn cached_component_items(project: &ThemeProject, group: Option<&str>) -> Vec<Va
             let made = crate::json::stringify(&super::jsv::json_view(&Value::Array(component_items(project, group))), 0);
             kept.insert(at.clone(), made);
             let _ = std::fs::create_dir_all(&cache);
-            let part = PathBuf::from(format!("{}.{}-{}", file.display(), std::process::id(), super::parts::random_suffix()));
+            let part = PathBuf::from(format!("{}.{}-{}", file.display(), crate::host::process::id(), super::parts::random_suffix()));
             let body = format!(
                 "{{\"itemsKey\":{},\"coreKey\":{},\"groups\":{{{}}}}}",
                 crate::json::stringify(&s(&items_key), 0),

@@ -69,7 +69,6 @@ pub fn json_view(v: &Value) -> Value {
 /// `${st.mtimeMs}`: a file's modification time in milliseconds, as Node
 /// gives it and JS prints it.
 pub fn mtime_ms_text(st: &std::fs::Metadata) -> String {
-    use std::os::unix::fs::MetadataExt;
-    let ms = st.mtime() as f64 * 1e3 + st.mtime_nsec() as f64 / 1e6;
+    let ms = crate::host::fs::mtime_ms(st);
     crate::json::js_number_to_string(ms)
 }

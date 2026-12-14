@@ -97,6 +97,77 @@ fn now_ms() -> f64 {
     CLOCK.with(|c| c.get())
 }
 
+/// A thread's JavaScript world: its engine and the loader state beside it.
+struct World {
+    engine: Option<std::mem::ManuallyDrop<Engine>>,
+    capture: Option<Vec<u8>>,
+    console: Option<Vec<(String, String)>>,
+    loaded: Option<Vec<PathBuf>>,
+    virtual_ids: u64,
+    generations: u32,
+    overrides: Vec<(PathBuf, String)>,
+    call_flavor: Option<Flavor>,
+    timers_loaded: bool,
+    missing: HashMap<String, String>,
+    exit: Option<i32>,
+    clock: f64,
+    math: Vec<(&'static str, super::MathFn)>,
+    loader: Option<Rc<Loader>>,
+}
+
+impl World {
+    /// This thread's world, leaving in its place the empty one a new thread
+    /// starts with.
+    fn take() -> World {
+        World {
+            engine: ENGINE.with(|c| c.borrow_mut().take()),
+            capture: CAPTURE.with(|c| c.borrow_mut().take()),
+            console: CONSOLE.with(|c| c.borrow_mut().take()),
+            loaded: LOADED.with(|c| c.borrow_mut().take()),
+            virtual_ids: VIRTUAL_IDS.with(|c| c.replace(0)),
+            generations: GENERATIONS.with(|c| c.replace(0)),
+            overrides: OVERRIDES.with(|c| std::mem::take(&mut *c.borrow_mut())),
+            call_flavor: CALL_FLAVOR.with(|c| c.take()),
+            timers_loaded: TIMERS_LOADED.with(|c| c.replace(false)),
+            missing: MISSING.with(|c| std::mem::take(&mut *c.borrow_mut())),
+            exit: EXIT.with(|c| c.take()),
+            clock: CLOCK.with(|c| c.replace(0.0)),
+            math: MATH.with(|c| std::mem::take(&mut *c.borrow_mut())),
+            loader: LOADER.with(|c| c.borrow_mut().take()),
+        }
+    }
+
+    /// Makes `self` this thread's world again.
+    fn put(self) {
+        ENGINE.with(|c| *c.borrow_mut() = self.engine);
+        CAPTURE.with(|c| *c.borrow_mut() = self.capture);
+        CONSOLE.with(|c| *c.borrow_mut() = self.console);
+        LOADED.with(|c| *c.borrow_mut() = self.loaded);
+        VIRTUAL_IDS.with(|c| c.set(self.virtual_ids));
+        GENERATIONS.with(|c| c.set(self.generations));
+        OVERRIDES.with(|c| *c.borrow_mut() = self.overrides);
+        CALL_FLAVOR.with(|c| c.set(self.call_flavor));
+        TIMERS_LOADED.with(|c| c.set(self.timers_loaded));
+        MISSING.with(|c| *c.borrow_mut() = self.missing);
+        EXIT.with(|c| c.set(self.exit));
+        CLOCK.with(|c| c.set(self.clock));
+        MATH.with(|c| *c.borrow_mut() = self.math);
+        LOADER.with(|c| *c.borrow_mut() = self.loader);
+    }
+}
+
+/// Runs `f` in a JavaScript world of its own, as code on a new thread runs:
+/// a fresh engine and loader state, so no module, global or counter of
+/// earlier code reaches it; this thread's world comes back after. The engine
+/// `f` used is kept, never dropped, as a finished thread's engine is.
+pub fn with_own_world<R>(f: impl FnOnce() -> R) -> R {
+    let mine = World::take();
+    let r = f();
+    drop(World::take());
+    mine.put();
+    r
+}
+
 pub fn with_engine<R>(f: impl FnOnce(&mut Engine) -> R) -> R {
     ENGINE.with(|cell| {
         let mut slot = cell.borrow_mut();
@@ -367,7 +438,7 @@ fn typeless_warning(path: &Path) {
     if first {
         eprint!(
             "(node:{}) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://{} is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to {}.\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
-            std::process::id(),
+            crate::host::process::id(),
             path.display(),
             pkg.display()
         );
@@ -2044,8 +2115,8 @@ fn io_error_obj(e: &std::io::Error, ctx: &mut Context) -> JsValue {
     let code = match e.kind() {
         std::io::ErrorKind::NotFound => "ENOENT",
         std::io::ErrorKind::PermissionDenied => "EACCES",
-        _ if e.raw_os_error() == Some(21) => "EISDIR",
-        _ if e.raw_os_error() == Some(20) => "ENOTDIR",
+        _ if e.raw_os_error() == Some(libc::EISDIR) => "EISDIR",
+        _ if e.raw_os_error() == Some(libc::ENOTDIR) => "ENOTDIR",
         _ => "EIO",
     };
     let message = match code {

@@ -671,15 +671,17 @@ fn untracked_ignored(root: &str, target: &str, rel: &str) -> Option<bool> {
     } else {
         return None;
     };
-    let out = std::process::Command::new(cmd)
-        .args(&args)
-        .arg(rel)
-        .current_dir(target)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    let code = out.status.code();
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).chain([rel.to_string()]).collect();
+    let out = crate::host::process::run(&crate::host::process::Command {
+        program: cmd,
+        args: &args,
+        cwd: Some(target),
+        env: &[],
+        timeout: None,
+        inherit_output: false,
+    })
+    .ok()?;
+    let code = out.code;
     if by_exit {
         return match code {
             Some(0) => Some(true),

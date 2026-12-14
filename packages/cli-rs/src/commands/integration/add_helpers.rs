@@ -94,7 +94,7 @@ fn canonical_path(target: &Path, hops: usize) -> Result<PathBuf, ()> {
     }
     match fs::symlink_metadata(target) {
         Err(e) => {
-            let missing = e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(20);
+            let missing = e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ENOTDIR);
             if !missing {
                 return Err(());
             }

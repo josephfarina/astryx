@@ -242,7 +242,7 @@ fn read_head(file: &str) -> String {
 
 /// `isCliOneOff()`: never, for the clone's own binary path; kept for parity.
 pub fn is_cli_one_off() -> bool {
-    let entry = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let entry = crate::host::process::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     first_match(r"\/_npx\/|\/dlx[-/]|\/\.bun\/install\/cache\/|\/bunx-", &entry, "").is_some()
 }
 

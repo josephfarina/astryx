@@ -6,7 +6,6 @@
 
 use super::assets::Fetched;
 use std::collections::HashMap;
-use std::io::Read;
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -93,25 +92,24 @@ enum Outcome {
 /// One GET, following same-scheme redirects with no credentials, read to its
 /// end or to the size limit. Sends on `answered` when headers arrive.
 fn request(href: &str, deadline: Instant, answered: &mpsc::Sender<()>) -> Outcome {
-    let agent = ureq::AgentBuilder::new().redirects(0).timeout(deadline.saturating_duration_since(Instant::now())).build();
+    let max = super::page::MAX_ASSET_BYTES;
+    let timeout = deadline.saturating_duration_since(Instant::now());
     let mut url = href.to_string();
     let mut redirects = 0;
     loop {
-        let result = agent.get(&url).set("accept", "image/*").call();
-        let response = match result {
+        let req = crate::host::net::Request { url: &url, headers: &[("accept", "image/*")], timeout, redirects: 0, max_body: max + 1 };
+        // The status and headers count as an answer, before the body arrives.
+        let response = match crate::host::net::get(&req, &mut || {
+            let _ = answered.send(());
+        }) {
             Ok(r) => r,
-            Err(ureq::Error::Status(_, r)) => r,
-            Err(ureq::Error::Transport(t)) => {
-                let timed_out = Instant::now() >= deadline || matches!(t.kind(), ureq::ErrorKind::Io) && t.to_string().contains("timed out");
-                return Outcome::NoAnswer { timed_out };
-            }
+            Err(e) => return Outcome::NoAnswer { timed_out: Instant::now() >= deadline || e == crate::host::net::Error::Timeout },
         };
-        let status = response.status();
+        let status = response.status;
         if (300..400).contains(&status) && redirects < MOST_REDIRECTS {
             if let Some(location) = response.header("location") {
                 let base = url::Url::parse(&url).ok();
                 let next = base.as_ref().and_then(|b| b.join(location).ok());
-                let _ = answered.send(());
                 let Some(next) = next else { return Outcome::Answer(Fetched::Failed { reason: "it moved to an address that is not valid".into(), answered: false }) };
                 if !next.username().is_empty() || next.password().is_some() {
                     return Outcome::Answer(Fetched::Failed { reason: "it moved to an address that holds a user name or password, which a render never sends".into(), answered: false });
@@ -124,7 +122,6 @@ fn request(href: &str, deadline: Instant, answered: &mpsc::Sender<()>) -> Outcom
                 continue;
             }
         }
-        let _ = answered.send(());
         if !(200..300).contains(&status) {
             return Outcome::Answer(Fetched::Failed { reason: format!("the server answered {status}"), answered: false });
         }
@@ -132,15 +129,13 @@ fn request(href: &str, deadline: Instant, answered: &mpsc::Sender<()>) -> Outcom
         if !kind.starts_with("image/") {
             return Outcome::Answer(Fetched::Failed { reason: "not an image".into(), answered: true });
         }
-        let max = super::page::MAX_ASSET_BYTES;
         if response.header("content-length").and_then(|l| l.trim().parse::<f64>().ok()).map_or(false, |l| l > max as f64) {
             return Outcome::Answer(Fetched::Failed { reason: too_big(), answered: false });
         }
-        let mut bytes = vec![];
-        let mut reader = response.into_reader().take(max + 1);
-        if reader.read_to_end(&mut bytes).is_err() {
+        if response.body_error.is_some() {
             return Outcome::Cut { timed_out: Instant::now() >= deadline };
         }
+        let bytes = response.body;
         if bytes.len() as u64 > max {
             return Outcome::Answer(Fetched::Failed { reason: too_big(), answered: false });
         }
@@ -170,43 +165,31 @@ impl RemoteImages {
         self.asked.extend(wanted.iter().cloned());
         let started = *self.started.get_or_insert_with(Instant::now);
         let budget_end = started + Duration::from_millis(REMOTE_IMAGES_BUDGET_MS);
-        let queue = Arc::new(Mutex::new((0usize, wanted.clone())));
+        let next = Mutex::new(0usize);
         let (tx, rx) = mpsc::channel::<(String, Fetched)>();
-        let workers = AT_ONCE.min(wanted.len());
-        let mut handles = vec![];
-        for _ in 0..workers {
-            let queue = Arc::clone(&queue);
-            let tx = tx.clone();
-            let state = Arc::clone(&self.state);
-            handles.push(std::thread::spawn(move || loop {
-                {
-                    // With no answer yet and one gone unanswered, wait for
-                    // every request in flight before asking for more.
-                    let (lock, cv) = &*state;
-                    let mut s = lock.lock().unwrap();
-                    while s.answered == 0 && s.unanswered > 0 && s.in_flight > 0 {
-                        s = cv.wait(s).unwrap();
-                    }
+        let state = &self.state;
+        crate::host::threads::workers(AT_ONCE.min(wanted.len()), || loop {
+            {
+                // With no answer yet and one gone unanswered, wait for
+                // every request in flight before asking for more.
+                let (lock, cv) = &**state;
+                let mut s = lock.lock().unwrap();
+                while s.answered == 0 && s.unanswered > 0 && s.in_flight > 0 {
+                    s = cv.wait(s).unwrap();
                 }
-                let url = {
-                    let mut q = queue.lock().unwrap();
-                    if q.0 >= q.1.len() {
-                        return;
-                    }
-                    let u = q.1[q.0].clone();
-                    q.0 += 1;
-                    u
-                };
-                let answer = one(&url, budget_end, &state);
-                let _ = tx.send((url, answer));
-            }));
-        }
+            }
+            let url = {
+                let mut i = next.lock().unwrap();
+                let Some(u) = wanted.get(*i) else { return };
+                *i += 1;
+                u.clone()
+            };
+            let answer = one(&url, budget_end, state);
+            let _ = tx.send((url, answer));
+        });
         drop(tx);
         for (url, answer) in rx {
             self.results.insert(url, answer);
-        }
-        for h in handles {
-            let _ = h.join();
         }
     }
 
@@ -252,21 +235,27 @@ fn one(url: &str, budget_end: Instant, state: &Arc<(Mutex<State>, Condvar)>) -> 
     let answer_by = (now + Duration::from_millis(REMOTE_IMAGE_ANSWER_MS)).min(deadline);
     let href = parsed.to_string();
     let (answered_tx, answered_rx) = mpsc::channel::<()>();
-    let (done_tx, done_rx) = mpsc::channel::<Outcome>();
-    std::thread::spawn(move || {
-        let _ = done_tx.send(request(&href, deadline, &answered_tx));
-    });
-    // The first answer must come in time; then the whole image.
-    let got_answer = match answered_rx.recv_timeout(answer_by.saturating_duration_since(Instant::now())) {
-        Ok(()) => true,
-        Err(mpsc::RecvTimeoutError::Disconnected) => false,
-        Err(mpsc::RecvTimeoutError::Timeout) => false,
-    };
-    let outcome = if got_answer || Instant::now() < answer_by {
-        done_rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).unwrap_or(if got_answer { Outcome::Cut { timed_out: true } } else { Outcome::NoAnswer { timed_out: true } })
+    let outcome = if crate::host::threads::SUPPORTED {
+        let (done_tx, done_rx) = mpsc::channel::<Outcome>();
+        std::thread::spawn(move || {
+            let _ = done_tx.send(request(&href, deadline, &answered_tx));
+        });
+        // The first answer must come in time; then the whole image.
+        let got_answer = match answered_rx.recv_timeout(answer_by.saturating_duration_since(Instant::now())) {
+            Ok(()) => true,
+            Err(mpsc::RecvTimeoutError::Disconnected) => false,
+            Err(mpsc::RecvTimeoutError::Timeout) => false,
+        };
+        if got_answer || Instant::now() < answer_by {
+            done_rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).unwrap_or(if got_answer { Outcome::Cut { timed_out: true } } else { Outcome::NoAnswer { timed_out: true } })
+        } else {
+            // The request may still have failed by itself just now.
+            done_rx.try_recv().unwrap_or(Outcome::NoAnswer { timed_out: true })
+        }
     } else {
-        // The request may still have failed by itself just now.
-        done_rx.try_recv().unwrap_or(Outcome::NoAnswer { timed_out: true })
+        // No threads: the request runs here, bounded by its deadline only.
+        let _ = answer_by;
+        request(&href, deadline, &answered_tx)
     };
     let late = Instant::now() >= budget_end;
     let answer_secs = REMOTE_IMAGE_ANSWER_MS.min(REMOTE_IMAGE_TIMEOUT_MS) as f64 / 1000.0;
