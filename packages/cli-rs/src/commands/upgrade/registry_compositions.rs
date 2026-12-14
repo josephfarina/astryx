@@ -46,20 +46,20 @@ pub struct HttpFetcher;
 
 impl Fetcher for HttpFetcher {
     fn fetch(&self, url: &str) -> Result<FetchResponse, String> {
-        use std::io::Read;
-        let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(15)).redirects(0).build();
-        let resp = match agent.get(url).set("accept", "application/json").call() {
-            Ok(r) => r,
-            Err(ureq::Error::Status(_, r)) => r,
-            Err(ureq::Error::Transport(t)) => {
-                let timed_out = std::error::Error::source(&t)
-                    .and_then(|e| e.downcast_ref::<std::io::Error>())
-                    .map(|e| matches!(e.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock))
-                    .unwrap_or(false);
-                return Err(if timed_out { "The operation was aborted due to timeout".into() } else { "fetch failed".into() });
-            }
+        use crate::host::net;
+        let req = net::Request {
+            url,
+            headers: &[("accept", "application/json")],
+            timeout: std::time::Duration::from_secs(15),
+            redirects: 0,
+            max_body: MAX_ITEM_BYTES as u64 + 1,
         };
-        let status = resp.status();
+        let resp = match net::get(&req, &mut || {}) {
+            Ok(r) => r,
+            Err(net::Error::Timeout) => return Err("The operation was aborted due to timeout".into()),
+            Err(net::Error::Failed) => return Err("fetch failed".into()),
+        };
+        let status = resp.status;
         if (300..400).contains(&status) {
             return Err("fetch failed".into());
         }
@@ -68,7 +68,10 @@ impl Fetcher for HttpFetcher {
         if status >= 200 && status < 300 {
             let declared = content_length.as_deref().map(js_number).unwrap_or(0.0);
             if !(declared.is_finite() && declared > MAX_ITEM_BYTES as f64) {
-                resp.into_reader().take(MAX_ITEM_BYTES as u64 + 1).read_to_end(&mut body).map_err(|_| "fetch failed".to_string())?;
+                if resp.body_error.is_some() {
+                    return Err("fetch failed".into());
+                }
+                body = resp.body;
             }
         }
         Ok(FetchResponse { status, content_length, body })
@@ -154,18 +157,17 @@ fn temp_suffix() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    format!("{:08x}-{:04x}-4{:03x}-8{:03x}-{:012x}", (t & 0xffff_ffff) as u32, std::process::id() & 0xffff, N.fetch_add(1, Ordering::Relaxed) & 0xfff, (t >> 32) & 0xfff, (t >> 44) & 0xffff_ffff_ffff)
+    format!("{:08x}-{:04x}-4{:03x}-8{:03x}-{:012x}", (t & 0xffff_ffff) as u32, crate::host::process::id() & 0xffff, N.fetch_add(1, Ordering::Relaxed) & 0xfff, (t >> 32) & 0xfff, (t >> 44) & 0xffff_ffff_ffff)
 }
 
 /// `atomicWrite(filePath, content)`
 fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
     let tmp = PathBuf::from(format!("{}.astryx-tmp-{}", s(path), temp_suffix()));
-    let mode = std::fs::symlink_metadata(path).ok().filter(|m| !m.file_type().is_symlink()).map(|m| m.permissions().mode());
+    let mode = std::fs::symlink_metadata(path).ok().filter(|m| !m.file_type().is_symlink()).and_then(|m| crate::host::fs::mode(&m));
     let result = (|| {
         std::fs::write(&tmp, content).map_err(|e| io_message(&e, "open", &tmp))?;
         if let Some(m) = mode {
-            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(m)).map_err(|e| io_message(&e, "chmod", &tmp))?;
+            crate::host::fs::set_mode(&tmp, m).map_err(|e| io_message(&e, "chmod", &tmp))?;
         }
         std::fs::rename(&tmp, path).map_err(|e| format!("{} -> '{}'", io_message(&e, "rename", &tmp), s(path)))
     })();
@@ -781,17 +783,13 @@ pub fn reconcile_registry_compositions(apply: bool, path: Option<&str>, ctx: &Ct
     // Plan with at most FETCH_CONCURRENCY receipts in flight, keeping order.
     let next = std::sync::atomic::AtomicUsize::new(0);
     let results: std::sync::Mutex<Vec<Option<Plan>>> = std::sync::Mutex::new(vec![None; receipts.len()]);
-    std::thread::scope(|scope| {
-        for _ in 0..FETCH_CONCURRENCY.min(receipts.len()) {
-            scope.spawn(|| loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                if i >= receipts.len() {
-                    break;
-                }
-                let plan = plan_receipt(&receipts[i], &root, &display, ctx);
-                results.lock().unwrap()[i] = Some(plan);
-            });
+    crate::host::threads::workers(FETCH_CONCURRENCY.min(receipts.len()), || loop {
+        let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if i >= receipts.len() {
+            break;
         }
+        let plan = plan_receipt(&receipts[i], &root, &display, ctx);
+        results.lock().unwrap()[i] = Some(plan);
     });
     let plans: Vec<Plan> = results.into_inner().unwrap().into_iter().map(|p| p.unwrap_or_default()).collect();
 

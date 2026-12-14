@@ -291,7 +291,7 @@ fn render_to_file(cwd: &str, input: &str, output: &str, title: Option<&str>, abs
             }
         }
     }
-    let existing_mode = std::fs::metadata(output).ok().map(|m| std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o7777);
+    let existing_mode = std::fs::metadata(output).ok().and_then(|m| crate::host::fs::mode(&m));
     write_output(output, rendered.html.as_bytes(), cwd, existing_mode)?;
     let written = std::fs::read_to_string(output).unwrap_or_default();
     let mut d = Map::new();
@@ -647,11 +647,11 @@ fn write_output(file: &str, content: &[u8], cwd: &str, mode: Option<u32>) -> Res
     if std::fs::metadata(file).map(|m| m.is_dir()).unwrap_or(false) {
         return Err(fail(format!("EISDIR: illegal operation on a directory, open '{file}'")));
     }
-    let temporary = np::join2(&parent, &format!(".{}.tmp-{}", np::basename(file), std::process::id()));
+    let temporary = np::join2(&parent, &format!(".{}.tmp-{}", np::basename(file), crate::host::process::id()));
     let result = (|| -> std::io::Result<()> {
         std::fs::write(&temporary, content)?;
         if let Some(m) = mode {
-            std::fs::set_permissions(&temporary, std::os::unix::fs::PermissionsExt::from_mode(m))?;
+            crate::host::fs::set_mode(&temporary, m)?;
         }
         std::fs::rename(&temporary, file)
     })();

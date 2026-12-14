@@ -552,7 +552,7 @@ fn write_saved_copy(file: &std::path::Path, catalog: &Value) {
     let mut m = Map::new();
     m.insert("savedAt".into(), now_iso().into());
     m.insert("catalog".into(), catalog.clone());
-    let tmp = format!("{}.{}.tmp", file.display(), std::process::id());
+    let tmp = format!("{}.{}.tmp", file.display(), crate::host::process::id());
     if std::fs::write(&tmp, crate::json::stringify(&Value::Object(m), 0)).is_ok() {
         let _ = std::fs::rename(&tmp, file);
     }

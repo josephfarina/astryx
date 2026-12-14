@@ -202,7 +202,7 @@ mod tests {
     }
 
     fn kit(themes: &[Value]) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("astryx-theme-catalog-rs-{}-{}", std::process::id(), themes.len()));
+        let root = std::env::temp_dir().join(format!("astryx-theme-catalog-rs-{}-{}", crate::host::process::id(), themes.len()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("themes")).unwrap();
         fs::write(root.join("package.json"), "{\"name\":\"@acme/kit\",\"version\":\"1.0.0\"}\n").unwrap();

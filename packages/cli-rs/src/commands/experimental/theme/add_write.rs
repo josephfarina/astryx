@@ -134,7 +134,7 @@ fn temp_for(file: &str) -> String {
             CHARS[((seed >> 33) % CHARS.len() as u64) as usize] as char
         })
         .collect();
-    np::join2(&np::dirname(file), &format!(".{}.astryx-{}-{tag}.tmp", np::basename(file), std::process::id()))
+    np::join2(&np::dirname(file), &format!(".{}.astryx-{}-{tag}.tmp", np::basename(file), crate::host::process::id()))
 }
 
 /// `commitPreview(cwd, dir, data, writes, deletes, again)`: every write

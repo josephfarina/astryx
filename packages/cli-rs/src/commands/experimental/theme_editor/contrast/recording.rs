@@ -120,7 +120,7 @@ fn replay(doc: &Value, dir: &std::path::Path, themes: &[&str]) -> (usize, Vec<St
 fn contrast_matches_the_recording() {
     let text = crate::zlib::inflate_raw(RECORDING, 16 << 20).expect("the recording inflates");
     let doc = crate::js::jsonparse::parse(std::str::from_utf8(&text).unwrap()).expect("the recording parses");
-    let dir = std::env::temp_dir().join(format!("contrast-recording-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("contrast-recording-{}", crate::host::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let calls = doc["calls"].as_array().unwrap();

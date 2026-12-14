@@ -86,24 +86,18 @@ fn doc_path_of(src_dir: &Path, comp: &str) -> Option<PathBuf> {
 /// on its own, so the order they finish in changes nothing).
 fn doc_views(paths: Vec<Option<PathBuf>>, doc_view: &(dyn Fn(&Path) -> Option<Value> + Sync)) -> Vec<Option<Value>> {
     let slots: Vec<std::sync::Mutex<Option<Value>>> = paths.iter().map(|_| std::sync::Mutex::new(None)).collect();
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8);
+    let threads = crate::host::threads::parallelism(4).clamp(1, 8);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let listings = crate::discovery::listing_cache::scope();
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            // The main thread's stack size: deep docs recurse in the engine.
-            let builder = std::thread::Builder::new().stack_size(8 << 20);
-            builder.spawn_scoped(scope, || {
-                listings.enter(|| loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some(path) = paths.get(i) else { break };
-                    if let Some(p) = path {
-                        *slots[i].lock().unwrap() = doc_view(p);
-                    }
-                })
-            })
-            .expect("spawn a doc reader");
-        }
+    // The main thread's stack size: deep docs recurse in the engine.
+    crate::host::threads::workers_with_stack(threads, Some(8 << 20), || {
+        listings.enter(|| loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(path) = paths.get(i) else { break };
+            if let Some(p) = path {
+                *slots[i].lock().unwrap() = doc_view(p);
+            }
+        })
     });
     slots.into_iter().map(|m| m.into_inner().unwrap()).collect()
 }

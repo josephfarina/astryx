@@ -8,7 +8,6 @@ use crate::json::{self, Map, Value};
 use indexmap::IndexMap;
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 
 pub const PALETTE_TYPESCRIPT_FORMAT_VERSION: &str = "palette-typescript-v1";
 pub const PALETTE_JSON_FORMAT_VERSION: &str = "palette-json-v1";
@@ -233,8 +232,8 @@ fn resolve_safe(target: &str, cwd: &str, label: &str) -> Result<String, ApiError
 }
 
 fn identity(path: &str) -> Result<Option<(u64, u64)>, ApiError> {
-    match fs::metadata(path) {
-        Ok(m) => Ok(Some((m.dev(), m.ino()))),
+    match crate::host::fs::identity(path) {
+        Ok(id) => Ok(Some(id)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(err(format!("Could not write palette candidate: {}", node_error_message(&e, "stat", path)), "ERR_WRITE_FAILED")),
     }
@@ -338,7 +337,7 @@ fn write_files_atomically(files: &[(String, String)], overwrite: bool) -> Result
 
 fn unique_suffix(i: usize) -> String {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    format!("{:x}-{}-{}", nanos, std::process::id(), i)
+    format!("{:x}-{}-{}", nanos, crate::host::process::id(), i)
 }
 
 pub struct GenerateOptions<'a> {

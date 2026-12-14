@@ -386,7 +386,7 @@ pub fn write_starter_app(cwd: &str, plan: &Plan, again: &dyn Fn(&str) -> String)
 /// `fs.mkdtempSync(path.join(parent, '.astryx-app-'))`.
 fn make_temp_dir(parent: &str) -> std::io::Result<String> {
     const CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let mut seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) ^ ((std::process::id() as u64) << 20);
+    let mut seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) ^ ((crate::host::process::id() as u64) << 20);
     for _ in 0..100 {
         let tag: String = (0..6)
             .map(|_| {

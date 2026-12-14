@@ -38,7 +38,7 @@ pub fn cli_root() -> &'static str {
                 return np::real_or_resolve(&v);
             }
         }
-        if let Ok(exe) = std::env::current_exe() {
+        if let Ok(exe) = crate::host::process::current_exe() {
             let exe = exe.to_string_lossy().into_owned();
             let mut dir = np::dirname(&np::real_or_resolve(&exe));
             loop {

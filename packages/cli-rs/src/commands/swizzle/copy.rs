@@ -126,8 +126,8 @@ fn check_gh_cli() -> bool {
         let d = if dir.is_empty() { "." } else { dir };
         let f = p::join2(d, "gh");
         if let Ok(m) = std::fs::metadata(&f) {
-            use std::os::unix::fs::PermissionsExt;
-            if m.is_file() && m.permissions().mode() & 0o111 != 0 {
+            // WASI keeps no permission bits: there a file on the path counts.
+            if m.is_file() && crate::host::fs::mode(&m).is_none_or(|mode| mode & 0o111 != 0) {
                 return true;
             }
         }

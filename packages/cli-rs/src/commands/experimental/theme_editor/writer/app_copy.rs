@@ -403,8 +403,7 @@ fn copy_failure(cwd: &Path, slug: &str) -> Option<String> {
 
 /// `fs.accessSync(folder, W_OK)`.
 fn writable(p: &Path) -> bool {
-    use std::os::unix::ffi::OsStrExt;
-    let Ok(c) = std::ffi::CString::new(p.as_os_str().as_bytes()) else { return false };
+    let Ok(c) = std::ffi::CString::new(p.as_os_str().as_encoded_bytes()) else { return false };
     extern "C" {
         fn access(path: *const std::os::raw::c_char, mode: std::os::raw::c_int) -> std::os::raw::c_int;
     }

@@ -79,25 +79,23 @@ pub fn preload_docs(docs: Vec<(PathBuf, &'static str)>) {
     if docs.len() < 8 {
         return;
     }
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8);
+    let threads = crate::host::threads::parallelism(4).clamp(1, 8);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let listings = crate::discovery::listing_cache::scope();
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| listings.enter(|| loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some((path, root)) = docs.get(i) else { break };
-                let v = read_doc(path, root);
-                doc_cache().lock().unwrap().insert((path.clone(), *root), v);
-            }));
-        }
+    crate::host::threads::workers(threads, || {
+        listings.enter(|| loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some((path, root)) = docs.get(i) else { break };
+            let v = read_doc(path, root);
+            doc_cache().lock().unwrap().insert((path.clone(), *root), v);
+        })
     });
 }
 
 /// Map `f` over `items` on a few threads, keeping the order. The file
 /// lookups it runs are independent reads.
 pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8);
+    let threads = crate::host::threads::parallelism(4).clamp(1, 8);
     if items.len() < 16 || threads == 1 {
         return items.iter().map(f).collect();
     }
@@ -112,7 +110,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
 /// Run `f` over a few contiguous chunks of `items` on threads and join the
 /// results in order.
 pub fn par_map_chunks<T: Sync, R: Send>(items: &[T], f: impl Fn(&[T]) -> Vec<R> + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8);
+    let threads = crate::host::threads::parallelism(4).clamp(1, 8);
     if items.len() < 64 || threads == 1 {
         return f(items);
     }
@@ -139,11 +137,10 @@ fn core_layout(core_dir: &Path) -> std::sync::Arc<CoreLayout> {
     if let Some(l) = cache.lock().unwrap().get(core_dir) {
         return l.clone();
     }
-    let (names, hook_names) = std::thread::scope(|scope| {
-        let h = scope.spawn(|| discover_hooks(core_dir).into_values().flatten().collect::<Vec<String>>());
-        let n: Vec<String> = discover_components(core_dir).into_values().flatten().collect();
-        (n, h.join().unwrap())
-    });
+    let (hook_names, names) = crate::host::threads::join(
+        || discover_hooks(core_dir).into_values().flatten().collect::<Vec<String>>(),
+        || discover_components(core_dir).into_values().flatten().collect::<Vec<String>>(),
+    );
     let per: Vec<(Option<PathBuf>, String)> =
         par_map(&names, |c| (find_component_readme(core_dir, c), resolve_import_path(core_dir, c)));
     let (readmes, imports) = per.into_iter().unzip();

@@ -59,7 +59,7 @@ pub fn recording(module: &str, name: &str) -> (Value, Places) {
     let text = std::fs::read_to_string(&file)
         .unwrap_or_else(|e| panic!("{}: {e}; record it with scripts/{name}-oracle.mjs", file.display()));
     let rec: Value = serde_json::from_str(&text).unwrap();
-    let scratch = std::env::temp_dir().join(format!("astryx-oracle-{name}-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("astryx-oracle-{name}-{}", crate::host::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).unwrap();
     let scratch = scratch.canonicalize().unwrap().to_string_lossy().into_owned();

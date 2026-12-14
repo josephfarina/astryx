@@ -6,7 +6,7 @@ use super::fsutil::s;
 use super::ui::Ui;
 use crate::json::Value;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 fn is_function(v: Option<&Value>) -> bool {
     v.and_then(|x| x.get("__js")).and_then(|x| x.as_str()) == Some("function")
@@ -59,40 +59,32 @@ pub fn run_post_codemod_hooks(ui: &mut Ui, hooks: &[Value], config_path: Option<
         let options = cmd.get("options");
         let cwd = options.and_then(|o| o.get("cwd")).and_then(|v| v.as_str()).map(|s| s.to_string()).unwrap_or_else(|| s(package_dir));
         let timeout = options.and_then(|o| o.get("timeout")).and_then(|v| v.as_f64()).unwrap_or(300_000.0);
-        let mut c = std::process::Command::new(&command);
-        c.args(&args).current_dir(&cwd).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
-        if let Some(env) = options.and_then(|o| o.get("env")).and_then(|v| v.as_object()) {
-            for (k, v) in env {
-                if let Some(v) = v.as_str() {
-                    c.env(k, v);
-                }
-            }
-        }
-        let mut child = match c.spawn() {
-            Ok(ch) => ch,
+        let env: Vec<(String, String)> = options
+            .and_then(|o| o.get("env"))
+            .and_then(|v| v.as_object())
+            .map(|env| env.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect())
+            .unwrap_or_default();
+        let run = crate::host::process::run(&crate::host::process::Command {
+            program: &command,
+            args: &args,
+            cwd: Some(&cwd),
+            env: &env,
+            timeout: (timeout > 0.0).then(|| Duration::from_millis(timeout as u64)),
+            inherit_output: false,
+        });
+        let out = match run {
+            Ok(out) => out,
             Err(e) => {
-                let code = if e.kind() == std::io::ErrorKind::NotFound { "ENOENT" } else { "EACCES" };
+                let code = match e {
+                    crate::host::process::StartError::NotFound => "ENOENT",
+                    crate::host::process::StartError::Denied => "EACCES",
+                    crate::host::process::StartError::Unsupported => "ENOSYS",
+                };
                 return Err(format!("spawn {} {}", command, code));
             }
         };
-        let start = Instant::now();
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(st)) => break Some(st),
-                Ok(None) => {
-                    if timeout > 0.0 && start.elapsed() > Duration::from_millis(timeout as u64) {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        break None;
-                    }
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-                Err(_) => break None,
-            }
-        };
-        let out = child.wait_with_output().ok();
-        let stderr = out.as_ref().map(|o| String::from_utf8_lossy(&o.stderr).into_owned()).unwrap_or_default();
-        let ok = status.map(|s| s.success()).unwrap_or(false);
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        let ok = out.success();
         if !ok {
             let mut parts = vec![command.clone()];
             parts.extend(args.iter().cloned());

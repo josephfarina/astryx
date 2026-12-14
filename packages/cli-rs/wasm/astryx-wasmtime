@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs the WebAssembly build of the Astryx CLI, astryx.wasm beside this file,
+# under wasmtime with the host that offers nothing beyond WASI (host-none.wat):
+# no network, no other programs. The module sees the machine's files from /,
+# this process's environment, and the working folder as PWD (WASI has none of
+# its own). A wasmtime beside this file is used first, else the one on PATH.
+here=$(cd "$(dirname "$0")" && pwd -P)
+wasmtime="$here/wasmtime"
+[ -x "$wasmtime" ] || wasmtime=wasmtime
+exec "$wasmtime" run \
+  --dir /::/ \
+  -S inherit-env \
+  --env PWD="$(pwd -P)" \
+  --argv0 "$here/astryx.wasm" \
+  --preload astryx_host="$here/host-none.wat" \
+  "$here/astryx.wasm" "$@"

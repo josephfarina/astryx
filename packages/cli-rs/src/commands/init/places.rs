@@ -7,7 +7,6 @@ use super::agent_docs::{MARKER_END, MARKER_START};
 use super::user;
 use crate::commands::swizzle::jspath as p;
 use crate::json::Value;
-use std::os::unix::fs::OpenOptionsExt;
 
 /// The project place keywords astryx.config `skills.to` accepts.
 pub const PROJECT_PLACE_KEYWORDS: &[&str] = &["agents-md", "skills"];
@@ -316,8 +315,7 @@ pub fn managed_file_state(file: &str, expected: &str) -> &'static str {
 /// `writeNoFollow(file, content)`.
 pub fn write_no_follow(file: &str, content: &str) -> std::io::Result<()> {
     use std::io::Write;
-    const O_NOFOLLOW: i32 = 0o400000;
-    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o644).custom_flags(O_NOFOLLOW).open(file)?;
+    let mut f = crate::host::fs::create_no_follow(file)?;
     f.write_all(content.as_bytes())
 }
 

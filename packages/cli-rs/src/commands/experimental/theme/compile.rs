@@ -151,9 +151,8 @@ fn blank_option_problem(flag: &str, value: &Option<String>, instead: &str, witho
 /// `sameFile(a, b)`: the same file on disk when both are there, else the
 /// same real path.
 fn same_file(a: &str, b: &str) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    match (std::fs::metadata(a), std::fs::metadata(b)) {
-        (Ok(x), Ok(y)) => x.dev() == y.dev() && x.ino() == y.ino(),
+    match (crate::host::fs::identity(a), crate::host::fs::identity(b)) {
+        (Ok(x), Ok(y)) => x == y,
         _ => real_location(a) == real_location(b),
     }
 }

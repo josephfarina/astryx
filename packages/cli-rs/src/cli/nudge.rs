@@ -209,7 +209,7 @@ fn try_lock(lock: &Path) -> std::io::Result<bool> {
         if !lock_is_stale(lock, now_ms()) {
             return Ok(false);
         }
-        let aside = PathBuf::from(format!("{}.stale-{}-{}", lock.to_string_lossy(), std::process::id(), random_tag()));
+        let aside = PathBuf::from(format!("{}.stale-{}-{}", lock.to_string_lossy(), crate::host::process::id(), random_tag()));
         if std::fs::rename(lock, &aside).is_err() {
             return Ok(false);
         }
@@ -219,7 +219,7 @@ fn try_lock(lock: &Path) -> std::io::Result<bool> {
         }
     }
     let mut owner = Map::new();
-    owner.insert("pid".into(), Value::from(std::process::id()));
+    owner.insert("pid".into(), Value::from(crate::host::process::id()));
     owner.insert("host".into(), Value::String(hostname()));
     owner.insert("at".into(), crate::json::num(now_ms()));
     let _ = std::fs::write(lock.join("owner.json"), crate::json::stringify(&Value::Object(owner), 0));
@@ -227,7 +227,7 @@ fn try_lock(lock: &Path) -> std::io::Result<bool> {
 }
 
 fn random_tag() -> String {
-    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) ^ std::process::id().rotate_left(13);
+    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) ^ crate::host::process::id().rotate_left(13);
     let mut x = n as u64 | 1;
     let mut out = String::new();
     for _ in 0..6 {
@@ -289,7 +289,7 @@ pub fn take_notice(key: &str) -> bool {
         next.insert(key.to_string(), crate::json::num(now));
         let mut st = state.as_object().cloned().unwrap_or_default();
         st.insert("notifiedAt".into(), Value::Object(next));
-        let tmp = dir.join(format!("state.json.{}.tmp", std::process::id()));
+        let tmp = dir.join(format!("state.json.{}.tmp", crate::host::process::id()));
         let text = format!("{}\n", crate::json::stringify(&Value::Object(st), 2));
         std::fs::write(&tmp, text).is_ok() && std::fs::rename(&tmp, &file).is_ok()
     });
@@ -307,7 +307,7 @@ pub fn update_global_state(dir: &Path, patch: Map<String, Value>) {
         for (k, v) in patch {
             state.insert(k, v);
         }
-        let tmp = dir.join(format!("state.json.{}.tmp", std::process::id()));
+        let tmp = dir.join(format!("state.json.{}.tmp", crate::host::process::id()));
         let text = format!("{}\n", crate::json::stringify(&Value::Object(crate::json::js_key_order(state)), 2));
         if std::fs::write(&tmp, text).is_ok() {
             let _ = std::fs::rename(&tmp, &file);
@@ -345,7 +345,7 @@ mod tests {
     use super::*;
 
     fn lock_at(name: &str, age_s: u64, owner: Option<Value>) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("astryx-lock-test-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("astryx-lock-test-{}-{name}", crate::host::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         if let Some(o) = owner {
@@ -362,7 +362,7 @@ mod tests {
         let host = hostname();
         assert!(!lock_is_stale(&lock_at("unowned-fresh", 5, None), now));
         assert!(lock_is_stale(&lock_at("unowned-old", 11, None), now));
-        let live = serde_json::json!({"pid": std::process::id(), "host": host, "at": 0});
+        let live = serde_json::json!({"pid": crate::host::process::id(), "host": host, "at": 0});
         assert!(!lock_is_stale(&lock_at("live", 60, Some(live.clone())), now));
         assert!(lock_is_stale(&lock_at("live-old", 31 * 60, Some(live)), now));
         let dead = serde_json::json!({"pid": 2147480000u32, "host": host, "at": 0});
@@ -379,7 +379,7 @@ mod tests {
         let lock = lock_at("takeover", 60, None);
         assert!(try_lock(&lock).unwrap());
         let owner = read_json(&lock.join("owner.json")).unwrap();
-        assert_eq!(owner["pid"], Value::from(std::process::id()));
+        assert_eq!(owner["pid"], Value::from(crate::host::process::id()));
         assert!(!try_lock(&lock).unwrap());
         let _ = std::fs::remove_dir_all(&lock);
     }

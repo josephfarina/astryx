@@ -857,11 +857,7 @@ pub fn rank_with(query: &str, limit: usize, catalog: &Catalog, data: &SearchData
     }
     // The entry table does not depend on the query's matches: build it
     // beside the lexical ranking.
-    let (table, lexical) = std::thread::scope(|scope| {
-        let t = scope.spawn(|| build_table(&catalog.all, &data.cards));
-        let lexical = rank_lexical(query, usize::MAX, catalog);
-        (t.join().unwrap(), lexical)
-    });
+    let (table, lexical) = crate::host::threads::join(|| build_table(&catalog.all, &data.cards), || rank_lexical(query, usize::MAX, catalog));
     let route = classify(&data.router, &router_tokens(query));
     let rows = signals(&table, query, &lexical.results, &route);
     let order = rank(&table, &rows, weights);

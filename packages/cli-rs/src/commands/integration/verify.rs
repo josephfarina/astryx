@@ -108,7 +108,7 @@ fn copy_packed(src: &Path, dest: &Path, files: &[String]) -> std::io::Result<()>
 }
 
 fn random_suffix() -> String {
-    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) ^ std::process::id();
+    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) ^ crate::host::process::id();
     let chars: Vec<char> = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".chars().collect();
     let mut x = n as u64 | 1;
     (0..6)

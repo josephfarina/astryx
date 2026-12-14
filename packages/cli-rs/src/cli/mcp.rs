@@ -523,7 +523,39 @@ fn tool_result(run: &RunOutput) -> Value {
 enum Reply {
     None,
     Now(Value),
-    Later(std::thread::JoinHandle<Option<Value>>),
+    Later(Pending),
+}
+
+/// A tool call's reply, worked out on a thread of its own.
+#[cfg(not(target_os = "wasi"))]
+type Pending = std::thread::JoinHandle<Option<Value>>;
+
+/// A tool call's reply. WASI has no threads: the server works it out before
+/// it reads on, so it is ready.
+#[cfg(target_os = "wasi")]
+struct Pending(Option<Value>);
+
+#[cfg(target_os = "wasi")]
+impl Pending {
+    fn join(self) -> std::thread::Result<Option<Value>> {
+        Ok(self.0)
+    }
+}
+
+fn later(work: impl FnOnce() -> Option<Value> + Send + 'static) -> Pending {
+    #[cfg(not(target_os = "wasi"))]
+    return std::thread::spawn(work);
+    #[cfg(target_os = "wasi")]
+    Pending(work())
+}
+
+/// Runs `f` on a thread the server waits for at the end, or right away
+/// where there are no threads.
+fn in_background(pending: &mut Vec<std::thread::JoinHandle<()>>, f: impl FnOnce() + Send + 'static) {
+    match crate::host::threads::SUPPORTED {
+        true => pending.push(std::thread::spawn(f)),
+        false => f(),
+    }
 }
 
 impl Reply {
@@ -540,6 +572,10 @@ impl Server {
     /// Wait until the reader has drained the input after read `came_in` and
     /// found it still open (true), or the input has ended (false).
     fn open_after(&self, came_in: u64) -> bool {
+        // WASI reads no input while a command runs: the input is open.
+        if !crate::host::threads::SUPPORTED {
+            return true;
+        }
         let mut state = self.input.lock().unwrap();
         loop {
             if state.idle_after.map(|r| r >= came_in).unwrap_or(false) {
@@ -584,7 +620,7 @@ impl Server {
         let key = id_key(&id);
         self.running.lock().unwrap().insert(key.clone(), running.clone());
         let server = self.clone();
-        Reply::Later(std::thread::spawn(move || {
+        Reply::Later(later(move || {
             let outcome = run_command(&line, &running);
             let open = server.open_after(came_in);
             server.running.lock().unwrap().remove(&key);
@@ -697,7 +733,7 @@ impl Server {
                 }
             };
             if items.iter().any(|m| m.get("method").and_then(|v| v.as_str()) == Some("tools/call")) {
-                pending.push(std::thread::spawn(finish));
+                in_background(pending, finish);
             } else {
                 finish();
             }
@@ -708,17 +744,31 @@ impl Server {
             Reply::Now(v) => self.send(&v),
             Reply::Later(h) => {
                 let server = self.clone();
-                pending.push(std::thread::spawn(move || {
+                in_background(pending, move || {
                     if let Ok(Some(v)) = h.join() {
                         server.send(&v);
                     }
-                }));
+                });
             }
         }
     }
 }
 
 /// `runCommand(argv, {cwd, signal})`: run this binary once, with no input.
+/// Under WASI the host runs it, to its end: nothing can stop it there.
+#[cfg(target_os = "wasi")]
+fn run_command(line: &CommandLine, _running: &Arc<Mutex<Running>>) -> Result<RunOutput, String> {
+    let cmd = crate::host::process::Command { program: "", args: &line.argv, cwd: line.cwd.to_str(), env: &[], timeout: None, inherit_output: false };
+    let out = crate::host::process::run_self(&cmd).map_err(|e| format!("{e:?}"))?;
+    Ok(RunOutput {
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        exit_code: out.code,
+    })
+}
+
+/// `runCommand(argv, {cwd, signal})`: run this binary once, with no input.
+#[cfg(not(target_os = "wasi"))]
 fn run_command(line: &CommandLine, running: &Arc<Mutex<Running>>) -> Result<RunOutput, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let child = std::process::Command::new(exe)

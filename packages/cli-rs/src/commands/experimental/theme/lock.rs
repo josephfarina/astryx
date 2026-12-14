@@ -57,10 +57,10 @@ fn mtime_ms(p: &str) -> Option<f64> {
 
 /// `lockIdentity(lockDir)`: device, inode, creation time and owner record.
 fn lock_identity(lock: &str) -> Option<String> {
-    use std::os::unix::fs::MetadataExt;
     let st = std::fs::metadata(lock).ok()?;
+    let (dev, ino) = crate::host::fs::identity(lock).ok()?;
     let birth = st.created().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
-    Some(format!("{}:{}:{}:{}", st.dev(), st.ino(), birth, owner_text(lock)))
+    Some(format!("{dev}:{ino}:{birth}:{}", owner_text(lock)))
 }
 
 fn integer_pid(owner: &Value) -> Option<i64> {
@@ -108,7 +108,7 @@ fn lock_is_stale(lock: &str, now: f64, observed: &mut Observed) -> bool {
 
 fn random_tag() -> String {
     let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) as u64;
-    let mut x = seed ^ ((std::process::id() as u64) << 17) | 1;
+    let mut x = seed ^ ((crate::host::process::id() as u64) << 17) | 1;
     (0..6)
         .map(|_| {
             x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -128,7 +128,7 @@ fn try_lock(lock: &str, observed: &mut Observed) -> std::io::Result<bool> {
         if !lock_is_stale(lock, now_ms(), observed) {
             return Ok(false);
         }
-        let aside = format!("{lock}.stale-{}-{}", std::process::id(), random_tag());
+        let aside = format!("{lock}.stale-{}-{}", crate::host::process::id(), random_tag());
         if std::fs::rename(lock, &aside).is_err() {
             return Ok(false);
         }
@@ -143,7 +143,7 @@ fn try_lock(lock: &str, observed: &mut Observed) -> std::io::Result<bool> {
         }
     }
     let mut owner = Map::new();
-    owner.insert("pid".into(), Value::from(std::process::id()));
+    owner.insert("pid".into(), Value::from(crate::host::process::id()));
     owner.insert("host".into(), Value::String(hostname()));
     owner.insert("at".into(), crate::json::num(now_ms()));
     if let Some(ns) = pid_space() {
@@ -155,7 +155,7 @@ fn try_lock(lock: &str, observed: &mut Observed) -> std::io::Result<bool> {
 
 /// `takeOver(lockDir, judged)`: a silent foreign lock moved aside and removed.
 fn take_over(lock: &str, judged: &str) {
-    let aside = format!("{lock}.silent-{}-{}", std::process::id(), random_tag());
+    let aside = format!("{lock}.silent-{}-{}", crate::host::process::id(), random_tag());
     if std::fs::rename(lock, &aside).is_err() {
         return;
     }
@@ -195,7 +195,7 @@ fn renew_lock(lock: &str) {
     let Some(Value::Object(mut owner)) = read_owner(&file) else { return };
     let beat = owner.get("beat").and_then(|v| v.as_f64()).filter(|f| !f.is_nan()).unwrap_or(0.0) + 1.0;
     owner.insert("beat".into(), crate::json::num(beat));
-    let tmp = format!("{file}.{}.tmp", std::process::id());
+    let tmp = format!("{file}.{}.tmp", crate::host::process::id());
     if std::fs::write(&tmp, crate::json::stringify(&Value::Object(owner), 0)).is_ok() {
         let _ = std::fs::rename(&tmp, &file);
     }
@@ -272,12 +272,14 @@ pub fn with_folder_lock<T>(lock: &str, f: impl FnOnce() -> T) -> Result<T, LockE
         }
     };
     let done = Arc::new(AtomicBool::new(false));
+    // The lease renews in the background while `f` runs; where there are no
+    // threads (WASI) it is not renewed until `f` ends.
     let lease = {
         let done = done.clone();
         let lock = lock.to_string();
         let owner_file = owner_file.clone();
         let same = same.clone();
-        std::thread::spawn(move || {
+        crate::host::threads::background(move || {
             let mut last = Instant::now();
             while !done.load(Ordering::Relaxed) {
                 std::thread::sleep(Duration::from_millis(50));
@@ -294,7 +296,9 @@ pub fn with_folder_lock<T>(lock: &str, f: impl FnOnce() -> T) -> Result<T, LockE
     let result = f();
     HOLDING.with(|h| h.borrow_mut().pop());
     done.store(true, Ordering::Relaxed);
-    let _ = lease.join();
+    if let Some(lease) = lease {
+        let _ = lease.join();
+    }
     if same(read_owner(&owner_file)) {
         let _ = std::fs::remove_dir_all(lock);
     }

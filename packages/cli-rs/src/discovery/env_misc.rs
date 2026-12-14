@@ -67,7 +67,7 @@ fn write_settings(next: Map<String, Value>, config_dir: Option<&str>) -> bool {
     let file = settings_file(config_dir);
     let ok = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(np::dirname(&file))?;
-        let tmp = format!("{file}.{}.tmp", std::process::id());
+        let tmp = format!("{file}.{}.tmp", crate::host::process::id());
         std::fs::write(&tmp, format!("{}\n", crate::json::stringify(&Value::Object(next), 2)))?;
         std::fs::rename(&tmp, &file)
     })();

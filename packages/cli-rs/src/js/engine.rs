@@ -367,7 +367,7 @@ fn typeless_warning(path: &Path) {
     if first {
         eprint!(
             "(node:{}) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://{} is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to {}.\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
-            std::process::id(),
+            crate::host::process::id(),
             path.display(),
             pkg.display()
         );

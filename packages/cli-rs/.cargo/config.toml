@@ -1,0 +1,5 @@
+# The WebAssembly build runs on one thread: work that native builds run on
+# threads with large stacks (deep JavaScript and parser recursion, up to
+# 64 MiB) runs on the main stack there, so the link gives it that much.
+[target.wasm32-wasip1]
+rustflags = ["-C", "link-arg=-zstack-size=67108864"]
