@@ -12,8 +12,10 @@ wasmtime="$here/wasmtime"
 module="$here/astryx.wasm"
 ahead=
 if [ -f "$here/astryx.cwasm" ]; then
+  # Nothing is left to compile but the small host module, so wasmtime keeps
+  # no compile cache (it would write one under the home folder).
   module="$here/astryx.cwasm"
-  ahead=--allow-precompiled
+  ahead="--allow-precompiled -C cache=n"
 fi
 exec "$wasmtime" run $ahead \
   --dir /::/ \
