@@ -480,3 +480,66 @@ export function checkArgs(argv, {values = [], flags = [], usage}) {
     }
   }
 }
+
+/** The bench timer: times one command, see shim/benchtime.c. */
+export const TIMER = path.join(BIN_DIR, 'benchtime');
+
+/** Builds the bench timer (shim/benchtime.c) when its source changed. */
+export function ensureTimer() {
+  const src = path.join(HERE, 'shim', 'benchtime.c');
+  const tag = `${TIMER}.src`;
+  const text = fs.readFileSync(src, 'utf8');
+  if (fs.existsSync(TIMER) && fs.existsSync(tag) && fs.readFileSync(tag, 'utf8') === text) return;
+  const tmp = `${TIMER}.${process.pid}`;
+  const r = spawnSync('gcc', ['-O2', '-o', tmp, src], {stdio: 'inherit'});
+  if (r.status !== 0) throw new Error('could not build the bench timer');
+  fs.renameSync(tmp, TIMER);
+  fs.writeFileSync(tag, text);
+}
+
+let benchSeq = 0;
+/**
+ * Times one case in the sandbox run.mjs uses; only the CLI process is timed.
+ * Returns {ms, rssKib, exit, stdout, stderr}; rssKib is the peak resident set
+ * size of the largest process the command ran.
+ */
+export async function timeCase(c, cmd, {timeoutMs = 60000} = {}) {
+  const scratch = path.join(SCRATCH, `bench-${process.pid}-${++benchSeq}`);
+  fs.mkdirSync(path.join(scratch, 'u', 'home'), {recursive: true});
+  fs.mkdirSync(path.join(scratch, 'u', 'tmp'), {recursive: true});
+  fs.mkdirSync(path.join(scratch, 'w'), {recursive: true});
+  const cwd = path.join(WORK, c.cwd ?? c.fixture ?? 'app');
+  const uid = process.getuid();
+  const gid = process.getgid();
+  const script = `mount -t overlay overlay -o "lowerdir=${FIXTURES},upperdir=$1/u,workdir=$1/w,userxattr" "$2" && cd "$3" && shift 3 && exec unshare -U --map-user=${uid} --map-group=${gid} "$@"`;
+  const full = ['-rmn', 'sh', '-c', script, 'sh', scratch, WORK, cwd, TIMER, ...cmd, ...c.args];
+  const res = await new Promise(resolve => {
+    const child = spawn('/usr/bin/unshare', full, {env: caseEnv(c), stdio: ['pipe', 'pipe', 'pipe', 'pipe']});
+    const out = [];
+    const err = [];
+    const t = [];
+    child.stdout.on('data', d => out.push(d));
+    child.stderr.on('data', d => err.push(d));
+    child.stdio[3].on('data', d => t.push(d));
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeoutMs);
+    child.stdin.on('error', () => {});
+    child.stdin.end(c.stdin ?? undefined);
+    child.on('close', code => {
+      clearTimeout(timer);
+      resolve({timedOut, code, stdout: Buffer.concat(out).toString(), stderr: Buffer.concat(err).toString(), ns: Buffer.concat(t).toString().trim()});
+    });
+  });
+  await fs.promises.rm(scratch, {recursive: true, force: true}).catch(() => {});
+  const [ns, rssKib] = res.ns.split(' ').map(Number);
+  return {
+    ms: res.timedOut ? Infinity : ns / 1e6,
+    rssKib: res.timedOut ? null : rssKib,
+    exit: res.timedOut ? 'timeout' : res.code,
+    stdout: res.stdout,
+    stderr: res.stderr,
+  };
+}
