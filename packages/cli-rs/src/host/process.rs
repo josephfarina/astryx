@@ -1,8 +1,10 @@
 //! Processes: this one's identity, whether another one is running, and
 //! running a program to its end. WASI has no processes: a WebAssembly build
 //! reads process facts from `/proc` where the host shows the machine's
-//! files (Linux), and asks its host to run programs (`imports.rs`).
+//! files (Linux), and asks its host to run programs and for the platform it
+//! runs on (`imports.rs`).
 
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -141,6 +143,194 @@ pub fn run_self(cmd: &Command) -> Result<Output, StartError> {
     #[cfg(target_os = "wasi")]
     {
         super::imports::run(cmd, true)
+    }
+}
+
+/// `process.platform` and `process.arch`, by Node's names: the machine's,
+/// natively; under WASI, those of the host that runs the module, or None
+/// when the host does not say.
+pub fn platform() -> Option<(String, String)> {
+    #[cfg(not(target_os = "wasi"))]
+    {
+        let os = match std::env::consts::OS {
+            "macos" => "darwin",
+            "windows" => "win32",
+            os => os,
+        };
+        let arch = match std::env::consts::ARCH {
+            "x86_64" => "x64",
+            "aarch64" => "arm64",
+            "x86" => "ia32",
+            "powerpc64" => "ppc64",
+            arch => arch,
+        };
+        Some((os.to_string(), arch.to_string()))
+    }
+    #[cfg(target_os = "wasi")]
+    {
+        super::imports::platform()
+    }
+}
+
+/// A program that runs beside this one, with its standard input and output
+/// piped to this process and its standard error passed through.
+pub struct Piped {
+    #[cfg(not(target_os = "wasi"))]
+    child: std::process::Child,
+    #[cfg(target_os = "wasi")]
+    id: u64,
+    #[cfg(target_os = "wasi")]
+    stdin: bool,
+    #[cfg(target_os = "wasi")]
+    stdout: bool,
+}
+
+/// The write end of a piped program's standard input. Dropping it closes
+/// the pipe: the program reads the end of its input.
+pub struct PipeIn {
+    #[cfg(not(target_os = "wasi"))]
+    pipe: std::process::ChildStdin,
+    #[cfg(target_os = "wasi")]
+    id: u64,
+}
+
+/// The read end of a piped program's standard output. A read blocks until
+/// the program writes bytes or closes its output.
+pub struct PipeOut {
+    #[cfg(not(target_os = "wasi"))]
+    pipe: std::process::ChildStdout,
+    #[cfg(target_os = "wasi")]
+    id: u64,
+    #[cfg(target_os = "wasi")]
+    buf: Vec<u8>,
+    #[cfg(target_os = "wasi")]
+    pos: usize,
+}
+
+/// Starts `program` with `args` in `cwd`, its standard input and output
+/// piped. The error is the operating system's, natively; under WASI it
+/// carries the host's error code, and `Unsupported` means that the host
+/// cannot start programs.
+pub fn spawn_piped(program: &str, args: &[String], cwd: Option<&str>) -> std::io::Result<Piped> {
+    #[cfg(not(target_os = "wasi"))]
+    {
+        use std::process::Stdio;
+        let mut c = std::process::Command::new(program);
+        c.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+        if let Some(dir) = cwd {
+            c.current_dir(dir);
+        }
+        Ok(Piped { child: c.spawn()? })
+    }
+    #[cfg(target_os = "wasi")]
+    {
+        let id = super::imports::spawn(program, args, cwd)?;
+        Ok(Piped { id, stdin: true, stdout: true })
+    }
+}
+
+impl Piped {
+    /// The program's standard input, once.
+    pub fn take_stdin(&mut self) -> Option<PipeIn> {
+        #[cfg(not(target_os = "wasi"))]
+        {
+            self.child.stdin.take().map(|pipe| PipeIn { pipe })
+        }
+        #[cfg(target_os = "wasi")]
+        {
+            std::mem::take(&mut self.stdin).then_some(PipeIn { id: self.id })
+        }
+    }
+
+    /// The program's standard output, once.
+    pub fn take_stdout(&mut self) -> Option<PipeOut> {
+        #[cfg(not(target_os = "wasi"))]
+        {
+            self.child.stdout.take().map(|pipe| PipeOut { pipe })
+        }
+        #[cfg(target_os = "wasi")]
+        {
+            std::mem::take(&mut self.stdout).then_some(PipeOut { id: self.id, buf: Vec::new(), pos: 0 })
+        }
+    }
+
+    /// Stops the program (SIGKILL).
+    pub fn kill(&mut self) {
+        #[cfg(not(target_os = "wasi"))]
+        {
+            let _ = self.child.kill();
+        }
+        #[cfg(target_os = "wasi")]
+        {
+            super::imports::pipe_op("kill", self.id);
+        }
+    }
+
+    /// Waits for the program to end; its exit code, or None when a signal
+    /// stopped it.
+    pub fn wait(&mut self) -> Option<i32> {
+        #[cfg(not(target_os = "wasi"))]
+        {
+            self.child.wait().ok().and_then(|s| s.code())
+        }
+        #[cfg(target_os = "wasi")]
+        {
+            super::imports::pipe_op("wait", self.id).and_then(|a| a["code"].as_i64()).map(|c| c as i32)
+        }
+    }
+}
+
+impl Write for PipeIn {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        #[cfg(not(target_os = "wasi"))]
+        {
+            self.pipe.write(buf)
+        }
+        #[cfg(target_os = "wasi")]
+        {
+            super::imports::pipe_write(self.id, buf)?;
+            Ok(buf.len())
+        }
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        #[cfg(not(target_os = "wasi"))]
+        {
+            self.pipe.flush()
+        }
+        #[cfg(target_os = "wasi")]
+        {
+            Ok(())
+        }
+    }
+}
+
+#[cfg(target_os = "wasi")]
+impl Drop for PipeIn {
+    fn drop(&mut self) {
+        super::imports::pipe_op("close", self.id);
+    }
+}
+
+impl Read for PipeOut {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        #[cfg(not(target_os = "wasi"))]
+        {
+            self.pipe.read(out)
+        }
+        #[cfg(target_os = "wasi")]
+        {
+            if self.pos == self.buf.len() {
+                // The host answers with every byte it holds, so one request
+                // serves many small reads.
+                self.buf = super::imports::pipe_read(self.id)?;
+                self.pos = 0;
+            }
+            let n = out.len().min(self.buf.len() - self.pos);
+            out[..n].copy_from_slice(&self.buf[self.pos..self.pos + n]);
+            self.pos += n;
+            Ok(n)
+        }
     }
 }
 

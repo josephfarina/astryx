@@ -39,8 +39,18 @@ Put `astryx.wasm` beside the files in this folder.
   - `run` `{program | self: true, args, cwd, env, timeoutMs, inheritOutput}` →
     `{code, timedOut, stdout, stderr}` or `{error: "ENOENT" | ...}`.
 
-  `astryx.mjs` answers both with Node's `fetch` and `child_process`.
-  `host-none.wat` answers -1 to both: under it the CLI behaves as on a machine
+  - `platform` `{}` → `{platform, arch}`, by Node's names: the platform of
+    the host, where the CLI looks for the programs it starts (esbuild).
+  - A program that runs beside the module, with piped standard input and
+    output and its standard error passed through (esbuild's service):
+    `spawn` `{program, args, cwd}` → `{id}` or `{error}`; `write` `{id, data}`
+    (base64) → `{}`; `read` `{id}` → `{data}`, every byte it wrote since the
+    last read, once there are some (none at the end of its output); `close`
+    `{id}` closes its input; `kill` `{id}`; `wait` `{id}` → `{code}`.
+
+  `astryx.mjs` answers them with Node's `fetch` and `child_process`; a helper
+  thread does the asynchronous work while the module's thread waits.
+  `host-none.wat` answers -1 to all: under it the CLI behaves as on a machine
   with no network that cannot start programs.
 
 The module has no threads: work the native binary spreads over threads runs

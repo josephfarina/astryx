@@ -1,8 +1,11 @@
 //! The `astryx_host` imports: what the WebAssembly build asks of the program
-//! that hosts it, beyond WASI. A request is a kind ("fetch" or "run") and a
-//! JSON body; the host keeps its JSON answer until `take` copies it into the
-//! module's memory. A host answers -1 for a kind of request it does not
-//! offer, as the offer-nothing host module does for every request
+//! that hosts it, beyond WASI. A request is a kind and a JSON body; the host
+//! keeps its JSON answer until `take` copies it into the module's memory.
+//! The kinds: "fetch" (an HTTP GET), "run" (a program run to its end),
+//! "platform" (the host's platform), and "spawn", "write", "read", "close",
+//! "kill" and "wait" (a program that runs beside the module, with piped
+//! standard input and output). A host answers -1 for a kind of request it
+//! does not offer, as the offer-nothing host module does for every request
 //! (`wasm/host-none.wat`, for runtimes such as wasmtime).
 
 use super::{net, process};
@@ -104,4 +107,58 @@ pub fn run(cmd: &process::Command, this_cli: bool) -> Result<process::Output, pr
         stdout: bytes(&answer["stdout"]),
         stderr: bytes(&answer["stderr"]),
     })
+}
+
+/// `process::platform` through the host.
+pub fn platform() -> Option<(String, String)> {
+    let answer = call("platform", &json!({}))?;
+    Some((answer["platform"].as_str()?.to_string(), answer["arch"].as_str()?.to_string()))
+}
+
+/// An error code the host gives, as an I/O error that displays it.
+fn host_error(code: &str) -> std::io::Error {
+    let kind = match code {
+        "ENOENT" => std::io::ErrorKind::NotFound,
+        "EPIPE" => std::io::ErrorKind::BrokenPipe,
+        _ => std::io::ErrorKind::PermissionDenied,
+    };
+    std::io::Error::new(kind, code.to_string())
+}
+
+fn unsupported() -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::Unsupported, "this host cannot start programs")
+}
+
+/// `process::spawn_piped` through the host: the id the host gives the program.
+pub fn spawn(program: &str, args: &[String], cwd: Option<&str>) -> std::io::Result<u64> {
+    let answer = call("spawn", &json!({"program": program, "args": args, "cwd": cwd})).ok_or_else(unsupported)?;
+    if let Some(code) = answer["error"].as_str() {
+        return Err(host_error(code));
+    }
+    answer["id"].as_u64().ok_or_else(unsupported)
+}
+
+/// Writes `data` to the standard input of program `id`.
+pub fn pipe_write(id: u64, data: &[u8]) -> std::io::Result<()> {
+    let data = base64::engine::general_purpose::STANDARD.encode(data);
+    let answer = call("write", &json!({"id": id, "data": data})).ok_or_else(unsupported)?;
+    match answer["error"].as_str() {
+        Some(code) => Err(host_error(code)),
+        None => Ok(()),
+    }
+}
+
+/// The bytes program `id` wrote to its standard output since the last read,
+/// once there are some; none at the end of its output.
+pub fn pipe_read(id: u64) -> std::io::Result<Vec<u8>> {
+    let answer = call("read", &json!({"id": id})).ok_or_else(unsupported)?;
+    match answer["error"].as_str() {
+        Some(code) => Err(host_error(code)),
+        None => Ok(bytes(&answer["data"])),
+    }
+}
+
+/// "close" (its standard input), "kill" or "wait" for program `id`.
+pub fn pipe_op(kind: &str, id: u64) -> Option<Value> {
+    call(kind, &json!({"id": id}))
 }

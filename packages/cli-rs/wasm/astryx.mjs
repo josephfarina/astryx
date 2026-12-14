@@ -7,7 +7,10 @@
 // first argument is the module's own path, which the CLI reads as its
 // program path. What WASI lacks the module asks for through its
 // `astryx_host` imports, answered here: "fetch" (an HTTP GET, made with
-// Node's fetch) and "run" (a program run to its end, with child_process).
+// Node's fetch), "run" (a program run to its end, with child_process),
+// "platform" (Node's platform and arch), and "spawn", "write", "read",
+// "close", "kill" and "wait" (a program that runs beside the module, with
+// piped standard input and output).
 //
 // The module runs on a worker thread with a large stack: deep parser and
 // JavaScript recursion needs one. Node marks WASI experimental; the shebang
@@ -59,7 +62,7 @@ function hostImports(memoryOf, cwd) {
       const mem = bytes();
       const kind = decoder.decode(mem.subarray(kindPtr, kindPtr + kindLen));
       const body = JSON.parse(decoder.decode(mem.subarray(bodyPtr, bodyPtr + bodyLen)));
-      const result = kind === 'fetch' ? fetchSync(body) : kind === 'run' ? runSync(body, cwd) : null;
+      const result = answerRequest(kind, body, cwd);
       if (result === null) return -1;
       answer = Buffer.from(JSON.stringify(result));
       return answer.length;
@@ -69,6 +72,18 @@ function hostImports(memoryOf, cwd) {
       answer = null;
     },
   };
+}
+
+const PIPE_KINDS = new Set(['spawn', 'write', 'read', 'close', 'kill', 'wait']);
+
+/** The answer to a request of `kind`, or null for a kind this host does not offer. */
+function answerRequest(kind, body, cwd) {
+  if (kind === 'fetch') return askHelper({kind, body});
+  if (kind === 'run') return runSync(body, cwd);
+  if (kind === 'platform') return {platform: process.platform, arch: process.arch};
+  if (kind === 'spawn') return askHelper({kind, body: {...body, cwd: body.cwd ?? cwd}});
+  if (PIPE_KINDS.has(kind)) return askHelper({kind, body});
+  return null;
 }
 
 /** A program run to its end; `self` runs this CLI again, in a fresh module. */
@@ -91,29 +106,34 @@ function runSync({program, self, args, cwd, env, timeoutMs, inheritOutput}, here
   };
 }
 
-let fetcher = null;
+let helper = null;
 
-/** One HTTP GET with Node's fetch, made on a helper thread while this one waits. */
-function fetchSync(request) {
-  if (!fetcher) {
+/**
+ * One request answered on a helper thread while this one waits: the module's
+ * thread blocks, so the asynchronous work (fetch, and the streams of the
+ * programs that run beside the module) runs on a thread of its own.
+ */
+function askHelper(request) {
+  if (!helper) {
     const {port1, port2} = new MessageChannel();
     const signal = new Int32Array(new SharedArrayBuffer(4));
-    const worker = new Worker(FETCH_WORKER, {eval: true, workerData: {port: port2, signal}, transferList: [port2]});
+    const worker = new Worker(HELPER, {eval: true, workerData: {port: port2, signal}, transferList: [port2]});
     worker.unref();
-    fetcher = {port: port1, signal};
+    helper = {port: port1, signal};
   }
-  Atomics.store(fetcher.signal, 0, 0);
-  fetcher.port.postMessage(request);
-  Atomics.wait(fetcher.signal, 0, 0);
-  return receiveMessageOnPort(fetcher.port).message;
+  Atomics.store(helper.signal, 0, 0);
+  helper.port.postMessage(request);
+  Atomics.wait(helper.signal, 0, 0);
+  return receiveMessageOnPort(helper.port).message;
 }
 
-const FETCH_WORKER = `
+const HELPER = `
+const {spawn} = require('node:child_process');
 const {workerData} = require('node:worker_threads');
 const {port, signal} = workerData;
 const isTimeout = e => e?.name === 'TimeoutError' || e?.name === 'AbortError' || e?.cause?.name === 'TimeoutError';
-port.on('message', async req => {
-  let answer;
+
+async function fetchOnce(req) {
   try {
     const res = await fetch(req.url, {
       headers: req.headers,
@@ -135,11 +155,89 @@ port.on('message', async req => {
       bodyError = isTimeout(e) ? 'timeout' : 'failed';
     }
     const body = Buffer.concat(chunks).subarray(0, req.maxBody);
-    answer = {status: res.status, headers: Object.fromEntries(res.headers), body: body.toString('base64'), bodyError};
+    return {status: res.status, headers: Object.fromEntries(res.headers), body: body.toString('base64'), bodyError};
   } catch (e) {
-    answer = {error: isTimeout(e) ? 'timeout' : 'failed'};
+    return {error: isTimeout(e) ? 'timeout' : 'failed'};
   }
-  port.postMessage(answer);
+}
+
+// The programs that run beside the module, by id. Each keeps the output it
+// wrote that the module has not read yet.
+const children = new Map();
+let nextId = 1;
+
+async function spawnChild({program, args, cwd}) {
+  const child = spawn(program, args, {cwd, stdio: ['pipe', 'pipe', 'inherit']});
+  const error = await new Promise(resolve => {
+    child.once('spawn', () => resolve(null));
+    child.once('error', resolve);
+  });
+  if (error) return {error: error.code ?? 'EACCES'};
+  const c = {child, chunks: [], ended: false, onOutput: null, exit: undefined, onExit: null};
+  const wake = () => {
+    const resolve = c.onOutput;
+    c.onOutput = null;
+    resolve?.();
+  };
+  // A program that ends early closes its input: later writes fail, and
+  // the module reads that from the end of its output.
+  child.stdin.on('error', () => {});
+  child.stdout.on('data', chunk => {
+    c.chunks.push(chunk);
+    wake();
+  });
+  child.stdout.on('close', () => {
+    c.ended = true;
+    wake();
+  });
+  child.on('exit', code => {
+    c.exit = code;
+    c.onExit?.();
+  });
+  const id = nextId++;
+  children.set(id, c);
+  return {id};
+}
+
+async function readChild(c) {
+  if (!c.chunks.length && !c.ended) await new Promise(resolve => (c.onOutput = resolve));
+  const data = Buffer.concat(c.chunks);
+  c.chunks = [];
+  return {data: data.toString('base64')};
+}
+
+async function waitChild(id, c) {
+  if (c.exit === undefined) await new Promise(resolve => (c.onExit = resolve));
+  children.delete(id);
+  return {code: c.exit};
+}
+
+async function answer({kind, body}) {
+  if (kind === 'fetch') return fetchOnce(body);
+  if (kind === 'spawn') return spawnChild(body);
+  const c = children.get(body.id);
+  if (!c) return {error: 'ESRCH'};
+  switch (kind) {
+    case 'write':
+      if (!c.child.stdin.writable) return {error: 'EPIPE'};
+      c.child.stdin.write(Buffer.from(body.data, 'base64'));
+      return {};
+    case 'read':
+      return readChild(c);
+    case 'close':
+      c.child.stdin.end();
+      return {};
+    case 'kill':
+      if (c.exit === undefined) c.child.kill('SIGKILL');
+      return {};
+    case 'wait':
+      return waitChild(body.id, c);
+  }
+  return {error: 'EINVAL'};
+}
+
+port.on('message', async request => {
+  port.postMessage(await answer(request));
   Atomics.store(signal, 0, 1);
   Atomics.notify(signal, 0);
 });
