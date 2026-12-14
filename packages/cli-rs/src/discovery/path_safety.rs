@@ -152,7 +152,7 @@ pub fn canonical_path(target: &str, hops: usize) -> Option<String> {
     }
     let stat = match std::fs::symlink_metadata(target) {
         Err(e) => {
-            if e.kind() != std::io::ErrorKind::NotFound && e.raw_os_error() != Some(20) {
+            if e.kind() != std::io::ErrorKind::NotFound && e.raw_os_error() != Some(libc::ENOTDIR) {
                 return None;
             }
             let parent = np::dirname(target);

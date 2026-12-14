@@ -183,6 +183,13 @@ pub fn capture_console(on: bool) -> Vec<(String, String)> {
     engine::set_console_capture(on)
 }
 
+/// Runs `f` in a JavaScript world of its own (a fresh engine and loader
+/// state), as code on a new thread runs; this thread's world comes back
+/// after.
+pub fn with_own_world<R>(f: impl FnOnce() -> R) -> R {
+    engine::with_own_world(f)
+}
+
 /// Start (`true`) or stop (`false`) recording each module file the engine
 /// loads (ES, CommonJS, JSON), in load order; returns the list so far.
 /// Builtins and modules already cached are not listed.

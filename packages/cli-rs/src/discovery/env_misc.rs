@@ -115,7 +115,7 @@ pub fn unsupported_node_message(v: &str, minimum: &str) -> String {
 pub fn publish_new_file(temporary: &str, destination: &str) -> std::io::Result<()> {
     match std::fs::hard_link(temporary, destination) {
         Ok(()) => Ok(()),
-        Err(e) if matches!(e.raw_os_error(), Some(1) | Some(18)) => {
+        Err(e) if matches!(e.raw_os_error(), Some(libc::EPERM) | Some(libc::EXDEV)) => {
             use std::io::Write;
             let bytes = std::fs::read(temporary)?;
             let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(destination)?;

@@ -100,7 +100,7 @@ fn canonical(target: &Path, hops: usize) -> Option<PathBuf> {
     let md = match std::fs::symlink_metadata(target) {
         Ok(m) => m,
         Err(e) => {
-            if e.kind() != std::io::ErrorKind::NotFound && e.raw_os_error() != Some(20) {
+            if e.kind() != std::io::ErrorKind::NotFound && e.raw_os_error() != Some(libc::ENOTDIR) {
                 return None;
             }
             let parent = target.parent()?;

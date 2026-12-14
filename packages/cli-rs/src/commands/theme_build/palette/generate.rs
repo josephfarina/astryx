@@ -242,12 +242,12 @@ fn identity(path: &str) -> Result<Option<(u64, u64)>, ApiError> {
 /// Node's `fs` error message: `CODE: description, syscall 'path'`.
 pub fn node_error_message(e: &std::io::Error, syscall: &str, path: &str) -> String {
     let (code, desc) = match e.raw_os_error() {
-        Some(2) => ("ENOENT", "no such file or directory"),
-        Some(13) => ("EACCES", "permission denied"),
-        Some(17) => ("EEXIST", "file already exists"),
-        Some(20) => ("ENOTDIR", "not a directory"),
-        Some(21) => ("EISDIR", "illegal operation on a directory"),
-        Some(1) => ("EPERM", "operation not permitted"),
+        Some(libc::ENOENT) => ("ENOENT", "no such file or directory"),
+        Some(libc::EACCES) => ("EACCES", "permission denied"),
+        Some(libc::EEXIST) => ("EEXIST", "file already exists"),
+        Some(libc::ENOTDIR) => ("ENOTDIR", "not a directory"),
+        Some(libc::EISDIR) => ("EISDIR", "illegal operation on a directory"),
+        Some(libc::EPERM) => ("EPERM", "operation not permitted"),
         _ => ("EIO", "i/o error"),
     };
     format!("{code}: {desc}, {syscall} '{path}'")
@@ -298,9 +298,9 @@ fn write_files_atomically(files: &[(String, String)], overwrite: bool) -> Result
                 fs::rename(&tmp, &o.path).map_err(|e| node_error_message(&e, "rename", &tmp))?;
             } else {
                 if let Err(e) = fs::hard_link(&tmp, &o.path) {
-                    if matches!(e.raw_os_error(), Some(1) | Some(18)) {
+                    if matches!(e.raw_os_error(), Some(libc::EPERM) | Some(libc::EXDEV)) {
                         if std::path::Path::new(&o.path).exists() {
-                            return Err(node_error_message(&std::io::Error::from_raw_os_error(17), "copyfile", &tmp));
+                            return Err(node_error_message(&std::io::Error::from_raw_os_error(libc::EEXIST), "copyfile", &tmp));
                         }
                         fs::copy(&tmp, &o.path).map_err(|e| node_error_message(&e, "copyfile", &tmp))?;
                     } else {

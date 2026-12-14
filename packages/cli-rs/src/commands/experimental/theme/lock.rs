@@ -314,7 +314,7 @@ fn lock_dir(root: &str) -> Result<Option<String>, ApiError> {
     let Some(cache) = theme_cache_root(root) else { return Ok(None) };
     let dir = np::join2(&cache, "locks");
     let made = std::fs::create_dir_all(&dir).and_then(|_| {
-        let c = std::ffi::CString::new(dir.as_str()).map_err(|_| std::io::Error::from_raw_os_error(2))?;
+        let c = std::ffi::CString::new(dir.as_str()).map_err(|_| std::io::Error::from_raw_os_error(libc::ENOENT))?;
         // SAFETY: access(2) reads the NUL-terminated path only.
         if unsafe { libc::access(c.as_ptr(), libc::W_OK) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
     });
@@ -335,15 +335,15 @@ fn lock_dir(root: &str) -> Result<Option<String>, ApiError> {
 /// Node's error code for an I/O error (`EACCES`, `ENOSPC`, …).
 pub fn io_code(e: &std::io::Error) -> String {
     match e.raw_os_error() {
-        Some(1) => "EPERM",
-        Some(2) => "ENOENT",
-        Some(5) => "EIO",
-        Some(13) => "EACCES",
-        Some(17) => "EEXIST",
-        Some(20) => "ENOTDIR",
-        Some(21) => "EISDIR",
-        Some(28) => "ENOSPC",
-        Some(30) => "EROFS",
+        Some(libc::EPERM) => "EPERM",
+        Some(libc::ENOENT) => "ENOENT",
+        Some(libc::EIO) => "EIO",
+        Some(libc::EACCES) => "EACCES",
+        Some(libc::EEXIST) => "EEXIST",
+        Some(libc::ENOTDIR) => "ENOTDIR",
+        Some(libc::EISDIR) => "EISDIR",
+        Some(libc::ENOSPC) => "ENOSPC",
+        Some(libc::EROFS) => "EROFS",
         _ => "EUNKNOWN",
     }
     .to_string()

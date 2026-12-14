@@ -175,7 +175,7 @@ fn canonical(target: &str, hops: usize) -> Option<String> {
     let meta = match fs::symlink_metadata(target) {
         Ok(m) => m,
         Err(e) => {
-            let missing = e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(20);
+            let missing = e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ENOTDIR);
             if !missing {
                 return None;
             }

@@ -265,15 +265,15 @@ fn key_of(cwd: &Path, slug: &str) -> String {
 fn node_code(e: &std::io::Error) -> &'static str {
     use std::io::ErrorKind as K;
     match e.raw_os_error() {
-        Some(13) => "EACCES",
-        Some(1) => "EPERM",
-        Some(30) => "EROFS",
-        Some(28) => "ENOSPC",
-        Some(2) => "ENOENT",
-        Some(20) => "ENOTDIR",
-        Some(21) => "EISDIR",
-        Some(17) => "EEXIST",
-        Some(39) => "ENOTEMPTY",
+        Some(libc::EACCES) => "EACCES",
+        Some(libc::EPERM) => "EPERM",
+        Some(libc::EROFS) => "EROFS",
+        Some(libc::ENOSPC) => "ENOSPC",
+        Some(libc::ENOENT) => "ENOENT",
+        Some(libc::ENOTDIR) => "ENOTDIR",
+        Some(libc::EISDIR) => "EISDIR",
+        Some(libc::EEXIST) => "EEXIST",
+        Some(libc::ENOTEMPTY) => "ENOTEMPTY",
         _ => match e.kind() {
             K::PermissionDenied => "EACCES",
             K::NotFound => "ENOENT",

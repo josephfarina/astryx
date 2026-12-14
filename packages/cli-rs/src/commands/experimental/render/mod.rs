@@ -742,16 +742,16 @@ pub(crate) fn is_inside(child: &str, parent: &str) -> bool {
 /// The errno name Node gives an error's `code`, for the errors a read meets.
 fn errno_name(e: &std::io::Error) -> Option<String> {
     let name = match e.raw_os_error()? {
-        1 => "EPERM",
-        2 => "ENOENT",
-        5 => "EIO",
-        13 => "EACCES",
-        20 => "ENOTDIR",
-        21 => "EISDIR",
-        23 => "ENFILE",
-        24 => "EMFILE",
-        36 => "ENAMETOOLONG",
-        40 => "ELOOP",
+        libc::EPERM => "EPERM",
+        libc::ENOENT => "ENOENT",
+        libc::EIO => "EIO",
+        libc::EACCES => "EACCES",
+        libc::ENOTDIR => "ENOTDIR",
+        libc::EISDIR => "EISDIR",
+        libc::ENFILE => "ENFILE",
+        libc::EMFILE => "EMFILE",
+        libc::ENAMETOOLONG => "ENAMETOOLONG",
+        libc::ELOOP => "ELOOP",
         _ => return None,
     };
     Some(name.to_string())
@@ -759,7 +759,7 @@ fn errno_name(e: &std::io::Error) -> Option<String> {
 
 /// The error for an input the file system would not give (`inputFailure`).
 fn input_failure(file: &str, cwd: &str, e: &std::io::Error) -> RenderError {
-    if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(20) {
+    if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ENOTDIR) {
         return err(format!("{} does not exist", shown(cwd, file)), vec![], "ERR_FILE_NOT_FOUND");
     }
     let errno = errno_name(e);

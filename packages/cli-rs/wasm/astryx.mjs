@@ -26,22 +26,6 @@ const STACK_MB = 256;
 /** The exit code of a Rust panic in a native build; in WebAssembly a panic traps. */
 const PANIC_EXIT = 101;
 
-if (isMainThread) {
-  const worker = new Worker(RUNNER, {
-    workerData: {args: process.argv.slice(2), cwd: process.cwd()},
-    resourceLimits: {stackSizeMb: STACK_MB},
-  });
-  worker.on('message', code => {
-    process.exitCode = code;
-  });
-  worker.on('error', error => {
-    process.stderr.write(`${error?.stack ?? error}\n`);
-    process.exitCode = PANIC_EXIT;
-  });
-} else {
-  parentPort.postMessage(runModule(workerData));
-}
-
 /** Runs the module to its end and returns its exit code. */
 function runModule({args, cwd}) {
   const wasi = new WASI({
@@ -160,3 +144,20 @@ port.on('message', async req => {
   Atomics.notify(signal, 0);
 });
 `;
+
+// Last, so every declaration above is initialized when the module runs.
+if (isMainThread) {
+  const worker = new Worker(RUNNER, {
+    workerData: {args: process.argv.slice(2), cwd: process.cwd()},
+    resourceLimits: {stackSizeMb: STACK_MB},
+  });
+  worker.on('message', code => {
+    process.exitCode = code;
+  });
+  worker.on('error', error => {
+    process.stderr.write(`${error?.stack ?? error}\n`);
+    process.exitCode = PANIC_EXIT;
+  });
+} else {
+  parentPort.postMessage(runModule(workerData));
+}

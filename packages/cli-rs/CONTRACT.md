@@ -74,6 +74,8 @@ unknown flags, missing arguments, bad values, `--help` everywhere.
 | `src/json.rs`          | shell               | JS-exact JSON (shared; small fixes by anyone, say so)                                                                       |
 | `src/cli/`             | shell               | Commander-exact parsing, help, errors, envelopes, text formatters, dispatch, `manifest`, root `--version`/`--help`/`--json` |
 | `src/js/`              | jsengine            | module loading (Boa + oxc), Node-style resolution                                                                           |
+| `src/host/`            | wasm                | what the CLI asks of the machine (processes, network, threads, file facts), native and WASI                                 |
+| `wasm/`                | wasm                | runners for the WebAssembly build (Node, wasmtime)                                                                          |
 | `src/discovery/`       | discovery           | packages, docs, doc compiler, config, integrations                                                                          |
 | `src/commands/<name>/` | that command's lane | the command: its API logic and its terminal output                                                                          |
 

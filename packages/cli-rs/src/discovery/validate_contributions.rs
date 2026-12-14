@@ -136,11 +136,11 @@ pub enum RootProblem {
 
 fn errno_code(e: &std::io::Error) -> String {
     match e.raw_os_error() {
-        Some(2) => "ENOENT".into(),
-        Some(20) => "ENOTDIR".into(),
-        Some(13) => "EACCES".into(),
-        Some(1) => "EPERM".into(),
-        Some(40) => "ELOOP".into(),
+        Some(libc::ENOENT) => "ENOENT".into(),
+        Some(libc::ENOTDIR) => "ENOTDIR".into(),
+        Some(libc::EACCES) => "EACCES".into(),
+        Some(libc::EPERM) => "EPERM".into(),
+        Some(libc::ELOOP) => "ELOOP".into(),
         _ => "unknown error".into(),
     }
 }

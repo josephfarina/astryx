@@ -10,6 +10,9 @@ JavaScript CLI exactly, command by command, and how much faster it is.
 
 Build: `cargo build --release`. Run: `target/release/astryx <command> ...`.
 
+The same code builds for WebAssembly (WASI): see `wasm/README.md`. Everything
+the CLI asks of the machine beyond `std` goes through `src/host/`.
+
 The binary reads no Astryx environment variables. Unit tests (`cargo test`)
 use experiment-only hooks that exist only in test builds:
 `ASTRYX_RS_CLI_ROOT` (the CLI package root the discovery oracle tests point

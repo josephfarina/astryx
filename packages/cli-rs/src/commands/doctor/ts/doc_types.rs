@@ -1127,7 +1127,7 @@ fn node_open_error(e: &std::io::Error, path: &str) -> String {
     let (code, text) = match e.kind() {
         std::io::ErrorKind::NotFound => ("ENOENT", "no such file or directory"),
         std::io::ErrorKind::PermissionDenied => ("EACCES", "permission denied"),
-        _ if e.raw_os_error() == Some(21) => ("EISDIR", "illegal operation on a directory"),
+        _ if e.raw_os_error() == Some(libc::EISDIR) => ("EISDIR", "illegal operation on a directory"),
         _ => ("EIO", "i/o error"),
     };
     let verb = if code == "EISDIR" { "read" } else { "open" };
