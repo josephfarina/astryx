@@ -11,7 +11,7 @@ use std::time::Duration;
 pub fn id() -> u32 {
     #[cfg(not(target_os = "wasi"))]
     {
-        crate::host::process::id()
+        std::process::id()
     }
     #[cfg(target_os = "wasi")]
     {
